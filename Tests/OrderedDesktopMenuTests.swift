@@ -34,8 +34,8 @@ struct OrderedDesktopMenuTests {
 
     static func main() throws {
         let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let coordinatorSource = try Data(contentsOf: sourceRoot.appendingPathComponent("JobsDesktopTools/Shared/OrderedDesktopMenu/OrderedDesktopMenuCoordinator.swift"))
-        let diskSource = try Data(contentsOf: sourceRoot.appendingPathComponent("JobsDiskSpaceInfo/Shared/DiskSpaceSummary.swift"))
+        let coordinatorSource = try Data(contentsOf: sourceRoot.appendingPathComponent("【MacOS】JobsDesktopTools/Shared/OrderedDesktopMenu/OrderedDesktopMenuCoordinator.swift"))
+        let diskSource = try Data(contentsOf: sourceRoot.appendingPathComponent("【MacOS】JobsDiskSpaceInfo/Shared/DiskSpaceSummary.swift"))
         for provider in providers {
             let ownSource = try Data(contentsOf: sourceRoot.appendingPathComponent(provider + "/Shared/OrderedDesktopMenu/OrderedDesktopMenuCoordinator.swift"))
             expect(ownSource == coordinatorSource, "all standalone packages ship identical menu coordination")

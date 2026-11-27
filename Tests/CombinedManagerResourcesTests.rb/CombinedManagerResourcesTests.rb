@@ -260,7 +260,7 @@ class CombinedManagerResourcesTests < Minitest::Test
       FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', LIBRARY)), File.join(source, 'Scripts'))
       FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', DEPLOYMENT)), File.join(source, 'Scripts'))
       File.write(File.join(source, 'Scripts/ManageFinderExtensions.zsh'), '# full source marker')
-      PACKAGES.each { |name| prepare_package(File.join(source, name), name) }
+      PACKAGES.each { |name| prepare_package(File.join(source, "【MacOS】#{name}"), name) }
       app = File.join(directory, 'Jobs自定义右键菜单.app')
       FileUtils.mkdir_p(File.join(app, 'Contents/Resources'))
       File.write(File.join(app, 'Contents/Info.plist'), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.jobs.finderextensions.manager</string></dict></plist>')
@@ -280,9 +280,9 @@ class CombinedManagerResourcesTests < Minitest::Test
     File.write(File.join(path, 'Scripts/ManageExtension.zsh'), "# #{contents}\n")
     File.write(File.join(path, 'Scripts/Tools/business.zsh'), 'must not be copied')
     FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', DEPLOYMENT)), File.join(path, 'Scripts'))
-    if File.basename(path) == 'JobsProjectTools'
+    if File.basename(path).delete_prefix('【MacOS】') == 'JobsProjectTools'
       File.write(File.join(path, 'Scripts/ManageProjectTools.zsh'), '# project manager')
-    elsif File.basename(path) == 'JobsDesktopTools'
+    elsif File.basename(path).delete_prefix('【MacOS】') == 'JobsDesktopTools'
       File.write(File.join(path, 'Scripts/ManageDesktopTools.zsh'), '# desktop manager')
     end
   end
@@ -431,7 +431,7 @@ class CombinedManagerResourcesTests < Minitest::Test
     fixture do |directory, source, app|
       _, errors, status = prepare(source, app)
       assert status.success?, errors
-      independent = File.join(directory, 'JobsFileCreator')
+      independent = File.join(directory, '【MacOS】JobsFileCreator')
       prepare_package(independent, 'updated independent copy')
       FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', LIBRARY)), File.join(independent, 'Scripts'))
       output, errors, status = prepare(independent, app)
@@ -469,7 +469,7 @@ class CombinedManagerResourcesTests < Minitest::Test
       assert status.success?, errors
       previous = File.join(app, 'Contents/Resources/ManagerRoot/JobsPathCopier/Scripts/ManageExtension.zsh')
       before = File.binread(previous)
-      broken = File.join(source, 'JobsPathCopier/Scripts/ManageExtension.zsh')
+      broken = File.join(source, '【MacOS】JobsPathCopier/Scripts/ManageExtension.zsh')
       FileUtils.rm(broken)
       File.symlink('missing', broken)
       _, _, status = prepare(source, app)

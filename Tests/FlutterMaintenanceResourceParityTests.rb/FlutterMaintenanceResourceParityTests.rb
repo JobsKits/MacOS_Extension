@@ -247,12 +247,12 @@ require_relative '../SourceLayoutHelper.rb/SourceLayoutHelper'
 class FlutterMaintenanceResourceParityTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   SOURCES = {
-    'JobsFlutterDoctor/Scripts/InspectFlutterProject.zsh' => '【MacOS@SourceTree】🐦Flutter项目体检.command/【MacOS@SourceTree】🐦Flutter项目体检.command',
-    'JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh' => '【MacOS@SourceTree】🐦Flutter自动化生产代码.command/【MacOS@SourceTree】🐦Flutter自动化生产代码.command'
+    '【MacOS】JobsFlutterDoctor/Scripts/InspectFlutterProject.zsh' => '【MacOS@SourceTree】🐦Flutter项目体检.command/【MacOS@SourceTree】🐦Flutter项目体检.command',
+    '【MacOS】JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh' => '【MacOS@SourceTree】🐦Flutter自动化生产代码.command/【MacOS@SourceTree】🐦Flutter自动化生产代码.command'
   }.freeze
   AGGREGATED = {
-    'JobsFlutterDoctor/Scripts/InspectFlutterProject.zsh' => 'JobsFlutterTools/Scripts/Tools/InspectFlutterProject.zsh',
-    'JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh' => 'JobsFlutterTools/Scripts/Tools/GenerateFlutterCode.zsh'
+    '【MacOS】JobsFlutterDoctor/Scripts/InspectFlutterProject.zsh' => '【MacOS】JobsFlutterTools/Scripts/Tools/InspectFlutterProject.zsh',
+    '【MacOS】JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh' => '【MacOS】JobsFlutterTools/Scripts/Tools/GenerateFlutterCode.zsh'
   }.freeze
   FILTER_PATTERN = /^strip_ansi_text\(\) \{\n.*?^\}\n/m
   SDK_RETRY_PATTERN = /^# JOBS_SDK_RETRY_BEGIN\n(.*?)^# JOBS_SDK_RETRY_END\n\n/m
@@ -271,7 +271,7 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
   end
 
   def test_packaged_resources_are_self_contained_copies_of_the_standard_source
-    source_root = File.expand_path('../../SourceTree.command', ROOT)
+    source_root = File.expand_path('../../JobsCommand@SourceTree', ROOT)
     skip '独立工程不要求同级存在 SourceTree 标准源' unless File.directory?(source_root)
     source_root = File.join(source_root, 'MacOS') if File.directory?(File.join(source_root, 'MacOS'))
     SOURCES.each do |resource, source|
@@ -280,7 +280,7 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
       upstream = File.binread(source_path)
       packaged = File.binread(JobsSourceLayout.file(File.join(ROOT, resource)))
       # SDK前置仅属右键宿主适配；实际重试/取消由SdkAcquisitionRetryTests覆盖，主体仍严格比较。
-      helper = File.binread(JobsSourceLayout.file(File.join(ROOT, 'JobsFlutterTools/Scripts/Tools/【MacOS】SDK获取重试.zsh/【MacOS】SDK获取重试.zsh')))
+      helper = File.binread(JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsFlutterTools/Scripts/Tools/【MacOS】SDK获取重试.zsh/【MacOS】SDK获取重试.zsh')))
       expected_helper = helper[helper.index('# 只处理本轮子树'.b)..-1]
       blocks = packaged.scan(SDK_RETRY_PATTERN)
       assert_equal 1, blocks.length, resource

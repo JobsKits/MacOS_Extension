@@ -562,26 +562,26 @@ jobs_terminal_style_bootstrap "$0" "$@"
 # 1、面板来源：Scripts/SelectFinderExtensionFeatures.swift 的 FeatureOption.all 与 FeatureGroup.all。
 # 2、下方 SELECTABLE_FUNCTION_TITLE/PROJECT_KEY 将面板 leaf ID 映射到唯一安装单元；
 #    parse_feature_selection 保留逐叶选择并去重工程，install_feature 负责分发。
-# 3、IDE/Git：project-tools → JobsProjectTools/Shared/ProjectMenuAction.swift →
+# 3、IDE/Git：project-tools → 【MacOS】JobsProjectTools/Shared/ProjectMenuAction.swift →
 #    JobsProjectToolsFinderSync/FinderSync.swift → AppDelegate.swift；配置在真实账户 Home
 #    的 Library/Application Support/JobsProjectTools/EnabledFeatures.txt。
 #    git-sourcetree 已移除；旧 ID 只保留卸载兼容，不在管理面板或右键菜单显示。
-# 4、桌面：desktop-tools → JobsDesktopTools/Shared/DesktopMenuAction/DesktopMenuAction.swift。
+# 4、桌面：desktop-tools → 【MacOS】JobsDesktopTools/Shared/DesktopMenuAction/DesktopMenuAction.swift。
 #    固定顺序：ios-simulator-create → android-simulator-create → harmony-simulator-create →
 #    android-simulator-repair → harmony-simulator-repair → hidden-files-toggle。
 #    JobsDesktopToolsFinderSync/FinderSync.swift 一次生成同一 NSMenu，前三项因此始终相邻；
 #    普通目录背景仅保留隐藏开关，不显示模拟器；不控制本仓以外的菜单插入位置。
-#    JobsDesktopTools/AppDelegate.swift → DesktopActionExecutor → Core 中的原功能启动器，
+#    【MacOS】JobsDesktopTools/AppDelegate.swift → DesktopActionExecutor → Core 中的原功能启动器，
 #    Resource/ 的五份完整脚本逐字节来源见 SourceManifest.json；隐藏开关使用本包 CFPreferences。
 #    六个旧 leaf ID 和独立安装/卸载入口保持兼容，统一转交 Scripts/ManageDesktopTools.zsh。
 #    配置：真实账户 Home/Library/Application Support/JobsDesktopTools/EnabledFeatures.txt；
 #    首次迁移仅带入 PlugInKit 明确启用的旧叶，安装取并集、卸载只去掉指定项。
-#    产物：JobsDesktopTools/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app，
+#    产物：【MacOS】JobsDesktopTools/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app，
 #    内嵌 JobsDesktopToolsFinderSync.appex；每次仅构建注册一次，失败恢复配置和旧状态。
 # 5、Flutter：flutter-tools → JobsFlutterToolsFinderSync/FinderSync.swift，按共享动作表分发；
 #    精确选择写 JobsFinderExtensions/flutter-tools-features.conf，不依赖原脚本仓运行。
 # 6、iOS：ios-tools → JobsIOSToolsFinderSync/FinderSync.swift → AppDelegate/IOSToolsLauncher；
-#    脚本位于 JobsIOSTools/Scripts/Tools；Terminal 仍由 terminal_opener 单元承接通用动作。
+#    脚本位于 【MacOS】JobsIOSTools/Scripts/Tools；Terminal 仍由 terminal_opener 单元承接通用动作。
 #    file_content → file-content → JobsTerminalOpener 的 FinderSync / TerminalOpener →
 #    file_merge/file_split → file-merge/file-split → 同一宿主 Scripts/FileVolumes.zsh；
 #    多选完整组才合并，单个普通文件才拆分；两动作各自开关且保留兄弟配置。
@@ -592,7 +592,7 @@ jobs_terminal_style_bootstrap "$0" "$@"
 #    file-create → JobsFileCreator，FinderSync 仅接收桌面/普通目录背景，点击时复核目录；
 #    Shared/FileCreationRequest → 宿主 AppDelegate/FileCreationController → FileCreationService；
 #    原生输入文件名，排他创建空文件后 Finder 定位，不覆盖已有文件；无额外持久配置。
-#    产物：JobsFileCreator/work/DerivedData/Build/Products/Debug/JobsFileCreator.app，
+#    产物：【MacOS】JobsFileCreator/work/DerivedData/Build/Products/Debug/JobsFileCreator.app，
 #    宿主 com.jobs.filecreator，扩展 com.jobs.filecreator.findersync；独立管理器仅处理该项。
 #    同项目 FinderSync 是菜单文字/资格/置灰入口，宿主 Model/Launcher 与 Scripts 是执行入口。
 #    图标改菜单显示标题，不改 leaf ID/URL/资源名；增加功能同时核对选择器、安装、卸载和测试。
@@ -670,6 +670,14 @@ REMAINING_CONFIG_FEATURES=""
 JOBS_FINDER_INSTALL_LOCATION="${JOBS_FINDER_INSTALL_LOCATION:-}"
 JOBS_FINDER_CLEANUP_BUILD_PRODUCTS="${JOBS_FINDER_CLEANUP_BUILD_PRODUCTS:-}"
 ROOT_DEPLOYMENT_ACTIVE=0
+ORDERED_MENU_APP_NAME="JobsOrderedFinderMenu.app"
+ORDERED_MENU_APP_ID="com.jobs.finderextensions.orderedmenu"
+ORDERED_MENU_EXTENSION_NAME="JobsOrderedFinderMenuFinderSync.appex"
+ORDERED_MENU_EXTENSION_ID="com.jobs.finderextensions.orderedmenu.findersync"
+ORDERED_MENU_STAGE=""
+ORDERED_MENU_STAGE_IDENTITY=""
+ORDERED_MENU_PENDING=0
+ORDERED_MENU_REMOVED=0
 JOBS_FINDER_STOP_REQUEST_FILE=""
 JOBS_FINDER_BLOCKED_FILE=""
 MANAGER_CONTROL_DIRECTORY=""
@@ -748,7 +756,7 @@ FEATURE_APP_ID[environment-update]="com.jobs.environmentupdater"
 FEATURE_EXTENSION_NAME[environment-update]="JobsEnvironmentUpdaterFinderSync.appex"
 FEATURE_EXTENSION_ID[environment-update]="com.jobs.environmentupdater.findersync"
 
-FEATURE_TITLE[disk-space-info]="磁盘空间总览"
+FEATURE_TITLE[disk-space-info]="磁盘空间总览（附：磁盘清理）"
 FEATURE_PROJECT_DIR[disk-space-info]="JobsDiskSpaceInfo"
 FEATURE_SCHEME[disk-space-info]="JobsDiskSpaceInfo"
 FEATURE_APP_NAME[disk-space-info]="JobsDiskSpaceInfo"
@@ -971,7 +979,7 @@ FEATURE_EXTENSION_NAME[ios-tools]="JobsIOSToolsFinderSync.appex"
 FEATURE_EXTENSION_ID[ios-tools]="com.jobs.JobsIOSTools.FinderSyncExtension"
 
 IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts)
-SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance)
+SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance)
 SELECTABLE_FUNCTION_TITLE[git_remote]="打开 Git 远程地址"
 SELECTABLE_FUNCTION_PROJECT_KEY[git_remote]="project-tools"
 SELECTABLE_FUNCTION_TITLE[git_remote_copier]="复制 Git 远程地址"
@@ -984,7 +992,7 @@ SELECTABLE_FUNCTION_TITLE[file-create]="新建文件"
 SELECTABLE_FUNCTION_PROJECT_KEY[file-create]="file-create"
 SELECTABLE_FUNCTION_TITLE[environment-update]="更新开发环境（update）"
 SELECTABLE_FUNCTION_PROJECT_KEY[environment-update]="environment-update"
-SELECTABLE_FUNCTION_TITLE[disk-space-info]="磁盘空间总览"
+SELECTABLE_FUNCTION_TITLE[disk-space-info]="磁盘空间总览（附：磁盘清理）"
 SELECTABLE_FUNCTION_PROJECT_KEY[disk-space-info]="disk-space-info"
 SELECTABLE_FUNCTION_TITLE[file-hash]="查看文件指纹 Hash（SHA-256）"
 SELECTABLE_FUNCTION_PROJECT_KEY[file-hash]="file-hash"
@@ -1088,7 +1096,7 @@ SELECTABLE_FUNCTION_PROJECT_KEY[ios-code-snippets]="ios-tools"
 SELECTABLE_FUNCTION_TITLE[ios-clean-build-artifacts]="清理 iOS/Xcode 构建产物"
 SELECTABLE_FUNCTION_PROJECT_KEY[ios-clean-build-artifacts]="ios-tools"
 
-FLUTTER_ACTION_IDS=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download codegen package-ios package-android package-ohos native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance)
+FLUTTER_ACTION_IDS=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download codegen package-ios package-android package-ohos native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance)
 SELECTABLE_FUNCTION_TITLE[flutter-project-setup]="一键配置 Flutter 项目"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-project-setup]="flutter-tools"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-project-setup]="project-setup"
@@ -1122,6 +1130,36 @@ SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-flutter-precache]="flutter-precache"
 SELECTABLE_FUNCTION_TITLE[flutter-web-dependencies]="拉取 Web 工程依赖"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-web-dependencies]="flutter-tools"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-web-dependencies]="web-dependencies"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-dependencies]="🔄 升级全部适用依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-dependencies]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-dependencies]="upgrade-dependencies"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-pub]="📦 升级 Flutter Pub 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-pub]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-pub]="upgrade-pub"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-android]="🤖 升级 Android 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-android]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-android]="upgrade-android"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-ios]="🍏 升级 iOS 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-ios]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-ios]="upgrade-ios"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-macos]="🍎 升级 macOS 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-macos]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-macos]="upgrade-macos"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-harmony]="🕊️ 升级 OpenHarmony 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-harmony]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-harmony]="upgrade-harmony"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-web]="🌐 升级 Web / JavaScript 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-web]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-web]="upgrade-web"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-linux]="🐧 升级 Linux 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-linux]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-linux]="upgrade-linux"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-windows]="🪟 升级 Windows 依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-windows]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-windows]="upgrade-windows"
+SELECTABLE_FUNCTION_TITLE[flutter-upgrade-native]="🧱 升级原生清单依赖"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-upgrade-native]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-upgrade-native]="upgrade-native"
 SELECTABLE_FUNCTION_TITLE[flutter-export-all-dependencies]="🧳 一键提取 Flutter 依赖"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-export-all-dependencies]="flutter-tools"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-export-all-dependencies]="export-all-dependencies"
@@ -1358,11 +1396,22 @@ lsregister_path() {
 
   [[ -x "$tool_path" ]] && print -r -- "$tool_path"
 }
+# 源码目录带平台前缀；联合 App 的随包管理资源继续使用原有目录名。
+feature_package_directory() {
+  local package="$1"
+  local manager_marker="$WORKSPACE_DIR/.jobs-combined-manager"
+  if [[ -f "$manager_marker" && ! -L "$manager_marker" &&
+        "$(<"$manager_marker")" == com.jobs.finderextensions.manager ]]; then
+    print -r -- "$WORKSPACE_DIR/$package"
+  else
+    print -r -- "$WORKSPACE_DIR/【MacOS】$package"
+  fi
+}
 # 返回指定 Finder 扩展功能对应的 Xcode 工程路径。
 project_file_for_key() {
   local key="$1"
 
-  print -r -- "${WORKSPACE_DIR}/${FEATURE_PROJECT_DIR[$key]}/${FEATURE_PROJECT_DIR[$key]}.xcodeproj"
+  print -r -- "$(feature_package_directory "${FEATURE_PROJECT_DIR[$key]}")/${FEATURE_PROJECT_DIR[$key]}.xcodeproj"
 }
 # 校验指定安装单元；省略参数时只查当前计划，无计划时供完整源码诊断。
 feature_projects_ready() {
@@ -1588,7 +1637,7 @@ derived_data_dir_for_key() {
   local key="$1"
 
   if [[ "$key" == project-tools || "$key" == desktop-tools ]]; then
-    print -r -- "${WORKSPACE_DIR}/${FEATURE_PROJECT_DIR[$key]}/work/DerivedData"
+    print -r -- "$(feature_package_directory "${FEATURE_PROJECT_DIR[$key]}")/work/DerivedData"
     return 0
   fi
   print -r -- "${WORKSPACE_DIR}/work/${FEATURE_PROJECT_DIR[$key]}DerivedData"
@@ -1679,7 +1728,7 @@ standalone_extension_path_for_key() {
 # 运行 xcodebuild 构建指定功能的宿主 App 和 Finder Sync Extension。
 build_feature() {
   local key="$1"
-  local project_file="${WORKSPACE_DIR}/${FEATURE_PROJECT_DIR[$key]}/${FEATURE_PROJECT_DIR[$key]}.xcodeproj"
+  local project_file="$(project_file_for_key "$key")"
   local derived_data_dir=""
   local destination=""
   local build_status=0
@@ -1956,7 +2005,7 @@ register_and_enable_feature() {
   case "$wait_status" in 129|130|143) return "$wait_status" ;; esac
   if (( wait_status == 0 )); then
     if [[ "$key" == flutter-tools ]]; then
-      /bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsFlutterTools/Scripts/Tools/RetireLegacyFlutterMenus.zsh")" || return $?
+      /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsFlutterTools)/Scripts/Tools/RetireLegacyFlutterMenus.zsh")" || return $?
     fi
     success_echo "扩展已启用：${FEATURE_TITLE[$key]}"
     return 0
@@ -1986,7 +2035,7 @@ register_and_enable_feature() {
   case "$wait_status" in 129|130|143) return "$wait_status" ;; esac
   if (( wait_status == 0 )); then
     if [[ "$key" == flutter-tools ]]; then
-      /bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsFlutterTools/Scripts/Tools/RetireLegacyFlutterMenus.zsh")" || return $?
+      /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsFlutterTools)/Scripts/Tools/RetireLegacyFlutterMenus.zsh")" || return $?
     fi
     success_echo "扩展已启用：${FEATURE_TITLE[$key]}"
     return 0
@@ -2197,7 +2246,7 @@ plan_selected_uninstall_features() {
 }
 # 一个公开管理入口包含安装和卸载两分支，独立工程仍可整体拷走使用。
 run_independent_uninstall() {
-  local key="$1" entries=("$(jobs_layout_file "${WORKSPACE_DIR}/${FEATURE_PROJECT_DIR[$1]}/Scripts/ManageExtension.zsh")"(N))
+  local key="$1" entries=("$(jobs_layout_file "$(feature_package_directory "${FEATURE_PROJECT_DIR[$1]}")/Scripts/ManageExtension.zsh")"(N))
   (( ${#entries} == 1 )) || { error_echo "无法确定唯一的功能管理入口：$key"; return 1; }
   local arguments=(--action uninstall --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION")
   [[ "$key" != ios-tools ]] || arguments+=(--features "$IOS_TOOLS_ENABLED_FEATURES")
@@ -2234,10 +2283,10 @@ uninstall_feature() {
       features+=("$identifier")
     done
     if [[ "$key" == project-tools ]]; then
-      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")" uninstall "${features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")" uninstall "${features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
       return ${pipestatus[1]}
     else
-      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsDesktopTools/Scripts/ManageDesktopTools.zsh")" uninstall "${features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")" uninstall "${features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
       return ${pipestatus[1]}
     fi
   fi
@@ -2446,7 +2495,7 @@ install_feature() {
     for selected_id in "${SELECTED_FUNCTION_IDS[@]}"; do
       [[ "${SELECTABLE_FUNCTION_PROJECT_KEY[$selected_id]}" == desktop-tools ]] && desktop_features+=("$selected_id")
     done
-    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsDesktopTools/Scripts/ManageDesktopTools.zsh")" install "${desktop_features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")" install "${desktop_features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
     return ${pipestatus[1]}
   fi
 
@@ -2455,7 +2504,7 @@ install_feature() {
     for selected_id in "${SELECTED_FUNCTION_IDS[@]}"; do
       [[ "${SELECTABLE_FUNCTION_PROJECT_KEY[$selected_id]}" == project-tools ]] && project_features+=("$selected_id")
     done
-    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")" install "${project_features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")" install "${project_features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
     return ${pipestatus[1]}
   fi
 
@@ -2644,6 +2693,138 @@ queue_project_registration_check() {
   PENDING_REGISTRATION_IDENTITIES[$key]="$identity"
   note_echo "文件已部署，等待安装后登记核验：${FEATURE_TITLE[$key]}"
 }
+# 只有联合 App 内已安装的已知模块均采用同一协议时，才启用统一排序。
+ordered_menu_providers_ready() {
+  local applications="$1" key="" provider="" info="" version="" marker="" enabled="" found=0 legacy=() inactive=()
+  for key in "${FEATURE_KEYS[@]}"; do
+    provider="$applications/${FEATURE_APP_NAME[$key]}.app"
+    [[ -e "$provider" || -L "$provider" ]] || continue
+    marker="$(jobs_deployment_ordered_menu_route_marker "${FEATURE_EXTENSION_ID[$key]}")" || return 2
+    if [[ -f "$marker" && "$marker" == "${marker:A}" ]]; then
+      continue
+    fi
+    found=1
+    info="$provider/Contents/PlugIns/${FEATURE_EXTENSION_NAME[$key]}/Contents/Info.plist"
+    version=""
+    if [[ "$info" == "${info:A}" && -f "$info" ]]; then
+      version="$(/usr/bin/plutil -extract JobsOrderedFinderMenuVersion raw -expect integer "$info" 2>/dev/null)"
+    fi
+    if [[ "$version" != 1 ]]; then
+      legacy+=("${FEATURE_TITLE[$key]}")
+      continue
+    fi
+    jobs_deployment_validate_app "$provider" "$(app_bundle_id_for_key "$key")" "${FEATURE_EXTENSION_NAME[$key]}" "${FEATURE_EXTENSION_ID[$key]}" || return 2
+    enabled="$(jobs_deployment_enabled_extension_paths "${FEATURE_EXTENSION_ID[$key]}")" || return 2
+    if [[ "$enabled" != "$provider/Contents/PlugIns/${FEATURE_EXTENSION_NAME[$key]}" ]]; then
+      inactive+=("${FEATURE_TITLE[$key]}")
+    fi
+  done
+  if (( ${#legacy} )); then
+    warn_echo "固定菜单顺序等待更新已安装模块：${(j:、:)legacy}。"
+    return 1
+  fi
+  if (( ${#inactive} )); then
+    warn_echo "固定菜单顺序等待联合 App 的精确登记：${(j:、:)inactive}。"
+    return 1
+  fi
+  (( found ))
+}
+# 只清理由本轮控制目录创建的暂存目录。
+cleanup_ordered_menu_stage() {
+  [[ -n "$ORDERED_MENU_STAGE" ]] || return 0
+  if [[ "${ORDERED_MENU_STAGE:h}" != "$MANAGER_CONTROL_DIRECTORY" ||
+        "${ORDERED_MENU_STAGE:t}" != OrderedMenu.* ||
+        ! -d "$ORDERED_MENU_STAGE" || "$ORDERED_MENU_STAGE" != "${ORDERED_MENU_STAGE:A}" ||
+        "$(/usr/bin/stat -f '%d:%i' "$ORDERED_MENU_STAGE" 2>/dev/null)" != "$ORDERED_MENU_STAGE_IDENTITY" ]]; then
+    error_echo "固定菜单暂存目录已变化，保留现状：$ORDERED_MENU_STAGE"
+    return 1
+  fi
+  /bin/rm -r -- "$ORDERED_MENU_STAGE" || return $?
+  ORDERED_MENU_STAGE=""
+  ORDERED_MENU_STAGE_IDENTITY=""
+}
+# 排序扩展与所选功能共用最终登记观察窗口，失败只恢复排序扩展的文件与登记。
+finish_ordered_menu_install() {
+  local result="$1" selected_app="$JOBS_DEPLOYMENT_TRANSACTION_TARGET" identity="$JOBS_DEPLOYMENT_TARGET_IDENTITY" enabled_paths=""
+  if (( ORDERED_MENU_PENDING )); then
+    if (( result == 0 )); then
+      jobs_deployment_commit || result=$?
+      if (( result == 0 )); then
+        enabled_paths="$(jobs_deployment_enabled_extension_paths "$ORDERED_MENU_EXTENSION_ID")" || result=$?
+        if (( result == 0 )) && [[ "$enabled_paths" != "$selected_app/Contents/PlugIns/$ORDERED_MENU_EXTENSION_NAME" ]]; then
+          jobs_deployment_verify_registrations 60 150 2 "$selected_app" "$ORDERED_MENU_APP_ID" "$ORDERED_MENU_EXTENSION_NAME" "$ORDERED_MENU_EXTENSION_ID" "$identity" || result=$?
+        fi
+      fi
+    fi
+    if (( result != 0 )); then
+      jobs_deployment_rollback || error_echo '固定菜单排序扩展恢复未完成，请检查部署事务日志。'
+    else
+      success_echo '固定菜单排序扩展的精确路径已登记并通过稳定核验。'
+    fi
+    ORDERED_MENU_PENDING=0
+  fi
+  cleanup_ordered_menu_stage || { (( result )) || result=1; }
+  return "$result"
+}
+# 只在源码总管理器安装到联合 App 时构建排序扩展。
+prepare_ordered_menu_install() {
+  [[ "$JOBS_FINDER_INSTALL_LOCATION" == applications && -z "$FEATURE_SCOPE" ]] || return 0
+  (( FINAL_EXIT_STATUS == 0 && ${#PENDING_REGISTRATION_KEYS} > 0 )) || return 0
+  manager_stop_requested && return 0
+  local package="$WORKSPACE_DIR/Scripts/OrderedFinderMenu/PackageOrderedFinderMenu.zsh" container="" selected_app="" result=0
+  if [[ ! -f "$package" || -L "$package" ]]; then
+    warn_echo '当前管理入口未附带固定菜单源码，保留现有扩展。'
+    return 0
+  fi
+  load_deployment_support || return $?
+  container="$(jobs_deployment_container_path)" || return $?
+  ordered_menu_providers_ready "$container/Contents/Applications" || result=$?
+  (( result == 0 )) || { (( result == 1 )) && return 0; return "$result"; }
+  selected_app="$container/Contents/Applications/$ORDERED_MENU_APP_NAME"
+  if jobs_deployment_has_other_enabled "$selected_app" "$ORDERED_MENU_EXTENSION_ID"; then
+    error_echo '固定菜单排序扩展已在其它位置启用，保留现有登记。'
+    return 1
+  else
+    result=$?
+    (( result == 1 )) || return "$result"
+  fi
+  note_echo '构建并登记联合 App 的固定菜单排序扩展。'
+  ORDERED_MENU_STAGE="$(/usr/bin/mktemp -d "$MANAGER_CONTROL_DIRECTORY/OrderedMenu.XXXXXXXX")" || return $?
+  ORDERED_MENU_STAGE_IDENTITY="$(/usr/bin/stat -f '%d:%i' "$ORDERED_MENU_STAGE")" || return $?
+  /bin/zsh "$package" "$ORDERED_MENU_STAGE" 2>&1 | tee -a "$LOG_FILE"
+  result=${pipestatus[1]}
+  if (( result == 0 )); then
+    jobs_deployment_install "$ORDERED_MENU_STAGE/$ORDERED_MENU_APP_NAME" "$ORDERED_MENU_APP_ID" "$ORDERED_MENU_EXTENSION_NAME" "$ORDERED_MENU_EXTENSION_ID" || result=$?
+  fi
+  if (( result == 0 )); then
+    ORDERED_MENU_PENDING=1
+    # 部署库已取联合 App 锁。重新验证先前检查的模块集合，确保构建期间没有装入旧模块。
+    ordered_menu_providers_ready "$container/Contents/Applications" || result=$?
+  fi
+  if (( result == 0 )); then
+    jobs_deployment_retire_transaction_previous_app || result=$?
+  fi
+  if (( result == 0 )); then
+    jobs_deployment_repair_registration "$selected_app" "$ORDERED_MENU_APP_ID" "$ORDERED_MENU_EXTENSION_NAME" "$ORDERED_MENU_EXTENSION_ID" "$JOBS_DEPLOYMENT_TARGET_IDENTITY" || result=$?
+  fi
+  (( result == 0 )) || finish_ordered_menu_install "$result"
+}
+# 最后一个正常宿主卸载后才清理排序扩展，其它目录项保全。
+remove_unused_ordered_menu() {
+  [[ "$JOBS_FINDER_INSTALL_LOCATION" == applications ]] || return 0
+  (( FINAL_EXIT_STATUS == 0 )) || return 0
+  load_deployment_support || return $?
+  local container="" applications="" selected_app="" entry=""
+  container="$(jobs_deployment_container_path)" || return $?
+  applications="$container/Contents/Applications"
+  selected_app="$applications/$ORDERED_MENU_APP_NAME"
+  [[ -e "$selected_app" || -L "$selected_app" ]] || return 0
+  for entry in "$applications"/*(DN); do
+    [[ "$entry" == "$selected_app" ]] || return 0
+  done
+  jobs_deployment_uninstall "$selected_app" "$ORDERED_MENU_APP_ID" "$ORDERED_MENU_EXTENSION_NAME" "$ORDERED_MENU_EXTENSION_ID" || return $?
+  ORDERED_MENU_REMOVED=1
+}
 # 所有本轮单元共享观察窗口，后验通过后才给面板发送最终成功状态。
 finalize_pending_registration_checks() {
   (( ${#PENDING_REGISTRATION_KEYS} )) || return 0
@@ -2657,7 +2838,13 @@ finalize_pending_registration_checks() {
     done
   fi
   if (( code == 0 )); then
+    if (( ORDERED_MENU_PENDING )); then
+      verification_plan+=("$JOBS_DEPLOYMENT_TRANSACTION_TARGET" "$ORDERED_MENU_APP_ID" "$ORDERED_MENU_EXTENSION_NAME" "$ORDERED_MENU_EXTENSION_ID" "$JOBS_DEPLOYMENT_TARGET_IDENTITY")
+    fi
     jobs_deployment_verify_registrations 60 150 2 "${verification_plan[@]}" || code=$?
+  fi
+  if (( ORDERED_MENU_PENDING )); then
+    finish_ordered_menu_install "$code" || code=$?
   fi
   for key in "${PENDING_REGISTRATION_KEYS[@]}"; do
     if (( code == 0 )); then
@@ -2685,7 +2872,7 @@ cleanup_feature_build_products() {
   local key="$1" built_app="" derived_root=""
   load_deployment_support || return 1
   if [[ "$key" == project-tools || "$key" == desktop-tools ]]; then
-    derived_root="$WORKSPACE_DIR/${FEATURE_PROJECT_DIR[$key]}/work/DerivedData"
+    derived_root="$(feature_package_directory "${FEATURE_PROJECT_DIR[$key]}")/work/DerivedData"
     built_app="$derived_root/Build/Products/$BUILD_CONFIGURATION/${FEATURE_APP_NAME[$key]}.app"
   else
     derived_root="$(derived_data_dir_for_key "$key")"
@@ -2719,7 +2906,7 @@ restart_finder_after_install() {
     PENDING_REGISTRATION_IDENTITIES=()
     return "$INSTALL_CANCELLED_CODE"
   fi
-  if (( ${#SUCCEEDED_FEATURES[@]} == 0 && ${#PENDING_REGISTRATION_KEYS[@]} == 0 )); then
+  if (( ${#SUCCEEDED_FEATURES[@]} == 0 && ${#PENDING_REGISTRATION_KEYS[@]} == 0 && ! ORDERED_MENU_REMOVED )); then
     warn_echo "没有成功处理的功能，跳过 Finder 重启。"
     return 0
   fi
@@ -2805,14 +2992,29 @@ run_management_worker() {
   parse_feature_selection "$CLI_FEATURES" || return $?
   print_selected_features
   check_environment
+  local ordered_result=0 refresh_result=0
   if [[ "$MANAGEMENT_ACTION" == cleanup ]]; then
     cleanup_selected_features
   elif [[ "$MANAGEMENT_ACTION" == uninstall ]]; then
     uninstall_selected_features
+    remove_unused_ordered_menu || ordered_result=$?
   else
     install_selected_features
+    prepare_ordered_menu_install || ordered_result=$?
   fi
-  restart_finder_after_install
+  if (( ordered_result )); then
+    error_echo "固定菜单排序扩展未完成本轮操作（退出码 $ordered_result）。"
+    case "$ordered_result" in
+      129|130|143) INSTALL_CANCELLED_CODE="$ordered_result"; FINAL_EXIT_STATUS="$ordered_result" ;;
+      77) FINAL_EXIT_STATUS=77; print -r -- $'JOBS_MANAGER_BLOCKED\tapp-management\t77' ;;
+      *) (( FINAL_EXIT_STATUS == 77 )) || FINAL_EXIT_STATUS=1 ;;
+    esac
+  fi
+  restart_finder_after_install || refresh_result=$?
+  if (( ORDERED_MENU_PENDING )); then
+    (( refresh_result )) || refresh_result=1
+    finish_ordered_menu_install "$refresh_result"
+  fi
   local management_result=0
   print_done_tips || management_result=$?
   cleanup_manager_control_directory || true

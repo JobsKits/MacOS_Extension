@@ -270,7 +270,17 @@ jobs_deployment_remove_empty_container() {
   container_app="$(jobs_deployment_container_path)" || return $?
   [[ -d "$container_app" ]] || return 0
   entries="$(/usr/bin/find "$container_app/Contents/Applications" -mindepth 1 -maxdepth 1 -print -quit)" || return $?
-  [[ -z "$entries" ]] || return 0
+  if [[ -n "$entries" ]]; then
+    local ordered_app="$container_app/Contents/Applications/JobsOrderedFinderMenu.app"
+    local ordered_extension="JobsOrderedFinderMenuFinderSync.appex" entry=""
+    [[ "$entries" == "$ordered_app" ]] || return 0
+    for entry in "$container_app/Contents/Applications"/*(DN); do
+      [[ "$entry" == "$ordered_app" ]] || return 0
+    done
+    jobs_deployment_validate_app "$ordered_app" com.jobs.finderextensions.orderedmenu "$ordered_extension" com.jobs.finderextensions.orderedmenu.findersync || return $?
+    jobs_deployment_verify_signature "$ordered_app" || return $?
+    jobs_deployment_unregister_app "$ordered_app" "$ordered_extension" || return $?
+  fi
   /bin/rm -r -- "$container_app"
 }
 # 根据构建产物名计算目标；卸载也可调用，不要求源码或构建产物仍存在。
@@ -678,10 +688,42 @@ jobs_deployment_retire_transaction_previous_app() {
   jobs_deployment_validate_app "$previous_app" "$JOBS_DEPLOYMENT_TRANSACTION_APP_ID" "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_NAME" "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID" || return $?
   jobs_deployment_unregister_app "$previous_app" "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_NAME"
 }
+# 构建位置保留旧 App 文件；标记让联合菜单忽略这份已注销的副本。
+jobs_deployment_ordered_menu_route_marker() {
+  local extension_id="$1"
+  [[ "${HOME:-}" == /* && "$extension_id" == com.jobs.* && "$extension_id" != *[^a-zA-Z0-9.-]* ]] || return 2
+  print -r -- "$HOME/Library/Application Support/JobsFinderExtensions/OrderedFinderMenuBuildRoutes/$extension_id"
+}
+jobs_deployment_note_ordered_menu_build_route() {
+  local app="" module="" info="" marker="" temporary="" result=0
+  for app in "${JOBS_DEPLOYMENT_PREVIOUS_APPS[@]}"; do
+    module="${app:t}"
+    [[ "$app" == */Jobs自定义右键菜单.app/Contents/Applications/"$module" ]] || continue
+    info="$app/Contents/PlugIns/$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_NAME/Contents/Info.plist"
+    [[ -f "$info" && "$info" == "${info:A}" ]] || continue
+    [[ "$(/usr/bin/plutil -extract JobsOrderedFinderMenuVersion raw -expect integer "$info" 2>/dev/null)" == 1 ]] || continue
+    marker="$(jobs_deployment_ordered_menu_route_marker "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID")" || return $?
+    [[ "$marker" == "${marker:A}" && ( ! -e "$marker" || -f "$marker" ) ]] || return 1
+    /bin/mkdir -p -- "${marker:h}" || return $?
+    temporary="$(/usr/bin/mktemp "${marker:h}/.route.XXXXXXXX")" || return $?
+    /bin/mv -f -- "$temporary" "$marker" || result=$?
+    [[ ! -e "$temporary" ]] || /bin/rm -f -- "$temporary"
+    return "$result"
+  done
+  return 0
+}
+jobs_deployment_clear_ordered_menu_build_route() {
+  local marker=""
+  marker="$(jobs_deployment_ordered_menu_route_marker "$1")" || return 0
+  [[ -e "$marker" || -L "$marker" ]] || return 0
+  [[ -f "$marker" && "$marker" == "${marker:A}" ]] || return 1
+  /bin/rm -- "$marker"
+}
 # 提交已核验的文件事务，旧节点撤销后才删除其备份。
 jobs_deployment_commit() {
   local receipt=("$JOBS_DEPLOYMENT_TRANSACTION_SOURCE" "$JOBS_DEPLOYMENT_TRANSACTION_TARGET" "$JOBS_DEPLOYMENT_TRANSACTION_APP_ID" "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_NAME" "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID" "$JOBS_DEPLOYMENT_TARGET_IDENTITY")
   if [[ "$JOBS_DEPLOYMENT_REGISTRATION_ONLY" == 1 ]]; then
+    jobs_deployment_note_ordered_menu_build_route || return $?
     JOBS_DEPLOYMENT_COMMITTED_RECEIPT=()
     jobs_deployment_reset_transaction
     return 0
@@ -696,6 +738,7 @@ jobs_deployment_commit() {
   jobs_deployment_verify_signature "${JOBS_DEPLOYMENT_TRANSACTION_TARGET:h:h:h}" || return $?
   jobs_deployment_retire_transaction_previous_app || return $?
   jobs_deployment_backup_legacy_top_level_app || return $?
+  jobs_deployment_clear_ordered_menu_build_route "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID" || return $?
   jobs_deployment_release_transaction || return $?
   JOBS_DEPLOYMENT_COMMITTED_RECEIPT=("${receipt[@]}")
 }

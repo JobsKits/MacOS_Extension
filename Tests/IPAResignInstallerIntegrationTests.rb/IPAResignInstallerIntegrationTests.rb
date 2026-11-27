@@ -250,7 +250,7 @@ class IPAResignInstallerIntegrationTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   INSTALLER = File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh')
   UNINSTALLER = File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh')
-  PROJECT = File.join(ROOT, 'JobsIPAResigner')
+  PROJECT = File.join(ROOT, '【MacOS】JobsIPAResigner')
   KEY = 'ipa-resign'
   APP = 'JobsIPAResigner'
   APP_ID = 'com.jobs.JobsIPAResigner'

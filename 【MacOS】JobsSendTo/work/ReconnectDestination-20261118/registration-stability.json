@@ -1,0 +1,254 @@
+{
+  "baselineOtherEntries": 15,
+  "samples": [
+    {
+      "sample": 1,
+      "seconds": 1.099,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 2,
+      "seconds": 3.843,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 3,
+      "seconds": 6.573,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 4,
+      "seconds": 9.23,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 5,
+      "seconds": 11.93,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 6,
+      "seconds": 14.644,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 7,
+      "seconds": 17.252,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 8,
+      "seconds": 19.925,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 9,
+      "seconds": 22.588,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 10,
+      "seconds": 25.274,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 11,
+      "seconds": 27.979,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 12,
+      "seconds": 30.471,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 13,
+      "seconds": 33.154,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 14,
+      "seconds": 35.817,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 15,
+      "seconds": 38.508,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 16,
+      "seconds": 41.191,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 17,
+      "seconds": 43.69,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 18,
+      "seconds": 46.297,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 19,
+      "seconds": 48.829,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 20,
+      "seconds": 51.338,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 21,
+      "seconds": 53.825,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 22,
+      "seconds": 56.541,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 23,
+      "seconds": 59.106,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 24,
+      "seconds": 61.76,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 25,
+      "seconds": 64.406,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 26,
+      "seconds": 67.068,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 27,
+      "seconds": 69.802,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 28,
+      "seconds": 72.611,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 29,
+      "seconds": 75.033,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 30,
+      "seconds": 77.652,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    },
+    {
+      "sample": 31,
+      "seconds": 80.092,
+      "entries": 16,
+      "otherEntriesPreserved": 15,
+      "sendTo": "+    com.jobs.sendto.findersync(1.0)\t50377A28-C83F-4436-B797-7592A2A7298B\t2026-11-18 15:04:19 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+      "passed": true
+    }
+  ],
+  "stable": true
+}

@@ -1,0 +1,132 @@
+{
+  "schema_version": 3,
+  "feature": "send-to",
+  "verification_date": "2026-11-18",
+  "generated_at_utc": "2026-11-18T15:08:24Z",
+  "architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "core_source_count": 17,
+  "core_assertions": 58,
+  "transport_assertions": 252,
+  "recovery_interface_assertions": 83,
+  "reconnect_assertions": 79,
+  "crash_scenarios": 22,
+  "crash_assertions": 122,
+  "sigkill_count": 21,
+  "installed": true,
+  "registered": true,
+  "state_scope": "Complete current host and FinderSync app published to the exact installed component; no real shared-data transfer or network disruption.",
+  "source_product": "ReconnectDestination-20261118/DerivedData/Build/Products/Debug/JobsSendTo.app",
+  "existing_installed_registration": {
+    "path": "/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex",
+    "state": "enabled",
+    "receipt": "+    com.jobs.sendto.findersync(1.0)\tC41F4A6B-0ECA-49FA-9416-693A863FA2B9\t2026-11-18 15:08:16 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex\n (1 plug-in)"
+  },
+  "gui_validation": {
+    "native_controls": "83 AppKit fixture assertions with isolated copy/proof providers.",
+    "actual_durable_app_visual_observed": false,
+    "visual_limitation": "Complete Finder menu to subfolder-selection flow was not observed. Finder CUA returned cgWindowNotFound after bundle-ID/path rebinding and runtime reset. No UI-tool bypass, real share transfer, disconnect or mount test was performed.",
+    "recovery_window_observed": true,
+    "finder_menu_and_subfolder_selection_observed": false,
+    "observed_recovery_window": "Root CUA launched the exact installed host and observed zero unfinished tasks, Chinese labels and dark appearance; the host was left running idle for the user."
+  },
+  "localization": {
+    "keys": 102,
+    "languages": 10,
+    "scope": "Full catalog/key transport coverage; no claim of visually checking every language."
+  },
+  "power_failure_scope": "Independent-process SIGKILL recovery only; no machine reboot, power cut, NAS mount/disconnect or user-data write.",
+  "resume_crash_verification": {
+    "path": "ResumeCrashVerification.json",
+    "sha256": "6d41cdce0a79caae8545e8dbc94a681cb380fdf37f3d14a20c563680e305b697",
+    "source_entries_verified": 18
+  },
+  "source_sha256": {
+    "JobsSendTo.xcodeproj/project.pbxproj": "36fae6e305f7f082e075c8d518d8793ae52381a83626c55bbe396986314a82e1",
+    "JobsSendTo.xcodeproj/xcshareddata/xcschemes/JobsSendTo.xcscheme": "40c0207e85a5f46ad80167fb7eb11850787a9bfadd75ff6104fd2590e9b4952c",
+    "JobsSendTo/AppDelegate.swift": "3e651ed0da9520e22909e2843c036e21748452d04e80d7b028d8b14709576283",
+    "JobsSendTo/Info.plist": "4989c3c2251ff11357771ff864ed516be4fd5633065105b88015ee89472df90f",
+    "JobsSendTo/JobsSendTo.entitlements": "55a9c3dbd2e3925788619684eace456de8fcbdd4e0afb681237cdcff36d6bda9",
+    "JobsSendTo/SendToAppMenu.swift": "4fa2f1ee5e1008cc966e819dfdb53e286375bb827fcec93ca831a0ab14231e4c",
+    "JobsSendTo/SendToCancellation.swift": "19ed27480b9846b6e5af78c6f6fbe7013d1deff8dd4989ea506f1f217c4ca8d4",
+    "JobsSendTo/SendToReconnect/SendToReconnectController.swift": "45eb316a9b7ea0d7447788c710b5be6f1aba1b10508c735bf6c775a758fbf1df",
+    "JobsSendTo/SendToReconnect/SendToReconnectMount.swift": "232c4e398bad5b9fa853581a09586930ddb6d8e930827e4d3bfa8f5798e90fbc",
+    "JobsSendTo/SendToReconnect/SendToReconnectState.swift": "470067a6058f1345073432d24af6d6a1bc99e56dc58a2a4da6fec5fa8b2ed6db",
+    "JobsSendTo/SendToRecovery/SendToRecoveryWindowController.swift": "ab9e94971d8b898a80cca25b79d7b730bcbdd786cb37cd6dfb2c1fffbf45fcae",
+    "JobsSendTo/SendToWindowController/SendToWindowController.swift": "62c043a590cee7fd3567accffff53d0ef1b63b39171d57191f4ce0b1c8cac289",
+    "JobsSendTo/SendToWindowController/SendToWindowFactories.swift": "4a0bcea972b881deba6b4eb37890b1aff58c3e475754c8d40687d640edf2d9ec",
+    "JobsSendTo/main.swift": "18b385f26afa7f615445b64c108c90b3019d7c94c510a2a1f16c686f695b65e5",
+    "JobsSendToFinderSync/FinderSync.swift": "8fefd92e4857de463cbdfc93dac75e75915cfd693a1fbb7e534d958f86a6710d",
+    "JobsSendToFinderSync/Info.plist": "c712d4c48a6de0902e0a4c3e85ff7f7706263e68958361255fb1234303bb3b4f",
+    "JobsSendToFinderSync/JobsSendToFinderSync.entitlements": "f5dc2a72cbf46f866a682bf4c3b96dbbf8d7fe0eba5c3b7b1c6c7d2b80ad51a0",
+    "Shared/SendToCore/SendToCopyContext.swift": "3eb9fbd38a5e823aacb20ce695fa21b4f01d0d6b9a0b3383c27b58fac06215e6",
+    "Shared/SendToCore/SendToCopySession.swift": "44e241d8fdc87b838e34d6a4c6c805a4b4360d2f595c3290d9f4d09195585b9e",
+    "Shared/SendToCore/SendToCore.swift": "69b907255b1ddf76421c3ced35f6bb0c0664366fb103afbe3bb3cb0370279405",
+    "Shared/SendToCore/SendToCoreError.swift": "1cbe5b01bd0cb1e3d475fb0a7676c3b12df5426d7607d62b2ded47a121faf29e",
+    "Shared/SendToCore/SendToFailure.swift": "a37bf0e6ac14baf22f88a68cdd9cdbf800a022bd325be683991c6ed22c3b64e6",
+    "Shared/SendToCore/SendToFilesystem.swift": "613d1b0e37e00ff7bc31e02bf485441c4f967dbeebdd260ed9474cb7a1845a2c",
+    "Shared/SendToCore/SendToIdentity.swift": "a22de406ec4716cbf828783bbcbdf521570d08341636a242915e1b907b2fa12a",
+    "Shared/SendToCore/SendToPersistentEngine.swift": "3c5a92d3c3294b6844f8af0f7afa9ea57231ec9729154c91e62bb342161e50d3",
+    "Shared/SendToCore/SendToPersistentIO.swift": "816a19c00296ecaf023bce1b1e722d94a4caea25a19f2337a255360f709a6b70",
+    "Shared/SendToCore/SendToPersistentModels.swift": "ba79b2a01eaef6ac9b2758557c7a498c9ab05495ac21043d94722e74ef6fb45d",
+    "Shared/SendToCore/SendToPersistentPlanner.swift": "e8f9e6eff794f75fbcfd3de71d974bb03d15e5d70c4daf21d095a8de2c609b4e",
+    "Shared/SendToCore/SendToProgress.swift": "b418496bc92aa7281441f72d910411d3a29937ddc452cde63b85fe5a0144d0b2",
+    "Shared/SendToCore/SendToResult.swift": "dbe3702e1d130a44a2f57fd361a520958b3527701b112497de663ff430987038",
+    "Shared/SendToCore/SendToSource.swift": "ee5dc0bb6cb7cceddbbf75cedc46fb7aa4da89888e85f438b8054c80b34be3a6",
+    "Shared/SendToCore/SendToTaskSummary.swift": "089054795927d1ac9018cb43e3157c4dbb217cc15fb6769a5d9d8a0624284077",
+    "Shared/SendToCore/SendToVolume.swift": "36d479048a5e9b931a111ca63b1c637e2b91b589b45876092ae42a915c663bca",
+    "Shared/SendToCore/SendToVolumePolicy.swift": "54390651b83d22f448250ca8ad38e98e47ba49aebcd446d54060b4009e6c9c31",
+    "Shared/SendToFactories/SendToFactories.swift": "580cf5bda25228c8258becdeb9bb68ffa2ce948d932dcf02badaec848231c5d7",
+    "Shared/SendToHost/SendToHost.swift": "462054922b4587e5897e69bf3c5e37d8f5410707f7e38b562a907c64f7d9726b",
+    "Shared/SendToLocalization/SendToLocalization.swift": "1b7f0ff4816f7149fbf503af68688f42289eb5c44a7a2f106f2e84b8aea0db2b",
+    "Shared/SendToRequest/SendToRequest.swift": "39aa50d8b68343a1e902fe845e4134062e4194db94051eb677c2369ee1d5b470"
+  },
+  "documentation_sha256": {
+    "JobsSendTo/SendToReconnect/README.md": "f71e745d068be1b40ec7e67f0129fbc60a4b2c2c86001f87d5eb018e3211bf4f",
+    "README.md": "e97497d90014c20ccddb6e800e47682c099f4a084d8716895115ac6a57e5061a",
+    "Scripts/README.md": "d6694a80e28d78e2f09ac84350fbbed405e08a726f0d27779c8498ed729ed372",
+    "Scripts/【MacOS】AppDeployment.zsh/README.md": "5a27f98e7fcb2e8d24f24ff04b3ecbdd90128fabf27de61ce1bfa4471cc5489f",
+    "Scripts/【MacOS】FinderManagerGUI.zsh/README.md": "4ca717b70208a27ab0c5b0d4b4224e09fe8a94479842b41aef048cb07927bbb2",
+    "Scripts/【MacOS】ManageExtension.zsh/README.md": "e9dd37256f24493e9e3de5d4ba92976be386f627938b4f501c22d51d4a3f53db",
+    "Scripts/【MacOS】联合App管理.zsh/README.md": "c8ff1983d5eac638d23b9153751240f2d3a76cc65c8f549beb2c7f645c694bf6",
+    "Shared/SendToCore/README.md": "21b476456273018d4d00b624a60872d6d2e843eea5bc208ba348dd0dcfc9c57c",
+    "Tests/README.md": "5af0d6f9cd74481a075c726598dca9625d1465f55dd3eb296ab91a5c883b7699",
+    "Tests/SendToCoreTests.swift/README.md": "36d9e3dc6d4cf40ce1cb32363a5e86a852449193f543b525e35becf05d97fc9f",
+    "Tests/SendToReconnectTests.swift/README.md": "3af071611aa8bd8589ccac3f36b7585ffb89c2d690a9cd98cbe46a8c1fef6bfc",
+    "Tests/SendToRecoveryInterfaceTests.swift/README.md": "71bc76ec8befba477c1639ce97d593bbb735f99bace88bd5715b0d7d3bec692b",
+    "Tests/SendToResumeCrashTests.swift/README.md": "7321040593333c4b2df2914e0834d40322b039da056eba8ee71344a2cf6e8243",
+    "Tests/SendToTransportTests.swift/README.md": "8c0fbea4125f6feffe919c69046f02c7fb4be7284aa142f2c3442ff46c8496fe"
+  },
+  "test_source_sha256": {
+    "Tests/SendToCoreTests.swift/SendToCoreTests.swift": "b8260686094c2b4762a1e001182e1e277fbc77ffc021f275521fbaf153aec03e",
+    "Tests/SendToCoreTests.swift/SendToPersistentCoreTests.swift": "571ea43f31dd73189d15633a2ac6d54a314e17dd3308dd869b6dde1b02086bbd",
+    "Tests/SendToReconnectTests.swift/SendToReconnectTests.swift": "e86e5907b695db7c4d6de8c8c98f6c499d4dea248190e0bdea239fbe39889ca3",
+    "Tests/SendToRecoveryInterfaceTests.swift/SendToRecoveryInterfaceTests.swift": "66a4b19ccc0aa4bf05e2b5b7497198fc88e315557b76d1ea702d3294efb899be",
+    "Tests/SendToResumeCrashTests.swift/SendToResumeCrashTests.swift": "a3dedbb6c419b211f81b21e9ab18395c5a11e7e02dcdf497b51cf8a9d19420f8",
+    "Tests/SendToTransportTests.swift/SendToTransportTests.swift": "1d27f0b3739bf739af375b55fad2f52311bf536224345c0d9b220c149f73c2e6"
+  },
+  "product_sha256": {
+    "Contents/Info.plist": "b8e9465fc314321ac2e0d29935be43eb0048dfe12a5c49bff33a181074d1f16a",
+    "Contents/MacOS/JobsSendTo": "435d47b1b0427e4cf12be2c6efe56caef2197b0d5957e74693e22cd2f711fbc4",
+    "Contents/PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0",
+    "Contents/PlugIns/JobsSendToFinderSync.appex/Contents/Info.plist": "7428785338f62d93f31c7b2f3f5848233629e8885b14a67c0dd25a64da4e6c39",
+    "Contents/PlugIns/JobsSendToFinderSync.appex/Contents/MacOS/JobsSendToFinderSync": "5894ac13b1ef56c4e46ab3f55b83a9a24b51f005e8583a3e5e3fc287310a15ac",
+    "Contents/PlugIns/JobsSendToFinderSync.appex/Contents/_CodeSignature/CodeResources": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+    "Contents/_CodeSignature/CodeResources": "eaeb98a82a21a6c389ec3a15d2585153a1179a711ffeaf6441c9473fb5445306"
+  },
+  "deployment_verification": {
+    "path": "ReconnectDestination-20261118/deployment-verification.json",
+    "sha256": "12f27f591a9fcce0f866602b369aae44483e015e0b2c478f056602e070a0e2d8"
+  },
+  "registration_stability": {
+    "path": "ReconnectDestination-20261118/registration-stability.json",
+    "sha256": "ef302980129be920b8a3ab59dfd26e35fc339a127443f1a674f677376a2f04d1",
+    "samples": 31,
+    "seconds": 80.092,
+    "installed_entries": 16,
+    "other_entries_preserved": 15
+  },
+  "previous_receipt": "ReconnectDestination-20261118/BuildVerification.before.json"
+}

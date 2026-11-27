@@ -1,0 +1,12 @@
+{
+  "published": true,
+  "backup": "/Users/jobs/.codex/backups/send-to-reconnect-20261118.OrB53M",
+  "installed": "/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsSendTo.app",
+  "retired": "/Users/jobs/.codex/backups/send-to-reconnect-20261118.OrB53M/retired-installed-host-final.app",
+  "oldHostWasAbsent": true,
+  "terminatedExactOldPlugins": [
+
+  ],
+  "sourceProduct": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsSendTo/work/ReconnectDestination-20261118/DerivedData/Build/Products/Debug/JobsSendTo.app",
+  "precedingAttempts": "Two transactions automatically restored the original host when already-absent retired registration cleanup was treated as failure; final transaction unregisters only the real original paths before moving, and retains the unregistered backup."
+}

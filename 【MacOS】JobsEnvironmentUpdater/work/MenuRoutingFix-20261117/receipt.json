@@ -1,0 +1,25 @@
+{
+  "verifiedAt": "2026-11-17T15:12:02+08:00",
+  "status": "user-confirmed-visible",
+  "menuChecks": 21,
+  "userConfirmation": "已经出现",
+  "sourceHashesVerified": 14,
+  "resourceHashesVerified": 25,
+  "preservedOtherModuleFiles": 240,
+  "preservedOtherPluginIdentitiesAndEnabledPaths": 13,
+  "unchangedFullPluginRecords": 12,
+  "refreshedPluginMetadata": {
+    "before": [
+      "+    com.jobs.JobsFlutterTools.FinderSyncExtension(1.0)\tA32B6156-EAE8-412A-8D6B-16A066FB3B99\t2026-11-17 06:16:26 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsFlutterTools.app/Contents/PlugIns/JobsFlutterToolsFinderSync.appex\n"
+    ],
+    "after": [
+      "+    com.jobs.JobsFlutterTools.FinderSyncExtension(1.0)\t8AD85FEA-7224-479C-B554-54AA3124CFFD\t2026-11-17 06:50:24 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsFlutterTools.app/Contents/PlugIns/JobsFlutterToolsFinderSync.appex\n"
+    ],
+    "meaning": "Flutter plugin UUID/timestamp refreshed; ID, enabled state, path and content unchanged; no metadata restoration attempted."
+  },
+  "registrationStableSeconds": 60,
+  "finderRestarted": false,
+  "businessExecuted": false,
+  "backup": "/Users/jobs/.codex/backups/environment-update-menu-routing-20261117-144553",
+  "runtimeEvidence": "runtime-menu-callbacks.json"
+}

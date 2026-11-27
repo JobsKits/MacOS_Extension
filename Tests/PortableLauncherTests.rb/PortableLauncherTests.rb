@@ -247,9 +247,9 @@ require 'shellwords'
 
 class PortableLauncherTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
-  APPS = Dir.glob(File.join(ROOT, '**', '【MacOS】*Finder扩展.app')).freeze
+  APPS = Dir.glob(File.join(ROOT, '{,【MacOS】Jobs*/}【MacOS】*Finder扩展.app')).freeze
   ROOT_APP = File.join(ROOT, '【MacOS】🧩管理Finder扩展.app')
-  SINGLE_APP = APPS.find { |app| app.include?('/JobsFlutterTools/') }
+  SINGLE_APP = APPS.find { |app| app.include?('/【MacOS】JobsFlutterTools/') }
 
   # 仅搭建 App、脚本替身和受控桌面替身，不复制业务实现。
   def package(directory, source_app: ROOT_APP, worker: :file)
@@ -314,7 +314,7 @@ class PortableLauncherTests < Minitest::Test
   end
 
   def test_every_package_works_after_copy_rename_and_unrelated_working_directory
-    assert_equal 36, APPS.length
+    assert_equal 39, APPS.length
     Dir.mktmpdir('jobs-portable-') do |directory|
       APPS.each_with_index do |source_app, index|
         original = File.join(directory, "original-#{index}")
@@ -438,6 +438,7 @@ class PortableLauncherTests < Minitest::Test
         assert_equal(worker == :file ? 0 : 2, result.exitstatus, errors)
         assert_includes output, "App运行路径：#{File.realpath(fixture.fetch(:app))}"
         assert_includes output, "内部管理器：#{File.realpath(File.dirname(fixture.fetch(:manager)))}/#{File.basename(fixture.fetch(:manager))}"
+        assert_includes output, "面板源码：#{File.realpath(File.dirname(fixture.fetch(:manager)))}/SelectFinderExtensionFeatures.swift"
         assert_includes output, worker == :file ? '路径校验：通过' : '路径校验：失败'
         assert_empty errors
         refute File.exist?(marker)

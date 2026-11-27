@@ -316,7 +316,7 @@ class FinderManagerPreflightTests < Minitest::Test
     output, errors, result = run_fixture('file-create', available: [])
     assert_equal 1, result.exitstatus, output + errors
     assert_includes output, 'SUMMARY=1|0|1'
-    assert_match(%r{jobs-finder-preflight-[^\n]+/搬迁后的源码 中文/JobsFileCreator/JobsFileCreator\.xcodeproj/project\.pbxproj}, output)
+    assert_match(%r{jobs-finder-preflight-[^\n]+/搬迁后的源码 中文/【MacOS】JobsFileCreator/JobsFileCreator\.xcodeproj/project\.pbxproj}, output)
     refute_match(/^(?:INSTALL|UNINSTALL)=/, output)
     refute_includes errors, 'blocked unexpected system operation'
   end
@@ -357,7 +357,7 @@ class FinderManagerPreflightTests < Minitest::Test
       workspace = File.join(File.realpath(temporary), '搬迁后的源码 中文')
       FileUtils.mkdir_p(workspace)
       available.each do |key|
-        project = File.join(workspace, PROJECTS.fetch(key), "#{PROJECTS.fetch(key)}.xcodeproj")
+        project = File.join(workspace, "【MacOS】#{PROJECTS.fetch(key)}", "#{PROJECTS.fetch(key)}.xcodeproj")
         FileUtils.mkdir_p(project)
         File.write(File.join(project, 'project.pbxproj'), '// isolated source-presence fixture; never built')
       end
@@ -375,6 +375,7 @@ class FinderManagerPreflightTests < Minitest::Test
         jobs_fixture_xcode_select() { return "${JOBS_TEST_XCODE_RESULT:-0}"; }
         lsregister_path() { [[ "${JOBS_TEST_MISSING_LSREGISTER:-0}" == 0 ]] && print -r -- fixture-lsregister; }
         install_feature() { print -r -- "INSTALL=$1"; }
+        queue_project_registration_check() { record_project_install_result "$1" 1; }
         uninstall_feature() { print -r -- "UNINSTALL=$1"; }
         restart_finder_after_install() { print -r -- 'REFRESH=fixture-only'; }
       ZSH

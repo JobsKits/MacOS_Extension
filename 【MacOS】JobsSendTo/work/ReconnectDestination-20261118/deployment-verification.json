@@ -1,0 +1,33 @@
+{
+  "installed": true,
+  "checkedBaselineFiles": 368,
+  "checkedCurrentFiles": 368,
+  "changedFiles": [
+    "Contents/Applications/JobsSendTo.app/Contents/MacOS/JobsSendTo",
+    "Contents/Applications/JobsSendTo.app/Contents/PlugIns/JobsSendToFinderSync.appex/Contents/MacOS/JobsSendToFinderSync",
+    "Contents/Applications/JobsSendTo.app/Contents/_CodeSignature/CodeResources",
+    "Contents/_CodeSignature/CodeDirectory",
+    "Contents/_CodeSignature/CodeResources"
+  ],
+  "unchangedFiles": 363,
+  "unexpectedChanges": [
+
+  ],
+  "unrelatedModesOwnershipAndLinksPreserved": true,
+  "sourceFilesFrozenAcrossFinalBuild": 38,
+  "installedCompleteProductSHA256": {
+    "Contents/Info.plist": "b8e9465fc314321ac2e0d29935be43eb0048dfe12a5c49bff33a181074d1f16a",
+    "Contents/MacOS/JobsSendTo": "435d47b1b0427e4cf12be2c6efe56caef2197b0d5957e74693e22cd2f711fbc4",
+    "Contents/PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0",
+    "Contents/PlugIns/JobsSendToFinderSync.appex/Contents/Info.plist": "7428785338f62d93f31c7b2f3f5848233629e8885b14a67c0dd25a64da4e6c39",
+    "Contents/PlugIns/JobsSendToFinderSync.appex/Contents/MacOS/JobsSendToFinderSync": "5894ac13b1ef56c4e46ab3f55b83a9a24b51f005e8583a3e5e3fc287310a15ac",
+    "Contents/PlugIns/JobsSendToFinderSync.appex/Contents/_CodeSignature/CodeResources": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+    "Contents/_CodeSignature/CodeResources": "eaeb98a82a21a6c389ec3a15d2585153a1179a711ffeaf6441c9473fb5445306"
+  },
+  "updateAndCleanPreservedByteForByte": true,
+  "allOtherModulesPreservedByteForByte": true,
+  "backup": "/Users/jobs/.codex/backups/send-to-reconnect-20261118.OrB53M",
+  "realShareAuthenticationMountDisconnectOrCopy": false,
+  "signatures": "built app and installed combined app deep strict passed",
+  "temporaryBuildRegistrationRemoved": true
+}

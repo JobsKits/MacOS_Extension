@@ -1,0 +1,1 @@
+PASS: SendToCoreTests (76 assertions); actual in-flight cancellation after 1048576 bytes; 1 live mounted candidates sampled read-only (network 1, local 0)

@@ -252,7 +252,7 @@ require_relative '../SourceLayoutHelper.rb/SourceLayoutHelper'
 
 class IOSToolsCodeSnippetsTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
-  TOOLS = JobsSourceLayout.file(File.join(ROOT, 'JobsIOSTools/Scripts/Tools'))
+  TOOLS = JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/Tools'))
   DISPATCHER = JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh'))
   SCRIPT = '【MacOS】⚙️双击安装JobsCodeSnippets.command'
 

@@ -247,24 +247,24 @@ require 'tmpdir'
 class DesktopFinderMenuTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   CONTAINER_EXTENSIONS = %w[
-    JobsXcodeOpener/JobsXcodeFinderSync/FinderSync.swift
-    JobsVSCodeOpener/JobsVSCodeFinderSync/FinderSync.swift
-    JobsAndroidStudioOpener/JobsAndroidStudioFinderSync/FinderSync.swift
-    JobsGitPuller/JobsGitPullFinderSync/FinderSync.swift
-    JobsFlutterVersionMgr/JobsFlutterVersionFinderSync/FinderSync.swift
-    JobsFlutterDependencyExtractor/JobsFlutterDependencyFinderSync/FinderSync.swift
-    JobsFlutterRunner/JobsFlutterRunFinderSync/FinderSync.swift
-    JobsFlutterDoctor/JobsFlutterDoctorFinderSync/FinderSync.swift
-    JobsFlutterCodegen/JobsFlutterCodegenFinderSync/FinderSync.swift
+    【MacOS】JobsXcodeOpener/JobsXcodeFinderSync/FinderSync.swift
+    【MacOS】JobsVSCodeOpener/JobsVSCodeFinderSync/FinderSync.swift
+    【MacOS】JobsAndroidStudioOpener/JobsAndroidStudioFinderSync/FinderSync.swift
+    【MacOS】JobsGitPuller/JobsGitPullFinderSync/FinderSync.swift
+    【MacOS】JobsFlutterVersionMgr/JobsFlutterVersionFinderSync/FinderSync.swift
+    【MacOS】JobsFlutterDependencyExtractor/JobsFlutterDependencyFinderSync/FinderSync.swift
+    【MacOS】JobsFlutterRunner/JobsFlutterRunFinderSync/FinderSync.swift
+    【MacOS】JobsFlutterDoctor/JobsFlutterDoctorFinderSync/FinderSync.swift
+    【MacOS】JobsFlutterCodegen/JobsFlutterCodegenFinderSync/FinderSync.swift
   ].freeze
   ITEM_ONLY_EXTENSIONS = %w[
-    JobsGitRemoteOpener/JobsGitRemoteFinderSync/FinderSync.swift
-    JobsGitRemoteCopier/JobsGitRemoteCopyFinderSync/FinderSync.swift
-    JobsPathCopier/JobsPathCopyFinderSync/FinderSync.swift
+    【MacOS】JobsGitRemoteOpener/JobsGitRemoteFinderSync/FinderSync.swift
+    【MacOS】JobsGitRemoteCopier/JobsGitRemoteCopyFinderSync/FinderSync.swift
+    【MacOS】JobsPathCopier/JobsPathCopyFinderSync/FinderSync.swift
   ].freeze
-  SIMULATOR = 'JobsIOSSimulatorCreator/JobsIOSSimulatorFinderSync/FinderSync.swift'
-  ANDROID_SIMULATOR = 'JobsAndroidSimulatorCreator/JobsAndroidSimulatorFinderSync/FinderSync.swift'
-  GIT_PROXY = 'JobsGitProxyConfigurator/JobsGitProxyFinderSync/FinderSync.swift'
+  SIMULATOR = '【MacOS】JobsIOSSimulatorCreator/JobsIOSSimulatorFinderSync/FinderSync.swift'
+  ANDROID_SIMULATOR = '【MacOS】JobsAndroidSimulatorCreator/JobsAndroidSimulatorFinderSync/FinderSync.swift'
+  GIT_PROXY = '【MacOS】JobsGitProxyConfigurator/JobsGitProxyFinderSync/FinderSync.swift'
 
   def test_independent_extensions_keep_their_expected_real_desktop_policy
     helpers = CONTAINER_EXTENSIONS.map do |path|
@@ -290,11 +290,11 @@ class DesktopFinderMenuTests < Minitest::Test
 
   def test_build_artifact_menu_identifies_the_selected_project_before_display
     Dir.mktmpdir('jobs-build-menu-tests-') do |directory|
-      source = isolated_source('JobsTerminalOpener/JobsTerminalFinderSync/FinderSync.swift', 950)
+      source = isolated_source('【MacOS】JobsTerminalOpener/JobsTerminalFinderSync/FinderSync.swift', 950)
       source = source.sub('FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory',
                           'URL(fileURLWithPath: CommandLine.arguments[1])')
-      validator = File.read(File.join(ROOT, 'JobsTerminalOpener/JobsTerminalShared/DependencyProjectValidator.swift'))
-      features = File.read(File.join(ROOT, 'JobsTerminalOpener/JobsTerminalShared/FinderMenuFeatureConfiguration.swift')).split('struct FinderMenuFeatureConfiguration').first
+      validator = File.read(File.join(ROOT, '【MacOS】JobsTerminalOpener/JobsTerminalShared/DependencyProjectValidator.swift'))
+      features = File.read(File.join(ROOT, '【MacOS】JobsTerminalOpener/JobsTerminalShared/FinderMenuFeatureConfiguration.swift')).split('struct FinderMenuFeatureConfiguration').first
       configuration = <<~'SWIFT'
         struct FinderMenuFeatureConfiguration {
             static var enabled: Set<FinderMenuFeature> = [.cleanBuildArtifacts]
@@ -467,9 +467,9 @@ def test_harmony_simulator_menu_only_uses_the_real_desktop_background
   Dir.mktmpdir('jobs-harmony-desktop-tests-') do |directory|
     source_path = File.join(directory, 'main.swift')
     binary_path = File.join(directory, 'harmony-menu-tests')
-    sources = [isolated_source('JobsHarmonySimulatorCreator/JobsHarmonySimulatorFinderSync/FinderSync.swift', 901)]
+    sources = [isolated_source('【MacOS】JobsHarmonySimulatorCreator/JobsHarmonySimulatorFinderSync/FinderSync.swift', 901)]
     %w[HarmonySimulatorMenuContext HarmonySimulatorRequest].each do |type|
-      source = File.read(File.join(ROOT, "JobsHarmonySimulatorCreator/JobsHarmonySimulatorShared/#{type}/#{type}.swift"))
+      source = File.read(File.join(ROOT, "【MacOS】JobsHarmonySimulatorCreator/JobsHarmonySimulatorShared/#{type}/#{type}.swift"))
       source = source.gsub('FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)', 'TestSandboxEnvironment.desktopURLs')
       sources << source
     end
@@ -530,9 +530,9 @@ def test_android_repair_menu_only_uses_the_real_desktop_background
   Dir.mktmpdir('jobs-android-repair-desktop-tests-') do |directory|
     source_path = File.join(directory, 'main.swift')
     binary_path = File.join(directory, 'android-repair-menu-tests')
-    sources = [isolated_source('JobsAndroidSimulatorRepairer/JobsAndroidSimulatorRepairFinderSync/FinderSync.swift', 901)]
+    sources = [isolated_source('【MacOS】JobsAndroidSimulatorRepairer/JobsAndroidSimulatorRepairFinderSync/FinderSync.swift', 901)]
     %w[AndroidSimulatorRepairMenuContext AndroidSimulatorRepairRequest].each do |type|
-      source = File.read(File.join(ROOT, "JobsAndroidSimulatorRepairer/JobsAndroidSimulatorRepairShared/#{type}/#{type}.swift"))
+      source = File.read(File.join(ROOT, "【MacOS】JobsAndroidSimulatorRepairer/JobsAndroidSimulatorRepairShared/#{type}/#{type}.swift"))
       source = source.gsub('FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)', 'TestSandboxEnvironment.desktopURLs')
       sources << source
     end
@@ -593,10 +593,10 @@ def test_harmony_repair_menu_only_uses_the_real_desktop_background
   Dir.mktmpdir('jobs-harmony-repair-desktop-tests-') do |directory|
     source_path = File.join(directory, 'main.swift')
     binary_path = File.join(directory, 'harmony-repair-menu-tests')
-    sources = [isolated_source('JobsHarmonySimulatorRepairer/JobsHarmonySimulatorRepairFinderSync/FinderSync.swift', 901)]
-    sources << isolated_source('JobsHarmonySimulatorRepairer/JobsHarmonySimulatorRepairShared/JobsHarmonyRepairFactories.swift', 902)
+    sources = [isolated_source('【MacOS】JobsHarmonySimulatorRepairer/JobsHarmonySimulatorRepairFinderSync/FinderSync.swift', 901)]
+    sources << isolated_source('【MacOS】JobsHarmonySimulatorRepairer/JobsHarmonySimulatorRepairShared/JobsHarmonyRepairFactories.swift', 902)
     %w[HarmonySimulatorRepairMenuContext HarmonySimulatorRepairRequest].each do |type|
-      source = File.read(File.join(ROOT, "JobsHarmonySimulatorRepairer/JobsHarmonySimulatorRepairShared/#{type}/#{type}.swift"))
+      source = File.read(File.join(ROOT, "【MacOS】JobsHarmonySimulatorRepairer/JobsHarmonySimulatorRepairShared/#{type}/#{type}.swift"))
       source = source.gsub('FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)', 'TestSandboxEnvironment.desktopURLs')
       sources << source
     end
@@ -666,7 +666,7 @@ end
       binary_path = File.join(directory, 'git-proxy-menu-tests')
       sources = [isolated_source(GIT_PROXY, 900)]
       %w[GitProxyMenuContext GitProxyRequest].each do |type|
-        path = File.join(ROOT, "JobsGitProxyConfigurator/JobsGitProxyShared/#{type}/#{type}.swift")
+        path = File.join(ROOT, "【MacOS】JobsGitProxyConfigurator/JobsGitProxyShared/#{type}/#{type}.swift")
         source = File.read(path)
         if type == 'GitProxyMenuContext'
           source = source.gsub('FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)',

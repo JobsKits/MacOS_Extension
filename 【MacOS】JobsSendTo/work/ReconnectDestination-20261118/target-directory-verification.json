@@ -1,0 +1,40 @@
+{
+  "recordedAt": "2026-11-18T22:56:10+08:00",
+  "platform": "macOS; isolated local fixtures only",
+  "checks": {
+    "productionCore": {
+      "assertions": 58,
+      "status": "passed",
+      "binary": "/tmp/jobs-sendto-updated-persistent-tests"
+    },
+    "nativeInterface": {
+      "assertions": 83,
+      "status": "passed",
+      "log": "work/ReconnectDestination-20261118/recovery-interface-tests.log"
+    },
+    "markdown": {
+      "documents": 330,
+      "status": "byte round-trip and idempotence passed"
+    },
+    "diffCheck": "passed"
+  },
+  "sourceHashes": {
+    "Shared/SendToCore/SendToVolume.swift": "36d479048a5e9b931a111ca63b1c637e2b91b589b45876092ae42a915c663bca",
+    "Shared/SendToCore/SendToFilesystem.swift": "613d1b0e37e00ff7bc31e02bf485441c4f967dbeebdd260ed9474cb7a1845a2c",
+    "Shared/SendToCore/SendToPersistentEngine.swift": "3c5a92d3c3294b6844f8af0f7afa9ea57231ec9729154c91e62bb342161e50d3",
+    "Shared/SendToCore/SendToTaskSummary.swift": "089054795927d1ac9018cb43e3157c4dbb217cc15fb6769a5d9d8a0624284077",
+    "Shared/SendToCore/SendToCore.swift": "69b907255b1ddf76421c3ced35f6bb0c0664366fb103afbe3bb3cb0370279405",
+    "Shared/SendToRequest/SendToRequest.swift": "39aa50d8b68343a1e902fe845e4134062e4194db94051eb677c2369ee1d5b470",
+    "Shared/SendToLocalization/SendToLocalization.swift": "1b7f0ff4816f7149fbf503af68688f42289eb5c44a7a2f106f2e84b8aea0db2b",
+    "JobsSendTo/SendToWindowController/SendToWindowController.swift": "62c043a590cee7fd3567accffff53d0ef1b63b39171d57191f4ce0b1c8cac289",
+    "JobsSendTo/SendToWindowController/SendToWindowFactories.swift": "4a0bcea972b881deba6b4eb37890b1aff58c3e475754c8d40687d640edf2d9ec",
+    "Tests/SendToCoreTests.swift/SendToPersistentCoreTests.swift": "571ea43f31dd73189d15633a2ac6d54a314e17dd3308dd869b6dde1b02086bbd",
+    "Tests/SendToRecoveryInterfaceTests.swift/SendToRecoveryInterfaceTests.swift": "66a4b19ccc0aa4bf05e2b5b7497198fc88e315557b76d1ea702d3294efb899be",
+    "Tests/SendToCoreTests.swift/README.md": "36d9e3dc6d4cf40ce1cb32363a5e86a852449193f543b525e35becf05d97fc9f",
+    "Tests/SendToRecoveryInterfaceTests.swift/README.md": "71bc76ec8befba477c1639ce97d593bbb735f99bace88bd5715b0d7d3bec692b"
+  },
+  "limits": [
+    "No real NAS/external-device copying, disconnect, remount, authentication, or installation performed.",
+    "Live Finder/native folder picker rendering and final universal build/deployment are coordinated by the parent task."
+  ]
+}

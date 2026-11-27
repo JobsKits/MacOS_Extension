@@ -500,7 +500,7 @@ class ApplicationsLocationIntegrationTests < Minitest::Test
     assert result.success?, errors
     calls = output.lines.grep(/^CLEAN=/)
     assert_equal 2, calls.length
-    assert_includes calls[0], '/JobsProjectTools/work/DerivedData/Build/Products/Debug/JobsProjectTools.app|'
+    assert_includes calls[0], '/【MacOS】JobsProjectTools/work/DerivedData/Build/Products/Debug/JobsProjectTools.app|'
     assert_includes calls[1], '/work/JobsFileCreatorDerivedData/Build/Products/Debug/JobsFileCreator.app|'
     refute_includes output, 'unexpected-install'
     _, _, rejected = run_fixture('parse_management_options --action cleanup --install-location build --features file-create --non-interactive')
@@ -513,6 +513,7 @@ class ApplicationsLocationIntegrationTests < Minitest::Test
         parse_management_options --action install --features file-create,path_copier,run-authorize --stop-request-file "$1" --non-interactive || exit $?
         parse_feature_selection "$CLI_FEATURES" || exit 1
         ensure_feature_projects_exist() { return 0; }
+        queue_project_registration_check() { record_project_install_result "$1" 1; }
         install_feature() {
           print -r -- "INSTALL_START=$1"
           : > "$JOBS_FINDER_STOP_REQUEST_FILE"

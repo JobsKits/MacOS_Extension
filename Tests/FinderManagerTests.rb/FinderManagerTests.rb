@@ -298,7 +298,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n14|88\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n17|91\n", output
     end
   end
 
@@ -350,6 +350,161 @@ class FinderManagerTests < Minitest::Test
     assert_operator output.index('REFRESH_PKD'), :<, output.index('VERIFY:13')
     assert_operator output.index('REFRESH_FINDER'), :<, output.index('VERIFY:13')
     assert_operator output.index('VERIFY:13'), :<, output.index("\tsucceeded\t")
+  end
+
+  def with_ordered_menu_fixture
+    Dir.mktmpdir('jobs-ordered-finder-worker-') do |path|
+      root = File.realpath(path)
+      package = File.join(root, 'Scripts/OrderedFinderMenu/PackageOrderedFinderMenu.zsh')
+      FileUtils.mkdir_p(File.dirname(package))
+      File.write(package, <<~'ZSH')
+        /bin/mkdir "$1/JobsOrderedFinderMenu.app" || exit $?
+        print ORDERED_BUILD
+      ZSH
+      FileUtils.mkdir_p(File.join(root, 'control'))
+      %w[JobsFileHasher/JobsFileHasherFinderSync JobsRunAuthorizer/JobsRunAuthorizerFinderSync].each do |app|
+        name, plugin = app.split('/')
+        info = File.join(root, 'Container.app/Contents/Applications', "#{name}.app", 'Contents/PlugIns',
+                         "#{plugin}.appex", 'Contents/Info.plist')
+        FileUtils.mkdir_p(File.dirname(info))
+        File.write(info, '<?xml version="1.0"?><plist version="1.0"><dict>' \
+                         '<key>JobsOrderedFinderMenuVersion</key><integer>1</integer></dict></plist>')
+      end
+      yield root
+    end
+  end
+
+  def ordered_menu_fixture_setup
+    <<~'ZSH'
+      WORKSPACE_DIR="$1"
+      MANAGER_CONTROL_DIRECTORY="$1/control"
+      container="$1/Container.app"
+      applications="$container/Contents/Applications"
+      coordinator="$applications/$ORDERED_MENU_APP_NAME"
+      fixture_container="$container"
+      fixture_apps="$applications"
+      JOBS_FINDER_INSTALL_LOCATION=applications
+      load_deployment_support() { return 0; }
+      jobs_deployment_container_path() { print -r -- "$fixture_container"; }
+      app_path_for_key() { print -r -- "$fixture_apps/${FEATURE_APP_NAME[$1]}.app"; }
+      jobs_deployment_validate_app() { return 0; }
+      jobs_deployment_ordered_menu_route_marker() { print -r -- "$MANAGER_CONTROL_DIRECTORY/route-$1"; }
+      jobs_deployment_has_other_enabled() { return 1; }
+      jobs_deployment_install() {
+        [[ "$1" == "$MANAGER_CONTROL_DIRECTORY"/OrderedMenu.*/JobsOrderedFinderMenu.app && -d "$1" ]] || return 91
+        [[ "$2|$3|$4" == "$ORDERED_MENU_APP_ID|$ORDERED_MENU_EXTENSION_NAME|$ORDERED_MENU_EXTENSION_ID" ]] || return 92
+        /bin/mkdir "$coordinator" || return $?
+        JOBS_DEPLOYMENT_TRANSACTION_TARGET="$coordinator"
+        JOBS_DEPLOYMENT_TARGET_IDENTITY="$(/usr/bin/stat -f '%d:%i' "$coordinator")"
+        print ORDERED_DEPLOY
+      }
+      jobs_deployment_retire_transaction_previous_app() { print ORDERED_RETIRE_OLD; }
+      jobs_deployment_repair_registration() {
+        [[ "$1|$2|$3|$4|$5" == "$coordinator|$ORDERED_MENU_APP_ID|$ORDERED_MENU_EXTENSION_NAME|$ORDERED_MENU_EXTENSION_ID|$JOBS_DEPLOYMENT_TARGET_IDENTITY" ]] || return 93
+        print ORDERED_REGISTER
+      }
+      jobs_deployment_verify_registrations() {
+        [[ "$1|$2|$3" == '60|150|2' && $# == 13 && "$9" == "$coordinator" ]] || return 94
+        print ORDERED_VERIFY
+        return "${VERIFY_RESULT:-0}"
+      }
+      jobs_deployment_commit() { print ORDERED_COMMIT; }
+      jobs_deployment_enabled_extension_paths() {
+        case "$1" in
+          "$ORDERED_MENU_EXTENSION_ID") print -r -- "$coordinator/Contents/PlugIns/$ORDERED_MENU_EXTENSION_NAME" ;;
+          com.jobs.filehasher.findersync) print -r -- "$fixture_apps/JobsFileHasher.app/Contents/PlugIns/JobsFileHasherFinderSync.appex" ;;
+          com.jobs.JobsRunAuthorizer.FinderSyncExtension)
+            [[ "${PREVIOUS_BUILD_ONLY:-0}" == 1 ]] || print -r -- "$fixture_apps/JobsRunAuthorizer.app/Contents/PlugIns/JobsRunAuthorizerFinderSync.appex"
+            ;;
+        esac
+        return 0
+      }
+      jobs_deployment_rollback() { /bin/rmdir "$coordinator" && print ORDERED_ROLLBACK; }
+      jobs_deployment_uninstall() {
+        [[ "$1|$2|$3|$4" == "$coordinator|$ORDERED_MENU_APP_ID|$ORDERED_MENU_EXTENSION_NAME|$ORDERED_MENU_EXTENSION_ID" ]] || return 95
+        /bin/rmdir "$coordinator" && print ORDERED_UNINSTALL
+      }
+      parse_feature_selection file-hash || exit $?
+      queue_project_registration_check file-hash || exit $?
+    ZSH
+  end
+
+  def test_ordered_menu_ignores_retained_build_route_and_waits_for_untracked_path
+    with_ordered_menu_fixture do |root|
+      output, errors, status = run_definitions(ordered_menu_fixture_setup + <<~'ZSH', root)
+        PREVIOUS_BUILD_ONLY=1
+        prepare_ordered_menu_install || exit $?
+        [[ ! -e "$coordinator" ]] || exit 96
+        : > "$(jobs_deployment_ordered_menu_route_marker com.jobs.JobsRunAuthorizer.FinderSyncExtension)"
+        prepare_ordered_menu_install || exit $?
+        [[ -d "$coordinator" ]] || exit 97
+        finish_ordered_menu_install 17
+        [[ $? == 17 ]] || exit 98
+      ZSH
+      assert status.success?, output + errors
+      assert_includes output, '固定菜单顺序等待联合 App 的精确登记'
+      assert_equal 1, output.scan('ORDERED_BUILD').length
+    end
+  end
+
+  def test_ordered_menu_migrates_to_one_coordinator_in_shared_registration_window
+    with_ordered_menu_fixture do |root|
+      replacements = { '/usr/bin/pkill' => 'record_pkd_refresh', '/usr/bin/killall' => 'record_finder_refresh' }
+      output, errors, status = run_definitions(ordered_menu_fixture_setup + <<~'ZSH', root, replacements: replacements)
+        record_pkd_refresh() { print REFRESH_PKD; }
+        record_finder_refresh() { print REFRESH_FINDER; }
+        prepare_ordered_menu_install || exit $?
+        restart_finder_after_install || exit $?
+        [[ -d "$coordinator" && ! -e "$ORDERED_MENU_STAGE" ]] || exit 96
+      ZSH
+      assert status.success?, output + errors
+      assert_equal %w[ORDERED_BUILD ORDERED_DEPLOY ORDERED_RETIRE_OLD ORDERED_REGISTER
+                      REFRESH_PKD REFRESH_FINDER ORDERED_VERIFY ORDERED_COMMIT],
+                   output.lines.map(&:strip).grep(/\A(?:ORDERED_|REFRESH_)/)
+      assert_operator output.index('ORDERED_COMMIT'), :<, output.index("\tsucceeded\t")
+    end
+  end
+
+  def test_ordered_menu_leaves_legacy_build_and_scoped_routes_unchanged
+    with_ordered_menu_fixture do |root|
+      info = File.join(root, 'Container.app/Contents/Applications/JobsRunAuthorizer.app/Contents/PlugIns',
+                       'JobsRunAuthorizerFinderSync.appex/Contents/Info.plist')
+      File.write(info, '<?xml version="1.0"?><plist version="1.0"><dict>' \
+                       '<key>JobsOrderedFinderMenuVersion</key><string>1</string></dict></plist>')
+      output, errors, status = run_definitions(ordered_menu_fixture_setup + <<~'ZSH', root)
+        prepare_ordered_menu_install || exit $?
+        JOBS_FINDER_INSTALL_LOCATION=build prepare_ordered_menu_install || exit $?
+        FEATURE_SCOPE=file-hash prepare_ordered_menu_install || exit $?
+        [[ ! -e "$coordinator" && ! -e "$ORDERED_MENU_STAGE" ]] || exit 96
+      ZSH
+      assert status.success?, output + errors
+      assert_equal 1, output.scan('固定菜单顺序等待更新已安装模块').length
+      refute_includes output, 'ORDERED_BUILD'
+    end
+  end
+
+  def test_ordered_menu_rolls_back_failed_registration_and_uninstalls_after_last_host
+    with_ordered_menu_fixture do |root|
+      output, errors, status = run_definitions(ordered_menu_fixture_setup + <<~'ZSH', root)
+        VERIFY_RESULT=17
+        prepare_ordered_menu_install || exit $?
+        result=0
+        finalize_pending_registration_checks || result=$?
+        [[ "$result" == 17 && "$FINAL_EXIT_STATUS" == 1 && ! -e "$coordinator" && ! -e "$ORDERED_MENU_STAGE" ]] || exit 96
+        [[ -d "$applications/JobsFileHasher.app" && -d "$applications/JobsRunAuthorizer.app" ]] || exit 97
+        /bin/mkdir "$coordinator" || exit $?
+        FINAL_EXIT_STATUS=0
+        remove_unused_ordered_menu || exit $?
+        [[ -d "$coordinator" ]] || exit 98
+        /bin/mv "$applications/JobsFileHasher.app" "$applications/JobsRunAuthorizer.app" "$MANAGER_CONTROL_DIRECTORY/" || exit $?
+        remove_unused_ordered_menu || exit $?
+        [[ "$ORDERED_MENU_REMOVED" == 1 && ! -e "$coordinator" ]] || exit 99
+      ZSH
+      assert status.success?, output + errors
+      assert_includes output, 'ORDERED_ROLLBACK'
+      assert_includes output, 'ORDERED_UNINSTALL'
+      refute_includes output, 'ORDERED_COMMIT'
+    end
   end
 
   def test_install_cancellation_stops_remaining_units_and_skips_refresh_and_repair
@@ -653,7 +808,7 @@ class FinderManagerTests < Minitest::Test
   end
 
   def test_project_and_desktop_delegates_receive_only_selected_leaf_ids
-    output, errors, status = run_definitions(<<~'ZSH', replacements: {'/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")"' => 'record_project', '/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsDesktopTools/Scripts/ManageDesktopTools.zsh")"' => 'record_desktop'})
+    output, errors, status = run_definitions(<<~'ZSH', replacements: {'/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")"' => 'record_project', '/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")"' => 'record_desktop'})
       record_project() { print -r -- "project:${(j:|:)@}"; }
       record_desktop() { print -r -- "desktop:${(j:|:)@}"; }
       parse_feature_selection git-rollback,android-simulator-repair || exit 1
@@ -700,8 +855,8 @@ class FinderManagerTests < Minitest::Test
       'android-simulator-create,harmony-simulator-create' => ['desktop-tools', 47]
     }.each do |selection, (key, expected)|
       replacements = {
-        '/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")"' => 'failed_worker',
-        '/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsDesktopTools/Scripts/ManageDesktopTools.zsh")"' => 'failed_worker'
+        '/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")"' => 'failed_worker',
+        '/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")"' => 'failed_worker'
       }
       output, errors, status = run_definitions(<<~'ZSH', selection, key, expected.to_s, replacements: replacements)
         expected="$3"
@@ -739,7 +894,7 @@ class FinderManagerTests < Minitest::Test
 
   def test_real_worker_exit_three_is_not_confused_with_missing_installation
     replacements = {
-      '/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")"' => 'failed_worker'
+      '/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")"' => 'failed_worker'
     }
     output, errors, status = run_definitions(<<~'ZSH', replacements: replacements)
       MANAGEMENT_ACTION=uninstall
@@ -794,8 +949,8 @@ class FinderManagerTests < Minitest::Test
       'ios-tools' => ['ios-pod-update,ios-pod-build-check', 'ios-pod-build-check,ios-pod-install', 'IOS_FEATURE_CONFIG_PATH', 'ios-pod-update', 'ios-pod-build-check', 'ios-pod-build-check,ios-pod-install']
     }
     replacements = {
-      '/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")"' => 'record_worker',
-      '/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsDesktopTools/Scripts/ManageDesktopTools.zsh")"' => 'record_worker'
+      '/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")"' => 'record_worker',
+      '/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")"' => 'record_worker'
     }
     cases.each do |key, (selection, configured, variable, absent, removed, expected_config)|
       Dir.mktmpdir('jobs-shared-mixed-') do |directory|
@@ -828,7 +983,7 @@ class FinderManagerTests < Minitest::Test
     Dir.mktmpdir('jobs-shared-failure-') do |directory|
       config = File.join(directory, 'features')
       File.write(config, 'git-rollback,vscode_opener')
-      replacements = {'/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")"' => 'failed_worker'}
+      replacements = {'/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")"' => 'failed_worker'}
       output, errors, status = run_definitions(<<~'ZSH', config, replacements: replacements)
         MANAGEMENT_ACTION=uninstall
         PROJECT_FEATURE_CONFIG_PATH="$1"
@@ -851,7 +1006,7 @@ class FinderManagerTests < Minitest::Test
     Dir.mktmpdir('jobs-shared-invalid-') do |directory|
       config = File.join(directory, 'features')
       File.write(config, 'git-pull,unknown-sibling')
-      replacements = {'/bin/zsh "$(jobs_layout_file "$WORKSPACE_DIR/JobsProjectTools/Scripts/ManageProjectTools.zsh")"' => 'record_worker'}
+      replacements = {'/bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")"' => 'record_worker'}
       [false, true].each do |other_active|
         output, errors, status = run_definitions(<<~'ZSH', config, other_active ? '0' : '1', replacements: replacements)
           MANAGEMENT_ACTION=uninstall
@@ -926,8 +1081,8 @@ class FinderManagerTests < Minitest::Test
       app_path_for_key project-tools
     ZSH
     assert status.success?, errors
-    assert_includes output, '/temporary/源码 中文/JobsProjectTools/work/DerivedData/Build/Products/Debug/JobsProjectTools.app'
-    assert_includes output, '/temporary/源码 中文/JobsDesktopTools/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app'
+    assert_includes output, '/temporary/源码 中文/【MacOS】JobsProjectTools/work/DerivedData/Build/Products/Debug/JobsProjectTools.app'
+    assert_includes output, '/temporary/源码 中文/【MacOS】JobsDesktopTools/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app'
     assert_includes output, '/temporary/应用程序/Jobs自定义右键菜单.app/Contents/Applications/JobsProjectTools.app'
   end
 

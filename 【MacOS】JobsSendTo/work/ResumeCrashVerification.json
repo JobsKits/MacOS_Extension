@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "core": {
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToCopyContext.swift": "3eb9fbd38a5e823aacb20ce695fa21b4f01d0d6b9a0b3383c27b58fac06215e6",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToCopySession.swift": "44e241d8fdc87b838e34d6a4c6c805a4b4360d2f595c3290d9f4d09195585b9e",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToCore.swift": "69b907255b1ddf76421c3ced35f6bb0c0664366fb103afbe3bb3cb0370279405",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToCoreError.swift": "1cbe5b01bd0cb1e3d475fb0a7676c3b12df5426d7607d62b2ded47a121faf29e",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToFailure.swift": "a37bf0e6ac14baf22f88a68cdd9cdbf800a022bd325be683991c6ed22c3b64e6",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToFilesystem.swift": "613d1b0e37e00ff7bc31e02bf485441c4f967dbeebdd260ed9474cb7a1845a2c",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToIdentity.swift": "a22de406ec4716cbf828783bbcbdf521570d08341636a242915e1b907b2fa12a",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToPersistentEngine.swift": "3c5a92d3c3294b6844f8af0f7afa9ea57231ec9729154c91e62bb342161e50d3",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToPersistentIO.swift": "816a19c00296ecaf023bce1b1e722d94a4caea25a19f2337a255360f709a6b70",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToPersistentModels.swift": "ba79b2a01eaef6ac9b2758557c7a498c9ab05495ac21043d94722e74ef6fb45d",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToPersistentPlanner.swift": "e8f9e6eff794f75fbcfd3de71d974bb03d15e5d70c4daf21d095a8de2c609b4e",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToProgress.swift": "b418496bc92aa7281441f72d910411d3a29937ddc452cde63b85fe5a0144d0b2",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToResult.swift": "dbe3702e1d130a44a2f57fd361a520958b3527701b112497de663ff430987038",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToSource.swift": "ee5dc0bb6cb7cceddbbf75cedc46fb7aa4da89888e85f438b8054c80b34be3a6",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToTaskSummary.swift": "089054795927d1ac9018cb43e3157c4dbb217cc15fb6769a5d9d8a0624284077",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToVolume.swift": "36d479048a5e9b931a111ca63b1c637e2b91b589b45876092ae42a915c663bca",
+    "MacOS@Extension/JobsSendTo/Shared/SendToCore/SendToVolumePolicy.swift": "54390651b83d22f448250ca8ad38e98e47ba49aebcd446d54060b4009e6c9c31",
+    "MacOS@Extension/JobsSendTo/Tests/SendToResumeCrashTests.swift/SendToResumeCrashTests.swift": "a3dedbb6c419b211f81b21e9ab18395c5a11e7e02dcdf497b51cf8a9d19420f8"
+  },
+  "binary": "47673e65520cc207ac26276981c2e600702ff6b7f87295870cbefab449953f6b",
+  "verification_date": "2026-11-18",
+  "assertions": 122,
+  "scenarios": 22,
+  "sigkill_count": 21,
+  "log": "ReconnectDestination-20261118/resume-crash-tests.log",
+  "scope": "Final production core and independent worker fixture; no physical reboot, NAS disconnect, mount, authentication or user-data transfer."
+}

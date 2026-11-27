@@ -1,0 +1,101 @@
+{
+  "createdAt": "2026-11-17T04:50:53.144879+00:00",
+  "status": "build-verified",
+  "architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "minimumOS": "12.0",
+  "sourceSHA256": {
+    "Shared/EnvironmentUpdateFactories.swift": "cfd8a4b9e9c0f795662d34db73a7637f4dec16057dd078165ec9b7bdc3da6e5e",
+    "Shared/EnvironmentUpdateRequest.swift": "251afdc4897a983f94a961b3c952af3d16a4a1af72c10198134edbc593ba26a8",
+    "Shared/EnvironmentUpdateContext.swift": "72662cccad5ee3bd85c052a9748599e056aedfee8cd579d8c142c8ffc6fad9fb",
+    "Shared/EnvironmentUpdateHost.swift": "164e35b9eb8a9773f266b586d84c4665de0dbf2fb72c8ce9b2a8b345c514487a",
+    "JobsEnvironmentUpdater/EnvironmentUpdateTerminalLauncher.swift": "aa2a341b7e6e3e471be7a97730d2eeb1670353e69dcd7e556a50f8fbb045fa76",
+    "JobsEnvironmentUpdater/AppDelegate.swift": "c009532b5a2cadb17719caed0c1eb82e7b2903d73b2e290f1fab0c0fb233449c",
+    "JobsEnvironmentUpdater/main.swift": "590cd08d51026f4367f214f4cc135199b2968409d4d5585416267e0cd65123b8",
+    "JobsEnvironmentUpdater/Info.plist": "10192cfd904c6cb96f2b283d14d4620e844e4d58c747df8025a2b3dbab10b78e",
+    "JobsEnvironmentUpdater/JobsEnvironmentUpdater.entitlements": "1aa386b08a27a8eb2bcc0ee7fc95b0e273470ea0c215e99567493a36620280e3",
+    "JobsEnvironmentUpdaterFinderSync/JobsEnvironmentUpdaterFinderSync.entitlements": "b746c74b201e6af4e0864fbd1f4f629f96156a7ec4b7208bc995d0a5089bb592",
+    "JobsEnvironmentUpdaterFinderSync/FinderSync.swift": "02882d6077371d5be46e9667be8d45b3e35b3f6b2715b51635359326584d74af",
+    "JobsEnvironmentUpdaterFinderSync/Info.plist": "839d3976e3e8eed12449a991fa9fc2a3c6289183356df6592ebfef1a80e3b950",
+    "JobsEnvironmentUpdater.xcodeproj/project.pbxproj": "3b21f557bb707159088e92596476f0250089b1407509061945e238f0c25225f9",
+    "JobsEnvironmentUpdater.xcodeproj/xcshareddata/xcschemes/JobsEnvironmentUpdater.xcscheme": "1d64abdb67b09014c9bb667ca61bf14cb3f44b88412bc51c8fac140f7d76dc6f"
+  },
+  "resourceSHA256": {
+    "Scripts/【MacOS】update.command/README.md": "90bb678d09f948ace1a5b3697314a49177f0f81447a27f8fa05a38108726bdab",
+    "Scripts/【MacOS】update.command/【MacOS】update.command": "6af95c839160ead918fee7d8c6a80a23fa382d2fa3492c448df7d6f8e13f0514",
+    "Scripts/_lib/README.md": "34b0aadba00924a4b288c6ca5f2b857bfbac6d4516ae99162eae0993ec4a12d5",
+    "Scripts/_lib/【MacOS】FlutterSDK命令适配.sh/【MacOS】FlutterSDK命令适配.sh": "50cd9af3b38e9865c3c32201864ccc571e202c54eb9d9caa54a93f00cb3f7c91",
+    "Scripts/_lib/【MacOS】FlutterSDK命令适配.sh/README.md": "84da9bb3454e533528e14c429d8d5513c18618eedef4c3bbc9c5a9bf14c2327b",
+    "Scripts/_lib/【MacOS】FlutterSDK网络选路.zsh/【MacOS】FlutterSDK网络选路.zsh": "35dad07891a50d5b54c478bb8cebbe9f204280e113889123effb738149acc3d9",
+    "Scripts/_lib/【MacOS】FlutterSDK网络选路.zsh/README.md": "1cae1af88e52b95f09565375af568b7ded27526dd0d89ba0b586d836d2d99d7b",
+    "Scripts/_lib/【MacOS】SDK获取重试.zsh/【MacOS】SDK获取重试.zsh": "80b77913d39760ec03df2f2095fd436b4310a9f4cda3299732c9ad1181838d2c",
+    "Scripts/_lib/【MacOS】SDK获取重试.zsh/README.md": "6c63215fb728e832fa85aa7f76bab74d7274a6c3c03fc6d308623e880507b805",
+    "Scripts/_lib/jobs_git_network_strategy/README.md": "8cae81b06375e1acb34fb893e7315288c04b5de9ae35c5d92fe45fb9d6276b11",
+    "Scripts/_lib/【MacOS】FlutterSDK网络入口.zsh/README.md": "152fe1f58419a934c18de5963f8c273e3a2b9bfe90afdb0d9bada314591daa06",
+    "Scripts/_lib/【MacOS】FlutterSDK网络入口.zsh/【MacOS】FlutterSDK网络入口.zsh": "4d74189f84af98b77457713cef4e2905c5a8e0ba0c499dce669d1f4d04e0069b",
+    "Scripts/_lib/jobs_git_network_strategy/bin/git": "e103457e204aad5252e5be37456c155f29e44e958567cf69f56e0b4fdf9cfaaa",
+    "Scripts/_lib/jobs_git_network_strategy/【MacOS】rollback.command/README.md": "7d1503db64454f2ab37dd5f1604345f58b6cb5f8a9fc7c7bcf1933a30e7ace11",
+    "Scripts/_lib/jobs_git_network_strategy/【MacOS】rollback.command/【MacOS】rollback.command": "3eb8e09dc2c643a59341fbfc3128f13b3819c97966d2923a99649260f2081a9d",
+    "Scripts/_lib/jobs_git_network_strategy/tests/【MacOS】integration.zsh/【MacOS】integration.zsh": "1e96e04c0d4d44e4b667b4a27fb36872b0490a0c4b8f937b38c31e9217a40e34",
+    "Scripts/_lib/jobs_git_network_strategy/tests/【MacOS】integration.zsh/README.md": "3cb56ad318662f3d7be846ea65409d3d88b396103fed5ee781d960f346a038d4",
+    "Scripts/_lib/jobs_git_network_strategy/tests/【MacOS】run.zsh/README.md": "3544189093c92b40c5b2f8144d459f86dbe5c80d50dfa037157fd0be7a055825",
+    "Scripts/_lib/jobs_git_network_strategy/tests/【MacOS】run.zsh/【MacOS】run.zsh": "85b76f8b3c287648ec17243a98e6680a409db550cc94bb4b21a669606a1c590f",
+    "Scripts/_lib/jobs_git_network_strategy/tests/http_fixture.pl/README.md": "6aca02cdd9c27400ad64579bc7ab35043867a071b9de182b27b364724cc41648",
+    "Scripts/_lib/jobs_git_network_strategy/tests/http_fixture.pl/http_fixture.pl": "d576efd57360385ca7c66dea2e09607f2988160c0922833b3666f7d622ae0188",
+    "Scripts/_lib/jobs_git_network_strategy/tests/【MacOS】routes.zsh/README.md": "16cad537a620033ec1b3036a1666f51e39908cbaabe396bfd0aa35c068594ad3",
+    "Scripts/_lib/jobs_git_network_strategy/tests/【MacOS】routes.zsh/【MacOS】routes.zsh": "350a45d4b84e97adaff94fc89aa7fab7f2cca20933b10a5c1a33ad3098119ac4",
+    "Scripts/_lib/jobs_git_network_strategy/bin/【MacOS】git.zsh/【MacOS】git.zsh": "8edc2c232e20ddca491cebecabab672573a382d297ff2b69db5bbf798197aec3",
+    "Scripts/_lib/jobs_git_network_strategy/bin/【MacOS】git.zsh/README.md": "61a520760cebea0291807ee6d784a8534c944a98c736b3ea1199372f9a511896"
+  },
+  "artifacts": {
+    "work/DerivedData/Build/Products/Debug/JobsEnvironmentUpdater.app/Contents/MacOS/JobsEnvironmentUpdater": "5b0db875e5d8327afb9f993e33eae3f0cfc310409a5e5d83e6cd98f8f3478657",
+    "work/DerivedData/Build/Products/Debug/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex/Contents/MacOS/JobsEnvironmentUpdaterFinderSync": "fffc1eaef8b68c8e18a8115679c00fcd37e0fdddc658991d3b464881f4c636f8"
+  },
+  "validation": {
+    "transportChecks": 27,
+    "codesignDeepStrict": true,
+    "resourceFileCount": 25,
+    "initialBuildRegistration": "Xcode auto-registered new build path; exact lsregister -u restored no matches before user-authorized installation",
+    "realUpdateExecuted": false,
+    "menuIntegrationChecks": 21,
+    "actualFinderMenuCallback": "menu kind=1 targetPresent=true desktopMatch=true; Finder client PID 10989, extension PID 62015",
+    "userConfirmedVisible": "已经出现"
+  },
+  "binaryArchitectures": {
+    "host": [
+      "x86_64",
+      "arm64"
+    ],
+    "extension": [
+      "x86_64",
+      "arm64"
+    ]
+  },
+  "finderSyncEntitlements": {
+    "com.apple.security.app-sandbox": true
+  },
+  "checks": 27,
+  "verifiedAt": "2026-11-17T15:07:58+08:00",
+  "currentBuild": {
+    "method": "Focused swiftc extension rebuild; existing host retained",
+    "architectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "minimumOS": "12.0",
+    "module": "JobsEnvironmentUpdaterFinderSync",
+    "entry": "_NSExtensionMain",
+    "sourceFiles": [
+      "Shared/EnvironmentUpdateRequest.swift",
+      "Shared/EnvironmentUpdateHost.swift",
+      "Shared/EnvironmentUpdateContext.swift",
+      "Shared/EnvironmentUpdateFactories.swift",
+      "JobsEnvironmentUpdaterFinderSync/FinderSync.swift"
+    ],
+    "logs": "work/MenuRoutingFix-20261117/Build/",
+    "finderRestarted": false,
+    "updateExecuted": false
+  }
+}

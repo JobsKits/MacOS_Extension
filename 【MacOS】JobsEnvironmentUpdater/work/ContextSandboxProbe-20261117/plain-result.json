@@ -1,0 +1,19 @@
+{
+  "bundleIdentifier" : "com.jobs.environmentupdate.contextprobe.Plain",
+  "containerID" : "",
+  "foundationDesktopURLs" : [
+    "\/Users\/jobs\/Desktop"
+  ],
+  "homeFromEnvironment" : "\/Users\/jobs",
+  "homeFromFoundationAPI" : "\/Users\/jobs",
+  "homeFromGetPwUID" : "\/Users\/jobs",
+  "homeFromNSHomeDirectory" : "\/Users\/jobs",
+  "homeFromNSHomeDirectoryForUser" : "\/Users\/jobs",
+  "pid" : 25812,
+  "productionCandidate" : "\/Users\/jobs\/Desktop",
+  "productionDesktopURLs" : [
+    "\/Users\/jobs\/Desktop",
+    "\/Users\/jobs\/Desktop"
+  ],
+  "target" : "\/Users\/jobs\/Desktop"
+}

@@ -65,7 +65,7 @@ jobs_combined_manager_copy_package() {
 }
 # 身份匹配后将新资源准备在同卷暂存区，再替换 ManagerRoot；失败恢复原目录。
 jobs_prepare_combined_manager_resources() {
-  local container="$1" library_dir="${JOBS_COMBINED_MANAGER_LIBRARY_SOURCE:A:h}" source_root="" resources="" stage="" target="" package="" snapshot="" result=0
+  local container="$1" library_dir="${JOBS_COMBINED_MANAGER_LIBRARY_SOURCE:A:h}" source_root="" resources="" stage="" target="" package="" package_source="" snapshot="" result=0
   local packages=(JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsTerminalOpener JobsIOSTools)
   [[ "$container" == /* && -d "$container" && ! -L "$container" && "${container:A}" == "$container" &&
      "${container:t}" == Jobs自定义右键菜单.app && ! -L "$container/Contents" &&
@@ -102,11 +102,14 @@ jobs_prepare_combined_manager_resources() {
   if (( ! result )); then
     if [[ -f "$(jobs_layout_file "$source_root/Scripts/ManageFinderExtensions.zsh")" ]]; then
       for package in "${packages[@]}"; do
-        [[ -d "$source_root/$package" ]] || continue
-        jobs_combined_manager_copy_package "$source_root/$package" "$stage/ManagerRoot/$package" || { result=1; break; }
+        package_source="$source_root/【MacOS】$package"
+        [[ -d "$package_source" ]] || package_source="$source_root/$package"
+        [[ -d "$package_source" ]] || continue
+        jobs_combined_manager_copy_package "$package_source" "$stage/ManagerRoot/$package" || { result=1; break; }
       done
     else
       package="${source_root:t}"
+      package="${package#【MacOS】}"
       (( ${packages[(Ie)$package]} )) && jobs_combined_manager_copy_package "$source_root" "$stage/ManagerRoot/$package" || result=1
     fi
   fi

@@ -1,0 +1,15 @@
+{
+  "capturedAt": "2026-11-17T15:07:58+08:00",
+  "callbacks": [
+    {
+      "file": "JobsEnvironmentUpdater-menu-62014.log",
+      "event": "monitoring filesystem root; desktop filtering enabled"
+    },
+    {
+      "file": "JobsEnvironmentUpdater-menu-62015.log",
+      "event": "menu kind=1 targetPresent=true desktopMatch=true"
+    }
+  ],
+  "userConfirmedVisible": "已经出现",
+  "businessExecuted": false
+}

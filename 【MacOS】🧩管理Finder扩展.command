@@ -3,12 +3,18 @@
 # 公开启动入口：仅唤起同名 GUI；安装与卸载均在面板确认后后台执行。
 # 不保留终端任务，也不关闭用户其它终端会话。
 launch_management_panel() {
-  local entry="${ZSH_ARGZERO:A}" application="" terminal_tty=""
+  local entry="${ZSH_ARGZERO:A}" application="" launcher="" terminal_tty=""
   local arguments=("$@")
   application="${entry:r}.app"
-  if [[ ! -d "$application" ]]; then
+  launcher="$application/Contents/MacOS/LaunchManager"
+  if [[ ! -f "$launcher" || ! -x "$launcher" ]]; then
+    print -u2 -r -- "缺少可执行的管理面板入口：$launcher"
+    [[ $# == 1 && "$1" == --diagnose-paths ]] && return 1
     /usr/bin/osascript -e 'display alert "管理面板缺失" message "请保留启动脚本旁的同名 App 和 Scripts 目录。" as critical'
     return 1
+  fi
+  if [[ $# == 1 && "$1" == --diagnose-paths ]]; then
+    exec "$launcher" --package-root "${entry:h}" --diagnose-paths
   fi
   if [[ "${TERM_PROGRAM:-}" == Apple_Terminal && -t 0 && -t 1 ]]; then
     terminal_tty="$(/usr/bin/tty 2>/dev/null)"

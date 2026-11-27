@@ -317,12 +317,12 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
       parse_feature_selection "$2" || exit 1
       uninstall_feature project-tools || exit 1
     ZSH
-    assert_equal ["delegate:#{JobsSourceLayout.file(File.join(ROOT, 'JobsProjectTools/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh'))}|uninstall|#{ids.join('|')}"], output.lines.map(&:strip)
+    assert_equal ["delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsProjectTools/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh'))}|uninstall|#{ids.join('|')}"], output.lines.map(&:strip)
   end
 
   def test_independent_install_and_uninstall_share_the_complete_fixed_action_list
     %i[install uninstall].each do |operation|
-      path = JobsSourceLayout.file(File.join(ROOT, 'JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
+      path = JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
       output = run_definitions(path, <<~'ZSH', operation: operation)
         parse_feature_options --features ios-code-snippets || exit 1
         print -r -- "${(j:,:)ALL_FEATURES}"
@@ -444,7 +444,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
       parse_feature_selection ios-code-snippets || exit 1
       uninstall_feature ios-tools || exit 1
     ZSH
-    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, 'JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--features|ios-code-snippets"
+    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--features|ios-code-snippets"
     refute_includes output, 'phase:remove_local_deriveddata_dir:ios-tools'
     refute_includes output, 'phase:reset_election_and_unregister_extension:ios-tools'
   end

@@ -252,7 +252,7 @@ class RunRevocationInstallerIntegrationTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   INSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
   UNINSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
-  PROJECT = JobsSourceLayout.file(File.join(ROOT, 'JobsRunAuthorizationRevoker'))
+  PROJECT = JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsRunAuthorizationRevoker'))
   KEY = 'run-revoke'
   APP = 'JobsRunAuthorizationRevoker'
   APP_ID = 'com.jobs.JobsRunAuthorizationRevoker'

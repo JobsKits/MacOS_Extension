@@ -286,7 +286,7 @@ class ManagementGUIBackendTests < Minitest::Test
   end
 
   def test_single_package_worker_reports_real_failure_exit_and_uses_gui_leaf_identifier
-    path = Dir.glob(File.join(ROOT, 'JobsFlutterTools', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')).fetch(0)
+    path = Dir.glob(File.join(ROOT, '【MacOS】JobsFlutterTools', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')).fetch(0)
     output, errors, result = execute(definitions(path) + <<~'ZSH', path)
       ZSH_ARGZERO="$1"
       manager_validate_existing_configuration() { return 0; }
@@ -299,10 +299,10 @@ class ManagementGUIBackendTests < Minitest::Test
   end
 
   def test_all_functional_entrypoints_open_gui_and_never_dispatch_business_by_default
-    entries = Dir.glob(File.join(ROOT, 'Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
-    assert_equal 37, entries.length
+    entries = Dir.glob(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
+    assert_equal 38, entries.length
     entries.each do |path|
-      boundaries = if %w[JobsFileCreator JobsFileHasher JobsFileVisibility JobsSendTo JobsCommandShortcutCreator JobsDiskSpaceInfo JobsEnvironmentUpdater].include?(File.basename(File.dirname(File.dirname(File.dirname(path)))))
+      boundaries = if File.read(path).match?(/^main "\$@"\s*\z/)
                      <<~'ZSH'
                        manager_main() { main "$@"; }
                        open_management_panel() { print -r -- 'GUI=single-package'; }
@@ -351,7 +351,7 @@ class ManagementGUIBackendTests < Minitest::Test
       app = File.join(package, "work/DerivedData/Build/Products/Debug/#{name}.app")
       FileUtils.mkdir_p(app) unless missing
       entry = File.join(package, 'Scripts/ManageExtension.zsh')
-      source = definitions(File.join(ROOT, name, 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
+      source = definitions(File.join(ROOT, "【MacOS】#{name}", 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
       output, errors, result = execute(source + <<~'ZSH', entry, app, failure.to_s, other_route ? '0' : '1', unknown_app ? '1' : '0', selection, env: {'HOME' => home, 'NO_COLOR' => '1'})
         ZSH_ARGZERO="$1"
         fixture_app="$2"
@@ -446,8 +446,8 @@ class ManagementGUIBackendTests < Minitest::Test
   end
 
   def test_flutter_precache_native_action_keeps_its_canonical_gui_identifier
-    {'JobsProjectTools' => 9, 'JobsDesktopTools' => 6, 'JobsFlutterTools' => 47, 'JobsTerminalOpener' => 6, 'JobsIOSTools' => 11}.each do |name, count|
-      entry = File.join(ROOT, name, 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')
+    {'JobsProjectTools' => 9, 'JobsDesktopTools' => 6, 'JobsFlutterTools' => 57, 'JobsTerminalOpener' => 6, 'JobsIOSTools' => 11}.each do |name, count|
+      entry = File.join(ROOT, "【MacOS】#{name}", 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')
       output, errors, result = execute(definitions(entry) + <<~'ZSH', entry)
         MANAGER_ENTRY_DIR="$(jobs_layout_directory "$1" 1)"
         checked=0
@@ -488,14 +488,14 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_standalone_packages_keep_identical_panel_source_and_launch_support
     STANDALONE.each do |name|
-      assert_equal File.binread(File.join(ROOT, 'Scripts', 'SelectFinderExtensionFeatures.swift')), File.binread(File.join(ROOT, name, 'Scripts', 'ManagementPanel.swift')), name
-      assert_equal File.binread(File.join(ROOT, 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')), File.binread(File.join(ROOT, name, 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')), name
+      assert_equal File.binread(File.join(ROOT, 'Scripts', 'SelectFinderExtensionFeatures.swift')), File.binread(File.join(ROOT, "【MacOS】#{name}", 'Scripts', 'ManagementPanel.swift')), name
+      assert_equal File.binread(File.join(ROOT, 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')), File.binread(File.join(ROOT, "【MacOS】#{name}", 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')), name
     end
   end
 
   def test_app_bundles_are_text_only_launchers_with_executable_relative_entrypoints
-    apps = Dir.glob(File.join(ROOT, '**', '【MacOS】*Finder扩展.app'))
-    assert_equal 38, apps.length
+    apps = Dir.glob(File.join(ROOT, '{,【MacOS】Jobs*/}【MacOS】*Finder扩展.app'))
+    assert_equal 39, apps.length
     apps.each do |app|
       launcher = File.join(app, 'Contents', 'MacOS', 'LaunchManager')
       assert File.executable?(launcher), app
@@ -539,7 +539,7 @@ class ManagementGUIBackendTests < Minitest::Test
   end
   def test_actual_launchers_resolve_script_paths_inside_zsh_functions
     Dir.mktmpdir('jobs-launch 中文 ') do |directory|
-      Dir.glob(File.join(ROOT, '**', '【MacOS】*Finder扩展.app')).each_with_index do |app, index|
+      Dir.glob(File.join(ROOT, '{,【MacOS】Jobs*/}【MacOS】*Finder扩展.app')).each_with_index do |app, index|
         package = File.join(directory, "功能#{index}")
         local_app = File.join(package, File.basename(app))
         launcher = File.join(local_app, 'Contents', 'MacOS', 'LaunchManager')
@@ -556,8 +556,8 @@ class ManagementGUIBackendTests < Minitest::Test
   end
 
   def test_original_command_entries_only_open_the_full_gui
-    entries = Dir.glob(File.join(ROOT, '**', '【MacOS】*Finder扩展.app')).map { |app| app.sub(/\.app\z/, '.command') }
-    assert_equal 38, entries.count
+    entries = Dir.glob(File.join(ROOT, '{,【MacOS】Jobs*/}【MacOS】*Finder扩展.app')).map { |app| app.sub(/\.app\z/, '.command') }
+    assert_equal 39, entries.count
     entries.each do |entry|
       source = definitions(entry).gsub('/usr/bin/open', 'fake_open')
       output, errors, result = execute(source + <<~'ZSH', entry)
@@ -580,11 +580,11 @@ class ManagementGUIBackendTests < Minitest::Test
       Dir.mktmpdir('jobs-alias GUI 中文 ') do |directory|
         scripts = File.join(directory, name, 'Scripts')
         FileUtils.mkdir_p(scripts)
-        FileUtils.cp(File.join(ROOT, name, 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'), File.join(scripts, 'ManageExtension.zsh'))
+        FileUtils.cp(File.join(ROOT, "【MacOS】#{name}", 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'), File.join(scripts, 'ManageExtension.zsh'))
         root_scripts = File.join(directory, 'Scripts')
         FileUtils.mkdir_p(root_scripts)
         File.write(File.join(root_scripts, 'ManageFinderExtensions.zsh'), "#!/bin/zsh\nprintf '%s\\n' \"$@\"\n")
-        app = Dir.glob(File.join(ROOT, name, '【MacOS】*Finder扩展.app')).fetch(0)
+        app = Dir.glob(File.join(ROOT, "【MacOS】#{name}", '【MacOS】*Finder扩展.app')).fetch(0)
         launcher = File.join(directory, name, File.basename(app), 'Contents/MacOS/LaunchManager')
         FileUtils.mkdir_p(File.dirname(launcher))
         FileUtils.cp(File.join(app, 'Contents/MacOS/LaunchManager'), launcher)
@@ -646,7 +646,7 @@ class ManagementGUIBackendTests < Minitest::Test
           /bin/chmod 755 "$5"
         }
         jobs_manager_launch_error() { print -u2 unexpected-error; return 1; }
-        jobs_launch_finder_manager_gui "$1" 'git-pull' install 1
+        jobs_launch_finder_manager_gui "$1" 'git-pull' install 0
       ZSH
       assert result.success?, errors
       assert_equal ['REFRESHED-PANEL', '--manager', File.join(scripts, 'ManageFinderExtensions.zsh'), '--action', 'install', '--install-location', 'build', '--no-cleanup-build-products', '--scope', 'git-pull'], output.lines.map(&:chomp)

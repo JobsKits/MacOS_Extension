@@ -248,11 +248,11 @@ require 'timeout'
 
 class SingleFeatureManagerTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
-  MANAGERS = Dir.glob(File.join(ROOT, 'Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')).sort.freeze
+  MANAGERS = Dir.glob(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')).sort.freeze
 
   # 保留磁盘perform_operation真实接线，构建、清理、刷新和登记均以记录替身替代。
   def run_disk_registration_flow(install_code: 0, verification_code: 0, refresh_code: 0)
-    manager = MANAGERS.find { |path| path.include?('/JobsDiskSpaceInfo/') }
+    manager = MANAGERS.find { |path| path.include?('/【MacOS】JobsDiskSpaceInfo/') }
     source = definitions(manager).gsub('/usr/bin/killall', 'record_finder_refresh')
     source += <<~'ZSH'
       MANAGER_ACTION=install
@@ -307,9 +307,9 @@ class SingleFeatureManagerTests < Minitest::Test
   end
 
   def test_every_feature_has_one_parseable_manager_and_no_paired_entry
-    assert_equal 37, MANAGERS.length
-    assert_empty Dir.glob(File.join(ROOT, 'Jobs*', '【MacOS】安装*Finder扩展.command'))
-    assert_empty Dir.glob(File.join(ROOT, 'Jobs*', '【MacOS】卸载*Finder扩展.command'))
+    assert_equal 38, MANAGERS.length
+    assert_empty Dir.glob(File.join(ROOT, '【MacOS】Jobs*', '【MacOS】安装*Finder扩展.command'))
+    assert_empty Dir.glob(File.join(ROOT, '【MacOS】Jobs*', '【MacOS】卸载*Finder扩展.command'))
     MANAGERS.each do |path|
       output, result = Open3.capture2e('/bin/zsh', '-n', path)
       assert result.success?, "#{path}: #{output}"
@@ -325,7 +325,7 @@ class SingleFeatureManagerTests < Minitest::Test
   end
 
   def test_disk_space_manager_rejects_other_feature_scopes_before_dispatch
-    manager = MANAGERS.find { |path| path.include?('/JobsDiskSpaceInfo/') }
+    manager = MANAGERS.find { |path| path.include?('/【MacOS】JobsDiskSpaceInfo/') }
     refute_nil manager
     output, result = run_stubbed(manager, '--action', 'install', '--non-interactive', '--features', 'file-hash')
     assert_equal 2, result.exitstatus, output
@@ -365,14 +365,14 @@ def test_worker_does_not_read_or_invoke_fzf
 end
 
   def test_flutter_unknown_action_is_rejected_before_confirmation_and_build
-    manager = MANAGERS.find { |p| p.include?('/JobsFlutterTools/') }
+    manager = MANAGERS.find { |p| p.include?('/【MacOS】JobsFlutterTools/') }
     output, result = run_stubbed(manager, '--action', 'install', '--features', 'unexpected', '--non-interactive')
     assert_equal 2, result.exitstatus
     refute_match(/BUSINESS=(?:install|uninstall)/, output)
   end
 
   def test_flutter_partial_removal_preserves_unselected_actions_and_valid_empty_config
-    manager = MANAGERS.find { |p| p.include?('/JobsFlutterTools/') }
+    manager = MANAGERS.find { |p| p.include?('/【MacOS】JobsFlutterTools/') }
     Dir.mktmpdir('jobs-manager-shared-') do |dir|
       configuration = File.join(dir, 'Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf')
       FileUtils.mkdir_p(File.dirname(configuration))
@@ -399,7 +399,7 @@ end
   end
 
   def test_flutter_subset_install_creates_a_valid_list_without_enabling_unselected_actions
-    manager = MANAGERS.find { |p| p.include?('/JobsFlutterTools/') }
+    manager = MANAGERS.find { |p| p.include?('/【MacOS】JobsFlutterTools/') }
     Dir.mktmpdir('jobs-manager-install-selection-') do |dir|
       configuration = File.join(dir, 'Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf')
       output, result = Open3.capture2e({ 'HOME' => dir }, '/bin/zsh', '-c', definitions(manager) + <<~'ZSH')
@@ -413,7 +413,7 @@ end
   end
 
   def test_bad_shared_configuration_stops_without_changing_the_file
-    manager = MANAGERS.find { |p| p.include?('/JobsFlutterTools/') }
+    manager = MANAGERS.find { |p| p.include?('/【MacOS】JobsFlutterTools/') }
     Dir.mktmpdir('jobs-manager-bad-config-') do |dir|
       configuration = File.join(dir, 'Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf')
       FileUtils.mkdir_p(File.dirname(configuration))
@@ -427,7 +427,7 @@ end
   end
 
   def test_dependency_import_can_be_installed_and_removed_independently_of_extraction
-    manager = MANAGERS.find { |p| p.include?('/JobsFlutterTools/') }
+    manager = MANAGERS.find { |p| p.include?('/【MacOS】JobsFlutterTools/') }
     Dir.mktmpdir('jobs-manager-import-selection-') do |dir|
       configuration = File.join(dir, 'Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf')
       FileUtils.mkdir_p(File.dirname(configuration))
@@ -453,7 +453,7 @@ end
   end
 
   def test_bad_ios_configuration_stops_before_uninstall_and_accepts_legacy_alias
-    manager = MANAGERS.find { |p| p.include?('/JobsIOSTools/') }
+    manager = MANAGERS.find { |p| p.include?('/【MacOS】JobsIOSTools/') }
     Dir.mktmpdir('jobs-manager-ios-config-') do |dir|
       configuration = File.join(dir, 'Library/Application Support/JobsIOSTools/EnabledFeatures.txt')
       FileUtils.mkdir_p(File.dirname(configuration))
@@ -478,7 +478,7 @@ end
   end
 
   def stubbed(path)
-    if %w[JobsFileCreator JobsFileHasher JobsFileVisibility JobsSendTo JobsCommandShortcutCreator JobsDiskSpaceInfo JobsEnvironmentUpdater].any? { |name| path.include?("/#{name}/") }
+    if File.read(path).match?(/^main "\$@"\s*\z/)
       return definitions(path) + <<~'ZSH'
         open_management_panel() { print -r -- OPEN_GUI; }
         run_worker() { print -r -- "BUSINESS=$MANAGER_ACTION"; }

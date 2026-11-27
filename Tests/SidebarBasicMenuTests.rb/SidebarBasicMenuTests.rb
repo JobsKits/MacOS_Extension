@@ -247,9 +247,9 @@ require 'tmpdir'
 class SidebarBasicMenuTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   EXTENSIONS = [
-    ['JobsPathCopier/JobsPathCopyFinderSync/FinderSync.swift', '📋 复制绝对路径'],
-    ['JobsGitRemoteCopier/JobsGitRemoteCopyFinderSync/FinderSync.swift', '🔗 复制 Git 远程地址'],
-    ['JobsGitRemoteOpener/JobsGitRemoteFinderSync/FinderSync.swift', '🌐 打开 Git 远程地址']
+    ['【MacOS】JobsPathCopier/JobsPathCopyFinderSync/FinderSync.swift', '📋 复制绝对路径'],
+    ['【MacOS】JobsGitRemoteCopier/JobsGitRemoteCopyFinderSync/FinderSync.swift', '🔗 复制 Git 远程地址'],
+    ['【MacOS】JobsGitRemoteOpener/JobsGitRemoteFinderSync/FinderSync.swift', '🌐 打开 Git 远程地址']
   ].freeze
 
   def test_sidebar_uses_the_clicked_folder_and_preserves_item_only_boundaries
@@ -257,7 +257,7 @@ class SidebarBasicMenuTests < Minitest::Test
       source_path = File.join(directory, 'main.swift')
       binary_path = File.join(directory, 'sidebar-basic-menu-tests')
       sources = EXTENSIONS.each_with_index.map { |(path, _), index| isolated_source(path, index) }
-      request = File.read(File.join(ROOT, 'JobsGitRemoteOpener/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
+      request = File.read(File.join(ROOT, '【MacOS】JobsGitRemoteOpener/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
       File.write(source_path, [swift_stubs, request, *sources, swift_checks].join("\n"))
 
       output, status = Open3.capture2e('/usr/bin/xcrun', 'swiftc', source_path, '-o', binary_path)
@@ -273,8 +273,8 @@ class SidebarBasicMenuTests < Minitest::Test
     Dir.mktmpdir('jobs-remote-host-') do |directory|
       source_path = File.join(directory, 'main.swift')
       binary_path = File.join(directory, 'remote-host-tests')
-      request = File.read(File.join(ROOT, 'JobsGitRemoteOpener/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
-      host = File.read(File.join(ROOT, 'JobsGitRemoteOpener/JobsGitRemoteOpener/AppDelegate.swift'))
+      request = File.read(File.join(ROOT, '【MacOS】JobsGitRemoteOpener/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
+      host = File.read(File.join(ROOT, '【MacOS】JobsGitRemoteOpener/JobsGitRemoteOpener/AppDelegate.swift'))
       host = host.gsub(/^@main\s*$/, '')
       host = host.gsub('private extension AppDelegate {', 'fileprivate extension AppDelegate {')
       host = host.gsub('@objc private func', '@objc fileprivate func')
@@ -552,6 +552,20 @@ class SidebarBasicMenuTests < Minitest::Test
       try FileManager.default.createDirectory(at: folderA, withIntermediateDirectories: true)
       try FileManager.default.createDirectory(at: folderB, withIntermediateDirectories: true)
       try Data("fixture".utf8).write(to: regularFile)
+      let aliasFolder = root.appendingPathComponent("放替身的文件夹", isDirectory: true)
+      try FileManager.default.createDirectory(at: aliasFolder, withIntermediateDirectories: true)
+      let folderAlias = aliasFolder.appendingPathComponent("文件夹替身 & 100%")
+      let bookmark = try folderB.bookmarkData(options: [.suitableForBookmarkFile])
+      try URL.writeBookmarkData(bookmark, to: folderAlias)
+      let aliasChain = aliasFolder.appendingPathComponent("多层替身")
+      let chainedBookmark = try folderAlias.bookmarkData(options: [.suitableForBookmarkFile])
+      try URL.writeBookmarkData(chainedBookmark, to: aliasChain)
+      let missingTarget = root.appendingPathComponent("即将移除.txt")
+      let brokenAlias = aliasFolder.appendingPathComponent("失效替身")
+      try Data().write(to: missingTarget)
+      let brokenBookmark = try missingTarget.bookmarkData(options: [.suitableForBookmarkFile])
+      try URL.writeBookmarkData(brokenBookmark, to: brokenAlias)
+      try FileManager.default.removeItem(at: missingTarget)
       var nonLocal = URLComponents(url: folderB, resolvingAgainstBaseURL: false)!
       nonLocal.host = "untrusted.example"
       let invalidTargets: [URL?] = [
@@ -586,6 +600,27 @@ class SidebarBasicMenuTests < Minitest::Test
               TestActions.reset()
               click(menu)
               expectDispatch(folderB, index: index)
+          }
+
+          controller.selected = [aliasChain]
+          guard let aliasMenu = finder.menu(for: .contextualMenuForItems) else {
+              fatalError("An alias to a folder should have the same menu as the original")
+          }
+          TestActions.reset()
+          click(aliasMenu)
+          expectDispatch(folderB.resolvingSymlinksInPath(), index: index)
+
+          controller.targeted = folderAlias
+          guard let aliasSidebar = finder.menu(for: .contextualMenuForSidebar) else {
+              fatalError("A folder alias should resolve in sidebar context")
+          }
+          TestActions.reset()
+          click(aliasSidebar)
+          expectDispatch(folderB.resolvingSymlinksInPath(), index: index)
+
+          for selection in [[brokenAlias], [folderA, brokenAlias], [folderA, folderAlias]] {
+              controller.selected = selection
+              expect(finder.menu(for: .contextualMenuForItems) == nil, "Single-target menus must not act on a broken or partial selection")
           }
 
           controller.selected = [folderA]

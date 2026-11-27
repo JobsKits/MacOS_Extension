@@ -1,0 +1,52 @@
+{
+  "feature": "file-visibility",
+  "verification_date": "2026-11-18",
+  "architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "behavior_assertions": 50,
+  "registered": false,
+  "installed": false,
+  "source_sha256": {
+    "JobsFileVisibility.xcodeproj/project.pbxproj": "faa6c8b46883391bf78c3609d7146b92b8ff7c4410fb0c898c1f4a39e87e379c",
+    "JobsFileVisibility.xcodeproj/xcshareddata/xcschemes/JobsFileVisibility.xcscheme": "ec2f8a09986deae3cf1ec0fd55331e42630f0f017a95c4ebd76b9fa63b3b9337",
+    "JobsFileVisibility/AppDelegate.swift": "6a4a26486a9056747dbb1d1fa1618e67956b4d9ecca73887a72659a1cb92eb30",
+    "JobsFileVisibility/FileVisibilityController/FileVisibilityController.swift": "2075a8c8f6976cac95e150075378a99c5051417fa1919291c0d5afd304ced12e",
+    "JobsFileVisibility/FileVisibilityInterface/FileVisibilityInterface.swift": "6a4bad913d33ddf569ae795894d448bf5fc654ceb95ce65717af3c1cfef70a91",
+    "JobsFileVisibility/FileVisibilityService/FileVisibilityService.swift": "0c73eaf0811995b907ee7be6aa856d26a0985d4bc26c147a1ee100919a584c98",
+    "JobsFileVisibility/Info.plist": "ba48fe09402e9fa5d7b473cee28ca79e8f0169713e89e7509bbb0cf0ab0a5015",
+    "JobsFileVisibility/JobsFileVisibility.entitlements": "55a9c3dbd2e3925788619684eace456de8fcbdd4e0afb681237cdcff36d6bda9",
+    "JobsFileVisibility/main.swift": "85974bd1cde2559d586d81872cfbf2ab5d41be760d01de355b65db9cfc034c0b",
+    "JobsFileVisibilityFinderSync/FinderSync.swift": "636a8d44278526188002650acdc5d1dff6308e8cfd23cbfc819b51500e35933f",
+    "JobsFileVisibilityFinderSync/Info.plist": "08e5bb37df721e2856611f78c2c5cf774c386206c23c5a8fc0f88c0f4fa57bc9",
+    "JobsFileVisibilityFinderSync/JobsFileVisibilityFinderSync.entitlements": "f5dc2a72cbf46f866a682bf4c3b96dbbf8d7fe0eba5c3b7b1c6c7d2b80ad51a0",
+    "Scripts/ManagementPanel.swift": "a6b5babcd03b8f6d9ee5bdaa36ca866fb766ebdea822c4844a3bbd4c73a38cd6",
+    "Scripts/【MacOS】AppDeployment.zsh/Resources/JobsFinderManager.icns": "fef36573d9f274752c096d2860b3da5612078915fbe0cf757b040027766da910",
+    "Scripts/【MacOS】AppDeployment.zsh/【MacOS】AppDeployment.zsh": "1e9d653a70cd96da11cba78d0d5efb89767c57e739fbc0c980c2aa744837b707",
+    "Scripts/【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh": "e0ff9ccc33e58682364ec0ae2bdd25578a3944e15f5d151381623cbba4d7b4e4",
+    "Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh": "bba4914bfda49c23e9ead3b37969adc3127da09c6768e1edc9c586ffa4c3d27f",
+    "Scripts/【MacOS】联合App管理.zsh/Resources/GuiBootstrap.txt": "176b8e2584e79d6ddcf76c449c4d831962ed51a32fd03eecfd76b4e3432ceba3",
+    "Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt": "a6b5babcd03b8f6d9ee5bdaa36ca866fb766ebdea822c4844a3bbd4c73a38cd6",
+    "Scripts/【MacOS】联合App管理.zsh/Resources/RootWorker.txt": "1f3dc73f96929186ad5576ea49b6cadfd20250c31fdcf4e12dca9498f1ae3605",
+    "Scripts/【MacOS】联合App管理.zsh/【MacOS】联合App管理.zsh": "40b7c42c46c37fbe7f7d0190e73d5b6e379f2ccd1316364c557c236186d7f0da",
+    "Shared/FileVisibilityContext/FileVisibilityContext.swift": "08fdfa6a305bf7cff25d22b696d91c65b30c670d64d00a189c3f715fbed38100",
+    "Shared/FileVisibilityFactories/FileVisibilityFactories.swift": "3f6467424f499c373333df22a8b87004a7228bf7bec9cd57ab0bc5e78abd4fa3",
+    "Shared/FileVisibilityHost/FileVisibilityHost.swift": "f2b3c1c2b1ed9bed3061527e1eeb87a1eac4a40c298b9d63e07523c8559db43b",
+    "Shared/FileVisibilityLocalization/FileVisibilityLocalization.swift": "26b07e7c8d91b928720356ca58f5ba0805a9a5b870aef4c93d54924ef0ccb388",
+    "Shared/FileVisibilityRequest/FileVisibilityRequest.swift": "7de941b937ae53567781a33d40045b2c6be82223536dfc870acca885005dc251",
+    "【MacOS】管理所选项目隐藏显示Finder扩展.app/Contents/Info.plist": "f4858f2e922a6a465b81cda856511de41bcec59d29081be800145fce5a6159e8",
+    "【MacOS】管理所选项目隐藏显示Finder扩展.app/Contents/MacOS/LaunchManager": "d03f295075a5b17852a57b56d2b6cb768f5aea6977ffcb63432515e5633c6c99",
+    "【MacOS】管理所选项目隐藏显示Finder扩展.command": "dee2e68c615b514a9383baab0501f77dec9c2d82dd23f98fcc55a796a2742729"
+  },
+  "product_sha256": {
+    "Contents/Info.plist": "030813ca94408bcac770c48e0c40352c46caea99d1b699dcbc1e7ca7d609beb4",
+    "Contents/MacOS/JobsFileVisibility": "b12b6b5ce95e017ea1e1c624a665ee86ff8d8d426e3174a5f6a2f2521dca7b87",
+    "Contents/PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0",
+    "Contents/PlugIns/JobsFileVisibilityFinderSync.appex/Contents/Info.plist": "8511c833a6db0e5e4382938f49a8780feeecfaff4c1d8a4870235436efa9399f",
+    "Contents/PlugIns/JobsFileVisibilityFinderSync.appex/Contents/MacOS/JobsFileVisibilityFinderSync": "b1954afce33f18a0f97448fc45e1e81afcd3f4af36b61b15a2007c13abc2d44f",
+    "Contents/PlugIns/JobsFileVisibilityFinderSync.appex/Contents/_CodeSignature/CodeResources": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+    "Contents/_CodeSignature/CodeResources": "80fc76d1ef54c74307328280d23d91b438de8f05ee910cc3a9d0979757b24eab"
+  },
+  "manager_binary_sha256": "4ef0d49fb0ec0329228a6e6db40539c2de11d6fde160d2dd6638ca1ad303c541"
+}

@@ -1,0 +1,19 @@
+{
+  "bundleIdentifier" : "com.jobs.environmentupdate.contextprobe.Sandbox",
+  "containerID" : "com.jobs.environmentupdate.contextprobe.Sandbox",
+  "foundationDesktopURLs" : [
+    "\/Users\/jobs\/Library\/Containers\/com.jobs.environmentupdate.contextprobe.Sandbox\/Data\/Desktop"
+  ],
+  "homeFromEnvironment" : "\/Users\/jobs\/Library\/Containers\/com.jobs.environmentupdate.contextprobe.Sandbox\/Data",
+  "homeFromFoundationAPI" : "\/Users\/jobs\/Library\/Containers\/com.jobs.environmentupdate.contextprobe.Sandbox\/Data",
+  "homeFromGetPwUID" : "\/Users\/jobs",
+  "homeFromNSHomeDirectory" : "\/Users\/jobs\/Library\/Containers\/com.jobs.environmentupdate.contextprobe.Sandbox\/Data",
+  "homeFromNSHomeDirectoryForUser" : "\/Users\/jobs\/Library\/Containers\/com.jobs.environmentupdate.contextprobe.Sandbox\/Data",
+  "pid" : 25813,
+  "productionCandidate" : "\/Users\/jobs\/Desktop",
+  "productionDesktopURLs" : [
+    "\/Users\/jobs\/Desktop",
+    "\/Users\/jobs\/Library\/Containers\/com.jobs.environmentupdate.contextprobe.Sandbox\/Data\/Desktop"
+  ],
+  "target" : "\/Users\/jobs\/Desktop"
+}

@@ -1,6 +1,7 @@
 #!/bin/zsh
 # shell: zsh
 # App 是公开管理入口；只接受面板操作与范围，不接受后台执行开关。
+# AppKit 面板和子功能寻址分别由同包 Scripts 中的 Swift 源码和管理器维护。
 # JOBS_SOURCE_LAYOUT_V1：源码同名包装与发布旧平铺目录分别解析，不改变运行时资源名。
 # 保留实际文件路径；只有源码同名包装才向上还原原资源目录。
 jobs_layout_directory() {
@@ -157,7 +158,8 @@ launch_management_app() {
   [[ -n "$package_root" ]] || package_root="${application_root:h}"
   entry="$(jobs_layout_file "$package_root/Scripts/${entry:t}")"
   if (( diagnose_paths )); then
-    print -l -r -- "App运行路径：$application_root" "包目录：$package_root" "内部管理器：$entry"
+    print -l -r -- "App运行路径：$application_root" "包目录：$package_root" "内部管理器：$entry" \
+      "面板源码：$package_root/Scripts/SelectFinderExtensionFeatures.swift"
     if validate_management_package "$package_root" "${application_root:t}" "${entry:t}"; then
       print -r -- '路径校验：通过'
       return 0

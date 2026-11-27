@@ -22,7 +22,7 @@
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与依赖 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
-从上级公开管理入口打开面板，勾选本轮范围后点击安装 / 更新或卸载。“文件与通用工具”中的“更新开发环境（update）”对应 `environment-update` 与独立 [JobsEnvironmentUpdater](../../JobsEnvironmentUpdater/README.md)，只管理桌面菜单；实际升级须另在点击菜单后打开的 Terminal 中按原脚本确认。后台 `--non-interactive` 参数只用于已确认的管理流程，不作为绕过确认的公开入口。
+从上级公开管理入口打开面板，勾选本轮范围后点击安装 / 更新或卸载。“文件与通用工具”中的“更新开发环境（update）”对应 `environment-update` 与独立 [JobsEnvironmentUpdater](../../【MacOS】JobsEnvironmentUpdater/README.md)，只管理桌面菜单；实际升级须另在点击菜单后打开的 Terminal 中按原脚本确认。后台 `--non-interactive` 参数只用于已确认的管理流程，不作为绕过确认的公开入口。
 
 实际脚本：[./【MacOS】ManageFinderExtensions.zsh](./【MacOS】ManageFinderExtensions.zsh)；解释器为系统 `/bin/zsh`。资源以脚本位置解析，支持中文、空格和整体搬迁；不依赖启动工作目录。保留原功能的 Xcode / Swift、签名和系统权限要求，源码布局变更不代表已构建或安装。
 

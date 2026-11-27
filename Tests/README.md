@@ -9,7 +9,8 @@
 
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
 - [一、脚本导航](#jobs-toc-heading-2)
-- [二、联合 App 背景菜单顺序验证](#jobs-toc-heading-3)
+- [二、联合 App 自定义菜单验证](#jobs-toc-heading-3)
+- [三、独立构建目录背景菜单顺序验证](#jobs-toc-heading-4)
 
 </details>
 <!-- jobs-toc:end -->
@@ -43,8 +44,22 @@
 - [FinderFeatureSelectionTests.rb](./FinderFeatureSelectionTests.rb/README.md)
 - [FlutterInstallerIntegrationTests.rb](./FlutterInstallerIntegrationTests.rb/README.md)
 
+## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、联合 App 自定义菜单验证</span><!-- jobs-toc:heading-end -->
 
-## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、联合 App 背景菜单顺序验证</span><!-- jobs-toc:heading-end -->
+[OrderedFinderMenuTests.swift](./OrderedFinderMenuTests.swift) 编译生产 Finder 扩展主对象，使用临时安装包和替身功能。覆盖重复打开时的固定排序、仅显示适用的执行权限动作、嵌套菜单和 AppKit 动作分发，点击时复核过期目标、权限或已移除功能。测试只修改临时文件的权限。
+
+在 `MacOS@Extension` 目录编译并运行：
+
+```shell
+test_dir="$(mktemp -d "${TMPDIR:-/tmp}/jobs-ordered-finder-menu.XXXXXX")"
+xcrun swiftc -swift-version 5 -parse-as-library \
+  Tests/OrderedFinderMenuTests.swift \
+  Scripts/OrderedFinderMenu/OrderedFinderMenu.swift \
+  -o "$test_dir/OrderedFinderMenuTests"
+"$test_dir/OrderedFinderMenuTests"
+```
+
+## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、独立构建目录背景菜单顺序验证</span><!-- jobs-toc:heading-end -->
 
 [OrderedDesktopMenuTests.swift](./OrderedDesktopMenuTests.swift) 编译真实 AppKit 菜单协调器与原请求解析器，覆盖全部十五种安装子集、唯一展示者、过滤、叶开关、复制菜单 tag、精确宿主、失效请求、符号链接及损坏清单。菜单复制后清除 `target`／`representedObject`，由 `NSApplication.sendAction` 将 selector 交给测试 principal，再进入协调器；不直接调用协调器模拟点击。仅使用临时目录和业务运输替身，不注册扩展、不打开宿主、不操作模拟器或真实文件。
 

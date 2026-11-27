@@ -14,7 +14,7 @@ class OrderedDesktopPrincipalTests < Minitest::Test
   def test_every_real_principal_receives_copied_menu_selector
     PROVIDERS.each do |provider|
       Dir.mktmpdir('jobs-principal-dispatch-') do |directory|
-        principal = File.join(ROOT, provider, provider + 'FinderSync', 'FinderSync.swift')
+        principal = File.join(ROOT, "【MacOS】#{provider}", provider + 'FinderSync', 'FinderSync.swift')
         # 同文件 extension 只注入业务运输替身；principal 与 selector 实现逐字使用生产源码。
         source = File.read(principal) + <<~'SWIFT' + harness
 
@@ -27,10 +27,10 @@ class OrderedDesktopPrincipalTests < Minitest::Test
         main = File.join(directory, 'main.swift')
         binary = File.join(directory, 'principal-tests')
         File.write(main, source)
-        dependencies = Dir.glob(File.join(ROOT, provider, 'Shared/**/*.swift')).sort
+        dependencies = Dir.glob(File.join(ROOT, "【MacOS】#{provider}", 'Shared/**/*.swift')).sort
         if provider == 'JobsDesktopTools'
           dependencies += %w[FinderHiddenFilesPreferences HiddenFilesToggleService].map do |name|
-            File.join(ROOT, provider, 'Core', name, name + '.swift')
+            File.join(ROOT, "【MacOS】#{provider}", 'Core', name, name + '.swift')
           end
         end
         output, result = Open3.capture2e('/usr/bin/xcrun', 'swiftc', main, *dependencies, '-o', binary)

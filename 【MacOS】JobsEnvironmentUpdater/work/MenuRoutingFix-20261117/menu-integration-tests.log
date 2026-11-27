@@ -1,0 +1,10 @@
+Run options: --seed 59098
+
+# Running:
+
+PASS: 21 update menu integration assertions; real AppKit menus, no host or Terminal launch
+.
+
+Finished in 0.951529s, 1.0509 runs/s, 4.2038 assertions/s.
+
+1 runs, 4 assertions, 0 failures, 0 errors, 0 skips

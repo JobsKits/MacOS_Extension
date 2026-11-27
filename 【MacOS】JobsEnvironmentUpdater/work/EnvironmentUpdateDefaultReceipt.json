@@ -1,0 +1,312 @@
+{
+  "date": "2026-11-17",
+  "backup": "/Users/jobs/.codex/backups/environment-update-default-20261117-174501",
+  "tests": {
+    "recorded_at": "2026-11-17T17:51:10+08:00",
+    "status": "passed",
+    "kind": "isolated regression with mocked business and real PTY",
+    "test_directory": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/Tests",
+    "total_cases": 222,
+    "failed_cases": 0,
+    "cases_per_target": 74,
+    "suites": [
+      {
+        "name": "entrypoint_tests",
+        "relative_path": "【MacOS】entrypoint_tests.zsh/【MacOS】entrypoint_tests.zsh",
+        "cases": 15,
+        "final_output": "完成：15 项，失败 0 项。"
+      },
+      {
+        "name": "update_result_tests",
+        "relative_path": "【MacOS】update_result_tests.zsh/【MacOS】update_result_tests.zsh",
+        "cases": 35,
+        "final_output": "结果：35 passed，0 failed"
+      },
+      {
+        "name": "update_audit_tests",
+        "relative_path": "【MacOS】update_audit_tests.zsh/【MacOS】update_audit_tests.zsh",
+        "cases": 24,
+        "final_output": "结果：24 passed，0 failed"
+      }
+    ],
+    "targets": [
+      {
+        "name": "original_source",
+        "path": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/【MacOS】update.command",
+        "suite_exit_codes": {
+          "entrypoint_tests": 0,
+          "update_result_tests": 0,
+          "update_audit_tests": 0
+        },
+        "final_tool_output_chunks": {
+          "entrypoint_tests": "d3bba1",
+          "update_result_tests": "481660",
+          "update_audit_tests": "immediate exec result, 24 passed, 0 failed"
+        }
+      },
+      {
+        "name": "menu_source",
+        "path": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/Scripts/【MacOS】update.command/【MacOS】update.command",
+        "suite_exit_codes": {
+          "entrypoint_tests": 0,
+          "update_result_tests": 0,
+          "update_audit_tests": 0
+        },
+        "final_tool_output_chunks": {
+          "entrypoint_tests": "1594cf",
+          "update_result_tests": "d0566b",
+          "update_audit_tests": "443405"
+        }
+      },
+      {
+        "name": "deployed_terminal",
+        "path": "/Users/jobs/.JobsMacEnv/Scripts/update.command/update.command",
+        "suite_exit_codes": {
+          "entrypoint_tests": 0,
+          "update_result_tests": 0,
+          "update_audit_tests": 0
+        },
+        "final_tool_output_chunks": {
+          "entrypoint_tests": "1ef41b",
+          "update_result_tests": "15df92",
+          "update_audit_tests": "b05c31"
+        }
+      }
+    ],
+    "reproduction": "For each target and suite: JOBS_UPDATE_TEST_SCRIPT='<target.path>' NO_COLOR=1 /bin/zsh '<test_directory>/<suite.relative_path>'",
+    "syntax": {
+      "test_scripts": 3,
+      "command": "/bin/zsh -n <test_script>",
+      "exit_code": 0
+    },
+    "coverage": [
+      "Help and removed -t, --trust, --unattended flags preserve the previous log and do not execute business.",
+      "Default real PTY entry completes with no confirmation input.",
+      "Full real PTY production control flow runs 17 mocked update groups; a deliberate first-group failure does not stop the remaining 16 groups or trigger a retry prompt.",
+      "Mock sudo authorization occurs once at startup, subsequent operations use sudo -n, cached authorization avoids the password, and keepalive stops on exit.",
+      "Unknown child tools receive EOF while caller stdin remains untouched; explicit known yes input still works.",
+      "Failure propagation, partial/skipped state, log completion, Python ownership protection, host trap preservation, and TERM cleanup remain covered."
+    ],
+    "boundaries": [
+      "This receipt transcribes observed tool results; complete stdout was returned in tool results and was not separately saved as a log file.",
+      "All update business and authorization are mocked; no real update, installation, download, or privilege elevation was performed.",
+      "PTY behavior is tested; actual Finder menu interaction, actual sudo password authentication, third-party server behavior, and installed App resource publication are outside this test receipt.",
+      "Internal retry accounting tests explicitly replace the retry decision function and do not claim the default entry retries failed groups."
+    ]
+  },
+  "resources": [
+    {
+      "source": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/Scripts/【MacOS】update.command/【MacOS】update.command",
+      "target": "/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/【MacOS】update.command",
+      "sha256": "5b71e37813b3da54832d2e76c88b0bccc684f5b5fde9554e6a743d806402291c"
+    },
+    {
+      "source": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/Scripts/【MacOS】update.command/README.md",
+      "target": "/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/README.md",
+      "sha256": "18407177ea8e47b900a2711554d1ac85e44fbce4575867c5de19a3aa1a3e5844"
+    },
+    {
+      "source": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/Scripts/【MacOS】update.command/【MacOS】update.command",
+      "target": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/work/DerivedData/Build/Products/Debug/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/【MacOS】update.command",
+      "sha256": "5b71e37813b3da54832d2e76c88b0bccc684f5b5fde9554e6a743d806402291c"
+    },
+    {
+      "source": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/Scripts/【MacOS】update.command/README.md",
+      "target": "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/work/DerivedData/Build/Products/Debug/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/README.md",
+      "sha256": "18407177ea8e47b900a2711554d1ac85e44fbce4575867c5de19a3aa1a3e5844"
+    },
+    {
+      "source": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/scripts/README.md",
+      "target": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/【MacOS】🌍环境配置管理.app/Contents/Resources/package/scripts/README.md",
+      "sha256": "bb3b2e83ac2c305f324554823654bc12a9720d6dfbf2f35c19f3ba88f36dbf81"
+    },
+    {
+      "source": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/README.md",
+      "target": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/【MacOS】🌍环境配置管理.app/Contents/Resources/package/scripts/【MacOS】update.command/README.md",
+      "sha256": "74580c4b2801874597d82ab99bf41b930f589f10945566c821ea1fd0bd10010c"
+    },
+    {
+      "source": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/【MacOS】update.command",
+      "target": "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/【MacOS】🌍环境配置管理.app/Contents/Resources/package/scripts/【MacOS】update.command/【MacOS】update.command",
+      "sha256": "962ca67419322ed3d0825e8b81fc0ea067f510cc7670b0b140946a2ec4865433"
+    }
+  ],
+  "signatures_verified": [
+    "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/work/DerivedData/Build/Products/Debug/JobsEnvironmentUpdater.app",
+    "/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app",
+    "/Applications/Jobs自定义右键菜单.app",
+    "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/【MacOS】🌍环境配置管理.app"
+  ],
+  "actual_upgrade_run": false,
+  "installed-menu": {
+    "changed": [
+      "Contents/Applications/JobsEnvironmentUpdater.app/Contents/MacOS/JobsEnvironmentUpdater",
+      "Contents/Applications/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/README.md",
+      "Contents/Applications/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/【MacOS】update.command",
+      "Contents/Applications/JobsEnvironmentUpdater.app/Contents/_CodeSignature/CodeResources",
+      "Contents/_CodeSignature/CodeDirectory",
+      "Contents/_CodeSignature/CodeResources"
+    ],
+    "untouched_entry_count": 581,
+    "only_allowed_changes": true
+  },
+  "built-menu": {
+    "changed": [
+      "Contents/MacOS/JobsEnvironmentUpdater",
+      "Contents/Resources/Scripts/【MacOS】update.command/README.md",
+      "Contents/Resources/Scripts/【MacOS】update.command/【MacOS】update.command",
+      "Contents/_CodeSignature/CodeResources"
+    ],
+    "untouched_entry_count": 53,
+    "only_allowed_changes": true
+  },
+  "environment-manager": {
+    "changed": [
+      "Contents/MacOS/JobsEnvironmentManager",
+      "Contents/Resources/package/scripts/README.md",
+      "Contents/Resources/package/scripts/【MacOS】update.command/README.md",
+      "Contents/Resources/package/scripts/【MacOS】update.command/【MacOS】update.command",
+      "Contents/_CodeSignature/CodeResources"
+    ],
+    "untouched_entry_count": 269,
+    "only_allowed_changes": true
+  },
+  "source_hashes": {
+    "/Users/jobs/Documents/Github/JobsGenesis/JobsConfigOS/🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/【MacOS】update.command": "962ca67419322ed3d0825e8b81fc0ea067f510cc7670b0b140946a2ec4865433",
+    "/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsEnvironmentUpdater/Scripts/【MacOS】update.command/【MacOS】update.command": "5b71e37813b3da54832d2e76c88b0bccc684f5b5fde9554e6a743d806402291c",
+    "/Users/jobs/.JobsMacEnv/Scripts/update.command/update.command": "4166e64ebefb56c384b0c23268853a06f84a8674a596410535f71781cdb60370"
+  },
+  "documentation": {
+    "updated_files": 10,
+    "headings_toc_fences_checked": true,
+    "new_local_links_exist": true,
+    "external_links_or_visual_render": false
+  },
+  "memory_updated": [
+    "40-项目记忆/MacOS-Finder-扩展体系.md#update-desktop-menu",
+    "00-记忆入口.md"
+  ],
+  "runtime_verification": {
+    "actual_login_shell_update_help": true,
+    "real_upgrade": false,
+    "real_password": false,
+    "finder_restart": false,
+    "new_processes_only": true
+  },
+  "registration_stability": {
+    "status": "passed",
+    "samples": [
+      {
+        "elapsed_seconds": 0.008,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 3.024,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 6.041,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 9.057,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 12.075,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 15.092,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 18.108,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 21.125,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 24.134,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 27.151,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 30.168,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 33.177,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 36.194,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 39.211,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 42.227,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 45.235,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 48.245,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 51.261,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 54.278,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 57.295,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 60.312,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      },
+      {
+        "elapsed_seconds": 63.327,
+        "enabled": true,
+        "record": "+    com.jobs.environmentupdater.findersync(1.0)\tEA19B4D3-7533-41BF-B0F3-9FEC2923FC2A\t2026-11-17 06:59:36 +0000\t/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex"
+      }
+    ],
+    "mutations": false
+  }
+}

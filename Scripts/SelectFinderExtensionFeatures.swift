@@ -6,12 +6,13 @@
 //
 
 import AppKit
+import Darwin
 
 // MARK: - Entry point
 // 标准输出只返回操作和功能 ID；错误写入标准错误，取消不产生业务计划。
 do {
     let selectionController = try FeatureSelectionController.parseArguments(Array(CommandLine.arguments.dropFirst()))
-    print(selectionController.runModal())
+    print(try selectionController.run())
     exit(0)
 } catch {
     FileHandle.standardError.write(Data("错误：\(error.localizedDescription)\n".utf8))
@@ -39,7 +40,7 @@ struct FeatureOption {
         FeatureOption(identifier: "file-visibility", title: "隐藏 / 显示所选项目"),
         FeatureOption(identifier: "permanent-delete", title: "永久删除所选项目"),
         FeatureOption(identifier: "send-to", title: "发送到外部磁盘或网络卷"),
-        FeatureOption(identifier: "disk-space-info", title: "磁盘空间总览"),
+        FeatureOption(identifier: "disk-space-info", title: "磁盘空间总览（附：磁盘清理）"),
         FeatureOption(identifier: "environment-update", title: "更新开发环境（update）"),
         FeatureOption(identifier: "run-authorize", title: "授予执行权限（chmod +x）"),
         FeatureOption(identifier: "run-revoke", title: "移除执行权限（chmod -x）"),
@@ -88,6 +89,16 @@ struct FeatureOption {
         FeatureOption(identifier: "flutter-native-dependencies", title: "准备原生库与构建依赖（组合操作）"),
         FeatureOption(identifier: "flutter-flutter-precache", title: "下载Flutter平台资源"),
         FeatureOption(identifier: "flutter-web-dependencies", title: "拉取 Web 工程依赖"),
+        FeatureOption(identifier: "flutter-upgrade-dependencies", title: "🔄 升级全部适用依赖"),
+        FeatureOption(identifier: "flutter-upgrade-pub", title: "📦 升级 Flutter Pub 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-android", title: "🤖 升级 Android 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-ios", title: "🍏 升级 iOS 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-macos", title: "🍎 升级 macOS 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-harmony", title: "🕊️ 升级 OpenHarmony 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-web", title: "🌐 升级 Web / JavaScript 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-linux", title: "🐧 升级 Linux 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-windows", title: "🪟 升级 Windows 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-native", title: "🧱 升级原生清单依赖"),
         FeatureOption(identifier: "flutter-export-all-dependencies", title: "🧳 一键提取 Flutter 依赖"),
         FeatureOption(identifier: "flutter-extract", title: "提取 Flutter Pub 依赖"),
         FeatureOption(identifier: "flutter-export-private-dependencies", title: "🔐 提取Flutter项目工程私库依赖"),
@@ -1080,6 +1091,76 @@ final class FeatureSelectionController: NSObject,
         managementAction == "uninstall" ? "卸载" : "安装 / 更新"
     }
 
+    private static let managementPanelIdentifier = "all"
+
+    func run() throws -> String {
+        guard managerPath != nil else {
+            return runModal()
+        }
+
+        let identity = "com.jobs.finderextensions.panel." + Self.managementPanelIdentifier
+        let openRequest = Notification.Name(identity + ".reopen")
+        let notifications = DistributedNotificationCenter.default()
+        notifications.addObserver(self, selector: #selector(reopenManagementPanel(_:)),
+                                  name: openRequest, object: nil, suspensionBehavior: .deliverImmediately)
+        defer {
+            notifications.removeObserver(self, name: openRequest, object: nil)
+        }
+
+        let lock = try Self.openManagementLock(identity: identity)
+        defer {
+            close(lock)
+        }
+        if flock(lock, LOCK_EX | LOCK_NB) == 0 {
+            return runModal()
+        }
+        guard errno == EWOULDBLOCK else {
+            throw Self.managementLockError(errno)
+        }
+        notifications.postNotificationName(openRequest, object: nil, userInfo: nil, deliverImmediately: true)
+        return formattedOutcome()
+    }
+
+    private static func openManagementLock(identity: String) throws -> Int32 {
+        // 使用系统的当前用户临时目录，确保不同入口及复制位置共享同一锁。
+        let length = confstr(_CS_DARWIN_USER_TEMP_DIR, nil, 0)
+        guard length > 0 else {
+            throw managementLockError(errno)
+        }
+        var directory = [CChar](repeating: 0, count: length)
+        guard confstr(_CS_DARWIN_USER_TEMP_DIR, &directory, length) == length else {
+            throw managementLockError(EIO)
+        }
+        let path = String(cString: directory) + "/" + identity + ".lock"
+        let lock = open(path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+        guard lock >= 0 else {
+            throw managementLockError(errno)
+        }
+        var metadata = stat()
+        if fstat(lock, &metadata) != 0 {
+            let error = errno
+            close(lock)
+            throw managementLockError(error)
+        }
+        guard metadata.st_uid == getuid(),
+              metadata.st_mode & S_IFMT == S_IFREG,
+              metadata.st_nlink == 1 else {
+            close(lock)
+            throw managementLockError(EPERM)
+        }
+        // 锁由内核回收；保留文件以免两个入口锁在不同的 inode。
+        return lock
+    }
+
+    private static func managementLockError(_ code: Int32) -> NSError {
+        NSError(domain: NSPOSIXErrorDomain, code: Int(code),
+                userInfo: [NSLocalizedDescriptionKey: "无法取得管理面板单例锁（系统错误 \(code)）。"])
+    }
+
+    @objc private func reopenManagementPanel(_ notification: Notification) {
+        restorePanelWindow()
+    }
+
     func runModal() -> String {
         let application = NSApplication.shared
         let previousDelegate = application.delegate
@@ -1281,6 +1362,9 @@ final class FeatureSelectionController: NSObject,
             return
         }
         isBackgrounded = false
+        if let window, window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
         window?.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
         updateBackgroundStatus()
@@ -2076,13 +2160,17 @@ private extension FeatureSelectionController {
         let panelWidth = max(width, minimumWidth)
         let panel = NSView(frame: NSRect(x: 0, y: 0, width: panelWidth, height: height))
         let toolbarHeight = max(32, label.frame.height + 8, (buttons.map { $0.frame.height }.max() ?? 0) + 8)
-        label.frame = NSRect(x: 0, y: height - 4 - label.frame.height, width: ceil(label.frame.width), height: label.frame.height)
+        let toolbarCenterY = height - toolbarHeight / 2
+        label.frame = NSRect(x: 0,
+                             y: toolbarCenterY - label.frame.height / 2,
+                             width: ceil(label.frame.width),
+                             height: label.frame.height)
         label.autoresizingMask = [.minYMargin]
         panel.addSubview(label)
         var right = panelWidth
         for button in buttons {
             right -= button.frame.width
-            button.setFrameOrigin(NSPoint(x: right, y: height - 4 - button.frame.height))
+            button.setFrameOrigin(NSPoint(x: right, y: toolbarCenterY - button.frame.height / 2))
             button.autoresizingMask = [.minXMargin, .minYMargin]
             panel.addSubview(button)
             right -= 8
@@ -2961,7 +3049,7 @@ final class ManagerPanelPreferences {
     {
       "bo": {
         "Update development environment (update)": "གསར་སྤེལ་ཁོར་ཡུག་གསར་བཅོས། (update)",
-        "Total disk space": "གསོག་སྡུད་སྡེར་མའི་བར་སྟོང་བསྡོམས།",
+        "Disk Space Overview (with Disk Cleanup)": "སྡུད་སྡེར་བར་སྟོང་གི་སྤྱི་བཤེར།（སྡུད་སྡེར་གཙང་སེལ་ཚུད།）",
         "Create script launcher": "སྒྲིག་ཡིག་འཕྲལ་འཇུག་བཟོ།",
         "Theme": "མངོན་ཚུལ།",
         "Language": "སྐད་ཡིག",
@@ -3327,7 +3415,7 @@ final class ManagerPanelPreferences {
       },
       "ja": {
         "Update development environment (update)": "開発環境を更新（update）",
-        "Total disk space": "ディスク空き容量の合計",
+        "Disk Space Overview (with Disk Cleanup)": "ディスク容量の概要（ディスククリーンアップ付き）",
         "Create script launcher": "スクリプト起動ファイルを作成",
         "Theme": "テーマ",
         "Language": "言語",
@@ -3693,7 +3781,7 @@ final class ManagerPanelPreferences {
       },
       "fr": {
         "Update development environment (update)": "Mettre à jour l’environnement de développement (update)",
-        "Total disk space": "Espace disque total disponible",
+        "Disk Space Overview (with Disk Cleanup)": "Aperçu de l’espace disque (nettoyage inclus)",
         "Create script launcher": "Créer un lanceur de script",
         "Theme": "Thème",
         "Language": "Langue",
@@ -4059,7 +4147,7 @@ final class ManagerPanelPreferences {
       },
       "es": {
         "Update development environment (update)": "Actualizar el entorno de desarrollo (update)",
-        "Total disk space": "Espacio libre total en discos",
+        "Disk Space Overview (with Disk Cleanup)": "Resumen del espacio en disco (incluye limpieza)",
         "Create script launcher": "Crear acceso al script",
         "Theme": "Tema",
         "Language": "Idioma",
@@ -4425,7 +4513,7 @@ final class ManagerPanelPreferences {
       },
       "de": {
         "Update development environment (update)": "Entwicklungsumgebung aktualisieren (update)",
-        "Total disk space": "Gesamter freier Speicherplatz",
+        "Disk Space Overview (with Disk Cleanup)": "Speicherplatzübersicht (mit Datenträgerbereinigung)",
         "Create script launcher": "Skriptstarter erstellen",
         "Theme": "Design",
         "Language": "Sprache",
@@ -4791,7 +4879,7 @@ final class ManagerPanelPreferences {
       },
       "ru": {
         "Update development environment (update)": "Обновить среду разработки (update)",
-        "Total disk space": "Общее свободное место на дисках",
+        "Disk Space Overview (with Disk Cleanup)": "Обзор места на диске (с очисткой диска)",
         "Create script launcher": "Создать ярлык скрипта",
         "Theme": "Тема",
         "Language": "Язык",
@@ -5157,7 +5245,7 @@ final class ManagerPanelPreferences {
       },
       "ko": {
         "Update development environment (update)": "개발 환경 업데이트 (update)",
-        "Total disk space": "전체 디스크 여유 공간",
+        "Disk Space Overview (with Disk Cleanup)": "디스크 공간 개요(디스크 정리 포함)",
         "Create script launcher": "스크립트 실행 파일 만들기",
         "Theme": "테마",
         "Language": "언어",
@@ -5633,7 +5721,7 @@ final class ManagerPanelPreferences {
     永久删除所选项目|Permanently delete selected items
     发送到外部磁盘或网络卷|Send to external disk or network volume
     更新开发环境（update）|Update development environment (update)
-    磁盘空间总览|Total disk space
+    磁盘空间总览（附：磁盘清理）|Disk Space Overview (with Disk Cleanup)
     授予执行权限（chmod +x）|Grant execute permission (chmod +x)
     移除执行权限（chmod -x）|Remove execute permission (chmod -x)
     IPA 免编译重签|Re-sign IPA without building
@@ -5670,6 +5758,16 @@ final class ManagerPanelPreferences {
     准备原生库与构建依赖（组合操作）|Prepare native libraries and build dependencies
     下载Flutter平台资源|Download Flutter platform resources
     拉取 Web 工程依赖|Fetch Web project dependencies
+    🔄 升级全部适用依赖|Upgrade all applicable dependencies
+    📦 升级 Flutter Pub 依赖|Upgrade Flutter Pub dependencies
+    🤖 升级 Android 依赖|Upgrade Android dependencies
+    🍏 升级 iOS 依赖|Upgrade iOS dependencies
+    🍎 升级 macOS 依赖|Upgrade macOS dependencies
+    🕊️ 升级 OpenHarmony 依赖|Upgrade OpenHarmony dependencies
+    🌐 升级 Web / JavaScript 依赖|Upgrade Web / JavaScript dependencies
+    🐧 升级 Linux 依赖|Upgrade Linux dependencies
+    🪟 升级 Windows 依赖|Upgrade Windows dependencies
+    🧱 升级原生清单依赖|Upgrade dependencies from native manifests
     🧳 一键提取 Flutter 依赖|🧳 Export Flutter dependencies
     提取 Flutter Pub 依赖|Export Flutter Pub dependencies
     🔐 提取Flutter项目工程私库依赖|🔐 Export private Flutter dependencies

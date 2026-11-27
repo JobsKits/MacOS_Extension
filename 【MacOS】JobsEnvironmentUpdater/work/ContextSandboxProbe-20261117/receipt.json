@@ -1,0 +1,21 @@
+{
+  "checkedAt": "2026-11-17T14:42:46+08:00",
+  "kind": "signed sandbox executable probe; no Finder registration or menu interaction",
+  "productionSourceSnapshot": "Source/EnvironmentUpdateContext.swift",
+  "productionSourceSHA256": "72662cccad5ee3bd85c052a9748599e056aedfee8cd579d8c142c8ffc6fad9fb",
+  "sandboxEntitlements": {
+    "com.apple.security.app-sandbox": true
+  },
+  "sandboxIdentityObserved": "com.jobs.environmentupdate.contextprobe.Sandbox",
+  "sandboxHomeRedirected": true,
+  "passwordDirectoryRetainsRealHome": true,
+  "productionCandidateMatchesTarget": true,
+  "plainResult": "plain-result.json",
+  "sandboxResult": "sandbox-result.json",
+  "desktopContentRead": false,
+  "realUpdateExecuted": false,
+  "finderRegistered": false,
+  "finderRestarted": false,
+  "compilerCacheRemovedKiB": 32024,
+  "interpretation": "Home redirection is real, but production getpwuid_r fallback preserves /Users/jobs/Desktop and the candidate matches. This does not test Finder directory observation or menu delivery."
+}

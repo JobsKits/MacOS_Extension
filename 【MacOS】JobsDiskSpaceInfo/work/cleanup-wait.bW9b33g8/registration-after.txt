@@ -1,0 +1,2 @@
++    com.jobs.diskspaceinfo.findersync(1.0)	46C63F18-B9BB-4CF8-A04E-FE2D41049DC7	2026-11-19 15:18:28 +0000	/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/JobsDiskSpaceInfo/work/cleanup-wait.bW9b33g8/DerivedData/Build/Products/Debug/JobsDiskSpaceInfo.app/Contents/PlugIns/JobsDiskSpaceInfoFinderSync.appex
+ (1 plug-in)

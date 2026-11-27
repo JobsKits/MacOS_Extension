@@ -296,7 +296,7 @@ class AppDeploymentTests < Minitest::Test
   end
 
   def test_non_utf8_locale_keeps_raw_library_paths_and_prepares_complete_manager_resources
-    package = File.join(@root, '搬迁 % 中文 空格', 'JobsPathCopier')
+    package = File.join(@root, '搬迁 % 中文 空格', '【MacOS】JobsPathCopier')
     scripts = File.join(package, 'Scripts')
     FileUtils.mkdir_p(scripts)
     %w[【MacOS】AppDeployment.zsh 【MacOS】联合App管理.zsh].each do |name|
@@ -1151,6 +1151,46 @@ class AppDeploymentTests < Minitest::Test
       jobs_deployment_commit || exit 3
       [[ "$(<"$CALLS")" == "unregister:$previous" && ! -e "$previous" ]] || exit 4
       [[ "$(<"$DEPLOYED/Contents/Resources/业务.zsh")" == new ]] || exit 5
+    ZSH
+  end
+
+  def test_ordered_menu_route_tracks_only_registered_nested_provider
+    make_app(@deployed, 'old')
+    set_active(@deployed)
+    shell(<<~'ZSH')
+      HOME="$TEST_ROOT/isolated-home"
+      /bin/mkdir -- "$HOME" || exit 1
+      info="$DEPLOYED/Contents/PlugIns/$EXTENSION/Contents/Info.plist"
+      /usr/libexec/PlistBuddy -c 'Add :JobsOrderedFinderMenuVersion integer 1' "$info" || exit 2
+      marker="$(jobs_deployment_ordered_menu_route_marker "$EXTENSION_ID")" || exit 3
+      jobs_deployment_ordered_menu_route_marker 'com.jobs../' >/dev/null && exit 4
+      JOBS_FINDER_INSTALL_LOCATION=build
+      jobs_deployment_install "$BUILT" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" || exit 5
+      jobs_deployment_retire_other_copies "$BUILT" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" || exit 6
+      jobs_deployment_commit || exit 7
+      [[ -f "$marker" && -d "$DEPLOYED" ]] || exit 8
+      print -r -- "$BUILT/Contents/PlugIns/$EXTENSION" > "$TEST_ROOT/active.txt"
+      JOBS_FINDER_INSTALL_LOCATION=applications
+      jobs_deployment_install "$BUILT" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" || exit 9
+      jobs_deployment_commit || exit 10
+      [[ ! -e "$marker" && -d "$BUILT" && -d "$DEPLOYED" ]] || exit 11
+    ZSH
+  end
+
+  def test_removing_last_provider_unregisters_only_owned_ordered_menu
+    make_app(@deployed, 'installed')
+    identity = 'com.jobs.finderextensions.orderedmenu'
+    helper = File.join(@container, 'Contents/Applications/JobsOrderedFinderMenu.app')
+    make_app(helper, 'coordinator', app_id: identity, extension_id: identity + '.findersync')
+    FileUtils.mv(File.join(helper, 'Contents/PlugIns', EXTENSION),
+                 File.join(helper, 'Contents/PlugIns/JobsOrderedFinderMenuFinderSync.appex'))
+    shell(<<~'ZSH')
+      helper="$CONTAINER/Contents/Applications/JobsOrderedFinderMenu.app"
+      jobs_deployment_remove_empty_container || exit 1
+      [[ -d "$helper" && ! -e "$CALLS" ]] || exit 2
+      jobs_deployment_uninstall "$DEPLOYED" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" || exit 3
+      [[ ! -e "$CONTAINER" ]] || exit 4
+      [[ "$(<"$CALLS")" == "unregister:$DEPLOYED"$'\n'"unregister:$helper" ]] || exit 5
     ZSH
   end
 

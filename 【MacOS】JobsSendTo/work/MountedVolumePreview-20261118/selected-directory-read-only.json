@@ -1,0 +1,13 @@
+{
+  "actualGUISelectionVerified" : false,
+  "canCopy" : true,
+  "copyOrResumeCalled" : false,
+  "fileContentRead" : false,
+  "networkMountCalled" : false,
+  "selectedDirectoryAnchored" : true,
+  "selectedDirectoryWritable" : true,
+  "sourceCount" : 1,
+  "sourceIsDirectory" : true,
+  "targetFileCreated" : false,
+  "taskCreated" : false
+}

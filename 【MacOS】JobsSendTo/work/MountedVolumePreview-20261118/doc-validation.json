@@ -1,0 +1,26 @@
+[
+  {
+    "file": "项目相关报告/发送到设备资产盘点.md",
+    "roundTrip": true,
+    "uniqueAnchors": true,
+    "localLinks": 14
+  },
+  {
+    "file": "MacOS@Extension/JobsSendTo/README.md",
+    "roundTrip": true,
+    "uniqueAnchors": true,
+    "localLinks": 10
+  },
+  {
+    "file": "MacOS@Extension/JobsSendTo/JobsSendTo/SendToReconnect/README.md",
+    "roundTrip": true,
+    "uniqueAnchors": true,
+    "localLinks": 1
+  },
+  {
+    "file": "MacOS@Extension/JobsSendTo/Tests/SendToReconnectTests.swift/README.md",
+    "roundTrip": true,
+    "uniqueAnchors": true,
+    "localLinks": 0
+  }
+]

@@ -26,7 +26,9 @@
 
 本目录维护 [**macOS**](https://www.apple.com/macos/) 原生 [**Finder**](https://support.apple.com/zh-cn/102339) 扩展管理窗口及后台启动库。面板用 [**Swift**](https://www.swift.org/) 与 [**AppKit**](https://developer.apple.com/documentation/appkit) 展示选择、逐项执行状态和底部实时日志；通过后台 Shell 管理器完成构建、注册、启停及配置保存。推荐双击[无终端 App 入口](../【MacOS】🧩管理Finder扩展.app)。
 
-完整 GUI 的交付对应为 [界面源码](./SelectFinderExtensionFeatures.swift)＋[构建及 App 装配入口](./【MacOS】FinderManagerGUI.zsh/README.md)＋[原生已签名成品](../work/Jobs右键菜单管理面板.app)。[构建回执](../work/EnvironmentUpdateManagerBuildReceipt.json)保留此前源码、二进制和签名摘要及 88 项功能目录；[构建与运行](#run-and-check)保留相应入口与参数；该成品是 arm64＋x86_64 通用／MacOS 12+，直接启动完整管理模式须传 `--manager`，普通使用通过原管理 App 自动处理。当前源码为 90 项，既有 88 项 work 缓存未在本轮重建；从公开管理入口打开时按源码时间重新编译。业务仍等待界面勾选与操作按钮确认。
+[Finder 固定顺序菜单](./OrderedFinderMenu/README.md)由源码目录的总管理器在「应用程序」路线准备。各功能包仍能独立管理，联合 App 内的协调扩展按固定相对顺序展示当前适用菜单。
+
+总管理 App 的[启动器源码](../【MacOS】🧩管理Finder扩展.app/Contents/MacOS/LaunchManager)与 App 同包。[Swift／AppKit 界面源码](./SelectFinderExtensionFeatures.swift)通过[构建及 App 装配入口](./【MacOS】FinderManagerGUI.zsh/README.md)生成签名面板。直接启动完整管理模式须传 `--manager`，公开入口会传入该参数，并在源码较新时重新编译。勾选功能并点击操作按钮后，面板把功能 ID 交给[后台管理器](./【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh)。后台管理器使用带 `【MacOS】` 前缀的源码目录，联合 App 的随包副本继续使用原包内目录名。[构建与运行](#run-and-check) · [历史构建回执](../work/EnvironmentUpdateManagerBuildReceipt.json)
 
 公开 App 的 `LaunchManager` 是后台启动器，公开入口保留自身 `Info.plist` 的 `LSUIElement=true`。完整 GUI 会话由 `FinderManagerGUI` 通过 LaunchServices 新建实际面板进程，启动壳随后结束，避免直接 `exec` 为普通应用后残留启动壳和面板两个 Dock 身份。联合 App 快照入口通过本会话 `JOBS_FINDER_GUI_WAIT=1` 等待实际面板完全退出再清理快照；普通公开入口不等待面板生命周期。内部同步调用保持原标准输出／退出码协议，实际面板的 regular 策略、Dock 恢复、后台驻留与任务保护继续生效。
 
@@ -94,14 +96,14 @@
 | 项目工具 | 打开 [**Git**](https://git-scm.com/) 远程地址 | `git_remote` | `JobsProjectTools` |
 | 项目工具 | 复制 Git 远程地址 | `git_remote_copier` | `JobsProjectTools` |
 | 独立扩展 | 复制绝对路径 | `path_copier` | `JobsPathCopier` |
-| 独立扩展 | 更新开发环境（update） | `environment-update` | [JobsEnvironmentUpdater](../JobsEnvironmentUpdater/README.md) |
-| 独立扩展 | 磁盘空间总览 | `disk-space-info` | [JobsDiskSpaceInfo](../JobsDiskSpaceInfo/README.md) |
-| 独立扩展 | 查看文件指纹 Hash（SHA-256） | `file-hash` | [JobsFileHasher](../JobsFileHasher/README.md) |
-| 独立扩展 | 隐藏 / 显示所选项目 | `file-visibility` | [JobsFileVisibility](../JobsFileVisibility/README.md) |
-| 独立扩展 | 永久删除所选项目 | `permanent-delete` | [JobsPermanentDeleter](../JobsPermanentDeleter/README.md) |
-| 独立扩展 | 发送到外部磁盘或网络卷 | `send-to` | [JobsSendTo](../JobsSendTo/README.md) |
-| 独立扩展 | 创建脚本快捷入口 | `command-shortcut-create` | [JobsCommandShortcutCreator](../JobsCommandShortcutCreator/README.md) |
-| 独立扩展 | 新建文件 | `file-create` | [JobsFileCreator](../JobsFileCreator/README.md) |
+| 独立扩展 | 更新开发环境（update） | `environment-update` | [JobsEnvironmentUpdater](../【MacOS】JobsEnvironmentUpdater/README.md) |
+| 独立扩展 | 磁盘空间总览（附：磁盘清理） | `disk-space-info` | [JobsDiskSpaceInfo](../【MacOS】JobsDiskSpaceInfo/README.md) |
+| 独立扩展 | 查看文件指纹 Hash（SHA-256） | `file-hash` | [JobsFileHasher](../【MacOS】JobsFileHasher/README.md) |
+| 独立扩展 | 隐藏 / 显示所选项目 | `file-visibility` | [JobsFileVisibility](../【MacOS】JobsFileVisibility/README.md) |
+| 独立扩展 | 永久删除所选项目 | `permanent-delete` | [JobsPermanentDeleter](../【MacOS】JobsPermanentDeleter/README.md) |
+| 独立扩展 | 发送到外部磁盘或网络卷 | `send-to` | [JobsSendTo](../【MacOS】JobsSendTo/README.md) |
+| 独立扩展 | 创建脚本快捷入口 | `command-shortcut-create` | [JobsCommandShortcutCreator](../【MacOS】JobsCommandShortcutCreator/README.md) |
+| 独立扩展 | 新建文件 | `file-create` | [JobsFileCreator](../【MacOS】JobsFileCreator/README.md) |
 | 独立扩展 | 授予执行权限（chmod +x） | `run-authorize` | `JobsRunAuthorizer` |
 | 独立扩展 | 移除执行权限（chmod -x） | `run-revoke` | `JobsRunAuthorizationRevoker` |
 | 桌面工具 | 显示 / 隐藏文件 | `hidden-files-toggle` | `JobsDesktopTools` |
@@ -171,21 +173,21 @@ Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去
 | 清理当前 Flutter 项目构建产物 | `flutter-clean-build-artifacts` | `clean-build-artifacts` |
 | 依赖与缓存维护 | `flutter-maintenance` | `maintenance` |
 
-选择器不判断目标项目是否满足各项右键功能的条件，也不会执行 Pod、Flutter、代码地图、Git 推送、运行授权、代理配置或模拟器创建。各工程负责运行时检查与实际动作；模拟器检测修复只处理模拟器，安装菜单不运行诊断、卸载或容量修改；“授予执行权限（chmod +x）”对任意单个本地普通文件显示，点击后到 Terminal 确认执行 `chmod +x`；配对“移除执行权限（chmod -x）”由独立工程执行 `chmod -x`，两种操作的执行位范围均受 `umask` 影响，同样只接受单个普通文件，文件夹、目录包、多选及空白处隐藏；“新建 iOS 模拟器”“新建 Android 模拟器”“Android 模拟器检测与修复”“新建 Harmony 模拟器”和“Harmony 模拟器检测与修复”由同一个 `JobsDesktopTools` 聚合扩展承载、按叶启停，仅在系统桌面空白处使用，无须 Flutter 项目。Git 代理配置现行入口位于“Git操作”，点击后才打开配置流程，菜单安装和登记不执行代理业务。Android 入口使用本机 SDK、Java / JBR 与架构匹配系统映像，安装选择器不安装或接受这些组件的许可证。Harmony 创建入口要求 Mac ARM 与官方 Emulator 创建能力，缺工具从 SDL 补齐，缺镜像由官方 CLI 下载，许可原文展示后由本人回车同意；安装选择器不创建实例或接受许可。Harmony 检测修复入口只使用已有工具，按实例启动或冷启动；失效 SDK 路径先完整备份再修复，操作均在业务终端确认。详见[仓库功能说明](../README.md)与 [Android 工程依赖](../JobsAndroidSimulatorCreator/README.md)。
+选择器不判断目标项目是否满足各项右键功能的条件，也不会执行 Pod、Flutter、代码地图、Git 推送、运行授权、代理配置或模拟器创建。各工程负责运行时检查与实际动作；模拟器检测修复只处理模拟器，安装菜单不运行诊断、卸载或容量修改。Finder 右键单个普通文件时，无执行位显示“添加执行权限（chmod +x）”，有任意执行位显示“移除执行权限（chmod -x）”。点击时复核状态，Terminal 确认后执行，权限变更范围受 `umask` 影响。目录、目录包、符号链接、多选、空白处或权限无法读取时隐藏这两项。“新建 iOS 模拟器”“新建 Android 模拟器”“Android 模拟器检测与修复”“新建 Harmony 模拟器”和“Harmony 模拟器检测与修复”由同一个 `JobsDesktopTools` 聚合扩展承载、按叶启停，仅在系统桌面空白处使用，无须 Flutter 项目。Git 代理配置现行入口位于“Git操作”，点击后才打开配置流程，菜单安装和登记不执行代理业务。Android 入口使用本机 SDK、Java / JBR 与架构匹配系统映像，安装选择器不安装或接受这些组件的许可证。Harmony 创建入口要求 Mac ARM 与官方 Emulator 创建能力，缺工具从 SDL 补齐，缺镜像由官方 CLI 下载，许可原文展示后由本人回车同意；安装选择器不创建实例或接受许可。Harmony 检测修复入口只使用已有工具，按实例启动或冷启动；失效 SDK 路径先完整备份再修复，操作均在业务终端确认。详见[仓库功能说明](../README.md)与 [Android 工程依赖](../【MacOS】JobsAndroidSimulatorCreator/README.md)。
 
-“Flutter打包”已归入统一的 `JobsFlutterTools` 安装单元，仅在真实 Flutter 项目根目录显示；Finder 子菜单选择 iOS / Android / OpenHarmony，Terminal 仅选择 Android APK / AAB 或鸿蒙 HAP / APP。安装选择器不检查或安装鸿蒙 SDK，工具链与平台检查由[打包业务脚本](../JobsFlutterPackager/Scripts/README.md)负责。
+“Flutter打包”已归入统一的 `JobsFlutterTools` 安装单元，仅在真实 Flutter 项目根目录显示；Finder 子菜单选择 iOS / Android / OpenHarmony，Terminal 仅选择 Android APK / AAB 或鸿蒙 HAP / APP。安装选择器不检查或安装鸿蒙 SDK，工具链与平台检查由[打包业务脚本](../【MacOS】JobsFlutterPackager/Scripts/README.md)负责。
 
-“显示 / 隐藏文件”是 `JobsDesktopTools` 聚合包中的独立叶，标识为 `hidden-files-toggle`，仅在系统桌面和任意文件夹空白处出现；点击直接反转当前用户 Finder 的显示偏好并刷新 Finder，不打开 Terminal。安装器通过 `--initialize-finder-extension` 初始化宿主，不切换显示状态；卸载仅移除菜单。详见 [独立功能说明](../JobsHiddenFilesToggler/README.md)。
+“显示 / 隐藏文件”是 `JobsDesktopTools` 聚合包中的独立叶，标识为 `hidden-files-toggle`，仅在系统桌面和任意文件夹空白处出现；点击直接反转当前用户 Finder 的显示偏好并刷新 Finder，不打开 Terminal。安装器通过 `--initialize-finder-extension` 初始化宿主，不切换显示状态；卸载仅移除菜单。详见 [独立功能说明](../【MacOS】JobsHiddenFilesToggler/README.md)。
 
-“更新开发环境（update）”由独立 [JobsEnvironmentUpdater](../JobsEnvironmentUpdater/README.md) 承载，标识 `environment-update`，位于“文件与通用工具”。仅系统桌面空白右键显示“🔄 更新开发环境（update）”；点击新建 Terminal 会话运行 App 内完整原脚本及 `_lib/` 依赖，不追加 `-t`，原自述与逐项确认保留。总面板与单项面板均默认空选，安装／更新和卸载只管理菜单，不执行升级或删除已有工具。来源副本及验证边界见[资产盘点](../../项目相关报告/update桌面菜单资产盘点.md)。
+“更新开发环境（update）”由独立 [JobsEnvironmentUpdater](../【MacOS】JobsEnvironmentUpdater/README.md) 承载，标识 `environment-update`，位于“文件与通用工具”。仅系统桌面空白右键显示“🔄 更新开发环境（update）”；点击新建 Terminal 会话运行 App 内完整原脚本及 `_lib/` 依赖，不追加 `-t`，原自述与逐项确认保留。总面板与单项面板均默认空选，安装／更新和卸载只管理菜单，不执行升级或删除已有工具。来源副本及验证边界见[资产盘点](../../项目相关报告/update桌面菜单资产盘点.md)。
 
-“磁盘空间总览”由独立 [JobsDiskSpaceInfo](../JobsDiskSpaceInfo/README.md) 承载，标识 `disk-space-info`；在文件、文件夹、多选、背景及侧边栏右键中显示汇总容量和两位小数百分比；点击经宿主打开独立 Terminal 的随包清理脚本。Xcode 六组先行选择，随后旧 clean 六类仅大写 YES 执行；菜单生成和安装初始化不清理。
+“磁盘空间总览（附：磁盘清理）”由独立 [JobsDiskSpaceInfo](../【MacOS】JobsDiskSpaceInfo/README.md) 承载，标识 `disk-space-info`；在文件、文件夹、多选、背景及侧边栏右键中显示汇总容量和两位小数百分比；点击经宿主打开独立 Terminal 的随包清理脚本。Xcode 六组先行选择，随后旧 clean 六类仅大写 YES 执行；菜单生成和安装初始化不清理。
 
-“🔎 查看文件指纹 Hash（SHA-256）”由独立 [JobsFileHasher](../JobsFileHasher/README.md) 承载，标识 `file-hash`；任意单个普通文件可用，新 Terminal 显示 SHA-256 并复制纯摘要，失败不改剪贴板；目录、符号链接、多选与空白隐藏。总面板及单项入口均可独立安装 / 卸载。
+“🔎 查看文件指纹 Hash（SHA-256）”由独立 [JobsFileHasher](../【MacOS】JobsFileHasher/README.md) 承载，标识 `file-hash`；任意单个普通文件可用，新 Terminal 显示 SHA-256 并复制纯摘要，失败不改剪贴板；目录、符号链接、多选与空白隐藏。总面板及单项入口均可独立安装 / 卸载。
 
-“创建脚本快捷入口”由独立 `JobsCommandShortcutCreator` 承载，标识 `command-shortcut-create`，位于“文件与通用工具”。仅合法 `.command` 同名脚本包显示，名称确认后在同级排他创建相对路径转发脚本并由 Finder 定位；不执行源脚本，不覆盖已有对象。安装及卸载只管理本项扩展，业务窗口与面板支持十语及三种主题。详见[功能说明](../JobsCommandShortcutCreator/README.md)。
+“创建脚本快捷入口”由独立 `JobsCommandShortcutCreator` 承载，标识 `command-shortcut-create`，位于“文件与通用工具”。仅合法 `.command` 同名脚本包显示，名称确认后在同级排他创建相对路径转发脚本并由 Finder 定位；不执行源脚本，不覆盖已有对象。安装及卸载只管理本项扩展，业务窗口与面板支持十语及三种主题。详见[功能说明](../【MacOS】JobsCommandShortcutCreator/README.md)。
 
-“📃 新建文件…”由独立 `JobsFileCreator` 承载，标识 `file-create`，在“文件与通用工具”分组单独勾选；桌面和普通文件夹背景提供菜单，选中项、工具栏和侧边栏不显示。宿主弹出原生文件名输入框，默认 `未命名.txt`；确认后排他创建零字节文件并由 Finder 定位，取消不写入，遇到同名文件、目录或符号链接不覆盖。安装和初始化仅登记菜单，不创建文件；Windows 不增加该功能。详见[新建文件说明](../JobsFileCreator/README.md)。
+“📃 新建文件…”由独立 `JobsFileCreator` 承载，标识 `file-create`，在“文件与通用工具”分组单独勾选；桌面和普通文件夹背景提供菜单，选中项、工具栏和侧边栏不显示。宿主弹出原生文件名输入框，默认 `未命名.txt`；确认后排他创建零字节文件并由 Finder 定位，取消不写入，遇到同名文件、目录或符号链接不覆盖。安装和初始化仅登记菜单，不创建文件；Windows 不增加该功能。详见[新建文件说明](../【MacOS】JobsFileCreator/README.md)。
 
 该功能首次安装若出现“构建成功，但扩展一直未登记”，总管理器在后台初始化宿主后最多补一次精确路径的 PlugInKit 登记，再核验启用状态；仅重新发送启用命令不能补回缺失的记录。恢复失败仍标记本项失败，其它已成功的功能保留。
 
@@ -203,7 +205,7 @@ Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去
 
 4、面板底部实时合并标准输出与错误输出，支持中文、无换行进度、文本选择、`⌘C`、复制日志及日志文件定位。拖动日志上方的横向分隔条可调整高度，窗口也可调整大小；功能列表和日志分别滚动，上下区域保留最小高度，操作按钮始终可用。日志右键提供“全选”，也可用 `⌘A` 全选；拖动不会清空日志或改变功能勾选。可关闭“自动滚动”查看历史；运行中禁用切换、勾选和重复执行，关闭入口仍可用并直接退到 Dock（程序坞）及系统状态栏。结束后保留结果并可再次操作；选择后台或退出不会自行开始安装／卸载，编译缓存和启动日志仍会保留。
 
-红色窗口关闭、底部“关闭”、`⌘Q` 和应用退出请求共用同一规则：空闲时询问“退到后台／完全退出”，默认后台，取消则保留原窗口；安装、卸载或构建清理未结束时不询问，直接隐藏窗口并在Dock（程序坞）及系统状态栏驻留。状态项复用随包应用图标，菜单可显示原面板及当前状态；忙碌时禁用“完全退出”，执行退出动作时再次核验空闲。后台继续接收日志与计时，任务完成仍驻留供查看，不自动抢到前台。驻留选择仅本次会话有效，没有新增自启动或服务；重复启动原入口仍可建立独立会话，不把它当作已有会话的恢复入口。只返回选择结果、未传 `--manager` 的内部兼容选择器保持原关闭返回约定，避免命令替换一直等待。完整盘点见[后台驻留资产盘点](../../项目相关报告/管理面板后台驻留资产盘点.md)。
+红色窗口关闭、底部“关闭”、`⌘Q` 和应用退出请求共用同一规则：空闲时询问“退到后台／完全退出”，默认后台，取消则保留原窗口；安装、卸载或构建清理未结束时不询问，直接隐藏窗口并在Dock（程序坞）及系统状态栏驻留。状态项复用随包应用图标，菜单可显示原面板及当前状态；忙碌时禁用“完全退出”，执行退出动作时再次核验空闲。后台继续接收日志与计时，任务完成仍驻留供查看，不自动抢到前台。驻留选择仅本次会话有效，没有新增自启动或服务；重复启动原入口会恢复同一面板的原窗口，保留选区、任务和日志。完全退出后可重新开始会话。只返回选择结果、未传 `--manager` 的内部兼容选择器保持原关闭返回约定，避免命令替换一直等待。完整盘点见[后台驻留资产盘点](../../项目相关报告/管理面板后台驻留资产盘点.md)。
 
 面板使用普通窗口层级和应用事件循环，不置顶；切换到其它应用时可被遮挡，后台任务及日志仍继续更新。
 
@@ -320,7 +322,7 @@ flowchart TD
 | 勾选 Terminal 多个功能，只构建一个工程 | 属于当前行为：功能逐项选择，工程去重构建。 |
 | 安装器提示未知标识 | 对照两侧功能映射和本页上表，排除选择器与安装器版本不一致。 |
 
-每次面板任务生成系统临时目录中的独立 `JobsFinderManager-UUID.log`，权限仅当前用户读写，窗口“日志文件”可定位完整文本。显示区超过约六十万 UTF-16 字符时裁为最近五十万，完整输出仍保存在磁盘；“复制日志”复制当前显示区，历史全文从日志文件取得。Shell 另有 `【MacOS】🧩管理Finder扩展.log`，初始化会覆盖，不替代面板会话日志。首次编译失败查看弹窗给出的 `JobsFinderManagerLaunch.*`；兼容纯选择预览不创建任务日志。
+“实时日志”“自动滚动”“日志文件”和“复制日志”在同一工具栏垂直居中。每次面板任务在系统临时目录创建独立的 `JobsFinderManager-<UUID>/manager.log`，权限仅当前用户读写，窗口“日志文件”可定位完整文本。显示区超过约六十万 UTF-16 字符时裁为最近五十万，完整输出仍保存在磁盘；“复制日志”复制当前显示区，历史全文从日志文件取得。Shell 另有 `【MacOS】🧩管理Finder扩展.log`，初始化会覆盖，不替代面板会话日志。首次编译失败查看弹窗给出的 `JobsFinderManagerLaunch.*`；兼容纯选择预览不创建任务日志。
 
 日志区使用两套完整配色：白天浅底深字，黑夜深底浅字；正文、提示、成功、警告、错误及阶段标题各有对应颜色。主题切换会立即重新着色已有日志，“跟随系统”也在这两套配色间自动切换，保留日志内容、文字选区和当前浏览位置。日志文件和复制结果仍为纯文本，不携带终端颜色控制符。
 
@@ -328,10 +330,10 @@ flowchart TD
 
 失败行的红色下划线“失败，见日志”可点击，会在新的 Terminal 会话中执行 `cat` 读取本次完整日志，包括窗口已裁掉的历史内容。当前没有逐项独立日志；同次任务各失败行指向同一份会话日志。仅失败状态启用，切换状态后不再响应；日志缺失、不可读或终端启动失败会显示提示。日志路径按独立参数安全引用，正文只作数据显示，已有终端与后台任务继续保留；“日志文件”按钮仍用于 Finder 定位。
 
-在本 `README.md` 所在目录运行以下只读检查，显示 App 运行位置、包目录和准确的内部管理器路径；不打开面板、不弹目录选择、不编译、不安装或卸载。校验成功返回 `0`，缺失返回 `2`：
+在本 `README.md` 所在目录运行以下只读检查，显示 App 运行位置、包目录、内部管理器路径和面板源码位置。启动器与内部管理器路径可用时返回 `0`，公开启动器缺失返回 `1`，包目录校验失败返回 `2`。
 
 ```shell
-/bin/zsh ../【MacOS】🧩管理Finder扩展.app/Contents/MacOS/LaunchManager \
+/bin/zsh ../【MacOS】🧩管理Finder扩展.command \
   --diagnose-paths
 ```
 

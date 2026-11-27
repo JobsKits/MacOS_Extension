@@ -1,0 +1,23 @@
+PASS: crash midchunk
+PASS: crash checkpoint-durable
+PASS: crash publishing-intent
+PASS: crash after-rename
+PASS: crash readonly metadata file at metadata-applied-before-commit
+PASS: crash readonly metadata directory at metadata-applied-before-commit
+PASS: crash readonly metadata directory at after-rename
+PASS: completed directory child is reused
+PASS: changed final object blocks ambiguous publication recovery
+PASS: published fact can be committed without reopening a missing source
+PASS: stable volume proof survives ephemeral dev/fsid changes
+PASS: cancel retains a resumable task
+PASS: source change is blocked
+PASS: destination replacement is blocked
+PASS: damaged committed block cannot produce silent corruption
+PASS: readonly staged bad block is repaired without changing source permissions
+PASS: damaged journal is visible and blocked
+PASS: checksum-valid malformed node plan is blocked
+PASS: foreign stage nonce is never adopted or deleted
+PASS: unknown stage data is never deleted
+PASS: explicit discard leaves legacy unjournaled data alone
+PASS: live lock excludes concurrency and SIGKILL releases it
+PASS: 122 independent-process crash/resume assertions

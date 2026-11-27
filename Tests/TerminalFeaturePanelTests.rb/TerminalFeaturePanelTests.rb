@@ -247,7 +247,7 @@ class TerminalFeaturePanelTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
 
   def test_every_terminal_action_can_be_selected_without_losing_legacy_choices
-    source = File.read(File.join(ROOT, 'JobsTerminalOpener/JobsTerminalOpener/MainViewController.swift'))
+    source = File.read(File.join(ROOT, '【MacOS】JobsTerminalOpener/JobsTerminalOpener/MainViewController.swift'))
     raise '未找到待隔离的自动登记调用' unless source.sub!(
       "        reloadFeatureSelection()\n        enableFinderExtension()",
       "        reloadFeatureSelection()\n        // 隔离测试不登记扩展。"
@@ -293,7 +293,7 @@ class TerminalFeaturePanelTests < Minitest::Test
       File.write(path, source + "\n" + harness)
       output, status = Open3.capture2e(
         '/usr/bin/xcrun', 'swiftc',
-        File.join(ROOT, 'JobsTerminalOpener/JobsTerminalShared/FinderMenuFeatureConfiguration.swift'),
+        File.join(ROOT, '【MacOS】JobsTerminalOpener/JobsTerminalShared/FinderMenuFeatureConfiguration.swift'),
         path, '-o', binary
       )
       assert status.success?, output

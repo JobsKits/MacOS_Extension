@@ -1,7 +1,7 @@
 {
   "bo": {
     "Update development environment (update)": "གསར་སྤེལ་ཁོར་ཡུག་གསར་བཅོས། (update)",
-    "Total disk space": "གསོག་སྡུད་སྡེར་མའི་བར་སྟོང་བསྡོམས།",
+    "Disk Space Overview (with Disk Cleanup)": "སྡུད་སྡེར་བར་སྟོང་གི་སྤྱི་བཤེར།（སྡུད་སྡེར་གཙང་སེལ་ཚུད།）",
     "Create script launcher": "སྒྲིག་ཡིག་འཕྲལ་འཇུག་བཟོ།",
     "Theme": "མངོན་ཚུལ།",
     "Language": "སྐད་ཡིག",
@@ -368,7 +368,7 @@
   },
   "ja": {
     "Update development environment (update)": "開発環境を更新（update）",
-    "Total disk space": "ディスク空き容量の合計",
+    "Disk Space Overview (with Disk Cleanup)": "ディスク容量の概要（ディスククリーンアップ付き）",
     "Create script launcher": "スクリプト起動ファイルを作成",
     "Theme": "テーマ",
     "Language": "言語",
@@ -735,7 +735,7 @@
   },
   "fr": {
     "Update development environment (update)": "Mettre à jour l’environnement de développement (update)",
-    "Total disk space": "Espace disque total disponible",
+    "Disk Space Overview (with Disk Cleanup)": "Aperçu de l’espace disque (nettoyage inclus)",
     "Create script launcher": "Créer un lanceur de script",
     "Theme": "Thème",
     "Language": "Langue",
@@ -1102,7 +1102,7 @@
   },
   "es": {
     "Update development environment (update)": "Actualizar el entorno de desarrollo (update)",
-    "Total disk space": "Espacio libre total en discos",
+    "Disk Space Overview (with Disk Cleanup)": "Resumen del espacio en disco (incluye limpieza)",
     "Create script launcher": "Crear acceso al script",
     "Theme": "Tema",
     "Language": "Idioma",
@@ -1469,7 +1469,7 @@
   },
   "de": {
     "Update development environment (update)": "Entwicklungsumgebung aktualisieren (update)",
-    "Total disk space": "Gesamter freier Speicherplatz",
+    "Disk Space Overview (with Disk Cleanup)": "Speicherplatzübersicht (mit Datenträgerbereinigung)",
     "Create script launcher": "Skriptstarter erstellen",
     "Theme": "Design",
     "Language": "Sprache",
@@ -1836,7 +1836,7 @@
   },
   "ru": {
     "Update development environment (update)": "Обновить среду разработки (update)",
-    "Total disk space": "Общее свободное место на дисках",
+    "Disk Space Overview (with Disk Cleanup)": "Обзор места на диске (с очисткой диска)",
     "Create script launcher": "Создать ярлык скрипта",
     "Theme": "Тема",
     "Language": "Язык",
@@ -2203,7 +2203,7 @@
   },
   "ko": {
     "Update development environment (update)": "개발 환경 업데이트 (update)",
-    "Total disk space": "전체 디스크 여유 공간",
+    "Disk Space Overview (with Disk Cleanup)": "디스크 공간 개요(디스크 정리 포함)",
     "Create script launcher": "스크립트 실행 파일 만들기",
     "Theme": "테마",
     "Language": "언어",
