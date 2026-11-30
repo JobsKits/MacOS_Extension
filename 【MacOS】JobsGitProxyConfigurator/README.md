@@ -31,7 +31,7 @@
 | Terminal 输入 C / R | C 只读检查；R 确认后按快照恢复。 |
 | 卸载本菜单 | 关闭统一包代理单项，保留其它功能、已安装的 Git 配置及恢复快照。 |
 
-业务规范源是[独立双击脚本](../../../JobsCommand@Gits/Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md)。完整自包含副本位于 [Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command](./Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command)，随统一 App 资源打包；回归在规范源可用时通过 `cmp` 对账整文件。菜单运行只读取已打包资源，不要求原脚本仓库仍在本机。
+业务规范源是[独立双击脚本](../../../JobsCommand@Gits/Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md)。完整自包含副本位于 [Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command](./Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command)，随统一 App 资源打包；回归在规范源可用时逐字节对账两份安装器的内嵌 Git 运行态。菜单运行只读取已打包资源，不要求原脚本仓库仍在本机。
 
 
 **安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
@@ -69,7 +69,7 @@
 
 Terminal 中保留独立脚本的所有安装、C 检查与 R 恢复交互。安装只管理用户 Application Support 中的专用 `JobsGitNetworkStrategy/runtime/bin/git`、用户 `.zshrc` 末尾受控 PATH 块和已安装 [**Sourcetree**](https://www.sourcetreeapp.com/) 的两个 Git 选择键。不会修改 `.gitconfig`、系统代理、VPN、项目远端或提交。
 
-动态入口默认系统代理优先，关闭 VPN 或所有代理候选不可达时短探测直连；HTTP(S) `clone`、`fetch`、`pull`、`ls-remote`、`push` 选路后原始 Git 命令最多执行一次。显式代理、空代理和旁路规则保留；递归或多目标的保守边界、超时与证书处理沿用完整业务脚本的说明。
+动态入口默认系统代理优先，关闭 VPN 或所有代理候选不可达时短探测直连。单目标 HTTP(S) 推送暂无可用线路时默认等待恢复，恢复后继续本次推送。可取消 Sourcetree 任务或按 `Ctrl+C` 停止。HTTP(S) `clone`、`fetch`、`pull`、`ls-remote`、`push` 选路后原始 Git 命令最多执行一次。显式代理、空代理和旁路规则保留；递归或多目标的保守边界、超时与证书处理沿用完整业务脚本的说明。
 
 业务审计与私有快照保存在用户 Application Support 的 `JobsGitNetworkStrategy/installer` 下；R 恢复只撤回本次受控项，保留后续无关 Shell 编辑，遇到运行文件、挂载或偏好冲突时停止。升级后可恢复到上一版，重复恢复不会继续卸载更早版本。**卸载菜单不等于恢复 Git 配置**；恢复应在卸载前从 Git 子菜单进入 R，或直接运行完整业务副本选择 R。
 

@@ -590,9 +590,10 @@ jobs_list_intro_read() {
 # 输出安装诊断，避免混入返回的命令路径。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
 # 只展示提示选项；不读取答案、不改变默认值、返回码或业务环境。
-# URL仅供显示；纯文本日志传color=0。
+# URL 只给终端着色；按行模式可同步写入纯文本日志和命令输出。
 jobs_url_format() {
-  LC_ALL=en_US.UTF-8 /usr/bin/awk -v color="${1:-0}" -v lines="${2:-1}" '
+  LC_ALL=en_US.UTF-8 JOBS_UPDATE_STREAM_LOG_FILE="${3:-}" JOBS_UPDATE_STREAM_OUTPUT_FILE="${4:-}" \
+    /usr/bin/awk -v color="${1:-0}" -v lines="${2:-1}" '
     # URL 范围只在展示文本上识别；不会改写真实请求或输出数据。
     function urlInit() {
       urlPattern = "[A-Za-z][A-Za-z0-9+.-]*://[^[:space:]<>\"" sprintf("%c", 39) esc "]+"
@@ -698,15 +699,25 @@ jobs_url_format() {
       }
       return output
     }
-    BEGIN { esc = sprintf("%c", 27); first = 1; urlInit() }
+    BEGIN {
+      esc = sprintf("%c", 27); first = 1; urlInit()
+      logFile = ENVIRON["JOBS_UPDATE_STREAM_LOG_FILE"]
+      outputFile = ENVIRON["JOBS_UPDATE_STREAM_OUTPUT_FILE"]
+      if (logFile != "") { printf "%s", "" >> logFile; fflush(logFile) }
+      if (outputFile != "") { printf "%s", "" >> outputFile; fflush(outputFile) }
+    }
     {
       if (lines == 2) {
         if (!first) printf "%s\n", urlRender(pending)
         pending = $0; first = 0
       } else {
         if (!lines && !first) printf "\n"
-        printf "%s", urlRender($0)
+        if (!color || logFile != "" || outputFile != "") clean = urlClean($0, 0)
+        if (logFile != "") { print clean >> logFile; fflush(logFile) }
+        if (outputFile != "") { print clean >> outputFile; fflush(outputFile) }
+        printf "%s", (color ? urlRender($0) : clean)
         if (lines) printf "\n"
+        fflush()
         first = 0
       }
     }
@@ -1837,32 +1848,14 @@ readonly -a BREW_FORMULAE=(
 # ---------- 彩色日志 ----------
 # 判断终端是否允许彩色展示；日志文件始终保留纯文本。
 jobs_update_color_enabled() {
-  [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
-     "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]
+  [[ -t 1 ]] && jobs_prompt_color_ready
 }
 # 同步显示命令流并写入纯文本日志，可额外保存本次命令输出供结果核验。
 jobs_update_log_stream() {
-  local use_color=0 stream_log='' stream_output="${1:-}"
+  local use_color=0 stream_log=''
   jobs_update_color_enabled && use_color=1
   (( JOBS_UPDATE_LOG_READY == 0 )) || stream_log="$LOG_FILE"
-  JOBS_UPDATE_STREAM_LOG_FILE="$stream_log" JOBS_UPDATE_STREAM_OUTPUT_FILE="$stream_output" \
-    /usr/bin/awk -v use_color="$use_color" '
-      BEGIN {
-        esc = sprintf("%c", 27)
-        log_file = ENVIRON["JOBS_UPDATE_STREAM_LOG_FILE"]
-        output_file = ENVIRON["JOBS_UPDATE_STREAM_OUTPUT_FILE"]
-        if (log_file != "") { printf "%s", "" >> log_file; fflush(log_file) }
-        if (output_file != "") { printf "%s", "" >> output_file; fflush(output_file) }
-      }
-      {
-        clean = $0
-        gsub(esc "\\[[0-9;?]*[ -/]*[@-~]", "", clean)
-        print (use_color ? $0 : clean)
-        if (log_file != "") print clean >> log_file
-        if (output_file != "") print clean >> output_file
-        fflush()
-      }
-    '
+  jobs_url_format "$use_color" 1 "$stream_log" "${1:-}"
 }
 # 统一处理展示颜色与日志落盘；确认前仅展示，不覆盖已有日志。
 log() {
@@ -2396,10 +2389,10 @@ jobs_update_ensure_network_strategy() {
 # 清理临时网络配置，并恢复用户原有的 Homebrew curl 设置。
 jobs_update_cleanup_network_strategy() {
   jobs_update_cleanup_command_outputs
+  jobs_update_stop_progress_monitor
   if (( JOBS_UPDATE_NETWORK_READY != 1 )) && [[ -z "$JOBS_UPDATE_BREW_CURLRC" && -z "$JOBS_UPDATE_LAST_BREW_OUTPUT_FILE" ]]; then
     return 0
   fi
-  jobs_update_stop_brew_progress_monitor
   if [[ -n "$JOBS_UPDATE_BREW_CURLRC" && -f "$JOBS_UPDATE_BREW_CURLRC" ]]; then
     rm -f "$JOBS_UPDATE_BREW_CURLRC"
   fi
@@ -2483,12 +2476,12 @@ jobs_update_monitor_brew_progress() {
 }
 # 启动单个 Homebrew 命令对应的进度心跳。
 jobs_update_start_brew_progress_monitor() {
-  jobs_update_stop_brew_progress_monitor
+  jobs_update_stop_progress_monitor
   jobs_update_monitor_brew_progress "$1" "$2" &
   JOBS_UPDATE_PROGRESS_MONITOR_PID=$!
 }
-# 停止当前 Homebrew 进度心跳并回收后台进程。
-jobs_update_stop_brew_progress_monitor() {
+# 停止当前命令的进度提示并回收后台进程。
+jobs_update_stop_progress_monitor() {
   [[ -n "$JOBS_UPDATE_PROGRESS_MONITOR_PID" ]] || return 0
   jobs_update_specs_terminate_tree "$JOBS_UPDATE_PROGRESS_MONITOR_PID"
   wait "$JOBS_UPDATE_PROGRESS_MONITOR_PID" 2>/dev/null || true
@@ -2600,7 +2593,7 @@ jobs_update_run_brew_network_attempt() {
     exit_code=1
     warn_echo "${desc}：命令返回 0，但输出包含明确失败，按未完成处理。"
   fi
-  jobs_update_stop_brew_progress_monitor
+  jobs_update_stop_progress_monitor
 
   if (( exit_code == 0 )) && jobs_update_record_disabled_cask_from_output "$JOBS_UPDATE_LAST_BREW_OUTPUT_FILE"; then
     return 0
@@ -5374,10 +5367,18 @@ jobs_update_python_base() {
     jobs_update_run_cmd "Python pip 自升级" "$JOBS_PYTHON_BIN" -m pip install --upgrade pip
   fi
 }
-# 封装 jobs_update_pub_cache 对应的独立处理逻辑。
+# Pub 批量修复可能长时间不打印输出，因此定期报告实际等待时间。
+jobs_update_monitor_pub_cache() {
+  local started_at="$SECONDS"
+  while /bin/sleep "$JOBS_UPDATE_PROGRESS_INTERVAL_SECONDS"; do
+    info_echo "Dart pub 缓存修复仍在运行，已用时 $(( SECONDS - started_at )) 秒。按 Ctrl+C 可取消本轮。"
+  done
+}
+# 按已安装 Dart 的参数能力修复缓存，并保留原生命令输出。
 jobs_update_pub_cache() {
   if jobs_update_has dart; then
     local repair_help='' result=0
+    local -a repair_args=(pub cache repair)
     jobs_update_run_cmd "Dart pub global list" dart pub global list || result=1
     if ! repair_help="$(dart pub cache repair --help 2>&1)"; then
       print -r -- "$repair_help" | jobs_update_log_stream
@@ -5386,10 +5387,13 @@ jobs_update_pub_cache() {
       return 1
     fi
     if print -r -- "$repair_help" | /usr/bin/grep -Eq -- '(^|[[:space:]])--all([[:space:]=,]|$)'; then
-      jobs_update_run_cmd "Dart pub cache repair --all" dart pub cache repair --all || result=1
-    else
-      jobs_update_run_cmd "Dart pub cache repair" dart pub cache repair || result=1
+      repair_args+=(--all)
     fi
+    info_echo "Dart pub 将重新获取所选缓存包，可能需要下载和解压；每 ${JOBS_UPDATE_PROGRESS_INTERVAL_SECONDS} 秒报告用时。"
+    jobs_update_monitor_pub_cache &
+    JOBS_UPDATE_PROGRESS_MONITOR_PID=$!
+    jobs_update_run_cmd "Dart ${repair_args[*]}" dart "${repair_args[@]}" || result=1
+    jobs_update_stop_progress_monitor
     return "$result"
   else
     jobs_update_record_skip "未检测到 dart，无法修复 Dart pub 缓存"
@@ -5642,6 +5646,7 @@ show_script_intro_and_wait() {
   print -r -- 'Python 环境：自动维护 Homebrew 运行时和必要依赖，不替换系统 Python。' | jobs_intro_style body
   print -r -- 'Flutter：已配置的独立全局 SDK 升至当前频道最新版本；没有则跳过且不安装，项目 FVM SDK 保持不变。' | jobs_intro_style body
   print -r -- 'Android SDK：已有 SDK 动态获取 Google 最高正式平台与 Build Tools，保留旧版本与项目绑定。' | jobs_intro_style body
+  print -r -- 'Dart pub：缓存修复可能重新下载包，运行期间定期报告用时。' | jobs_intro_style body
   print -r -- '未完成项：记录具体原因并继续，收尾汇总后退出；需要重试时直接再运行 update。' | jobs_intro_style body
   print -r -- '影响范围：系统更新、已安装工具、用户 Shell 配置、SDK 和包缓存；不自动打开下载页面。' | jobs_intro_style body
   print -r -- "日志位置：${LOG_FILE}（开始执行后记录）。" | jobs_intro_style body

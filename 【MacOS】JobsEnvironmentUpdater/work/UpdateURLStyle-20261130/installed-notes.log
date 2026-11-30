@@ -1,0 +1,31 @@
+/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/【MacOS】JobsEnvironmentUpdater/work/UpdateURLStyle-20261130/Build/Products/Debug/JobsEnvironmentUpdater.app: replacing existing signature
+Resource repack verified: /Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/【MacOS】JobsEnvironmentUpdater/work/UpdateURLStyle-20261130/Build/Products/Debug/JobsEnvironmentUpdater.app
+x86_64 arm64
+x86_64 arm64
+/var/folders/r6/sb0vlrj92qg__pr4zcc4nznm0000gn/T/JobsURLStyleDeployment.Svu9YrWy/JobsEnvironmentUpdater.app: replacing existing signature
+Resource repack verified: /var/folders/r6/sb0vlrj92qg__pr4zcc4nznm0000gn/T/JobsURLStyleDeployment.Svu9YrWy/JobsEnvironmentUpdater.app
+x86_64 arm64
+x86_64 arm64
+━━━━━━━━━━ 来源｜App 部署 ━━━━━━━━━━
+📦 对象：JobsEnvironmentUpdater.app；来源：/var/folders/r6/sb0vlrj92qg__pr4zcc4nznm0000gn/T/JobsURLStyleDeployment.Svu9YrWy/JobsEnvironmentUpdater.app
+📂 目标：/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app
+/Applications/Jobs自定义右键菜单.app: replacing existing signature
+remove: no plugin at /Applications/.JobsFinderDeployment.JobsEnvironmentUpdater.app.SVT4SM/previous.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex
+ℹ 精确扩展已无登记，无需重复移除：/Applications/.JobsFinderDeployment.JobsEnvironmentUpdater.app.SVT4SM/previous.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex
+ℹ 宿主精确路径已无登记（系统返回 -10814），继续清理所选副本：/Applications/.JobsFinderDeployment.JobsEnvironmentUpdater.app.SVT4SM/previous.app
+安装后登记核验：本轮共 1 个安装单元；需连续稳定 60 秒。
+安装后登记核验：已观察 10 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 20 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 31 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 42 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 52 秒，继续核对本轮精确目标。
+安装后登记核验通过：本轮全部精确目标已连续稳定 60 秒。
+Unchanged sibling and manager filesystem entries: 654.
+Unchanged sibling enabled paths: 18.
+8669c50d829a14a321eaa3edd7a73639695eb4678a57ccb7983d0b117b273655  /Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/【MacOS】JobsEnvironmentUpdater/Scripts/【MacOS】update.command/【MacOS】update.command
+8669c50d829a14a321eaa3edd7a73639695eb4678a57ccb7983d0b117b273655  /Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/【MacOS】JobsEnvironmentUpdater/work/UpdateURLStyle-20261130/Build/Products/Debug/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/【MacOS】update.command
+8669c50d829a14a321eaa3edd7a73639695eb4678a57ccb7983d0b117b273655  /Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/【MacOS】update.command
++    com.jobs.environmentupdater.findersync(1.0)	E7BC79E5-EEB5-4A3A-A824-8A73FF6E5173	2026-11-30 03:48:26 +0000	/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex
+ (1 plug-in)
+Previously launched Terminal script still matches its original private snapshot.
+Deployment and verification completed.

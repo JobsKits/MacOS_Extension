@@ -33,7 +33,8 @@
 | --- | --- |
 | 可识别的单目标 HTTP / HTTPS 网络命令，系统代理可达 | 直接选择该代理，仅为本次 Git 的目标站点注入；不先探测直连。 |
 | VPN 关闭、没有启用系统代理或候选代理均不可达 | 短时探测直连；可达后按原参数执行 Git 一次。 |
-| 未找到可用线路 | 返回网络失败与退出码 `128`；不先运行真实克隆或推送，不循环重试。 |
+| `push` 暂无可用线路 | 等待网络恢复。依次等待 2、4、8 秒后重测，随后每次等待 15 秒重测。在 Sourcetree 取消任务或按 `Ctrl+C` 可停止。 |
+| 其它选路命令暂无可用线路 | 提示网络失败并返回 `128`。 |
 | 已设置 Git 或环境变量代理，包括显式空值 | 尊重已有选择，原样交给 Git，不自动换成系统代理。 |
 | 命中 `NO_PROXY` / `no_proxy` 或系统旁路规则 | 保持直连，不强制代理；直连预检明确失败时返回 `128`。 |
 | 认证、权限、非快进拒绝、分支冲突、证书错误 | 保留原始 Git 的校验与结果，不因这些错误重放命令。 |
@@ -41,10 +42,11 @@
 | 显式选择 `JOBS_GIT_ROUTE_PRIORITY=direct` | 先探测直连；仅明确的 DNS / 连接故障或超时才读取当前系统代理。 |
 | SSH、本地路径、未知参数、多目标或递归子模块形式，或 `status` 等本地命令 | 保守透传给原生 Git，不猜测目标或改变执行方式。 |
 
-自动选路的直连及每个代理候选均默认连接超时 2 秒、总超时 4 秒；最多探测三个不同候选，默认完整探测预算最多约 16 秒，不含实际 Git 传输。实际传输仍沿用 Git 与既有配置的超时。探测成功仅说明目标站点可达，实际凭据、仓库权限及命令结果仍由 Git 校验。显式代理或不能可靠识别的调用保留原生行为，也保留其等待时间。
+自动选路的直连及每个代理候选均默认连接超时 2 秒、总超时 4 秒；最多探测三个不同候选，默认每轮探测预算最多约 16 秒，另计轮间等待和实际 Git 传输。实际传输仍沿用 Git 与既有配置的超时。探测成功仅说明目标站点可达，实际凭据、仓库权限及命令结果仍由 Git 校验。显式代理或不能可靠识别的调用保留原生行为，也保留其等待时间。
 
 | 环境变量 | 默认值 | 允许值 |
 | --- | --- | --- |
+| `JOBS_GIT_PUSH_WAIT_FOR_NETWORK` | `1` | 设为 `0` 时，首次没有可用线路即返回 `128`。 |
 | `JOBS_GIT_ROUTE_PRIORITY` | `system` | `system` 优先系统代理、不可达再直连；`direct` 优先直连、连接失败再查代理；无效值提示后使用 `system`。 |
 | `JOBS_GIT_CONNECT_TIMEOUT` | `2` 秒 | `1` 至 `60` 的整数，控制单次探测连接超时。 |
 | `JOBS_GIT_PROBE_TIMEOUT` | `4` 秒 | `1` 至 `120` 的整数，控制单次探测总超时。 |
@@ -55,7 +57,7 @@
 JOBS_GIT_ROUTE_PRIORITY=direct git ls-remote 'https://github.com/JobsKits/JobsGenesis.git' HEAD
 ```
 
-“代理失败再直连”指代理预检阶段没有可用候选，再选择直连；原始 Git 开始后不会因失败切换线路或重放推送。动态回退会在代理不可用时保留直连能力；如果当前网络本身无法直连 [**GitHub**](https://github.com)，又没有可用代理，模块会报告失败，不能保证关闭 VPN 后仍能访问 GitHub。
+如果关闭 VPN 时 [**GitHub**](https://github.com) 无法直连，恢复网络或连接 VPN 后，挂起的推送会重新读取系统代理，沿恢复的线路继续。等待只发生在 Git 启动前。实际推送返回 Git 的结果。
 
 ## 二、<span id="layout">文件职责</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -87,13 +89,13 @@ jobs_git_network_strategy/
   - 同时遵守 `ExceptionsList` 和 `ExcludeSimpleHostnames`，不绕过已有 `NO_PROXY` / `no_proxy`；系统例外支持域名、通配与 IPv4 CIDR，IPv6 CIDR 无法精确判断时保守保持旁路。
 - 使用 [**curl**](https://curl.se/docs/manpage.html) 对目标站点根地址发起无凭据 HEAD 探测，检查代理到站点的连接与 TLS；只监听本地代理端口不足以判定可用。每个候选默认连接超时 2 秒、总超时 4 秒，最多三个候选。
   - 取首个可达候选，不继续探测其它候选；探测不携带 Git 凭据，不证明仓库可写。
-  - 候选返回 `407` 表示需要代理认证，不视为目标站点已可达，继续检查其它候选。
+  - 候选或 CONNECT 返回 `407` 时继续检查其它候选。所有候选和直连都未通过时，若存在 `407`，直接提示代理认证并返回 `128`。
   - 代理预检出现 TLS / 证书差异时，不继续换其它代理；选定该候选，交给原始 Git 使用其 CA / 客户端证书配置验证一次。保留证书验证，不因独立 curl 的证书配置差异提前拦住 Git。
   - 没有启用代理、候选均不可达或目标命中旁路规则时，转入直连预检；不把 Git 强制发往失效端口。
 - 对目标站点做一次无凭据直连探测；直连可达时，按原参数执行原始 Git 一次，保留标准输出、错误输出和退出状态。
   - 任意 HTTP 响应，包括 `401` / `403`，均视为网络可达，后续认证与权限由原始 Git 校验。
   - 直连预检出现 TLS / 证书等其它错误时，交给原始 Git 执行一次，以保留 Git 自身的证书配置；不因预检与 Git 的配置差异直接阻断业务。
-  - 代理和直连均出现明确连接故障、没有可用线路时，返回 `128` 并说明失败，业务命令不执行。
+  - 代理和直连均出现明确连接故障时，`push` 默认等待后重新读取系统代理和探测可用线路。等待期间如果有效推送 URL、远端名或显式代理设置发生变化，本次请求返回 `128`。其它网络命令在本轮探测结束后返回 `128`。
 - 可选 `direct` 优先级先做同样的直连预检；直连可达便执行 Git，仅 DNS / 连接失败或超时且尚未收到 HTTP 响应时才读取系统代理，复用相同候选与旁路规则。此模式也不会重放实际 Git 业务。
 - 将选中的代理以目标站点范围的 `http.<url>.proxy` 仅注入本次 Git 子进程，不把代理强加给其它站点；按原参数执行原始命令一次，最终返回该命令的退出状态。预检阶段不运行真实克隆、拉取或推送，避免失败克隆留下目标目录，以及远端已接收后重放推送。
 
@@ -110,7 +112,7 @@ jobs_git_network_strategy/
 ## 五、<span id="logs">日志与备份</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - 网络策略审计保存在用户 `Library/Logs/JobsGitNetworkStrategy/` 下的 `push.log`，文件名为兼容既有入口保留，权限为 `0600`；只记录 UTC 时间、模式、主机、端口和退出码，不记录完整参数、凭据或 Git 输出。
-  - 常见模式包括 `direct-probe`、`proxy-probe`、`direct`、`proxy`、`skip-explicit-proxy` 和 `network-unavailable`，分别用于区分探测、最终选路、显式配置透传及无可用线路。
+  - 常见模式包括 `direct-probe`、`proxy-probe`、`direct`、`proxy`、`skip-explicit-proxy` 和 `network-unavailable`，分别用于区分探测、最终选路、显式配置透传及无可用线路。等待恢复记作 `push-wait`，等待中止于目标或代理变更记作 `push-config-changed`，代理认证应答记作 `proxy-auth`。
 - 原终端环境挂载的接入备份保存在用户 `Library/Application Support/JobsGitNetworkStrategy/` 下以日期和随机值区分的目录，安装 / 恢复审计为同目录 `audit.log`。
 - 原终端环境恢复入口依据运行包内的本次备份指向读取快照；保留运行包及备份，便于准确识别本次挂载，避免误删后续修改。
 
@@ -132,7 +134,7 @@ jobs_git_network_strategy/
 
 | 套件 | 范围 |
 | --- | --- |
-| `tests/【MacOS】routes.zsh/【MacOS】routes.zsh` | 从正式 `main` 验证五类网络命令、Sourcetree 参数、默认系统代理优先、代理不可用后的直连、可选直连优先、单次执行、显式及空代理、旁路、TLS 交由原生校验、未知参数与多目标透传；外部 Git / curl 使用隔离夹具。 |
+| `tests/【MacOS】routes.zsh/【MacOS】routes.zsh` | 从正式 `main` 验证五类网络命令、Sourcetree 参数、默认系统代理优先、代理不可用后的直连、可选直连优先、推送等待和恢复、单次执行、显式及空代理、旁路、TLS 交由原生校验、未知参数与多目标透传；外部 Git / curl 使用隔离夹具。 |
 | `tests/【MacOS】integration.zsh/【MacOS】integration.zsh` | 使用真实系统 Git / curl，验证非仓库目录 URL 解析、clone 父仓 local 配置隔离、用户级 URL 重写、递归配置边界，以及回环 HTTP 中的 `ls-remote`、clone、fetch 和 push 传输。 |
 
 ```zsh

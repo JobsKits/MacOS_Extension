@@ -160,7 +160,7 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 | [磁盘空间总览（附：磁盘清理）](./【MacOS】JobsDiskSpaceInfo/README.md) | 在文件、文件夹、多选、桌面／目录背景及侧边栏右键菜单显示本地磁盘总余量／总容量与两位小数百分比；点击打开独立 Terminal，先选择 Xcode 六组清理，再经 YES 确认执行终端 clean 六类业务，不逐盘展开。 |
 | [IPA 免编译重签](./【MacOS】JobsIPAResigner/README.md) | 仅单个 `.ipa` 普通文件显示，后缀大小写均可；目录、包、符号链接、多选和空白隐藏。Terminal 承接完整重签流程，确认后处理，验证成功原路径替换 IPA，再回车可选安装到设备。 |
 | [Git操作](./【MacOS】JobsProjectTools/README.md) | 仅有效 Git 普通文件夹及其内部空白处显示，含拉取到最新、提交回退、打开 / 复制远程地址、动态代理、空白 Commit 并 Push。仓库根、子目录、子模块和 worktree 均检测；普通非 Git 目录、文件、多选和桌面空白隐藏。 |
-| [配置 Git 动态代理](./【MacOS】JobsGitProxyConfigurator/README.md) | 从“Git操作”进入 Terminal，安装、只读检查或恢复用户级 Git 入口。系统代理可用时优先，失败再直连；不固定 VPN 品牌或端口。Windows [对应独立包](../WindowsOS@Extension/【WindowsOS】JobsGitProxyConfigurator/README.md)继续提供其桌面入口。 |
+| [配置 Git 动态代理](./【MacOS】JobsGitProxyConfigurator/README.md) | 从“Git操作”进入 Terminal，安装、只读检查或恢复用户级 Git 入口。系统代理可用时优先，失败再直连。单目标 HTTP(S) 推送暂无可用线路时等待恢复。Windows [对应独立包](../WindowsOS@Extension/【WindowsOS】JobsGitProxyConfigurator/README.md)继续提供其桌面入口。 |
 | [拉取 Git 到最新](./【MacOS】JobsGitPuller/README.md) | 非 Git 目录静默退出；未提交内容列出后回车确认。先快照再合并，冲突可回滚、`YES` 放弃未提交内容后重试、输入 commit 信息提交后重试；空信息直接回车即可。保留本地提交、不推送、不递归子模块。Windows [对应独立包](../WindowsOS@Extension/【WindowsOS】JobsGitPuller/README.md)采用相同流程。 |
 | [Flutter 项目体检](./【MacOS】JobsFlutterDoctor/README.md) | 仅精确 Flutter 根目录；Terminal 运行项目 SDK 的 doctor，命令失败或报告警告 / 错误均保留非零退出码。 |
 | [Flutter 自动化生产代码](./【MacOS】JobsFlutterCodegen/README.md) | 仅精确 Flutter 根目录；Terminal 先 pub get，再按依赖与配置执行生成任务。默认不 clean、不主动传冲突删除参数；生成器仍会改写管理产物，先保存修改。 |

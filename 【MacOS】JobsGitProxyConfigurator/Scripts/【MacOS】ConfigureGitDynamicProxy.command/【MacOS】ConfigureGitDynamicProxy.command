@@ -919,7 +919,7 @@ show_script_intro_and_wait() {
     local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
     unset JOBS_CONTEXT_MENU_TITLE
     printf '%s%s%s\n' "$title" "${menu_title:-${${(%):-%x}:t}｜Git 动态代理与精确恢复}" "$reset"
-    printf '%s1、默认优先使用已启用且可达的系统代理；代理不可用时探测直连。Git 业务最多执行一次。%s\n' "$body" "$reset"
+    printf '%s1、默认优先使用已启用且可达的系统代理；代理不可用时探测直连。推送无可用线路时会自动重测，线路恢复后继续。Git 业务最多执行一次。%s\n' "$body" "$reset"
     printf '%s2、只修改用户 .zshrc 末尾 PATH 块、专用运行文件和已安装 Sourcetree 的两个 Git 选择键。%s\n' "$body" "$reset"
     printf '%s3、代理仅传给当次 Git 子进程，流量经过选定代理；退出即撤回。不改 .gitconfig、系统代理、VPN 或项目远端。%s\n' "$body" "$reset"
     printf '%s4、安装与恢复保留精确快照；后续冲突时停止。--restore 可恢复安装前或上一版本，Ctrl+C 取消。%s\n' "$body" "$reset"
@@ -1514,7 +1514,7 @@ embedded_wrapper() {
 # - 脚本名称：Jobs Git 网络策略入口。
 # - 核心用途：HTTP(S) 网络命令按可配置优先级短探测直连与当前系统代理。
 # - 影响范围：代理只传给本次 Git 子进程；不写 Git / 系统代理配置，原始命令不重放。
-# - 运行提示：普通 Git 调用无额外交互；VPN 关闭时自动使用可达的直连，Ctrl+C 取消。
+# - 运行提示：自动切换可用线路；推送在两路都不可达时等待恢复，Ctrl+C 取消。
 # shell: zsh
 
 typeset -ga ORIGINAL_ARGS GLOBAL_ARGS PUSH_ARGS COMMAND_ARGS PROXY_URLS PROXY_HOSTS PROXY_PORTS
@@ -1522,7 +1522,8 @@ typeset -g AUDIT_FILE='' TARGET_URL='' TARGET_ROOT=''
 typeset -g TARGET_HOST='-' TARGET_PORT='-' TARGET_REMOTE=''
 typeset -g NETWORK_COMMAND='' NETWORK_REPOSITORY='' NETWORK_SKIP_REASON='' CLONE_REMOTE='origin'
 typeset -g CONNECT_TIMEOUT=2 PROBE_TIMEOUT=4
-typeset -g DEFAULT_ROUTE_PRIORITY='system' ROUTE_PRIORITY='system' SELECTED_PROXY=''
+typeset -g DEFAULT_ROUTE_PRIORITY='system' ROUTE_PRIORITY='system' SELECTED_PROXY='' SELECTED_ROUTE=''
+typeset -g UNAVAILABLE_MODE=''
 
 # 始终使用系统 Git，避免入口经 PATH 再次调用自己。
 real_git() {
@@ -1622,6 +1623,9 @@ show_network_intro_and_route() {
         print -u2 -r -- '[Jobs Git] 系统代理优先；当前代理均不可达时短探测直连，原始命令只执行一次。'
     else
         print -u2 -r -- '[Jobs Git] 直连优先；连接失败后短探测当前系统代理，原始命令只执行一次。'
+    fi
+    if [[ "$NETWORK_COMMAND" == push && "${JOBS_GIT_PUSH_WAIT_FOR_NETWORK:-1}" != 0 ]]; then
+        print -u2 -r -- '[Jobs Git] 两条线路均不可达时会重测，线路恢复后自动继续推送。'
     fi
     print -u2 -r -- "[Jobs Git] 代理仅影响本次 Git 及子进程；流量经过选定代理，退出即撤回，Ctrl+C 取消。审计：${HOME}/Library/Logs/JobsGitNetworkStrategy/push.log"
 }
@@ -2068,7 +2072,7 @@ has_explicit_proxy() {
     fi
     return 1
 }
-# 在失败发生后读取当前系统代理，避免固定某个本机端口。
+# 每轮读取当前系统代理，避免固定某个本机端口。
 system_proxy_snapshot() {
     /usr/sbin/scutil --proxy
 }
@@ -2200,7 +2204,7 @@ configure_probe_timeouts() {
 curl_head_status() {
     local -a route_args=( --proxy "$1" )
     [[ -n "$1" ]] || route_args+=( --noproxy '*' )
-    /usr/bin/curl --disable --silent --head --output /dev/null --write-out '%{http_code}' \
+    /usr/bin/curl --disable --silent --head --output /dev/null --write-out '%{http_code} %{http_connect}' \
         --connect-timeout "$CONNECT_TIMEOUT" --max-time "$PROBE_TIMEOUT" --proto '=http,https' \
         "${route_args[@]}" "$TARGET_ROOT" 2>/dev/null
 }
@@ -2236,105 +2240,96 @@ execute_selected_command() {
     audit_result "$mode" "$TARGET_HOST" "$TARGET_PORT" "$command_result"
     return "$command_result"
 }
-# 只选择首个可用系统代理；返回失败时仍未启动任何 Git 网络业务。
+# 只选择首个可用系统代理；所有代理均失败且有认证要求时返回 2。
 probe_first_reachable_proxy() {
-    local index=0 http_status='' probe_result=0
-    SELECTED_PROXY=''
+    local index=0 response='' http_status='' probe_result=0 proxy_auth=0
     for (( index = 1; index <= ${#PROXY_URLS}; index++ )); do
-        http_status="$(curl_head_status "${PROXY_URLS[index]}")"
+        response="$(curl_head_status "${PROXY_URLS[index]}")"
         probe_result=$?
+        http_status="${response%% *}"
         audit_result proxy-probe "${PROXY_HOSTS[index]}" "${PROXY_PORTS[index]}" "$probe_result"
-        if [[ "$http_status" =~ '^[1-5][0-9][0-9]$' && "$http_status" != 407 ]]; then
+        if [[ "$http_status" == 407 || "${response#* }" == 407 ]]; then
+            proxy_auth=2
+            audit_result proxy-auth "${PROXY_HOSTS[index]}" "${PROXY_PORTS[index]}" 407
+            continue
+        fi
+        if [[ "$http_status" =~ '^[1-5][0-9][0-9]$' ]]; then
             print -u2 -r -- "[Jobs Git] 已选择系统代理 ${PROXY_HOSTS[index]}:${PROXY_PORTS[index]}，执行本次 ${NETWORK_COMMAND}。"
+            SELECTED_ROUTE=proxy
             SELECTED_PROXY="${PROXY_URLS[index]}"
             return 0
         fi
         if is_tls_probe_failure "$probe_result"; then
             print -u2 -r -- '[Jobs Git] 系统代理探测遇到 TLS / 证书差异，不继续换路；使用该代理交给原生 Git 校验其 CA / 客户端证书。'
+            SELECTED_ROUTE=proxy
             SELECTED_PROXY="${PROXY_URLS[index]}"
             return 0
         fi
     done
+    (( proxy_auth == 0 )) || return "$proxy_auth"
     return 1
 }
-# 两路短探测均失败时快速返回，不创建 clone 目录或执行未知远端写入。
-report_network_unavailable() {
-    print -u2 -r -- "[Jobs Git] ${TARGET_HOST}:${TARGET_PORT} 的直连与当前系统代理均不可达；请检查网络或 VPN，未执行 Git 网络命令。"
-    audit_result network-unavailable "$TARGET_HOST" "$TARGET_PORT" 128
-    return 128
-}
-# 直连已经失败后只探测一次代理候选，业务执行失败时不重新选择线路。
-execute_with_first_reachable_proxy() {
-    if probe_first_reachable_proxy; then
-        execute_selected_command proxy "$SELECTED_PROXY"
-        return $?
-    fi
-    report_network_unavailable
-}
-# 先探测直连，仅明确初始连接故障才动态读取系统代理。
-execute_direct_first_policy() {
-    local http_status='' probe_result=0 discovery_result=0
-    http_status="$(curl_head_status '')"
+# 只有明确的初始连接故障才继续换路；其它探测错误交给原生 Git 校验。
+probe_direct_route() {
+    local response='' http_status='' probe_result=0
+    response="$(curl_head_status '')"
     probe_result=$?
+    http_status="${response%% *}"
     audit_result direct-probe "$TARGET_HOST" "$TARGET_PORT" "$probe_result"
     if [[ "$http_status" =~ '^[1-5][0-9][0-9]$' ]]; then
-        execute_selected_command direct
-        return $?
+        SELECTED_ROUTE=direct
+        return 0
     fi
     if ! is_initial_connection_probe_failure "$probe_result"; then
         print -u2 -r -- '[Jobs Git] 直连探测未显示可安全换路的初始连接故障，交给原生 Git 校验，保留其 TLS 与认证配置。'
-        execute_selected_command skip-probe-error
-        return $?
+        SELECTED_ROUTE=skip-probe-error
+        return 0
     fi
-    discover_system_proxies
-    discovery_result=$?
-    if (( discovery_result != 0 )); then
-        if (( discovery_result == 2 )); then
-            print -u2 -r -- '[Jobs Git] 直连不可达且目标命中系统或 NO_PROXY 旁路规则，不自动代理；未执行 Git 网络命令。'
-            audit_result skip-bypass "$TARGET_HOST" "$TARGET_PORT" 128
-        else
-            print -u2 -r -- "[Jobs Git] ${TARGET_HOST}:${TARGET_PORT} 直连不可达，且当前没有启用的系统代理；请检查网络或开启 VPN，未执行 Git 网络命令。"
-            audit_result no-system-proxy "$TARGET_HOST" "$TARGET_PORT" 128
-        fi
-        return 128
-    fi
-    execute_with_first_reachable_proxy
+    return 1
 }
-# 优先探测当前系统代理；所有候选均不可用后只回退探测直连一次。
-execute_system_first_policy() {
-    local discovery_result=0 http_status='' probe_result=0
+# 只探测当前线路：0 表示已选路，1 表示暂时不可达，2 表示须处理旁路或代理认证。
+select_network_route() {
+    local discovery_result=0 proxy_result=1
+    if [[ "$ROUTE_PRIORITY" == direct ]] && probe_direct_route; then
+        return 0
+    fi
     discover_system_proxies
     discovery_result=$?
-    if (( discovery_result == 0 )) && probe_first_reachable_proxy; then
-        execute_selected_command proxy "$SELECTED_PROXY"
-        return $?
+    if (( discovery_result == 0 )); then
+        probe_first_reachable_proxy
+        proxy_result=$?
+        (( proxy_result != 0 )) || return 0
     fi
-    http_status="$(curl_head_status '')"
-    probe_result=$?
-    audit_result direct-probe "$TARGET_HOST" "$TARGET_PORT" "$probe_result"
-    if [[ "$http_status" =~ '^[1-5][0-9][0-9]$' ]]; then
-        execute_selected_command direct
-        return $?
-    fi
-    if ! is_initial_connection_probe_failure "$probe_result"; then
-        print -u2 -r -- '[Jobs Git] 直连探测未显示可安全换路的初始连接故障，交给原生 Git 校验，保留其 TLS 与认证配置。'
-        execute_selected_command skip-probe-error
-        return $?
+    if [[ "$ROUTE_PRIORITY" == system ]] && probe_direct_route; then
+        return 0
     fi
     if (( discovery_result == 2 )); then
         print -u2 -r -- '[Jobs Git] 直连不可达且目标命中系统或 NO_PROXY 旁路规则，不自动代理；未执行 Git 网络命令。'
         audit_result skip-bypass "$TARGET_HOST" "$TARGET_PORT" 128
-        return 128
+        return 2
     fi
+    if (( proxy_result == 2 )); then
+        print -u2 -r -- '[Jobs Git] 直连不可达，且系统代理要求认证（407）；请检查代理认证，未执行 Git 网络命令。'
+        return 2
+    fi
+    UNAVAILABLE_MODE=network-unavailable
     if (( discovery_result != 0 )); then
-        print -u2 -r -- "[Jobs Git] ${TARGET_HOST}:${TARGET_PORT} 直连不可达，且当前没有启用的系统代理；请检查网络或开启 VPN，未执行 Git 网络命令。"
-        audit_result no-system-proxy "$TARGET_HOST" "$TARGET_PORT" 128
-        return 128
+        UNAVAILABLE_MODE=no-system-proxy
     fi
-    report_network_unavailable
+    return 1
 }
-# 先尊重显式代理，再按已确认优先级短探测，原始业务最多执行一次。
+# 用 zsh 内置定时等待，让取消信号无需等待子进程退出。
+wait_for_network_retry() {
+    if zmodload zsh/zselect 2>/dev/null; then
+        zselect -t "$(( $1 * 100 ))"
+        return 0
+    fi
+    /bin/sleep "$1"
+}
+# 只在 push 启动前重测不可达线路，Git 一旦启动便保留其退出状态。
 execute_network_policy() {
+    local route_result=0 delay=2 waited=0
+    local initial_url="$TARGET_URL" initial_remote="$TARGET_REMOTE"
     setopt NO_NOMATCH
     prepare_audit
     if has_explicit_proxy; then
@@ -2343,16 +2338,48 @@ execute_network_policy() {
         return $?
     fi
     configure_probe_timeouts
-    if [[ "$ROUTE_PRIORITY" == system ]]; then
-        execute_system_first_policy
-    else
-        execute_direct_first_policy
-    fi
+    while true; do
+        select_network_route
+        route_result=$?
+        case "$route_result" in
+            0)
+                if (( waited )); then
+                    print -u2 -r -- '[Jobs Git] 已结束网络等待，继续本次 push。'
+                fi
+                execute_selected_command "$SELECTED_ROUTE" "$SELECTED_PROXY"
+                return $?
+                ;;
+            2)
+                return 128
+                ;;
+        esac
+        if [[ "$NETWORK_COMMAND" != push || "${JOBS_GIT_PUSH_WAIT_FOR_NETWORK:-1}" == 0 ]]; then
+            print -u2 -r -- "[Jobs Git] ${TARGET_HOST}:${TARGET_PORT} 的直连与当前系统代理均不可达；请检查网络或 VPN，未执行 Git 网络命令。"
+            audit_result "$UNAVAILABLE_MODE" "$TARGET_HOST" "$TARGET_PORT" 128
+            return 128
+        fi
+        if (( ! waited )); then
+            print -u2 -r -- "[Jobs Git] ${TARGET_HOST}:${TARGET_PORT} 暂无可用线路。请恢复网络或连接 VPN，线路可用后自动继续；在 Sourcetree 取消任务或按 Ctrl+C 可停止。"
+            waited=1
+        fi
+        audit_result push-wait "$TARGET_HOST" "$TARGET_PORT" 128
+        wait_for_network_retry "$delay" || return $?
+        if (( delay < 8 )); then
+            (( delay *= 2 ))
+        else
+            delay=15
+        fi
+        if ! resolve_single_http_network_target || [[ "$TARGET_URL" != "$initial_url" || "$TARGET_REMOTE" != "$initial_remote" ]] || has_explicit_proxy; then
+            print -u2 -r -- '[Jobs Git] 等待期间推送目标或代理配置已变更，请核对后重新发起 push。'
+            audit_result push-config-changed "$TARGET_HOST" "$TARGET_PORT" 128
+            return 128
+        fi
+    done
 }
 # 编排透明入口与运行前选路，业务 Git 命令最多执行一次。
 main() {
     show_network_intro_and_route "$@" # 本地与未知形式原生透传，明确 HTTP(S) 目标展示运行策略。
-    execute_network_policy # 短探测直连与当前系统代理，选定后仅执行一次原始命令。
+    execute_network_policy # 探测可用线路，必要时等待推送线路恢复，再执行一次原始命令。
 }
 
 main "$@"

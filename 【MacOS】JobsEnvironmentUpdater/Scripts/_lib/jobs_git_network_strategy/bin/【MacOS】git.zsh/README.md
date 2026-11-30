@@ -8,7 +8,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-Jobs Git 网络策略的唯一完整实现。HTTP(S) 网络操作先尊重显式代理及空值，再按配置短探测直连或当前系统代理；原始 Git 命令只执行一次，不改 Git 或系统代理配置。普通本地、SSH、帮助和不明确形式沿用原生透传协议。
+Jobs Git 网络策略的唯一完整实现。HTTP(S) 网络操作先尊重显式代理及空值，再按配置短探测直连或当前系统代理。单目标 `push` 暂无可用线路时默认等待恢复，选定线路后才执行 Git 一次。可取消任务或按 `Ctrl+C` 停止，也可为单次命令设置 `JOBS_GIT_PUSH_WAIT_FOR_NETWORK=0` 快速失败。普通本地、SSH、帮助和不明确形式沿用原生透传协议。
 
 ## 一、入口与依赖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -22,6 +22,6 @@ Jobs Git 网络策略的唯一完整实现。HTTP(S) 网络操作先尊重显式
 /bin/zsh -n './【MacOS】git.zsh'
 ```
 
-[完整策略与配置](../../README.md)列明优先级、超时、环境作用域和恢复；迁移后须同时验证455项隔离路由与49项真实Git加本机loopback集成，不把本机夹具冒充公网或用户实际仓库验收。
+[完整策略与配置](../../README.md)列明优先级、超时、环境作用域和恢复；隔离路由与真实 Git 的回环集成覆盖等待恢复、执行次数和实际传输。公网仓库仍以 Git 执行结果验收。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

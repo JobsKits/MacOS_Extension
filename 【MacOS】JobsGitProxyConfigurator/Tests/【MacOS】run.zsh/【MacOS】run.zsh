@@ -63,13 +63,25 @@ cleanup_test_context() {
 TRAPEXIT() {
     cleanup_test_context
 }
-# 包内业务是完整副本；规范源存在时逐字节校验，独立拷走仍可运行测试。
+# 打包入口与独立安装器的内嵌运行态应一致，外层保留各自发布方式。
+embedded_git_runtime() {
+    /usr/bin/awk '
+        /^JOBS_GIT_DYNAMIC_PROXY_PAYLOAD_V1_EOF$/ && inside { done=1; exit }
+        inside { print }
+        /<<.JOBS_GIT_DYNAMIC_PROXY_PAYLOAD_V1_EOF./ { inside=1 }
+        END { if (!done) exit 1 }
+    ' "$1"
+}
 verify_embedded_command() {
-    local canonical="${PROJECT_ROOT}/../../../JobsCommand@Gits/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command"
-    /bin/zsh -n "$(jobs_layout_file "$PROJECT_ROOT/Scripts/ConfigureGitDynamicProxy.command")" || exit 1
+    local canonical="${PROJECT_ROOT}/../../../JobsCommand@Gits/Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command"
+    local command_file='' canonical_runtime='' bundled_runtime=''
+    command_file="$(jobs_layout_file "$PROJECT_ROOT/Scripts/ConfigureGitDynamicProxy.command")" || exit 1
+    /bin/zsh -n "$command_file" || exit 1
+    bundled_runtime="$(embedded_git_runtime "$command_file")" || exit 1
     if [[ -f "$canonical" ]]; then
-        /usr/bin/cmp "$canonical" "$(jobs_layout_file "$PROJECT_ROOT/Scripts/ConfigureGitDynamicProxy.command")" || exit 1
-        print -r -- '✔ 包内完整 command 与规范源逐字节一致。'
+        canonical_runtime="$(embedded_git_runtime "$canonical")" || exit 1
+        [[ -n "$bundled_runtime" && "$bundled_runtime" == "$canonical_runtime" ]] || exit 1
+        print -r -- '✔ 两份安装器的内嵌 Git 运行态一致。'
     else
         print -r -- '规范源不在当前目录树，已校验自包含业务脚本语法。'
     fi
@@ -96,7 +108,7 @@ run_delegate_tests() {
 }
 # 系统注册命令全部由 Ruby 夹具替换，覆盖独立安装与卸载范围。
 run_installer_tests() {
-    /usr/bin/ruby "$TEST_ROOT/InstallerRegistrationTests.rb" || exit 1
+    /usr/bin/ruby "$TEST_ROOT/InstallerRegistrationTests.rb/InstallerRegistrationTests.rb" || exit 1
 }
 # 编排隔离验证；任何失败均停止，不进入真实安装流程。
 main() {

@@ -1,0 +1,20 @@
+━━━━━━━━━━ 来源｜App 部署 ━━━━━━━━━━
+📦 对象：JobsEnvironmentUpdater.app；来源：/var/folders/r6/sb0vlrj92qg__pr4zcc4nznm0000gn/T/JobsPubCacheDeployment.axirWsiL/JobsEnvironmentUpdater.app
+📂 目标：/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app
+/Applications/Jobs自定义右键菜单.app: replacing existing signature
+Unchanged sibling and manager filesystem entries: 654.
+remove: no plugin at /Applications/.JobsFinderDeployment.JobsEnvironmentUpdater.app.Kis0b8/previous.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex
+ℹ 精确扩展已无登记，无需重复移除：/Applications/.JobsFinderDeployment.JobsEnvironmentUpdater.app.Kis0b8/previous.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex
+ℹ 宿主精确路径已无登记（系统返回 -10814），继续清理所选副本：/Applications/.JobsFinderDeployment.JobsEnvironmentUpdater.app.Kis0b8/previous.app
+安装后登记核验：本轮共 1 个安装单元；需连续稳定 60 秒。
+安装后登记核验：已观察 10 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 20 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 30 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 40 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 50 秒，继续核对本轮精确目标。
+安装后登记核验通过：本轮全部精确目标已连续稳定 60 秒。
+Unchanged sibling enabled paths: 18.
+db8bc92a1e9208eb66b54d84e1d09dad26dc7802e91b3db7c49967725495c083  /Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/Resources/Scripts/【MacOS】update.command/【MacOS】update.command
++    com.jobs.environmentupdater.findersync(1.0)	57CAD27C-D6A5-45BD-92BA-856DD02416F8	2026-11-30 03:24:54 +0000	/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsEnvironmentUpdater.app/Contents/PlugIns/JobsEnvironmentUpdaterFinderSync.appex
+ (1 plug-in)
+Deployment and verification completed.

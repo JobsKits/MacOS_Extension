@@ -533,6 +533,7 @@ typeset -g BUSINESS_STDOUT='' BUSINESS_STDERR='' EXPLICIT_CONFIG=0 EXPLICIT_REMO
 typeset -g FIXTURE_PROXY_ENV_NAME='' FIXTURE_PROXY_ENV_VALUE='' FIXTURE_NO_PROXY=''
 typeset -g PROBE_FAILURE_PORT='' DEFAULT_REMOTE='origin'
 typeset -g FIXTURE_ROUTE_PRIORITY=direct
+typeset -g FIXTURE_PUSH_WAIT='' FIXTURE_RECOVERY=''
 typeset -ga FIXTURE_ARGS
 
 # 只回收本测试自身 mktemp 创建的目录。
@@ -595,6 +596,8 @@ reset_case() {
     PROBE_FAILURE_PORT=''
     DEFAULT_REMOTE=origin
     FIXTURE_ROUTE_PRIORITY=direct
+    FIXTURE_PUSH_WAIT=''
+    FIXTURE_RECOVERY=''
     FIXTURE_ARGS=( push origin main:main )
 }
 # 元数据调用只提供固定只读结果；真实业务 argv 逐项记录且绝不执行 Git。
@@ -659,8 +662,10 @@ invoke_case() {
     (
         unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY no_proxy NO_PROXY
         unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_CONFIG_SYSTEM GIT_CONFIG_GLOBAL
+        unset JOBS_GIT_PUSH_WAIT_FOR_NETWORK
         export HOME="${CASE_DIR}/home" TMPDIR="${CASE_DIR}/tmp/"
         export JOBS_GIT_CONNECT_TIMEOUT=1 JOBS_GIT_PROBE_TIMEOUT=1
+        [[ -z "$FIXTURE_PUSH_WAIT" ]] || export JOBS_GIT_PUSH_WAIT_FOR_NETWORK="$FIXTURE_PUSH_WAIT"
         if [[ "$FIXTURE_ROUTE_PRIORITY" == __default__ ]]; then
             unset JOBS_GIT_ROUTE_PRIORITY
         else
@@ -698,6 +703,27 @@ invoke_case() {
             fi
             print -rn -- "$PROXY_HTTP"
             return "$PROXY_RESULT"
+        }
+        # 用受控事件模拟等待期间的网络恢复、取消或目标变更。
+        wait_for_network_retry() {
+            [[ ! -e "${CASE_DIR}/business-count" ]] || return 99
+            print -r -- "$1" >> "${CASE_DIR}/waits"
+            case "$FIXTURE_RECOVERY" in
+                proxy)
+                    if [[ "$1" == 15 ]]; then
+                        SYSTEM_SNAPSHOT="$(proxy_snapshot 8103)"
+                        PROBE_FAILURE_PORT=''
+                    fi
+                    ;;
+                direct)
+                    DIRECT_HTTP=200
+                    DIRECT_RESULT=0
+                    ;;
+                cancel) return 130 ;;
+                changed) TARGET_FIXTURE='https://other.example.test/team/project.git' ;;
+                *) return 99 ;;
+            esac
+            return 0
         }
         main "${FIXTURE_ARGS[@]}"
     ) > "${CASE_DIR}/stdout" 2> "${CASE_DIR}/stderr"
@@ -832,7 +858,7 @@ test_global_arguments_and_output() {
     assert_equal "$(read_fixture "${CASE_DIR}/stdout")" "$BUSINESS_STDOUT" business-stdout
     assert_equal "$([[ "$(read_fixture "${CASE_DIR}/stderr")" == *"$BUSINESS_STDERR" ]] && print yes || print no)" yes business-stderr-preserved
 }
-# 代理关闭时直连仍正常；两路都不通时不启动一次已知会阻塞的业务请求。
+# 代理关闭时直连仍正常；关闭等待或读取命令无线路时快速失败。
 test_unavailable_routes() {
     reset_case proxy-disabled-direct-success
     SYSTEM_SNAPSHOT='<dictionary> {}'
@@ -848,6 +874,7 @@ test_unavailable_routes() {
     assert_equal "$(read_fixture "${CASE_DIR}/probes")" DIRECT dead-proxy-not-needed
     assert_business_count 1 dead-proxy-direct-once
     reset_case no-route-no-proxy
+    FIXTURE_PUSH_WAIT=0
     DIRECT_RESULT=28
     DIRECT_HTTP=000
     SYSTEM_SNAPSHOT='<dictionary> {}'
@@ -856,6 +883,7 @@ test_unavailable_routes() {
     assert_business_count '' no-route-business-not-started
     assert_equal "$(read_fixture "${CASE_DIR}/probes")" DIRECT no-route-single-probe
     reset_case no-route-dead-proxy
+    FIXTURE_ARGS=( fetch origin main )
     DIRECT_RESULT=7
     DIRECT_HTTP=000
     PROXY_RESULT=7
@@ -864,6 +892,43 @@ test_unavailable_routes() {
     assert_equal "$CASE_RESULT" 128 dead-proxy-exit
     assert_business_count '' dead-proxy-business-not-started
     assert_equal "$(read_fixture "${CASE_DIR}/probes")" $'DIRECT\nhttp://127.0.0.1:8101' dead-proxy-deduplicated
+}
+# 等待期间不运行 Git；重新读取代理并保留原有推送参数。
+test_push_network_recovery() {
+    local recovery=''
+    for recovery in proxy direct cancel changed; do
+        reset_case "push-recovery-${recovery}"
+        FIXTURE_RECOVERY="$recovery"
+        FIXTURE_ROUTE_PRIORITY=__default__
+        DIRECT_HTTP=000
+        DIRECT_RESULT=7
+        PROBE_FAILURE_PORT=8101
+        FIXTURE_ARGS=( --no-optional-locks -c credential.helper=sourcetree push -v origin refs/heads/main:refs/heads/main )
+        invoke_case
+        case "$recovery" in
+            proxy)
+                assert_equal "$CASE_RESULT" 0 recovered-proxy-success
+                assert_equal "$(read_fixture "${CASE_DIR}/waits")" $'2\n4\n8\n15' recovered-proxy-backoff
+                assert_equal "$(read_fixture "${CASE_DIR}/snapshot-calls")" $'snapshot\nsnapshot\nsnapshot\nsnapshot\nsnapshot' recovered-proxy-fresh-snapshots
+                assert_business_count 1 recovered-proxy-business-once
+                assert_argv "${CASE_DIR}/calls/1.argv" recovered-proxy-argv \
+                    --no-optional-locks -c credential.helper=sourcetree \
+                    -c http.https://git.example.test/.proxy=http://127.0.0.1:8103 push -v origin refs/heads/main:refs/heads/main
+                ;;
+            direct)
+                assert_equal "$CASE_RESULT" 0 recovered-direct-success
+                assert_equal "$(read_fixture "${CASE_DIR}/waits")" 2 recovered-direct-single-wait
+                assert_business_count 1 recovered-direct-business-once
+                assert_argv "${CASE_DIR}/calls/1.argv" recovered-direct-argv "${FIXTURE_ARGS[@]}"
+                ;;
+            cancel|changed)
+                local expected=128
+                [[ "$recovery" != cancel ]] || expected=130
+                assert_equal "$CASE_RESULT" "$expected" "recovery-${recovery}-exit"
+                assert_business_count '' "recovery-${recovery}-no-push"
+                ;;
+        esac
+    done
 }
 # 已收到 HTTP 响应和 TLS 错误都交由 Git 一次处理，不把认证或证书问题误判为路由。
 test_http_and_tls_boundaries() {
@@ -915,6 +980,15 @@ test_proxy_probe_boundaries() {
     invoke_case
     assert_equal "$CASE_RESULT" 128 proxy-407-not-target-response
     assert_business_count '' proxy-407-business-not-started
+    reset_case proxy-connect-authentication
+    DIRECT_HTTP='000 000'
+    DIRECT_RESULT=7
+    PROXY_HTTP='000 407'
+    PROXY_RESULT=56
+    invoke_case
+    assert_equal "$CASE_RESULT" 128 proxy-connect-407-exit
+    assert_equal "$(read_fixture "${CASE_DIR}/waits")" '' proxy-connect-407-does-not-wait
+    assert_business_count '' proxy-connect-407-business-not-started
     reset_case proxy-candidate-order
     DIRECT_HTTP=000
     DIRECT_RESULT=7
@@ -1045,6 +1119,7 @@ test_system_priority_routes() {
     assert_equal "$(read_fixture "${CASE_DIR}/probes")" DIRECT system-vpn-closed-direct-only
     assert_business_count 1 system-vpn-closed-business-once
     reset_case system-both-routes-failed
+    FIXTURE_PUSH_WAIT=0
     FIXTURE_ROUTE_PRIORITY=system
     DIRECT_HTTP=000
     DIRECT_RESULT=28
@@ -1055,6 +1130,7 @@ test_system_priority_routes() {
     assert_equal "$(read_fixture "${CASE_DIR}/probes")" $'http://127.0.0.1:8101\nDIRECT' system-both-routes-failed-order
     assert_business_count '' system-both-routes-no-business
     reset_case system-vpn-closed-direct-failed
+    FIXTURE_PUSH_WAIT=0
     FIXTURE_ROUTE_PRIORITY=system
     DIRECT_HTTP=000
     DIRECT_RESULT=6
@@ -1131,6 +1207,7 @@ main() {
   test_dynamic_proxy_fallback # 验证 DNS、连接和超时失败后的实时换路。
   test_global_arguments_and_output # 验证 SourceTree 参数、输出和失败码保留。
   test_unavailable_routes # 验证关闭代理、死代理和两路均失败的快速退出。
+  test_push_network_recovery # 验证推送等待、网络恢复后单次执行和取消。
   test_http_and_tls_boundaries # 验证认证和证书问题不会触发路由切换。
   test_proxy_probe_boundaries # 验证代理 TLS 差异、407 和失效候选的处理。
   test_explicit_proxy_boundaries # 验证显式代理和空值配置优先级。

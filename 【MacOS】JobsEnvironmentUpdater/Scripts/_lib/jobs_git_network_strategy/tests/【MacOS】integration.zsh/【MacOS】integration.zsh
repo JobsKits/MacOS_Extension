@@ -573,6 +573,7 @@ use_isolated_environment() {
     unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY no_proxy NO_PROXY
     unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
     unset GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 GIT_SSH GIT_SSH_COMMAND
+    unset JOBS_GIT_PUSH_WAIT_FOR_NETWORK
     export HOME="$CASE_HOME" TMPDIR="${CASE_DIR}/tmp/" PATH=/usr/bin:/bin:/usr/sbin:/sbin
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_GLOBAL="${CASE_HOME}/.gitconfig"
     export GIT_TERMINAL_PROMPT=0 JOBS_GIT_CONNECT_TIMEOUT=1 JOBS_GIT_PROBE_TIMEOUT=2 JOBS_GIT_ROUTE_PRIORITY=direct
@@ -748,7 +749,13 @@ invoke_http() {
         source "$TEST_LIBRARY" || exit 99
         # 只替换系统快照，禁止读取用户实时系统代理。
         system_proxy_snapshot() {
-            print -r -- snapshot >> "${HTTP_DIR}/${OUTPUT_LABEL}.snapshots"
+            local snapshots="${HTTP_DIR}/${OUTPUT_LABEL}.snapshots"
+            if [[ "$OUTPUT_LABEL" == push && ! -e "$snapshots" ]]; then
+                print -r -- snapshot >> "$snapshots"
+                print -r -- '<dictionary> {}'
+                return 0
+            fi
+            print -r -- snapshot >> "$snapshots"
             print -r -- "$CURRENT_SNAPSHOT"
         }
         main "$@"
@@ -782,16 +789,18 @@ test_http_fetch() {
     assert_equal "$(read_fixture "${HTTP_DIR}/fetch.snapshots")" snapshot http-fallback-fetch-live-proxy
     setup_git -C "$clone_repo" merge --quiet --ff-only FETCH_HEAD || exit 1
 }
-# 一次真实 push 对应一次 receive-pack POST，审计中没有业务重放。
+# 首次无可用线路，等待代理恢复后，一次真实 push 对应一次 receive-pack POST。
 test_http_push_once() {
     local clone_repo="${HTTP_DIR}/cloned repo"
     setup_git -C "$clone_repo" -c user.name=Jobs -c user.email=fixture@example.test commit --quiet --allow-empty -m downstream || exit 1
     SOURCE_HEAD="$(setup_git -C "$clone_repo" rev-parse HEAD)"
     invoke_http push "$clone_repo" "$HTTP_SNAPSHOT" push --quiet origin main:main
     assert_equal "$CASE_RESULT" 0 http-fallback-push-exit
+    assert_equal "$(read_fixture "${HTTP_DIR}/push.snapshots")" $'snapshot\nsnapshot' http-push-discovers-restored-proxy
     assert_equal "$(setup_git -C "${HTTP_DIR}/remote.git" rev-parse refs/heads/main 2>/dev/null)" "$SOURCE_HEAD" http-fallback-push-head
     assert_equal "$(/usr/bin/grep -c '^POST /remote.git/git-receive-pack$' "${HTTP_DIR}/requests")" 1 http-push-receive-pack-once
     local audit="${CASE_HOME}/Library/Logs/JobsGitNetworkStrategy/push.log"
+    assert_equal "$(/usr/bin/grep -c 'mode=push-wait .*exit=128' "$audit")" 1 http-push-wait-audited
     assert_equal "$(/usr/bin/grep -c 'mode=direct .*exit=0' "$audit")" 1 http-one-direct-business
     assert_equal "$(/usr/bin/grep -c 'mode=proxy .*exit=0' "$audit")" 3 http-three-proxy-businesses
     assert_equal "$(/usr/bin/grep -c '^HEAD /$' "${HTTP_DIR}/requests")" 4 http-one-reachable-head-per-command
