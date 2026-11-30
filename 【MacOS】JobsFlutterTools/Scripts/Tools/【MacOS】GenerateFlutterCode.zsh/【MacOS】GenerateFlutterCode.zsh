@@ -1820,7 +1820,9 @@ show_script_intro_and_wait() {
   prepare_plain_output_context
   parse_script_arguments "$@"
   intro_line title "================ 脚本内置自述 ================"
-  intro_line title "脚本名称：${SCRIPT_BASENAME}.command"
+  local context_title="${JOBS_CONTEXT_MENU_TITLE:-脚本名称：${${(%):-%x}:t}}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  intro_line title "$context_title"
   intro_line body "1、用途：按项目依赖和明确配置执行 Flutter 代码、资源生成。"
   intro_line body "2、影响：默认拉取依赖并生成文件；不默认 clean 或主动传冲突删除标志；生成器会改写其管理产物，执行前请保存修改。"
   jobs_prompt_output intro_line body "3、策略：Sourcetree 连续执行；独立终端回车确认；Ctrl+C 取消。"

@@ -34,6 +34,18 @@ jobs_layout_file() {
   fi
 }
 
+# 没有独立自述的工具在转交前消费当前 Finder 菜单标题。
+show_context_menu_title() {
+  local title="${JOBS_CONTEXT_MENU_TITLE:-}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  [[ -n "$title" ]] || return 0
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+    /usr/bin/printf '\033[1;31m%s\033[0m\n' "$title"
+  else
+    print -r -- "$title"
+  fi
+}
+
 dispatch_dependency_upgrade() {
   local group="$1" flutter="" dart="" root="" candidate=""
   local -a ohpm_candidates=()
@@ -93,6 +105,7 @@ dispatch_dependency_upgrade() {
     print -u2 'App 缺少依赖升级工具资源，请重新安装。'
     return 1
   }
+  show_context_menu_title
   exec "$dart" "$worker" "$TOOLS_PROJECT" "$group" "$flutter"
 }
 
@@ -214,8 +227,11 @@ dispatch_flutter_tools() {
     package-ios|package-android)
       exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/PackageFlutter.zsh")" --project "$TOOLS_PROJECT" --platform "${TOOLS_ACTION#package-}" ;;
     codegen) exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/GenerateFlutterCode.zsh")" "$TOOLS_PROJECT" ;;
-    repair-android) exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/RepairAndroidSdk.zsh")" "$TOOLS_PROJECT" ;;
+    repair-android)
+      show_context_menu_title
+      exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/RepairAndroidSdk.zsh")" "$TOOLS_PROJECT" ;;
     native-doctor|harmony-doctor|repair-imports|repair-namespace|maintenance)
+      show_context_menu_title
       exec "$TOOLS_DART" "$TOOLS_DIR/FlutterProjectTools.dart" "$TOOLS_ACTION" "$TOOLS_PROJECT" ;;
     *) print -u2 '未知 Flutter 工具动作。'; exit 2 ;;
   esac

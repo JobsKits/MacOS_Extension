@@ -20,12 +20,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-在 [**MacOS**](https://www.apple.com/macos/) 的 Finder 中选中文件或文件夹，右键使用 **“🙈 隐藏所选项目”** 或 **“👁️ 显示所选项目”**。支持单选及文件／文件夹混合多选，两项都是明确动作，重复执行不会反转状态。
+在 [**MacOS**](https://www.apple.com/macos/) 的 Finder 中选中文件或文件夹，右键使用 **“🙈 隐藏所选项目”** 或 **“👁️ 显示所选项目”**。对已设置隐藏标记的项目只显示「显示所选项目」，对未设置隐藏标记的项目只显示「隐藏所选项目」。两项都是明确动作，重复执行不会反转状态。
 
 点击后立即处理；成功不额外弹窗，失败按所选项汇总。只修改所选对象自身的 `UF_HIDDEN` 属性，不递归、不改名、不改变全局隐藏文件显示偏好。需要找回隐藏的项目时，可先用 Finder 的 `⌘⇧.` 显示隐藏项目，再选中并清除其隐藏属性。
 
 ## 一、<span id="behavior">行为与边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
+- 文件及文件夹可混合多选。优先按实际右键点中的已选项目的隐藏标记决定显示哪个动作，执行时将本次所选项目统一设为该状态。缺少可信的点中项时，状态一致的选区只显示反向动作，状态混合的选区提供两个批量动作。
 - 菜单支持普通文件、文件夹及侧边栏中的真实文件夹；背景与虚拟位置不显示。最多128项，安全 URL 编码后不超过32 KiB；无法读取、符号链接、FIFO 等特殊对象不能执行。混合选择包含无效项时菜单禁用，不悄悄缩小选择范围。
 - “显示”表示清除隐藏属性。点开头名称、`.hidden` 列表或其它 Finder 规则仍可能影响最终可见性；不自动改名、不修改这些规则。点名称清除属性后会说明此限制。
 - 右键时保存路径、设备号、inode 及类型快照，点击沿用该次选择。宿主以 `O_EVTONLY | O_NOFOLLOW` 打开句柄，复核身份后仅增减 `UF_HIDDEN`，保留其它 flags、内容和权限；末级路径被替换为链接时不会跟随。修改后读回验证并通知 Finder 刷新父目录。
@@ -52,7 +53,7 @@
 | `Shared/` | 对象身份、URL 编码、十语言和系统 API 工厂 |
 | [Scripts](./Scripts/README.md) | 管理面板完整源码、安装／卸载及联合 App 事务 |
 | [Tests](./Tests/README.md) | 隔离真实属性、传参和失败保护验证 |
-| [已构建宿主 App](./work/DerivedData/Build/Products/Debug/JobsFileVisibility.app/) | 本轮 Debug 成品，内嵌 FinderSync，arm64／x86_64 双架构；尚未安装 |
+| [已构建宿主 App](./work/DerivedData/Build/Products/Debug/JobsFileVisibility.app/) | 独立管理入口使用的 Debug 产物，内嵌 FinderSync |
 
 ```shell
 xcodebuild -project ./JobsFileVisibility.xcodeproj -scheme JobsFileVisibility \
@@ -64,6 +65,6 @@ xcodebuild -project ./JobsFileVisibility.xcodeproj -scheme JobsFileVisibility \
 
 ## 四、<span id="validation">验证范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-隔离属性验证通过，涵盖文件／文件夹、多选请求、特殊路径、重复动作、不递归、保留正文／权限／其它flags、只读与权限失败、点文件不改名、链接与替换目标保护。双架构宿主与扩展构建、严格深度签名、脚本语法及管理映射验证通过；构建产生的精确临时路径登记已撤销，未启用此菜单、未改真实用户文件、未重启 Finder。真实右键显示和点击仍需安装后另验。
+已验证隐藏标记读写、单选与多选、真实替身、独立与联合 AppKit 菜单、请求编码和目标身份复核。MacOS 工程与联合菜单可生成 arm64／x86_64 成品并通过严格验签。本机联合 App 已更新并通过精确路径登记复核，Finder 实际右键点击待验。[双端验证及已安装状态](../../项目相关报告/右键真实目标资产盘点.md#file-visibility-menu)
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

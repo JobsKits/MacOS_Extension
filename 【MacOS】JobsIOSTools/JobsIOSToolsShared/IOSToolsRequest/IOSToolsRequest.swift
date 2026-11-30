@@ -60,14 +60,18 @@ enum IOSToolsAction: String, CaseIterable {
 enum IOSToolsRequest {
     static let scheme = "jobsiostools"
 
-    static func url(for projectURL: URL, action: IOSToolsAction) -> URL? {
+    static func url(for projectURL: URL, action: IOSToolsAction, menuTitle: String? = nil) -> URL? {
         guard projectURL.isFileURL else {
             return nil
         }
         var components = URLComponents()
         components.scheme = scheme
         components.host = action.rawValue
-        components.queryItems = [URLQueryItem(name: "path", value: projectURL.standardizedFileURL.path)]
+        var items = [URLQueryItem(name: "path", value: projectURL.standardizedFileURL.path)]
+        if let menuTitle {
+            items.append(URLQueryItem(name: "menuTitle", value: menuTitle))
+        }
+        components.queryItems = items
         return components.url
     }
 
@@ -82,10 +86,32 @@ enum IOSToolsRequest {
         guard let c = URLComponents(url: requestURL, resolvingAgainstBaseURL: false),
               c.scheme?.lowercased() == scheme, let host = c.host, IOSToolsAction.compatibleAction(for: host) != nil,
               c.user == nil, c.password == nil, c.port == nil, c.path.isEmpty, c.fragment == nil,
-              let items = c.queryItems, items.count == 1, items[0].name == "path",
+              let items = c.queryItems, (items.count == 1 || menuTitle(from: items) != nil), items[0].name == "path",
               let path = items[0].value, path.hasPrefix("/"), !path.utf8.contains(0) else {
             return nil
         }
         return URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+    }
+
+    static func menuTitle(from requestURL: URL) -> String? {
+        guard let items = URLComponents(url: requestURL, resolvingAgainstBaseURL: false)?.queryItems else {
+            return nil
+        }
+        return menuTitle(from: items)
+    }
+
+    private static func menuTitle(from items: [URLQueryItem]) -> String? {
+        guard items.count == 2,
+              items[1].name == "menuTitle",
+              let title = items[1].value,
+              !title.isEmpty,
+              title.utf8.count <= 1024,
+              !title.unicodeScalars.contains(where: { scalar in
+                  let category = scalar.properties.generalCategory
+                  return category == .control || category == .lineSeparator || category == .paragraphSeparator
+              }) else {
+            return nil
+        }
+        return title
     }
 }

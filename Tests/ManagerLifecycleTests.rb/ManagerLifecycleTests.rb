@@ -276,7 +276,7 @@ class ManagerLifecycleTests < Minitest::Test
               buildWindow(screenSize: NSSize(width: 1024, height: 768))
               window!.makeKeyAndOrderFront(nil)
           }
-          // 真实NSAlert使用当前窗口外观、十语按钮及藏文字体，逐次以取消响应结束。
+          // 原生关闭面板使用当前窗口外观、十语按钮及藏文字体，逐次以取消响应结束。
           func verifyPromptAppearance(_ manager: String) {
               let prompt = FeatureSelectionController(scope: ["git-pull"], preferences: preferences)
               prompt.makeLifecycleFixture(manager)
@@ -291,22 +291,42 @@ class ManagerLifecycleTests < Minitest::Test
                              "status accessibility label follows language: \(language)")
                       expect(prompt.backgroundShowItem!.title == preferences.text("显示管理面板"), "status restore title follows language")
                       prompt.requestPanelClose()
-                      let alert = prompt.closeChoiceAlert!
-                      expect(prompt.closeChoicePending && alert.window.sheetParent === prompt.window, "real close sheet is attached to its panel")
-                      expect(alert.window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == (theme == "dark" ? .darkAqua : .aqua),
+                      let sheet = prompt.closeChoiceSheet!
+                      expect(prompt.closeChoicePending && sheet.window.sheetParent === prompt.window, "real close sheet is attached to its panel")
+                      expect(sheet.window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == (theme == "dark" ? .darkAqua : .aqua),
                              "real close sheet inherits explicit \(theme) appearance")
+                      expect(sheet.title.stringValue == preferences.text("关闭管理面板") && sheet.title.alignment == .center && sheet.message.alignment == .center,
+                             "close sheet centers the localized title and message")
+                      expect(sheet.title.font!.pointSize > sheet.message.font!.pointSize && sheet.title.textColor == .labelColor && sheet.message.textColor == .secondaryLabelColor,
+                             "close sheet gives the title greater weight and separates the subdued message")
+                      if language == "zh-Hans" {
+                          expect(sheet.message.stringValue == "退到系统状态栏？还是完全退出安装／卸载面板？", "Simplified Chinese close prompt uses two distinct questions")
+                      }
                       let titles = ["退到后台", "完全退出", "取消"].map { preferences.text($0) }
-                      expect(alert.buttons.map { $0.title } == titles, "real close sheet has three current-language choices")
-                      let backgroundsByDefault = alert.window.defaultButtonCell === alert.buttons[0].cell || alert.buttons[0].keyEquivalent == "\r"
-                      expect(backgroundsByDefault && alert.buttons[2].keyEquivalent == "\u{1b}",
-                             "default backgrounds and Escape cancels: first=\(alert.buttons[0].keyEquivalent.unicodeScalars.map { $0.value }), cancel=\(alert.buttons[2].keyEquivalent.unicodeScalars.map { $0.value }), default=\(backgroundsByDefault)")
+                      expect(sheet.buttons.map { $0.title } == titles, "real close sheet has three current-language choices")
+                      expect(sheet.buttons[0].frame.minY > sheet.buttons[1].frame.maxY && sheet.buttons[1].frame.minY > sheet.buttons[2].frame.maxY,
+                             "close sheet retains the three vertically stacked actions")
+                      let first = sheet.buttons[0]
+                      expect(first.layer!.cornerRadius > 0 && sheet.buttons.allSatisfy { button in
+                          !button.isBordered && button.frame.size == first.frame.size && button.frame.minX == first.frame.minX &&
+                              button.layer?.cornerRadius == first.layer?.cornerRadius && button.layer?.backgroundColor != nil
+                      }, "all close sheet actions use equal visible fills and corner radii")
+                      let backgroundsByDefault = sheet.window.defaultButtonCell === sheet.buttons[0].cell || sheet.buttons[0].keyEquivalent == "\r"
+                      expect(backgroundsByDefault && sheet.buttons[2].keyEquivalent == "\u{1b}",
+                             "default backgrounds and Escape cancels: first=\(sheet.buttons[0].keyEquivalent.unicodeScalars.map { $0.value }), cancel=\(sheet.buttons[2].keyEquivalent.unicodeScalars.map { $0.value }), default=\(backgroundsByDefault)")
+                      let quit = sheet.buttons[1]
+                      let quitTextColor = quit.attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+                      let quitFillColor = quit.layer?.backgroundColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.sRGB) }
+                      expect(quitTextColor == .white && quitFillColor != nil &&
+                             quitFillColor!.redComponent > max(quitFillColor!.greenComponent, quitFillColor!.blueComponent) + 0.25,
+                             "complete exit uses white text on a red control")
                       if language == "bo", let font = NSFont(name: "Kailasa", size: 13) ?? NSFont(name: "Kokonor", size: 13) {
-                          for button in alert.buttons {
+                          for button in sheet.buttons {
                               expect(button.font?.familyName == font.familyName && button.font!.pointSize >= 13,
                                      "Tibetan close button uses the configured script font")
                           }
                       }
-                      prompt.window!.endSheet(alert.window, returnCode: .alertThirdButtonReturn)
+                      prompt.window!.endSheet(sheet.window, returnCode: .alertThirdButtonReturn)
                       let deadline = Date().addingTimeInterval(1)
                       while prompt.closeChoicePending && Date() < deadline {
                           RunLoop.current.run(until: Date().addingTimeInterval(0.01))
@@ -321,12 +341,17 @@ class ManagerLifecycleTests < Minitest::Test
               NSApplication.shared.appearance = NSAppearance(named: .aqua)
               prompt.applyPanelPreferences()
               prompt.requestPanelClose()
-              let systemAlert = prompt.closeChoiceAlert!
-              expect(systemAlert.window.appearance == nil, "system close sheet does not freeze an explicit appearance")
+              let systemAlert = prompt.closeChoiceSheet!
               expect(systemAlert.window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua, "system close sheet begins light")
+              let lightCancelFill = systemAlert.buttons[2].layer!.backgroundColor
               NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
-              RunLoop.current.run(until: Date().addingTimeInterval(0.03))
+              let themeDeadline = Date().addingTimeInterval(1)
+              while systemAlert.window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != .darkAqua && Date() < themeDeadline {
+                  RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+              }
               expect(systemAlert.window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, "open system close sheet follows live application appearance")
+              expect(systemAlert.buttons[2].layer!.backgroundColor != lightCancelFill,
+                     "open system close sheet updates the cancel fill with its theme")
               prompt.window!.endSheet(systemAlert.window, returnCode: .alertThirdButtonReturn)
               let deadline = Date().addingTimeInterval(1)
               while prompt.closeChoicePending && Date() < deadline {
@@ -453,14 +478,13 @@ class ManagerLifecycleTests < Minitest::Test
                   checkboxes.first!.button.performClick(nil)
                   installClicked()
                   expect(isRunning && worker!.isRunning, "real bounded worker started through the production action")
-                  expect(closeButton!.isEnabled, "bottom close remains usable during work")
+                  expect(originalWindow.standardWindowButton(.closeButton)?.isEnabled == true, "native window close remains usable during work")
                   let process = worker!
                   let pid = process.processIdentifier
                   let storage = logTextView!.textStorage!
                   let selected = checkedIdentifiers()
                   switch mode {
                   case "busy-red": originalWindow.performClose(nil)
-                  case "busy-button": closeButton!.performClick(nil)
                   case "busy-cmdq":
                       let close = NSApplication.shared.mainMenu!.items[0].submenu!.items[0]
                       expect(close.keyEquivalent == "q", "production Cmd-Q menu route is used")
@@ -538,7 +562,7 @@ class ManagerLifecycleTests < Minitest::Test
       } else { controller.verifyRunLoop(mode, manager: manager) }
       print("lifecycle \(mode) checks passed: \(checks)")
     SWIFT
-    modes = %w[state selector idle-background idle-quit idle-cancel busy-red busy-button busy-cmdq busy-terminate close-race]
+    modes = %w[state selector idle-background idle-quit idle-cancel busy-red busy-cmdq busy-terminate close-race]
     Dir.mktmpdir('jobs-manager-lifecycle-') do |dir|
       path = File.join(dir, 'main.swift')
       binary = File.join(dir, 'lifecycle-regression')

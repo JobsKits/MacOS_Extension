@@ -1316,7 +1316,9 @@ brew_install_or_upgrade() {
 show_script_intro_and_wait() {
   clear
   print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
-  print -r -- '脚本名称：【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command' | jobs_intro_style title
+  if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
+    print -r -- '脚本名称：【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command' | jobs_intro_style title
+  fi
   print -r -- '核心用途：执行“⚙️双击更换Cocoapods源[-]CDN[+]Github”对应的 Git 自动化操作。' | jobs_intro_style body
   print -r -- '影响范围：可能修改当前仓库、工作区、分支或 Git 索引。' | jobs_intro_style body
   print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body

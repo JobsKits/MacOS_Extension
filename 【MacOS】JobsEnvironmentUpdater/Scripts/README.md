@@ -24,7 +24,7 @@
 
 | 入口 | 职责 |
 | --- | --- |
-| [update](./【MacOS】update.command/README.md) | 完整更新脚本；无参数默认低打扰，显示自述后自动维护，最多启动阶段系统密码，保留日志及未完成汇总 |
+| [update](./【MacOS】update.command/README.md) | 完整更新脚本；无参数默认低打扰，显示自述后自动维护，最多启动阶段系统密码，升级完成行绿色加粗，纯文本日志保留未完成汇总 |
 | [_lib](./_lib/README.md) | 四个 SDK／网络模块与 Git 选路包装器 |
 | [ManageExtension](./【MacOS】ManageExtension.zsh/README.md) | 本项安装／更新、卸载及构建产物清理 |
 | [FinderManagerGUI](./【MacOS】FinderManagerGUI.zsh/README.md) | 面板编译及启动 |

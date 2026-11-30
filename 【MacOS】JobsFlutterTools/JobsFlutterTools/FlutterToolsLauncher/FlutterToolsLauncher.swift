@@ -11,12 +11,12 @@ import Darwin
 /// 固定动作枚举 + 私有载体；项目路径从不作为 Shell 源码解释。
 struct FlutterToolsLauncher {
     struct PreparedRequest { let commandLine: String; let directoryURL: URL }
-    func launch(projectURL: URL, action: FlutterToolsAction) throws {
+    func launch(projectURL: URL, action: FlutterToolsAction, menuTitle: String? = nil) throws {
         guard let toolsURL = Bundle.main.resourceURL?.appendingPathComponent("Tools"),
               FileManager.default.fileExists(atPath: toolsURL.appendingPathComponent("DispatchFlutterTools.zsh").path) else {
             throw failure("App 缺少 Flutter 工具资源，请重新安装。")
         }
-        let request = try prepare(projectURL: projectURL, action: action, toolsURL: toolsURL)
+        let request = try prepare(projectURL: projectURL, action: action, toolsURL: toolsURL, menuTitle: menuTitle)
         if action == .projectSetup {
             do {
                 let process = Process()
@@ -34,7 +34,7 @@ struct FlutterToolsLauncher {
         do { try dispatch(commandLine: request.commandLine) }
         catch { try? FileManager.default.removeItem(at: request.directoryURL); throw error }
     }
-    func prepare(projectURL: URL, action: FlutterToolsAction, toolsURL: URL) throws -> PreparedRequest {
+    func prepare(projectURL: URL, action: FlutterToolsAction, toolsURL: URL, menuTitle: String? = nil) throws -> PreparedRequest {
         guard FlutterFeatureConfiguration.permits(action, enabled: FlutterFeatureConfiguration.enabledFeatures()) else {
             throw failure("此 Flutter 功能未安装或选择配置已变化，请重新运行总安装器勾选。")
         }
@@ -55,7 +55,7 @@ struct FlutterToolsLauncher {
             TRAPINT() { exit 130; }
             TRAPHUP() { exit 129; }
             TRAPTERM() { exit 143; }
-            /bin/zsh "$JOBS_TOOLS_REQUEST/Tools/DispatchFlutterTools.zsh" \(shellWord(action.rawValue)) \(shellWord(projectURL.standardizedFileURL.path))
+            JOBS_CONTEXT_MENU_TITLE=\(shellWord(menuTitle ?? action.title)) /bin/zsh "$JOBS_TOOLS_REQUEST/Tools/DispatchFlutterTools.zsh" \(shellWord(action.rawValue)) \(shellWord(projectURL.standardizedFileURL.path))
             """
             guard FileManager.default.createFile(atPath: carrier.path, contents: Data(body.utf8), attributes: [.posixPermissions: 0o600]) else { throw failure("无法写入私有载体。") }
             return PreparedRequest(commandLine: "/bin/zsh -l \(shellWord(carrier.path))", directoryURL: directory)

@@ -367,7 +367,13 @@ typeset -g AR_DART="" AR_VERSION="" AR_COMPONENT="" AR_NODE_ROOT=""
 # 第一屏说明缓存边界；参数只作为数据解释，确认前不创建文件。
 ar_intro_and_wait() {
     local answer=""
-    print -r -- '━━━━━━━━━━ Flutter 分层依赖快照提取 / 导入 ━━━━━━━━━━'
+    local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Flutter 分层依赖快照提取 / 导入}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+        printf '\033[1;31m%s\033[0m\n' "$title"
+    else
+        print -r -- "$title"
+    fi
     print -r -- '1、每次只处理所选类别。Pub 源码继续使用原提取 / 导入入口；本入口处理平台包与工具缓存。'
     print -r -- '2、快照记录宿主系统、工具版本、工程配置 / 锁文件指纹和逐文件校验，导入不自动联网或运行归档中的脚本。'
     print -r -- '3、Gradle modules-2、Flutter 平台资源是共享缓存，可能包含其它工程 / 平台的包；后者仅提取 artifacts、Web SDK、缓存引擎包及与载荷配对的 stamp，不含 SDK 源码、Dart、tools 或认证。'

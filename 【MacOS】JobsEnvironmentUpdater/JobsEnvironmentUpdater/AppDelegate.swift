@@ -13,8 +13,8 @@ final class AppDelegate: NSObject,
     private var handledRequests: Set<UUID> = []
     private var didFinishLaunching = false
     private var exitGeneration = 0
-    var launchUpdate: () throws -> Void = {
-        try EnvironmentUpdateTerminalLauncher.open()
+    var launchUpdate: (String?) throws -> Void = { menuTitle in
+        try EnvironmentUpdateTerminalLauncher.open(menuTitle: menuTitle)
     }
 
     static func make() -> AppDelegate {
@@ -52,7 +52,7 @@ final class AppDelegate: NSObject,
                 continue
             }
             do {
-                try launchUpdate()
+                try launchUpdate(request.menuTitle)
             } catch {
                 NSAlert.showEnvironmentUpdateFailure(error.localizedDescription)
             }

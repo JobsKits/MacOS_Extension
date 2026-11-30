@@ -1,0 +1,95 @@
+//
+//  FrontendProjectTests.swift
+//  JobsFrontendTools
+//
+//  Created by Jobs on 2026年11月28日，星期六.
+//
+
+import Foundation
+
+@main
+struct FrontendProjectTests {
+    static func main() throws {
+        let files = FileManager.default
+        let directory = files.temporaryDirectory.appendingPathComponent("Jobs 前端测试 " + UUID().uuidString)
+        try files.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer {
+            try? files.removeItem(at: directory)
+        }
+
+        func fixture(_ name: String, _ paths: [String: String]) throws -> URL {
+            let root = directory.appendingPathComponent(name, isDirectory: true)
+            try files.createDirectory(at: root, withIntermediateDirectories: true)
+            for (name, text) in paths {
+                let url = root.appendingPathComponent(name)
+                try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try text.write(to: url, atomically: true, encoding: .utf8)
+            }
+            return root
+        }
+
+        let rnManifest = #"{"name":"demo","devDependencies":{"expo":"58","vite":"7"}}"#
+        let rn = try fixture("RN 空格' & % +", ["package.json": rnManifest, "index.html": ""])
+        precondition(FrontendProject.detect(at: rn) == .rn)
+        let uniapp = try fixture("uniapp", ["package.json": rnManifest, "src/manifest.json": "{}", "src/pages.json": "{}"])
+        precondition(FrontendProject.detect(at: uniapp) == .uniapp)
+        let harmony = try fixture("鸿蒙", ["build-profile.json5": "{}", "oh-package.json5": "{}"])
+        precondition(FrontendProject.detect(at: harmony) == .harmony)
+        let android = try fixture("Android", ["settings.gradle.kts": "include(\":mobile\")", "mobile/src/main/AndroidManifest.xml": ""])
+        precondition(FrontendProject.detect(at: android) == .android)
+        let androidPlugin = try fixture("Android library", ["build.gradle": "plugins { id 'com.android.library' }"])
+        precondition(FrontendProject.detect(at: androidPlugin) == .android)
+        let web = try fixture("Web", ["vite.config.mts": "export default {}"])
+        precondition(FrontendProject.detect(at: web) == .web)
+        let flutter = try fixture("Flutter", ["pubspec.yaml": "name: demo\nflutter:\n", "package.json": rnManifest])
+        precondition(FrontendProject.detect(at: flutter) == nil)
+        let pureDart = try fixture("普通 Dart", ["pubspec.yaml": "name: demo\n"])
+        precondition(FrontendProject.detect(at: pureDart) == nil)
+        let backend = try fixture("Node backend", ["package.json": #"{"name":"react-native","scripts":{"start":"node app.js"},"dependencies":{"express":"4","webpack":"5"}}"#])
+        precondition(FrontendProject.detect(at: backend) == nil)
+        let plainGradle = try fixture("Plain Gradle", ["build.gradle": "plugins { id 'java-library' }"])
+        precondition(FrontendProject.detect(at: plainGradle) == nil)
+
+        let request = FrontendRequest(project: .rn, action: .run, directory: rn)
+        let decoded = request.url.flatMap(FrontendRequest.init(url:))
+        precondition(decoded?.directory.path == rn.path && decoded?.action == .run && decoded?.project == .rn)
+        let invalid = URL(string: "jobsfrontendtools://rn/run?project=a&project=b")!
+        precondition(FrontendRequest(url: invalid) == nil)
+        let terminalWorker = directory.appendingPathComponent("回执 ' & %.sh")
+        try #"""
+        printf '%s\0' "$JOBS_CONTEXT_MENU_TITLE" "$1" "$2" "$3"
+        """#.write(to: terminalWorker, atomically: true, encoding: .utf8)
+        for action in [FrontendAction.run, .configure] {
+            let terminalRequest = FrontendRequest(project: .rn, action: action, directory: rn)
+            let process = Process()
+            let output = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            process.arguments = ["-fc", terminalRequest.terminalCommand(script: terminalWorker)]
+            process.standardOutput = output
+            try process.run()
+            let receipt = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            precondition(process.terminationStatus == 0)
+            precondition(receipt == Data([action.title, "rn", action.rawValue, rn.path, ""].joined(separator: "\0").utf8))
+        }
+        let config = directory.appendingPathComponent("config")
+        precondition(FrontendConfiguration.enabledActions(for: .rn, at: config).isEmpty)
+        try "frontend-rn,frontend-web-build,frontend-web-run".write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendConfiguration.enabledActions(for: .rn, at: config) == FrontendAction.allCases)
+        precondition(FrontendConfiguration.enabledActions(for: .web, at: config) == [.run, .build])
+        precondition(FrontendConfiguration.enabledActions(for: .android, at: config).isEmpty)
+        try "frontend-rn,frontend-rn-run".write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendConfiguration.enabledActions(for: .rn, at: config).isEmpty)
+        try "frontend-rn-invalid".write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendConfiguration.enabledActions(for: .rn, at: config).isEmpty)
+        let all = FrontendProject.allCases.flatMap { project in
+            FrontendAction.allCases.map { $0.identifier(for: project) }
+        }.joined(separator: ",")
+        precondition(all.utf8.count > 1024)
+        try all.write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendProject.allCases.allSatisfy {
+            FrontendConfiguration.enabledActions(for: $0, at: config) == FrontendAction.allCases
+        })
+        print("FrontendProjectTests: project detection, actions and terminal title passed")
+    }
+}

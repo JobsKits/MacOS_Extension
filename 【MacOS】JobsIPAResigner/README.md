@@ -61,7 +61,7 @@
 | 隐藏菜单 | 其它后缀、目录、文件包、符号链接、多选、目录或桌面空白处均不显示。 |
 | 请求复核 | 点击菜单、宿主接收与 Terminal 执行前重新核验目标；失效时停止。 |
 | 工程关联 | 回车从 IPA 向上找工程；也可拖入目录，按主 App Bundle ID 验证归属。 |
-| 设备选择 | 单台自动选中，多台使用 [**fzf**](https://formulae.brew.sh/formula/fzf)；无设备可重扫或手填硬件 UDID。 |
+| 设备选择 | 使用 [**fzf**](https://formulae.brew.sh/formula/fzf) 单选，始终可选「刷新设备」；无设备时也可手填硬件 UDID。 |
 | 签名检查 | 保持原团队与 Bundle ID，为主 App 和各扩展匹配描述文件、共同证书私钥及权限。 |
 | 材料不足 | 提示人工到 [**Xcode**](https://developer.apple.com/xcode) 刷新，首次检查后最多额外复检三轮。 |
 | 文件交付 | 临时副本签名、权限回读、最终解包复验通过后，在原路径替换 IPA。 |
@@ -97,7 +97,7 @@
 
 2、关联工程。直接回车从 IPA 所在目录向上查找；失败时拖入对应工程文件夹，主 App Bundle ID 必须匹配。
 
-3、选择目标设备并完成材料检查。多设备才需要 [**fzf**](https://formulae.brew.sh/formula/fzf)；缺失时通过可用 [**Homebrew**](https://brew.sh/) 提示安装 / 修复，回车跳过并结束，输入任意字符才执行。没有健康 Homebrew 时停止并提示人工准备。
+3、选择目标设备并完成材料检查。交互选择设备需要 [**fzf**](https://formulae.brew.sh/formula/fzf)；缺失时通过可用 [**Homebrew**](https://brew.sh/) 提示安装 / 修复，回车跳过并结束，输入任意字符才执行。没有健康 Homebrew 时停止并提示人工准备。
 
 4、重签与最终复验通过后覆盖原 IPA。失败发生在替换前时原文件保留；安装阶段失败时保留已经重签的 IPA，不回滚到旧签名。
 
@@ -142,7 +142,7 @@ flowchart TD
 | 扩展产品 / Bundle ID | `JobsIPAResignerFinderSync.appex` / `com.jobs.JobsIPAResigner.FinderSyncExtension` |
 | URL | `jobsiparesigner://resign?path=...`，只接收一个合法 IPA 路径 |
 | 语言 / 系统 | `SWIFT_VERSION = 5.0`，`MACOSX_DEPLOYMENT_TARGET = 12.0`；实际编译器随 Xcode |
-| 依赖 | 宿主使用系统 [**AppKit**](https://developer.apple.com/documentation/appkit)、[**FinderSync**](https://developer.apple.com/documentation/findersync)、[**Foundation**](https://developer.apple.com/documentation/foundation)；重签使用系统 [**zsh**](https://www.zsh.org/)、Xcode 工具链，fzf 按多设备分支需要 |
+| 依赖 | 宿主使用系统 [**AppKit**](https://developer.apple.com/documentation/appkit)、[**FinderSync**](https://developer.apple.com/documentation/findersync)、[**Foundation**](https://developer.apple.com/documentation/foundation)；重签使用系统 [**zsh**](https://www.zsh.org/)、Xcode 工具链，交互选择设备时使用 fzf |
 
 宿主将打包的 `ResignIPA.command` 复制到本次私有临时目录，使用单行启动命令把载体交给 Terminal。所选路径按数据参数传递；宿主派发结束后退出，不等待重签或安装结束。正常结束时清理启动载体及业务临时副本，保留业务日志和原路径上的重签结果；强制终止可能留下临时文件。
 

@@ -18,6 +18,10 @@
     <string>1</string>
     <key>JobsOrderedFinderMenuVersion</key>
     <integer>1</integer>
+    <key>JobsFrontendToolsProvider</key>
+    <true/>
+    <key>JobsFrontendToolsLeafProvider</key>
+    <true/>
     <key>LSUIElement</key>
     <true/>
 </dict>

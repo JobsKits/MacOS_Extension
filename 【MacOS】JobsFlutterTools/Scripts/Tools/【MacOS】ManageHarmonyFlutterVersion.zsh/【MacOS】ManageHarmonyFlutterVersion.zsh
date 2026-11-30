@@ -1967,12 +1967,16 @@ fh_present_intro() {
     (( FH_HELP )) && return 0
     [[ -z "$FH_VERIFY_SDK" ]] || return 0
     if (( FH_PREPARE_FOR_RUN )); then
-        fh_intro_line title '━━━━━━━━━━ 当前运行流程：准备 Flutter@OpenHarmony SDK ━━━━━━━━━━'
+        local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜准备 Flutter@OpenHarmony SDK}"
+        unset JOBS_CONTEXT_MENU_TITLE
+        fh_intro_line title "$context_title"
         fh_intro_line body "目标项目：$FH_PROJECT；缓存：$FH_CACHE"
         fh_intro_line body '按当前鸿蒙运行选择自动准备正式适配版本；原项目绑定先备份，失败或中断恢复，不切全局 Flutter。'
         return 0
     fi
-    fh_intro_line title '━━━━━━━━━━ 安装/切换 Flutter@OpenHarmony SDK ━━━━━━━━━━'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜安装 / 切换 Flutter@OpenHarmony SDK}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    fh_intro_line title "$context_title"
     jobs_prompt_output fh_intro_line body '1、从 CPF-Flutter 官方适配仓库的鸿蒙 tag 中选择，稳定 tag 按版本倒序优先；fzf 支持搜索、方向键选择与取消。'
     fh_intro_line body '2、先选择版本并按回车确认，再安装缺失 FVM 和 SDK；只绑定当前项目，不切换全局 Flutter，不改 Shell / 代理。'
     fh_intro_line body '3、会保存 .fvmrc / FVM 链接快照，失败或中断自动恢复；保留 IDE 与 ignore，不执行 pub get。'

@@ -45,6 +45,7 @@ private let providers = [
     Provider("JobsIOSTools"),
     Provider("JobsIPAResigner"),
     Provider("JobsFlutterTools"),
+    Provider("JobsFrontendTools"),
     Provider("JobsTerminalOpener", extensionName: "JobsTerminalFinderSync"),
     Provider("JobsDiskSpaceInfo"),
     Provider("JobsPermanentDeleter")

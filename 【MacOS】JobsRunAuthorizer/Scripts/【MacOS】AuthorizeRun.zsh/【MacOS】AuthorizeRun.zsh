@@ -956,7 +956,9 @@ validate_selected_file() {
 # 展示用途后分流只读入口，普通入口只在终端中接受空行确认。
 show_script_intro_and_wait() {
     local answer=''
-    display_message title 'JobsRunAuthorizer｜授予执行权限（chmod +x）'
+    local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    display_message title "${menu_title:-${${(%):-%x}:t}｜授予执行权限（chmod +x）}"
     display_message body '1、只给选中的一个普通文件增加执行权限（chmod +x），保持当前 umask。'
     display_message body '2、不修改文件内容，不执行目标文件。'
     display_message body '3、直接回车继续；任意非空输入或 Ctrl+C 取消，输入结束时停止。'

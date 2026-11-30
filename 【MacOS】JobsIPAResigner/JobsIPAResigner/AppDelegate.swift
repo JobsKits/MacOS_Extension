@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.record("收到 Finder IPA 重签请求。")
         beginOperation()
-        model.resign(fileURL) { [weak self] in
+        model.resign(fileURL, menuTitle: IPAResignRequest.menuTitle(from: request)) { [weak self] in
             self?.finishOperation()
         }
     }

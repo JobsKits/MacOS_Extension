@@ -2,52 +2,52 @@
   {
     "source": "../【MacOS】JobsIOSSimulatorCreator/JobsIOSSimulatorCreator/IOSSimulatorTerminalLauncher/IOSSimulatorTerminalLauncher.swift",
     "target": "Core/IOSSimulatorTerminalLauncher/IOSSimulatorTerminalLauncher.swift",
-    "sha256": "2daf978c3a5a2204a38070ea1e3a0f9e5b14d4487956eedb9a2bc3abf07615ca"
+    "sha256": "51b0da91755cd10d463ac75bb0e5471158d0cd9c9bd3bbe55dcfd436535a6d23"
   },
   {
     "source": "../【MacOS】JobsIOSSimulatorCreator/Scripts/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh",
     "target": "Resource/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh",
-    "sha256": "c17d9d5ebc5fbafb8e607fa41a41abd93b2b55fa0ca7b0fb9cfe37d5b4567c15"
+    "sha256": "70a932e3cf5db567ee2d8ca418a30c306af22fd08b6df68f0407ca73eef25853"
   },
   {
     "source": "../【MacOS】JobsAndroidSimulatorCreator/JobsAndroidSimulatorCreator/AndroidSimulatorTerminalLauncher/AndroidSimulatorTerminalLauncher.swift",
     "target": "Core/AndroidSimulatorTerminalLauncher/AndroidSimulatorTerminalLauncher.swift",
-    "sha256": "64c6854017ecc6f7fde395612991401fb5ff79e58c1ca54abca0d17bb2fe696f"
+    "sha256": "f88755818c7fa639927c77fb57f00b891a18940ad2e808d59a6f9834b8502443"
   },
   {
     "source": "../【MacOS】JobsAndroidSimulatorCreator/Scripts/【MacOS】CreateAndroidSimulator.zsh/【MacOS】CreateAndroidSimulator.zsh",
     "target": "Resource/【MacOS】CreateAndroidSimulator.zsh/【MacOS】CreateAndroidSimulator.zsh",
-    "sha256": "50bb54f84e515d5509cd936e66c631c89d11f84f4741fad6ef7a15595fc3b169"
+    "sha256": "29bcf1d44e652d3b54c558f67d42583f22e4477403531e502deb031a71c9168f"
   },
   {
     "source": "../【MacOS】JobsHarmonySimulatorCreator/JobsHarmonySimulatorCreator/HarmonySimulatorTerminalLauncher/HarmonySimulatorTerminalLauncher.swift",
     "target": "Core/HarmonySimulatorTerminalLauncher/HarmonySimulatorTerminalLauncher.swift",
-    "sha256": "649816990d2c1db0cdd7c3a74da8ad6877432f781a15bbf7d9853265c6fa63a7"
+    "sha256": "9e2f42c77d736131990dc7e5ddcd41008bdbdb6ac7d56339a5963ea6d9e65bd0"
   },
   {
     "source": "../【MacOS】JobsHarmonySimulatorCreator/Scripts/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh",
     "target": "Resource/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh",
-    "sha256": "0ae1c5398b993c272dd7e4fb91b6a9fbcc474b84f374e02a38d863b1c289a423"
+    "sha256": "9bc6f236e0a85dc6aa5dd657b79176c1537f00c41042aae123308a7fdb263076"
   },
   {
     "source": "../【MacOS】JobsAndroidSimulatorRepairer/JobsAndroidSimulatorRepairer/AndroidSimulatorRepairTerminalLauncher/AndroidSimulatorRepairTerminalLauncher.swift",
     "target": "Core/AndroidSimulatorRepairTerminalLauncher/AndroidSimulatorRepairTerminalLauncher.swift",
-    "sha256": "f648c339247716722425caa8510ab6dbc5852bde5cc00962e12e8232a87277f5"
+    "sha256": "948e246988e783b21619fe64bef48f99c52a7cde005e62a8676781bff691f300"
   },
   {
     "source": "../【MacOS】JobsAndroidSimulatorRepairer/Scripts/【MacOS】RepairAndroidSimulator.zsh/【MacOS】RepairAndroidSimulator.zsh",
     "target": "Resource/【MacOS】RepairAndroidSimulator.zsh/【MacOS】RepairAndroidSimulator.zsh",
-    "sha256": "1fcbe3ba5abba7026edd128d078bb65ba0443a090afcfc5986758f3ff73d7c61"
+    "sha256": "a2db55c99b8bf4bd90ad05a0c20a7754699385a709594fa75f70572b5327c9e7"
   },
   {
     "source": "../【MacOS】JobsHarmonySimulatorRepairer/JobsHarmonySimulatorRepairer/HarmonySimulatorRepairTerminalLauncher/HarmonySimulatorRepairTerminalLauncher.swift",
     "target": "Core/HarmonySimulatorRepairTerminalLauncher/HarmonySimulatorRepairTerminalLauncher.swift",
-    "sha256": "7f1c87d40887f52b3d7041f807ce9928930052a6b89fb0a9d11a8900de2ab846"
+    "sha256": "e5eb05f660ecd95b6f062d78bb36ebc06594fc4dfcc387a2a05ddbddaddcc27d"
   },
   {
     "source": "../【MacOS】JobsHarmonySimulatorRepairer/Scripts/【MacOS】RepairHarmonySimulator.zsh/【MacOS】RepairHarmonySimulator.zsh",
     "target": "Resource/【MacOS】RepairHarmonySimulator.zsh/【MacOS】RepairHarmonySimulator.zsh",
-    "sha256": "23c8a35f5f2c748b5a0d0797e178bb3ce519b7bd076efeef6dbda8fd03353f0e"
+    "sha256": "271adface228dbda8e75597c5078ac866b6890dae6ab8cf37ba65eee61caeee0"
   },
   {
     "source": "../【MacOS】JobsHiddenFilesToggler/JobsHiddenFilesToggler/FinderHiddenFilesPreferences/FinderHiddenFilesPreferences.swift",

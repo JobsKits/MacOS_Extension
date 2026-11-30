@@ -1470,7 +1470,9 @@ ask_zip_output_dir() {
 # 打印脚本内置自述，并按运行入口决定是否等待用户确认。
 show_script_intro_and_wait() {
   print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
-  print -r -- '脚本名称：【MacOS】⏳提取项目中所有的pod相关文件.command' | jobs_intro_style title
+  if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
+    print -r -- '脚本名称：【MacOS】⏳提取项目中所有的pod相关文件.command' | jobs_intro_style title
+  fi
   print -r -- '核心用途：执行“⏳提取项目中所有的pod相关文件”对应的自动化任务。' | jobs_intro_style body
   print -r -- '影响范围：可能修改当前项目、用户环境或脚本指定的目标。' | jobs_intro_style body
   print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body

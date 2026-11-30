@@ -937,7 +937,9 @@ display_line() {
 }
 # 打印内置说明，确认前不写文件或修改环境。
 show_script_intro_and_wait() {
-  display_line 'Jobs · 通用 IPA 免编译重签' | jobs_intro_style title
+  local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  display_line "${menu_title:-${${(%):-%x}:t}｜通用 IPA 免编译重签}" | jobs_intro_style title
   display_line '用途：对已有 IPA 重新签名；不重新编译源码。' | jobs_intro_style body
   display_line '需要：有效描述文件、对应证书私钥，以及描述文件已授权的设备。' | jobs_intro_style body
   display_line '免费 Personal Team 的描述文件通常只有 7 天；本工具不能续期。' | jobs_intro_style body
@@ -949,7 +951,7 @@ show_script_intro_and_wait() {
   display_line '安装：替换成功后，直接回车安装到已选设备；输入任意字符（包括空格）结束脚本。不自动卸载旧 App。' | jobs_intro_style body | jobs_prompt_filter
   display_line '日志：系统临时目录/IPA免编译重签.时间戳.进程号.log；结束时显示完整路径。' | jobs_intro_style body
   display_line '可选参数：第一个参数为 IPA 绝对路径，第二个参数为设备 UDID。' | jobs_intro_style body
-  display_line '未指定 UDID 时自动检测：单台自动选中，多台使用 fzf 选择；无设备可重扫或手动输入。' | jobs_intro_style body
+  display_line '未指定 UDID 时列出已连接设备，可随时刷新；未检测到设备时也可手动输入。' | jobs_intro_style body
   display_line '遇到钥匙串授权提示，只授权本次 codesign 使用所选证书。Ctrl+C 可取消。' | jobs_intro_style body
   [[ -t 0 ]] || { print -u2 -- '请双击或在交互式终端运行。'; exit 2; }
   read -r "?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 2
@@ -1185,7 +1187,7 @@ select_input() {
   IPA_PATH="${IPA_PATH:A}"
   select_project_folder
   if [[ -z "$TARGET_UDID" ]]; then
-    detect_target_device
+    detect_target_device || return $?
   fi
   if [[ -z "$TARGET_UDID" ]]; then
     log 'ℹ 请从爱思设备信息复制 UDID；不要填写序列号、IMEI 或 devicectl 的内部 UUID。'
@@ -1757,48 +1759,39 @@ ensure_fzf() {
   jobs_fzf_ensure || return $?
   FZF_PATH="$JOBS_FZF_BIN"
 }
-# 使用 fzf 单选真实设备行，取消或异常时不自动选取首项。
-select_device_with_fzf() {
-  local result=0
-  jobs_fzf_menu '目标设备（名称 · 型号 · 连接方式 | UDID）' root "$@" || result=$?
-  if (( result == 130 )); then log 'ℹ 已取消设备选择。'; exit 0; fi
-  (( result == 0 )) || return "$result"
-  FZF_PATH="$JOBS_FZF_BIN"
-  TARGET_UDID="${JOBS_FZF_SELECTED%%$'\t'*}"
-  log "✔ 已选择：${JOBS_FZF_SELECTED#*$'\t'}，UDID：$TARGET_UDID"
-}
-# 单设备自动使用，多设备通过 fzf 选择，检测失败时保留手动输入兜底。
+# 每一轮重新扫描并显示设备、刷新操作；无设备时保留手动输入。
 detect_target_device() {
-  local answer row
-  local -a devices
+  local row result
+  local -a choices
   while true; do
     log 'ℹ 正在检测已连接的 iPhone / iPad…'
-    devices=()
+    choices=()
     if /usr/bin/xcrun devicectl --timeout 15 list devices --json-output "$WORK_ROOT/devices.json" >> "$LOG_FILE" 2>&1; then
       if parse_connected_devices "$WORK_ROOT/devices.json" > "$WORK_ROOT/devices.tsv" 2>> "$LOG_FILE"; then
         while IFS= read -r row; do
-          [[ -n "$row" ]] && devices+=("$row")
+          [[ -n "$row" ]] && choices+=("$row")
         done < "$WORK_ROOT/devices.tsv"
       fi
     fi
-    if (( ${#devices} == 1 )); then
-      TARGET_UDID="${devices[1]%%$'\t'*}"
-      log "✔ 自动选中：${devices[1]#*$'\t'}，UDID：$TARGET_UDID"
-      return 0
-    fi
-    if (( ${#devices} > 1 )); then
-      select_device_with_fzf "${devices[@]}" || return $?
-      return 0
-    else
+    if (( ${#choices} == 0 )); then
       log '⚠ 未检测到可用设备。请用数据线连接、解锁并信任此 Mac；检查 Xcode 工具链是否可用。'
-      read -r "answer?$(jobs_prompt_render '连接后输入 r 重扫；回车或 m 手动输入；q 退出：')" < /dev/tty || fail '输入已取消。'
+      choices+=('手动输入 UDID')
     fi
-    case "$answer" in
-      q|Q) exit 0 ;;
-      m|M|'') return 0 ;;
-      r|R) continue ;;
-      *) log '⚠ 选项无效，请重新选择。' ;;
+    choices+=('刷新设备')
+    result=0
+    jobs_fzf_menu '目标设备（UDID · 名称 · 型号 · 连接方式）' root "${choices[@]}" || result=$?
+    if (( result == 130 )); then
+      log 'ℹ 已取消设备选择。'
+      exit 0
+    fi
+    (( result == 0 )) || return "$result"
+    case "$JOBS_FZF_SELECTED" in
+      '刷新设备') continue ;;
+      '手动输入 UDID') return 0 ;;
     esac
+    TARGET_UDID="${JOBS_FZF_SELECTED%%$'\t'*}"
+    log "✔ 已选择：${JOBS_FZF_SELECTED#*$'\t'}，UDID：$TARGET_UDID"
+    return 0
   done
 }
 # 强提示用户打开 Xcode；打开后仍须人工完成签名刷新。
@@ -2135,7 +2128,7 @@ confirm_and_install() {
 main() {
   show_script_intro_and_wait # 先展示范围并等待确认。
   initialize_runtime "$@" # 建立日志与临时副本上下文。
-  select_input # 接收拖入的 IPA 与目标设备 UDID。
+  select_input || return $? # 接收拖入的 IPA 与目标设备 UDID。
   check_environment # 检查系统工具和可用证书私钥。
   unpack_ipa # 解包并恢复每个 App 的权限请求。
   inspect_payload # 拦截加密包与不支持的嵌套代码。

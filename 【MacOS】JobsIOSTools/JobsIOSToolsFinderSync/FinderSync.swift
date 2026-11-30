@@ -144,7 +144,7 @@ final class FinderSync: FIFinderSync {
         let kind: FIMenuKind = context == 2 ? .contextualMenuForSidebar : (context == 1 ? .contextualMenuForItems : .contextualMenuForContainer)
         guard IOSFeatureConfiguration.enabledFeatures().contains(action),
               let project = candidateURL(for: kind), validator.supports(action, at: project),
-              let request = IOSToolsRequest.url(for: project, action: action), NSWorkspace.shared.open(request) else {
+              let request = IOSToolsRequest.url(for: project, action: action, menuTitle: sender.title), NSWorkspace.shared.open(request) else {
             NSAlert.jobsMake {
                 $0.byAlertStyle(.warning)
                     .byMessageText("iOS 辅助工具未启动")

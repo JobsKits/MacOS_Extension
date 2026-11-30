@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.record("收到 Finder 项目请求：\(projectURL.path)")
         beginOperation()
-        model.manage(projectURL) { [weak self] in
+        model.manage(projectURL, menuTitle: GitPullRequest.menuTitle(from: request)) { [weak self] in
             self?.finishOperation()
         }
     }

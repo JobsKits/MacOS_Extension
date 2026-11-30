@@ -1936,7 +1936,9 @@ fsi_validate_invocation() {
 # 第一屏说明用途与只读边界；精确项目只读校验通过后才等待回车。
 show_script_intro_and_wait() {
     local answer=""
-    fsi_intro_line title '━━━━━━━━━━ 查看当前 Flutter SDK 版本 ━━━━━━━━━━'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜查看当前 Flutter SDK 版本}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    fsi_intro_line title "$context_title"
     fsi_intro_line body '1、查询指定目录自身的 Flutter 配置与 SDK 版本；不安装或切换 SDK，首次运行可能补齐 SDK 缓存，进度实时显示。'
     fsi_intro_line body '2、项目由 FVM 管理且已链接 SDK 时显示 FVM 版本；没有 FVM 或 SDK 未链接时显示系统 Flutter SDK 环境。'
     fsi_intro_line body '3、版本结论以该 SDK 实际执行 flutter --version --machine 的输出为准，并与 .fvmrc 配置和 pubspec environment 约束核对。'

@@ -3,6 +3,7 @@
 # - 脚本名称：【MacOS】update.command
 # - 核心用途：按项更新 macOS 开发工具并核验结果，区分失败、跳过和部分完成。
 # - 影响范围：所选工具、用户 Shell 配置、SDK 和包缓存。
+# - Android SDK：动态安装 Google 最高正式平台和 Build Tools；2026-11-28 核对为 37.2 / 37.0.0。该注解不参与选版。
 # - Flutter 边界：只升级已配置的独立全局 SDK，未安装则跳过；项目 FVM SDK 保持原绑定。
 # - 运行提示：显示内置自述后自动更新，不等待回车或逐项选择；可能要求一次系统密码，Ctrl+C 可取消。
 
@@ -43,6 +44,10 @@ jobs_terminal_style_run() {
     if ! ps -o pgid= -o tpgid= -p "$$" 2>/dev/null |
          LC_ALL=C awk 'NF == 2 && $1 == $2 && $1 > 0 { foreground = 1 } END { exit !foreground }'; then
         jobs_terminal_style_plain "$@"
+    fi
+    # Terminal.app 保留原配色，用 ANSI 文本样式。跳过 OSC 查询，避免迟到答复进入 Shell 提示符。
+    if [ "${TERM_PROGRAM:-}" = Apple_Terminal ]; then
+        exec "$@"
     fi
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
@@ -1129,8 +1134,53 @@ jobs_brew_install_user() {
     jobs_brew_note "用户安装目标非空或不是普通目录，不覆盖：$prefix"
     return 1
   fi
+  local git_health=1 locate_result=0 git_candidate="" selected_developer="" clt_result=0 clt_diagnostic=""
   git_bin="$(command -v git 2>/dev/null)"
-  [[ -n "$git_bin" ]] && "$git_bin" --version >/dev/null 2>&1 || { jobs_brew_note "用户目录安装需要可用 Git；请先准备 Git / Command Line Tools。"; return 1; }
+  # /usr/bin/git 可能只是CLT占位器；先查询真实工具，避免健康检查自行弹出安装窗口。
+  if [[ "$git_bin" == /usr/bin/git || -z "$git_bin" ]]; then
+    git_bin="$(/usr/bin/xcrun --find git 2>/dev/null)" || locate_result=$?
+    case "$locate_result" in 129|130|131|137|143) return "$locate_result" ;; esac
+  fi
+  if [[ -n "$git_bin" && -x "$git_bin" ]]; then
+    git_health=0
+    "$git_bin" --version >/dev/null 2>&1 || git_health=$?
+    case "$git_health" in 129|130|131|137|143) return "$git_health" ;; esac
+  fi
+  if (( git_health != 0 )); then
+    [[ -z "${DEVELOPER_DIR:-}" ]] || { jobs_brew_note '显式DEVELOPER_DIR没有健康Git，保留用户开发目录，未自动改全局选择。'; return 1; }
+    locate_result=0
+    selected_developer="$(/usr/bin/xcode-select -p 2>/dev/null)" || locate_result=$?
+    case "$locate_result" in 129|130|131|137|143) return "$locate_result" ;; esac
+    if [[ -n "$selected_developer" && -d "$selected_developer" ]]; then
+      jobs_brew_note "既有开发目录未提供健康Git：$selected_developer；可能是许可、版本或本地文件阻塞，未反复安装或改全局xcode-select。"
+      return 1
+    fi
+    if [[ "${DRY_RUN:-0}" == 1 || "${CHECK_ONLY:-0}" == 1 || ! -t 0 || ! -t 2 || "${IS_SOURCETREE_RUNTIME:-0}" == 1 ]] ||
+       env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
+      jobs_brew_note '用户目录Homebrew需要健康Git；当前为只读或非交互入口，未打开CLT安装窗口或写安装目标。'
+      return 1
+    fi
+    jobs_brew_note '当前已选用户目录Homebrew安装需要Apple Command Line Tools的Git；只打开一次原生安装窗口，许可由本人处理，当前流程持续复检，Ctrl+C停止。' || return $?
+    clt_diagnostic="$(/usr/bin/xcode-select --install 2>&1)" || clt_result=$?
+    jobs_brew_note "$clt_diagnostic" || return $?
+    if (( clt_result != 0 )) && [[ "$clt_diagnostic" != *'already being installed'* && "$clt_diagnostic" != *'正在安装'* ]]; then return "$clt_result"; fi
+    while true; do
+      locate_result=0
+      git_candidate="$(/usr/bin/xcrun --find git 2>/dev/null)" || locate_result=$?
+      case "$locate_result" in 129|130|131|137|143) return "$locate_result" ;; esac
+      if [[ -n "$git_candidate" && -x "$git_candidate" ]]; then
+        git_health=0
+        "$git_candidate" --version >/dev/null 2>&1 || git_health=$?
+        case "$git_health" in 129|130|131|137|143) return "$git_health" ;; esac
+        if (( git_health == 0 )); then
+          git_bin="$git_candidate"
+          break
+        fi
+      fi
+      jobs_brew_note '等待Apple CLT提供健康Git；不会重复打开窗口，Ctrl+C停止。' || return $?
+      /bin/sleep 3 || return $?
+    done
+  fi
   command -v curl >/dev/null 2>&1 || { jobs_brew_note "缺少 curl，无法获取官方稳定版本。"; return 1; }
   export HOMEBREW_NO_SUDO=1
   mkdir -p "${prefix:h}" || return 1
@@ -1687,6 +1737,7 @@ JOBS_UPDATE_COCOAPODS_BREW_UPDATED=0
 JOBS_UPDATE_FAILURE_COUNT=0
 JOBS_UPDATE_HEALTH_WARNING_COUNT=0
 JOBS_UPDATE_SKIP_COUNT=0
+JOBS_UPDATE_BLOCKING_SKIP_COUNT=0
 JOBS_UPDATE_COMMAND_COUNT=0
 JOBS_UPDATE_FAILED_STEPS=0
 JOBS_UPDATE_PARTIAL_STEPS=0
@@ -1696,6 +1747,7 @@ typeset -a JOBS_UPDATE_FAILED_DESCRIPTIONS=()
 typeset -a JOBS_UPDATE_RETRY_TITLES=()
 typeset -a JOBS_UPDATE_RETRY_CALLBACKS=()
 JOBS_UPDATE_RETRY_SKIP_COUNT=0
+JOBS_UPDATE_RETRY_BLOCKING_SKIP_COUNT=0
 JOBS_UPDATE_RETRY_HEALTH_WARNING_COUNT=0
 typeset -a JOBS_UPDATE_COMMAND_OUTPUT_FILES=()
 readonly JOBS_UPDATE_NETWORK_PROBE_URL="https://formulae.brew.sh/api/formula.jws.json"
@@ -1947,10 +1999,29 @@ jobs_update_record_failure() {
   JOBS_UPDATE_FAILED_DESCRIPTIONS+=("${desc}（${exit_code}）")
   return 0
 }
-# 登记明确跳过，让缺少环境或权限的项目不再显示更新完成。
+# 已核实不适用的项目仍进入跳过统计，只有阻断更新的跳过影响退出码。
 jobs_update_record_skip() {
   (( JOBS_UPDATE_SKIP_COUNT += 1 ))
+  if [[ "${2:-}" != not-applicable ]]; then
+    (( JOBS_UPDATE_BLOCKING_SKIP_COUNT += 1 ))
+  fi
   warn_echo "已跳过：$1"
+}
+# Homebrew 对停用的单项 cask 返回零，实际决策保留在命令输出中。
+jobs_update_record_disabled_cask_from_output() {
+  local cask_name="${JOBS_UPDATE_ACTIVE_CASK:-}" output_file="$1"
+  [[ -n "$cask_name" ]] || return 1
+  /usr/bin/awk -v prefix="Warning: Not upgrading ${cask_name}, it is disabled" '
+    BEGIN { esc = sprintf("%c", 27) }
+    {
+      gsub(esc "\\[[0-9;]*[A-Za-z]", "")
+      sub(/^[[:space:]]*/, "")
+      if (index($0, prefix) == 1 && substr($0, length(prefix) + 1, 1) ~ /[![:space:]]/) disabled = 1
+    }
+    END { exit !disabled }
+  ' "$output_file" || return 1
+  jobs_update_record_skip "Homebrew 已停用 brew cask：${cask_name}，保留已安装版本。" not-applicable
+  return 0
 }
 # 只识别明确失败行，避免把普通版本说明中的 error 一词当成错误。
 jobs_update_output_has_failure() {
@@ -1985,6 +2056,10 @@ jobs_update_finish_command() {
     warm_echo '请在终端重新运行 update，在启动阶段完成授权；后台任务须预先具备对应授权。'
   fi
   (( JOBS_UPDATE_COMMAND_COUNT += 1 ))
+  if (( exit_code == 0 )) && jobs_update_record_disabled_cask_from_output "$output_file"; then
+    /bin/rm -f -- "$output_file" "${output_file}.status"
+    return 0
+  fi
   /bin/rm -f -- "$output_file" "${output_file}.status"
   if (( exit_code == 0 )); then
     success_echo "$desc：完成"
@@ -2028,7 +2103,7 @@ jobs_update_cleanup_command_outputs() {
 jobs_update_run_step() {
   local title="$1"
   local failures_before="$JOBS_UPDATE_FAILURE_COUNT" skips_before="$JOBS_UPDATE_SKIP_COUNT"
-  local commands_before="$JOBS_UPDATE_COMMAND_COUNT"
+  local blocking_skips_before="$JOBS_UPDATE_BLOCKING_SKIP_COUNT" commands_before="$JOBS_UPDATE_COMMAND_COUNT"
   shift
 
   echo ""
@@ -2038,7 +2113,7 @@ jobs_update_run_step() {
   "$@"
   local exit_code=$?
 
-  if (( exit_code != 0 && JOBS_UPDATE_FAILURE_COUNT == failures_before && JOBS_UPDATE_SKIP_COUNT == skips_before )); then
+  if (( exit_code != 0 && JOBS_UPDATE_FAILURE_COUNT == failures_before && JOBS_UPDATE_BLOCKING_SKIP_COUNT == blocking_skips_before )); then
     jobs_update_record_failure "$title" "$exit_code"
   fi
   if (( JOBS_UPDATE_FAILURE_COUNT > failures_before )); then
@@ -2059,16 +2134,19 @@ jobs_update_run_step() {
 
   return 0
 }
-# 登记未完成的已选更新组；成功和纯跳过项不进入重试队列。
+# 只有失败或存在阻断跳过的部分执行进入重试队列。
 jobs_update_run_selected_step() {
   local title="$1" callback="$2"
   local failed_before="$JOBS_UPDATE_FAILED_STEPS" partial_before="$JOBS_UPDATE_PARTIAL_STEPS"
   local skips_before="$JOBS_UPDATE_SKIP_COUNT" health_before="$JOBS_UPDATE_HEALTH_WARNING_COUNT"
+  local blocking_skips_before="$JOBS_UPDATE_BLOCKING_SKIP_COUNT"
   jobs_update_run_step "$title" "$callback"
-  if (( JOBS_UPDATE_FAILED_STEPS > failed_before || JOBS_UPDATE_PARTIAL_STEPS > partial_before )); then
+  if (( JOBS_UPDATE_FAILED_STEPS > failed_before ||
+        (JOBS_UPDATE_PARTIAL_STEPS > partial_before && JOBS_UPDATE_BLOCKING_SKIP_COUNT > blocking_skips_before) )); then
     JOBS_UPDATE_RETRY_TITLES+=("$title")
     JOBS_UPDATE_RETRY_CALLBACKS+=("$callback")
     (( JOBS_UPDATE_RETRY_SKIP_COUNT += JOBS_UPDATE_SKIP_COUNT - skips_before ))
+    (( JOBS_UPDATE_RETRY_BLOCKING_SKIP_COUNT += JOBS_UPDATE_BLOCKING_SKIP_COUNT - blocking_skips_before ))
     (( JOBS_UPDATE_RETRY_HEALTH_WARNING_COUNT += JOBS_UPDATE_HEALTH_WARNING_COUNT - health_before ))
   fi
   return 0
@@ -2092,14 +2170,17 @@ jobs_update_retry_unfinished() {
     retry_titles=("${JOBS_UPDATE_RETRY_TITLES[@]}")
     retry_callbacks=("${JOBS_UPDATE_RETRY_CALLBACKS[@]}")
     JOBS_UPDATE_FAILURE_COUNT=0
+    # 队列由失败组和有阻断跳过的部分执行组组成。
+    (( JOBS_UPDATE_PARTIAL_STEPS -= ${#retry_titles[@]} - JOBS_UPDATE_FAILED_STEPS ))
     JOBS_UPDATE_FAILED_STEPS=0
-    JOBS_UPDATE_PARTIAL_STEPS=0
     JOBS_UPDATE_FAILED_DESCRIPTIONS=()
     (( JOBS_UPDATE_SKIP_COUNT -= JOBS_UPDATE_RETRY_SKIP_COUNT ))
+    (( JOBS_UPDATE_BLOCKING_SKIP_COUNT -= JOBS_UPDATE_RETRY_BLOCKING_SKIP_COUNT ))
     (( JOBS_UPDATE_HEALTH_WARNING_COUNT -= JOBS_UPDATE_RETRY_HEALTH_WARNING_COUNT ))
     JOBS_UPDATE_RETRY_TITLES=()
     JOBS_UPDATE_RETRY_CALLBACKS=()
     JOBS_UPDATE_RETRY_SKIP_COUNT=0
+    JOBS_UPDATE_RETRY_BLOCKING_SKIP_COUNT=0
     JOBS_UPDATE_RETRY_HEALTH_WARNING_COUNT=0
     for brew_key in "${(@k)JOBS_UPDATE_BREW_UPDATE_RESULTS}"; do
       if (( JOBS_UPDATE_BREW_UPDATE_RESULTS[$brew_key] != 0 )); then
@@ -2114,7 +2195,7 @@ jobs_update_retry_unfinished() {
     done
     jobs_update_print_summary "$ran_count"
   done
-  (( JOBS_UPDATE_FAILURE_COUNT == 0 && JOBS_UPDATE_SKIP_COUNT == 0 ))
+  (( JOBS_UPDATE_FAILURE_COUNT == 0 && JOBS_UPDATE_BLOCKING_SKIP_COUNT == 0 ))
 }
 # 封装 jobs_update_run_cmd 对应的独立处理逻辑。
 jobs_update_run_cmd() {
@@ -2521,6 +2602,9 @@ jobs_update_run_brew_network_attempt() {
   fi
   jobs_update_stop_brew_progress_monitor
 
+  if (( exit_code == 0 )) && jobs_update_record_disabled_cask_from_output "$JOBS_UPDATE_LAST_BREW_OUTPUT_FILE"; then
+    return 0
+  fi
   if (( exit_code == 0 )); then
     success_echo "${desc}（${family}）：完成"
   else
@@ -2910,7 +2994,7 @@ jobs_update_android_find_sdkmanager() {
       [[ "$version_directory" == latest || "$version_directory" == [0-9]* ]] || continue
     fi
     if probe_output="$("$candidate" --version 2>&1)" &&
-       print -r -- "$probe_output" | /usr/bin/grep -Eq '^[0-9]+([.][0-9]+)*[[:space:]]*$'; then
+       print -r -- "$probe_output" | /usr/bin/grep -Eq '^[0-9]+([.][0-9]+)*([[:space:]]+\(Android CLI\))?[[:space:]]*$'; then
       REPLY="$candidate"
       return 0
     fi
@@ -2919,7 +3003,7 @@ jobs_update_android_find_sdkmanager() {
   done
   return 1
 }
-# 只补 Flutter 所用 SDK 缺失的命令行工具；引导安装和目标修复各最多一次。
+# 只补目标 SDK 缺失的命令行工具；引导安装和目标修复各最多一次。
 jobs_update_android_prepare_sdkmanager() {
   local sdk_root="$1" manager='' brew_bin='' brew_prefix='' action=install
   if jobs_update_android_find_sdkmanager "$sdk_root"; then
@@ -2941,7 +3025,7 @@ jobs_update_android_prepare_sdkmanager() {
       "$brew_bin" list --cask --versions android-commandlinetools >/dev/null 2>&1 && action=reinstall
       highlight_echo '来源｜Android Command-line Tools 引导工具'
       info_echo '软件源：Homebrew 官方 cask android-commandlinetools；上游 https://developer.android.com/studio（下载地址由 Homebrew 解析）。'
-      info_echo "目标位置：$brew_prefix/share/android-commandlinetools；Flutter SDK：$sdk_root。"
+      info_echo "目标位置：$brew_prefix/share/android-commandlinetools；目标 Android SDK：$sdk_root。"
       jobs_update_run_brew_adaptive_cmd '补齐 Android Command-line Tools 引导工具' plain \
         "$brew_bin" "$action" --cask android-commandlinetools || return $?
       if ! jobs_update_android_find_sdkmanager "$brew_prefix/share/android-commandlinetools" bootstrap; then
@@ -2951,7 +3035,7 @@ jobs_update_android_prepare_sdkmanager() {
       manager="$REPLY"
     fi
   fi
-  highlight_echo '来源｜补齐 Flutter SDK 的 Android Command-line Tools'
+  highlight_echo '来源｜补齐目标 SDK 的 Android Command-line Tools'
   info_echo "软件源：Google Android SDK 稳定频道 cmdline-tools;latest；目标位置：$sdk_root/cmdline-tools/latest。"
   jobs_update_run_flutter_android_licenses '补齐 Android SDK Command-line Tools' \
     "$manager" "--sdk_root=$sdk_root" --install 'cmdline-tools;latest' || return $?
@@ -3052,6 +3136,150 @@ jobs_update_run_flutter_android_licenses() {
   fi
 
   jobs_update_run_cmd "$desc" jobs_update_android_run_bounded "${license_cmd[@]}"
+}
+# 兼容旧 sdkmanager 分号表格及转发 Android CLI 后的斜线表格，按数字比较正式包。
+jobs_update_android_stable_packages() {
+  LC_ALL=C /usr/bin/tr '\r' '\n' < "$1" | LC_ALL=C /usr/bin/awk '
+    function compare(left, right, a, b, i) {
+      split(left, a, ".")
+      split(right, b, ".")
+      for (i = 1; i <= 3; i++) {
+        if ((a[i] + 0) != (b[i] + 0)) return (a[i] + 0) > (b[i] + 0) ? 1 : -1
+      }
+      return 0
+    }
+    {
+      sub(/^[[:space:]]+/, "")
+      sub(/[[:space:]]+$/, "")
+      heading = tolower($0)
+      if (heading == "installed packages:") { section = "installed"; next }
+      if (heading == "available packages:") { section = "available"; next }
+      if (heading == "available updates:" || heading == "updates available:") { section = "updates"; next }
+      if (section == "") next
+
+      split($0, columns, /[[:space:]|]+/)
+      package = columns[1]
+      sub(/\//, ";", package)
+      if (package ~ /^platforms;android-[0-9]+(\.[0-9]+)?$/) {
+        family = "platform"
+        version = substr(package, length("platforms;android-") + 1)
+      } else if (package ~ /^build-tools;[0-9]+\.[0-9]+\.[0-9]+$/) {
+        family = "tools"
+        version = substr(package, length("build-tools;") + 1)
+      } else next
+
+      revision = columns[section == "updates" ? 3 : 2]
+      if (revision !~ /^[0-9]+(\.[0-9]+){0,2}$/) next
+      if (section != "installed") remote[family] = 1
+      if (!(package in revisions) || compare(revision, revisions[package]) > 0) revisions[package] = revision
+      ordering = compare(version, versions[family])
+      if (!(family in best) || ordering > 0 || (ordering == 0 && length(version) > length(versions[family]))) {
+        versions[family] = version
+        best[family] = package
+      }
+    }
+    END {
+      if (!remote["platform"] || !remote["tools"]) exit 1
+      printf "%s\t%s\n", best["platform"], revisions[best["platform"]]
+      printf "%s\t%s\n", best["tools"], revisions[best["tools"]]
+    }
+  '
+}
+# 验证目标包的正式修订、关键文件和 Build Tools 可执行性。
+jobs_update_android_package_ready() {
+  local sdk_root="$1" package_id="$2" required_revision="$3" package_dir='' installed_revision='' component=0
+  local -a installed_parts=() required_parts=()
+  case "$package_id" in
+    (platforms\;android-*)
+      package_dir="$sdk_root/platforms/${package_id#*;}"
+      [[ -s "$package_dir/android.jar" ]] || return 1
+      ;;
+    (build-tools\;*)
+      package_dir="$sdk_root/build-tools/${package_id#*;}"
+      [[ -x "$package_dir/aapt2" && -x "$package_dir/apksigner" ]] || return 1
+      "$package_dir/aapt2" version </dev/null >/dev/null 2>&1 || return 1
+      ;;
+    (*) return 1 ;;
+  esac
+  [[ -r "$package_dir/source.properties" ]] || return 1
+  installed_revision="$(LC_ALL=C /usr/bin/awk -F '=' '/^Pkg\.Revision=/ { print $2; exit }' "$package_dir/source.properties")"
+  [[ "$installed_revision" =~ '^[0-9]+(\.[0-9]+){0,2}$' ]] || return 1
+  installed_parts=("${(@s:.:)installed_revision}")
+  required_parts=("${(@s:.:)required_revision}")
+  for component in 1 2 3; do
+    if (( 10#${installed_parts[component]:-0} > 10#${required_parts[component]:-0} )); then
+      return 0
+    elif (( 10#${installed_parts[component]:-0} < 10#${required_parts[component]:-0} )); then
+      return 1
+    fi
+  done
+  return 0
+}
+# 在现有 Android SDK 安装官方最高正式平台及 Build Tools，每个包单独复检。
+jobs_update_android_platforms() {
+  local configured_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" sdk_root='' java_home='' manager=''
+  local catalog_file='' selection='' line='' package_id='' revision='' result=0 package_result=0
+  sdk_root="${configured_root:-$HOME/Library/Android/sdk}"
+  if [[ -z "$configured_root" && ! -d "$sdk_root" ]]; then
+    jobs_update_record_skip '未检测到已有 Android SDK，跳过平台及 Build Tools 更新。'
+    return 0
+  fi
+  if [[ "$sdk_root" != /* || ! -d "$sdk_root" ]]; then
+    warn_echo "无法确认已配置的 Android SDK 目录：$sdk_root。"
+    return 1
+  fi
+  sdk_root="${sdk_root:A}"
+  [[ "$sdk_root" != / ]] || { warn_echo 'Android SDK 目录不能指向系统根目录。'; return 1; }
+  jobs_update_android_java_home /dev/null || return $?
+  java_home="$REPLY"
+  local -x JAVA_HOME="$java_home" ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
+  jobs_update_android_prepare_sdkmanager "$sdk_root" || return $?
+  manager="$REPLY"
+
+  highlight_echo '来源｜Android SDK 正式平台与 Build Tools'
+  info_echo '软件源：Google Android SDK 稳定频道 https://dl.google.com/android/repository/；由 sdkmanager 解析正式包。'
+  info_echo "目标 Android SDK：$sdk_root；JDK：$JAVA_HOME（仅本次进程）。"
+  catalog_file="$(/usr/bin/mktemp -t jobs_update_android_catalog.XXXXXX)" || return 1
+  {
+    jobs_update_android_run_bounded "$manager" "--sdk_root=$sdk_root" --list --channel=0 > "$catalog_file" 2>&1 || result=$?
+    if (( result != 0 )) || /usr/bin/grep -Eiq 'failed to (fetch|download|read).*(source list|manifest|package list)|IO exception while downloading manifest' "$catalog_file" ||
+       ! selection="$(jobs_update_android_stable_packages "$catalog_file")"; then
+      warn_echo 'Android SDK 官方目录查询失败或缺少完整正式包清单，未安装任何 SDK 平台或 Build Tools。'
+      /usr/bin/tail -n 12 "$catalog_file" | jobs_update_log_stream
+      (( result != 0 )) || result=1
+      return "$result"
+    fi
+  } always {
+    /bin/rm -f -- "$catalog_file"
+  }
+
+  for line in "${(@f)selection}"; do
+    IFS=$'\t' read -r package_id revision <<< "$line"
+    info_echo "正式目标：$package_id，修订 $revision → $sdk_root/${package_id%%;*}/${package_id#*;}。"
+    if jobs_update_android_package_ready "$sdk_root" "$package_id" "$revision"; then
+      success_echo "$package_id 已安装且通过复检。"
+      continue
+    fi
+    package_result=0
+    if [[ ! -w "$sdk_root" ]]; then
+      warn_echo "Android SDK 目录不可写：$sdk_root。"
+      package_result=1
+    else
+      jobs_update_run_flutter_android_licenses "安装 $package_id" \
+        "$manager" "--sdk_root=$sdk_root" --channel=0 --install "$package_id" || package_result=$?
+      if (( package_result == 0 )) && ! jobs_update_android_package_ready "$sdk_root" "$package_id" "$revision"; then
+        warn_echo "$package_id 安装后未通过修订或文件复检。"
+        package_result=1
+      fi
+    fi
+    if (( package_result != 0 )); then
+      jobs_update_record_failure "Android SDK $package_id" "$package_result"
+      (( result != 0 )) || result=$package_result
+    else
+      success_echo "$package_id 已完成安装并通过复检。"
+    fi
+  done
+  return "$result"
 }
 # 执行 doctor；工具与许可缺失可自愈，健康告警和真正的执行 / 下载失败分别统计。
 jobs_update_run_flutter_doctor_and_android_licenses() {
@@ -3518,12 +3746,14 @@ brew_cask_local_app_current_version() {
         version = cask.fetch("version")
         exit 1 unless cask["token"] == token && version.is_a?(String) && version.match?(/\A[0-9]+(?:\.[0-9]+)*\z/)
         exit 1 unless short_version == version
-        exit 1 unless build_version.empty? || build_version == version
-        %w[bundle_version bundle_short_version].each do |key|
-          value = cask[key]
-          exit 1 unless value.nil? || value == version
+        bundle_short_version = cask["bundle_short_version"]
+        exit 1 unless bundle_short_version.nil? || bundle_short_version == short_version
+        bundle_version = cask["bundle_version"]
+        if bundle_version.nil?
+          exit 1 unless build_version.empty? || build_version == version
+        else
+          exit 1 unless bundle_version.is_a?(String) && !bundle_version.empty? && build_version == bundle_version
         end
-        exit 1 if cask["bundle_version"] && build_version.empty?
         artifacts = cask.fetch("artifacts")
         exit 1 unless artifacts.is_a?(Array) && artifacts.any? { |entry| entry.is_a?(Hash) && entry["app"] == [app_name] }
         puts version
@@ -3614,8 +3844,8 @@ jobs_update_flutter_cask_sdk() {
 }
 # 封装 jobs_update_brew_cask_one 对应的独立处理逻辑。
 jobs_update_brew_cask_one() {
-  local cask_name="$1"
-  local tap_name=""
+  local cask_name="$1" tap_name="" installed_casks=""
+  local skips_before="$JOBS_UPDATE_SKIP_COUNT"
 
   if ! require_brew_or_skip; then
     return 0
@@ -3628,7 +3858,12 @@ jobs_update_brew_cask_one() {
     jobs_update_run_cmd "确认 Homebrew Tap：${tap_name}" brew tap "$tap_name" || return $?
   fi
 
-  if ! brew list --cask --versions "$cask_name" >/dev/null 2>&1; then
+  if ! HOMEBREW_NO_AUTO_UPDATE=1 brew list --cask --versions "$cask_name" >/dev/null 2>&1; then
+    if ! installed_casks="$(HOMEBREW_NO_AUTO_UPDATE=1 brew list --cask -1)" ||
+       [[ $'\n'"${installed_casks}"$'\n' == *$'\n'"${cask_name}"$'\n'* ]]; then
+      warn_echo "无法确认 brew cask 安装状态：${cask_name}。"
+      return 1
+    fi
     if brew_cask_local_app_exists "$cask_name"; then
       local app_path="" verified_version=""
       app_path="$(brew_cask_local_app_path "$cask_name")"
@@ -3641,27 +3876,35 @@ jobs_update_brew_cask_one() {
       return 0
     fi
 
-    jobs_update_record_skip "未安装 brew cask：${cask_name}，跳过升级。请运行 【MacOS】install.command 补装。"
+    jobs_update_record_skip "未安装 brew cask：${cask_name}，跳过升级。请运行 【MacOS】install.command 补装。" not-applicable
     brew_cask_install_hint "$cask_name"
     return 0
   fi
 
+  local JOBS_UPDATE_ACTIVE_CASK="$cask_name"
   if [[ "$cask_name" == flutter ]]; then
     jobs_update_flutter_cask_sdk || return $?
   else
     jobs_update_run_brew_adaptive_cmd "升级 brew cask：${cask_name}" plain brew upgrade --cask "$cask_name" || return $?
   fi
+  (( JOBS_UPDATE_SKIP_COUNT == skips_before )) || return 0
   brew_cask_after_update "$cask_name"
 }
 # 封装 jobs_update_brew_casks 对应的独立处理逻辑。
 jobs_update_brew_casks() {
-  local pkg result=0
+  local pkg exit_code=0 failures_before=0 result=0
   require_brew_or_skip || return 0
   jobs_update_run_brew_update || return $?
   for pkg in "${BREW_CASKS[@]}"; do
     echo ""
     highlight_echo "brew cask：${pkg}"
-    jobs_update_brew_cask_one "$pkg" || result=1
+    failures_before="$JOBS_UPDATE_FAILURE_COUNT"
+    exit_code=0
+    jobs_update_brew_cask_one "$pkg" || exit_code=$?
+    if (( exit_code != 0 )); then
+      (( JOBS_UPDATE_FAILURE_COUNT > failures_before )) || jobs_update_record_failure "brew cask：${pkg}" "$exit_code"
+      result=1
+    fi
   done
   return "$result"
 }
@@ -3792,20 +4035,20 @@ jobs_update_npm_quicktype() {
 }
 # 封装 jobs_update_npm_opencli 对应的独立处理逻辑。
 jobs_update_npm_opencli() {
+  local package_listing=""
   if ! jobs_update_has npm; then
     jobs_update_record_skip "npm 不存在，无法更新 OpenCLI。请先运行 【MacOS】install.command 安装 node。"
     return 0
   fi
 
-  if ! ensure_node_for_opencli; then
-    return 1
+  package_listing="$(npm list -g @jackwener/opencli --depth=0 --parseable)" || return $?
+  if [[ -z "$package_listing" ]]; then
+    jobs_update_record_skip "未检测到 npm 全局包 OpenCLI，跳过升级。请运行 【MacOS】install.command 补装。" not-applicable
+    return 0
   fi
 
-  if npm list -g @jackwener/opencli --depth=0 >/dev/null 2>&1; then
-    jobs_update_run_npm_global_cmd "更新 npm 全局包 OpenCLI" "@jackwener/opencli" install -g @jackwener/opencli@latest || true
-  else
-    jobs_update_record_skip "未检测到 npm 全局包 OpenCLI，跳过升级。请运行 【MacOS】install.command 补装。"
-  fi
+  ensure_node_for_opencli || return $?
+  jobs_update_run_npm_global_cmd "更新 npm 全局包 OpenCLI" "@jackwener/opencli" install -g @jackwener/opencli@latest || true
 
   if jobs_update_has opencli; then
     jobs_update_run_cmd "输出 OpenCLI 版本" opencli --version || true
@@ -4261,15 +4504,24 @@ jobs_update_specs_cleanup() {
 }
 # 从 CocoaPods 的公开分片索引发现样本版本，随后仍须验证实际 podspec。
 jobs_update_specs_discover_sample_version() {
-  local index_url version
-  local index_timeout=$(( specs_connect_timeout < 2 ? specs_connect_timeout : 2 ))
+  local index_url index_host version curl_result
+  local index_timeout=$(( specs_probe_timeout < 4 ? specs_probe_timeout : 4 ))
+  local index_connect_timeout=$(( specs_connect_timeout < index_timeout ? specs_connect_timeout : index_timeout ))
   for index_url in \
     'https://cdn.cocoapods.org/all_pods_versions_a_7_5.txt' \
-    'https://cocoapods.github.io/cdn.cocoapods.org/all_pods_versions_a_7_5.txt'; do
+    'https://cocoapods.github.io/cdn.cocoapods.org/all_pods_versions_a_7_5.txt' \
+    'https://raw.githubusercontent.com/CocoaPods/cdn.cocoapods.org/gh-pages/all_pods_versions_a_7_5.txt'; do
+    index_host="${index_url#https://}"
+    index_host="${index_host%%/*}"
+    curl_result=0
     curl -q --silent --show-error --fail --location \
-      --proto '=https' --proto-redir '=https' --connect-timeout "$index_timeout" \
+      --proto '=https' --proto-redir '=https' --connect-timeout "$index_connect_timeout" \
       --max-time "$index_timeout" --max-filesize 4194304 \
-      --output "$specs_work_dir/pod-versions.txt" "$index_url" 2> "$specs_work_dir/pod-versions.error" || continue
+      --output "$specs_work_dir/pod-versions.txt" "$index_url" 2> "$specs_work_dir/pod-versions.error" || curl_result=$?
+    if (( curl_result != 0 )); then
+      jobs_update_specs_log "⚠ CocoaPods 样本索引 GET 失败（$index_host，curl 退出码 $curl_result）。"
+      continue
+    fi
     version="$(/usr/bin/awk -F/ '
       $1 == "AFNetworking" {
         rows++
@@ -4284,6 +4536,7 @@ jobs_update_specs_discover_sample_version() {
       print -r -- "$version"
       return 0
     fi
+    jobs_update_specs_log "⚠ CocoaPods 样本索引缺少有效 AFNetworking 版本行（$index_host）。"
   done
   return 1
 }
@@ -4765,7 +5018,8 @@ require 'tempfile'
 module JobsUpdatePodNetwork
   INDEX_URLS = [
     'https://cdn.cocoapods.org/all_pods_versions_a_7_5.txt',
-    'https://cocoapods.github.io/cdn.cocoapods.org/all_pods_versions_a_7_5.txt'
+    'https://cocoapods.github.io/cdn.cocoapods.org/all_pods_versions_a_7_5.txt',
+    'https://raw.githubusercontent.com/CocoaPods/cdn.cocoapods.org/gh-pages/all_pods_versions_a_7_5.txt'
   ].freeze
   SPECS_URL = 'https://github.com/CocoaPods/Specs.git'.freeze
 
@@ -5186,6 +5440,7 @@ update() {
   JOBS_UPDATE_FAILURE_COUNT=0
   JOBS_UPDATE_HEALTH_WARNING_COUNT=0
   JOBS_UPDATE_SKIP_COUNT=0
+  JOBS_UPDATE_BLOCKING_SKIP_COUNT=0
   JOBS_UPDATE_COMMAND_COUNT=0
   JOBS_UPDATE_FAILED_STEPS=0
   JOBS_UPDATE_PARTIAL_STEPS=0
@@ -5196,6 +5451,7 @@ update() {
   JOBS_UPDATE_RETRY_TITLES=()
   JOBS_UPDATE_RETRY_CALLBACKS=()
   JOBS_UPDATE_RETRY_SKIP_COUNT=0
+  JOBS_UPDATE_RETRY_BLOCKING_SKIP_COUNT=0
   JOBS_UPDATE_RETRY_HEALTH_WARNING_COUNT=0
 
   if jobs_update_prompt_run "是否更新 Xcode Command Line Tools / macOS softwareupdate？" "对应 【MacOS】install.command：Xcode Command Line Tools。"; then
@@ -5235,6 +5491,11 @@ update() {
 
   if jobs_update_prompt_run "是否更新 FVM / 全局 Flutter？" "只更新已安装的 FVM 工具和独立全局 Flutter SDK；未安装则跳过，不改项目 FVM SDK。"; then
     jobs_update_run_selected_step "FVM / Flutter 更新" jobs_update_fvm_flutter
+    (( ran_count++ ))
+  fi
+
+  if jobs_update_prompt_run "是否更新 Android SDK 平台与 Build Tools？" "按 Google 稳定频道查询最高正式版本，保留并行安装及各项目版本绑定。"; then
+    jobs_update_run_selected_step "Android SDK 正式平台与 Build Tools 更新" jobs_update_android_platforms
     (( ran_count++ ))
   fi
 
@@ -5316,7 +5577,7 @@ jobs_update_print_summary() {
     warn_echo "健康检查告警：${JOBS_UPDATE_HEALTH_WARNING_COUNT} 项（详见日志，升级结果单独统计）。"
   fi
   print_divider
-  (( JOBS_UPDATE_FAILURE_COUNT == 0 && JOBS_UPDATE_SKIP_COUNT == 0 ))
+  (( JOBS_UPDATE_FAILURE_COUNT == 0 && JOBS_UPDATE_BLOCKING_SKIP_COUNT == 0 ))
 }
 # ---------- 主流程统一收口 ----------
 # 中断独立入口时只终止该脚本自己的子进程，随后回收本轮临时配置。
@@ -5372,12 +5633,15 @@ show_script_intro_and_wait() {
     return 0
   fi
   print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
-  print -r -- '脚本名称：【MacOS】update.command' | jobs_intro_style title
+  local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  print -r -- "${menu_title:-脚本名称：${${(%):-%x}:t}}" | jobs_intro_style title
   print -r -- '核心用途：自动维护 macOS 开发工具、语言运行时和已安装依赖。' | jobs_intro_style body
   print -r -- '运行策略：终端 update 与右键 update 均默认低打扰，不需要附加参数或逐项确认。' | jobs_intro_style body
   print -r -- '管理员权限：启动时可能输入一次系统密码，本轮保活，后续使用 sudo -n；不保存密码。' | jobs_intro_style body
   print -r -- 'Python 环境：自动维护 Homebrew 运行时和必要依赖，不替换系统 Python。' | jobs_intro_style body
   print -r -- 'Flutter：已配置的独立全局 SDK 升至当前频道最新版本；没有则跳过且不安装，项目 FVM SDK 保持不变。' | jobs_intro_style body
+  print -r -- 'Android SDK：已有 SDK 动态获取 Google 最高正式平台与 Build Tools，保留旧版本与项目绑定。' | jobs_intro_style body
   print -r -- '未完成项：记录具体原因并继续，收尾汇总后退出；需要重试时直接再运行 update。' | jobs_intro_style body
   print -r -- '影响范围：系统更新、已安装工具、用户 Shell 配置、SDK 和包缓存；不自动打开下载页面。' | jobs_intro_style body
   print -r -- "日志位置：${LOG_FILE}（开始执行后记录）。" | jobs_intro_style body

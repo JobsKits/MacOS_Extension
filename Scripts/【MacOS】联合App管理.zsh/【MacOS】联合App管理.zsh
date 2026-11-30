@@ -51,9 +51,12 @@ jobs_combined_manager_check_tree() {
 # 仅复制管理入口和部署库，业务 Tools 与工程源码不进入联合管理器。
 jobs_combined_manager_copy_package() {
   local package="$1" target="$2" script="" source_script="" deployment="$1/Scripts/【MacOS】AppDeployment.zsh"
-  [[ -f "$(jobs_layout_file "$package/Scripts/ManageExtension.zsh")" && ! -L "$(jobs_layout_file "$package/Scripts/ManageExtension.zsh")" ]] || return 1
+  local manager_name=ManageExtension.zsh
+  [[ "${package:t}" != JobsFrontendTools && "${package:t}" != '【MacOS】JobsFrontendTools' ]] || manager_name=ManageFrontendTools.zsh
+  source_script="$(jobs_layout_file "$package/Scripts/$manager_name")"
+  [[ -f "$source_script" && ! -L "$source_script" ]] || return 1
   /bin/mkdir -p "$target/Scripts" || return 1
-  for script in ManageExtension.zsh ManageProjectTools.zsh ManageDesktopTools.zsh; do
+  for script in "$manager_name" ManageProjectTools.zsh ManageDesktopTools.zsh; do
     source_script="$(jobs_layout_file "$package/Scripts/$script")"
     [[ -e "$source_script" || -L "$source_script" ]] || continue
     [[ -f "$source_script" && ! -L "$source_script" ]] || return 1
@@ -66,7 +69,7 @@ jobs_combined_manager_copy_package() {
 # 身份匹配后将新资源准备在同卷暂存区，再替换 ManagerRoot；失败恢复原目录。
 jobs_prepare_combined_manager_resources() {
   local container="$1" library_dir="${JOBS_COMBINED_MANAGER_LIBRARY_SOURCE:A:h}" source_root="" resources="" stage="" target="" package="" package_source="" snapshot="" result=0
-  local packages=(JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsTerminalOpener JobsIOSTools)
+  local packages=(JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools)
   [[ "$container" == /* && -d "$container" && ! -L "$container" && "${container:A}" == "$container" &&
      "${container:t}" == Jobs自定义右键菜单.app && ! -L "$container/Contents" &&
      -f "$container/Contents/Info.plist" && ! -L "$container/Contents/Info.plist" &&

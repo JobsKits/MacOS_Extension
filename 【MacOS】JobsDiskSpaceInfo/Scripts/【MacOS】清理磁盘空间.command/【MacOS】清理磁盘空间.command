@@ -896,9 +896,11 @@ underline_echo() { log "[4m$1[0m"; }
 # ---------- 内置自述 ----------
 # 展示 Finder 清理入口的范围和确认方式。
 jobs_clean_show_intro() {
+  local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
+  unset JOBS_CONTEXT_MENU_TITLE
   cat <<EOFREADME | jobs_intro_style auto | jobs_prompt_filter
 ============================================================
-clean - 磁盘空间清理
+${menu_title:-${${(%):-%x}:t}｜磁盘空间清理}
 ============================================================
 
 功能：

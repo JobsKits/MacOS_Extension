@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastRequestTime = now
         model.record("收到 Finder 项目请求：\(projectURL.path)")
         beginOperation()
-        model.manage(projectURL) { [weak self] in
+        model.manage(projectURL, menuTitle: GitRollbackRequest.menuTitle(from: request)) { [weak self] in
             self?.finishOperation()
         }
     }

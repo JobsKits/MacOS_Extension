@@ -13,8 +13,8 @@ final class AppDelegate: NSObject,
     private var handledRequests: Set<UUID> = []
     private var didFinishLaunching = false
     private var exitGeneration = 0
-    var launchCleanup: () throws -> Void = {
-        try DiskCleanupTerminalLauncher.open()
+    var launchCleanup: (String?) throws -> Void = { menuTitle in
+        try DiskCleanupTerminalLauncher.open(menuTitle: menuTitle)
     }
 
     static func make() -> AppDelegate {
@@ -52,7 +52,7 @@ final class AppDelegate: NSObject,
                 continue
             }
             do {
-                try launchCleanup()
+                try launchCleanup(request.menuTitle)
             } catch {
                 NSAlert.showDiskCleanupFailure(error.localizedDescription)
             }

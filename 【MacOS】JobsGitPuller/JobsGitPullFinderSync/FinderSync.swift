@@ -118,25 +118,25 @@ final class FinderSync: FIFinderSync {
     }
 
     @objc private func manageSelectedProject(_ sender: NSMenuItem) {
-        pullGit(for: .contextualMenuForItems)
+        pullGit(for: .contextualMenuForItems, menuTitle: sender.title)
     }
 
     @objc private func manageContainerProject(_ sender: NSMenuItem) {
-        pullGit(for: .contextualMenuForContainer)
+        pullGit(for: .contextualMenuForContainer, menuTitle: sender.title)
     }
 
     @objc private func manageSidebarProject(_ sender: NSMenuItem) {
-        pullGit(for: .contextualMenuForSidebar)
+        pullGit(for: .contextualMenuForSidebar, menuTitle: sender.title)
     }
 
-    private func pullGit(for menuKind: FIMenuKind) {
+    private func pullGit(for menuKind: FIMenuKind, menuTitle: String) {
         // Finder 转发菜单动作时不依赖 representedObject，重新查询本次菜单上下文。
         guard let projectURL = candidateURL(for: menuKind),
               validator.isFolder(at: projectURL) else {
             showFailure("当前菜单上下文已失效，或文件夹已移走，请关闭菜单后重新右键。")
             return
         }
-        guard let requestURL = GitPullRequest.url(for: projectURL) else {
+        guard let requestURL = GitPullRequest.url(for: projectURL, menuTitle: menuTitle) else {
             showFailure("无法创建 Git 拉取请求，请重新选择文件夹。")
             return
         }

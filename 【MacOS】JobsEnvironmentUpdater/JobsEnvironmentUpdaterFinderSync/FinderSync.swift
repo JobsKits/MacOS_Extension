@@ -93,7 +93,7 @@ final class FinderSync: FIFinderSync {
 
     @objc private func launchUpdate(_ sender: NSMenuItem) {
         guard desktopURL() != nil,
-              let request = EnvironmentUpdateRequest().url,
+              let request = EnvironmentUpdateRequest(menuTitle: sender.title).url,
               let host = EnvironmentUpdateHost.applicationURL(forExtension: providerBundle.bundleURL) else {
             NSAlert.showEnvironmentUpdateFailure("桌面上下文或宿主位置已变化，请重新右键或更新本功能。")
             return

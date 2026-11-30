@@ -924,7 +924,8 @@ show_script_intro_and_wait() {
     command -v git >/dev/null 2>&1 || { print -u2 '✖ 未找到 Git，请先安装命令行工具。'; exit 1; }
     [[ "$(git -C "$selected" rev-parse --is-inside-work-tree 2>/dev/null)" == true ]] || exit 0
     REPO="$(git -C "$selected" rev-parse --show-toplevel)" || exit 1
-    local title='JobsGitPuller｜拉取 Git 到最新'
+    local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜拉取 Git 到最新}"
+    unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
         print -r -- $'\033[1;31m'"$title"$'\033[0m'
         print -r -- $'\033[0;34m1、拉取当前分支上游；保护未提交内容，冲突时三选一。\033[0m'

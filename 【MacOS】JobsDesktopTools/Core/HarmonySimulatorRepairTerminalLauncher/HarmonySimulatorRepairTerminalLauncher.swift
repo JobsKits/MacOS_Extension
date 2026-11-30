@@ -17,11 +17,11 @@ struct HarmonySimulatorRepairTerminalLauncher {
         let businessURL: URL
     }
 
-    func launch() throws {
+    func launch(menuTitle: String? = nil) throws {
         guard let scriptURL = Bundle.main.url(forResource: "RepairHarmonySimulator", withExtension: "zsh") else {
             throw failure("App 缺少 RepairHarmonySimulator.zsh 资源，请重新构建完整工程。")
         }
-        let request = try prepare(businessScriptURL: scriptURL)
+        let request = try prepare(businessScriptURL: scriptURL, menuTitle: menuTitle)
         do {
             try dispatch(commandLine: request.commandLine)
         } catch {
@@ -30,7 +30,7 @@ struct HarmonySimulatorRepairTerminalLauncher {
         }
     }
 
-    func prepare(businessScriptURL: URL, temporaryDirectory: URL = FileManager.default.temporaryDirectory) throws -> PreparedRequest {
+    func prepare(businessScriptURL: URL, menuTitle: String? = nil, temporaryDirectory: URL = FileManager.default.temporaryDirectory) throws -> PreparedRequest {
         let scriptData = try Data(contentsOf: businessScriptURL)
         guard !scriptData.isEmpty else {
             throw failure("检测与修复模拟器资源脚本为空，已停止。")
@@ -50,7 +50,7 @@ struct HarmonySimulatorRepairTerminalLauncher {
         )
         do {
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directoryURL.path)
-            guard FileManager.default.createFile(atPath: carrierURL.path, contents: Data(carrierScript.utf8), attributes: [.posixPermissions: 0o600]),
+            guard FileManager.default.createFile(atPath: carrierURL.path, contents: Data(carrierScript(menuTitle: menuTitle).utf8), attributes: [.posixPermissions: 0o600]),
                   FileManager.default.createFile(atPath: businessURL.path, contents: scriptData, attributes: [.posixPermissions: 0o600]) else {
                 throw failure("无法写入终端私有载体。")
             }
@@ -93,8 +93,9 @@ struct HarmonySimulatorRepairTerminalLauncher {
         return "$'\(escaped)'"
     }
 
-    private var carrierScript: String {
-        """
+    private func carrierScript(menuTitle: String?) -> String {
+        let titleEnvironment = menuTitle.map { "JOBS_CONTEXT_MENU_TITLE=\(shellWord($0)) " } ?? ""
+        return """
         #!/bin/zsh
         # 脚本自述：本次 Finder 请求的私有载体，只运行同目录检测与修复模拟器脚本。
         # 运行提示：业务脚本负责交互和日志；退出时只清理本次私有文件。
@@ -131,7 +132,7 @@ struct HarmonySimulatorRepairTerminalLauncher {
         }
         # 全局模拟器动作不接收外部命令或目录参数。
         jobs_execute_request() {
-          /bin/zsh "$JOBS_RUNTIME/RepairHarmonySimulator.zsh" --repair
+          \(titleEnvironment)/bin/zsh "$JOBS_RUNTIME/RepairHarmonySimulator.zsh" --repair
         }
         # 私有载体复用业务脚本交互，不叠加确认。
         main() {

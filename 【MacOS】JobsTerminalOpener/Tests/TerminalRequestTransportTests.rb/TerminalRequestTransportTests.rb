@@ -344,6 +344,7 @@ class TerminalRequestTransportTests < Minitest::Test
     request = fixture('prepare', action: 'clean-build-artifacts')
     output, status = Open3.capture2e(@environment, '/bin/zsh', request.fetch('scriptPath'), stdin_data: "CLEAN\n")
     assert status.success?, output
+    assert_includes output.lines.map(&:chomp), '🧯 清理 Android / OpenHarmony 构建产物'
     assert_includes output, '工程类型：Flutter'
     assert_includes output, '清理范围：Android / OpenHarmony'
     refute File.exist?(File.join(@project, 'build/app'))
@@ -484,8 +485,9 @@ class TerminalRequestTransportTests < Minitest::Test
 
   def test_complex_payload_eof_cleans_request_without_running_tools
     request = fixture('prepare', action: 'codegraph-bootstrap')
-    output, shell_status = execute_in_pty(request, waiting_for: '已了解用途与影响，按回车继续', input: "\u0004")
+    output, shell_status = execute_in_pty(request, waiting_for: '已了解用途与影响，直接回车更新', input: "\u0004")
     assert_equal 1, shell_status, output
+    assert_includes output.lines.map(&:chomp), '🗺️ 更新代码地图（.codegraph）'
     refute File.exist?(request.fetch('scriptPath'))
     refute File.exist?(request.fetch('runtimeDirectory'))
     refute File.exist?(@trace)
@@ -494,7 +496,7 @@ class TerminalRequestTransportTests < Minitest::Test
   def test_interrupt_cleans_only_its_complex_payload
     first = fixture('prepare', action: 'codegraph-bootstrap')
     second = fixture('prepare', action: 'codegraph-bootstrap')
-    output, shell_status = execute_in_pty(first, waiting_for: '已了解用途与影响，按回车继续', signal: 'INT')
+    output, shell_status = execute_in_pty(first, waiting_for: '已了解用途与影响，直接回车更新', signal: 'INT')
     assert_equal 130, shell_status, output
     refute File.exist?(first.fetch('scriptPath'))
     refute File.exist?(first.fetch('runtimeDirectory'))
@@ -505,7 +507,7 @@ class TerminalRequestTransportTests < Minitest::Test
 
   def test_hangup_cleans_complex_payload_without_running_tools
     request = fixture('prepare', action: 'codegraph-bootstrap')
-    output, shell_status = execute_in_pty(request, waiting_for: '已了解用途与影响，按回车继续', signal: 'HUP')
+    output, shell_status = execute_in_pty(request, waiting_for: '已了解用途与影响，直接回车更新', signal: 'HUP')
     assert_equal 129, shell_status, output
     refute File.exist?(request.fetch('scriptPath'))
     refute File.exist?(request.fetch('runtimeDirectory'))
@@ -514,7 +516,7 @@ class TerminalRequestTransportTests < Minitest::Test
 
   def test_termination_keeps_its_signal_status_and_cleans_complex_payload
     request = fixture('prepare', action: 'codegraph-bootstrap')
-    output, shell_status = execute_in_pty(request, waiting_for: '已了解用途与影响，按回车继续', signal: 'TERM')
+    output, shell_status = execute_in_pty(request, waiting_for: '已了解用途与影响，直接回车更新', signal: 'TERM')
     assert_equal 143, shell_status, output
     refute File.exist?(request.fetch('scriptPath'))
     refute File.exist?(request.fetch('runtimeDirectory'))

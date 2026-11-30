@@ -298,8 +298,103 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n17|91\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n18|151\n", output
     end
+  end
+
+  def test_frontend_tools_uninstall_keeps_other_actions_in_all_project_types
+    Dir.mktmpdir('jobs-frontend-config-') do |directory|
+      config = File.join(directory, 'frontend-tools-features.conf')
+      File.write(config, 'frontend-rn,frontend-android-build,frontend-web-pull')
+      output, errors, status = run_definitions(<<~'ZSH', config)
+        FRONTEND_FEATURE_CONFIG_PATH="$1"
+        parse_feature_selection frontend-rn-run,frontend-rn-run || exit $?
+        [[ "${(j:,:)SELECTED_KEYS}" == frontend-tools && "$FRONTEND_TOOLS_ENABLED_FEATURES" == frontend-rn-run ]] || exit 1
+        frontend_installed_provider_supports_leaves() { return 0; }
+        run_independent_uninstall() { print -r -- unexpected-uninstall; return 97; }
+        with_frontend_configuration_lock uninstall_feature frontend-tools
+      ZSH
+      assert status.success?, output + errors
+      refute_includes output, 'unexpected-uninstall'
+      assert_equal %w[configure build pull export import upgrade automation doctor clean].map { |action| "frontend-rn-#{action}" } +
+        %w[frontend-android-build frontend-web-pull], File.read(config).split(',')
+    end
+  end
+
+  def test_frontend_legacy_host_is_registered_before_rewriting_shared_selections
+    Dir.mktmpdir('jobs-frontend-legacy-') do |directory|
+      config = File.join(directory, 'frontend-tools-features.conf')
+      %w[0 96].each do |registration_result|
+        File.write(config, 'frontend-rn,frontend-web')
+        output, errors, status = run_definitions(<<~'ZSH', config, registration_result)
+          FRONTEND_FEATURE_CONFIG_PATH="$1"
+          registration_result="$2"
+          parse_feature_selection frontend-rn-run || exit $?
+          frontend_installed_provider_supports_leaves() { return 1; }
+          ensure_feature_projects_exist() { return 0; }
+          build_feature() { return 0; }
+          deploy_feature_to_applications() { ROOT_DEPLOYMENT_ACTIVE=0; return 0; }
+          register_and_enable_feature() {
+            [[ "$(<"$FRONTEND_FEATURE_CONFIG_PATH")" == frontend-rn,frontend-web ]] || return 97
+            print -r -- verified-original-config
+            return "$registration_result"
+          }
+          with_frontend_configuration_lock uninstall_feature frontend-tools
+        ZSH
+        assert_equal registration_result.to_i, status.exitstatus, output + errors
+        assert_includes output, 'verified-original-config'
+        if status.success?
+          remaining = File.read(config).split(',')
+          assert_equal 19, remaining.size
+          assert_includes remaining, 'frontend-rn-build'
+          assert_includes remaining, 'frontend-web-run'
+          refute_includes remaining, 'frontend-rn-run'
+        else
+          assert_equal 'frontend-rn,frontend-web', File.read(config)
+        end
+      end
+    end
+  end
+
+  def test_frontend_legacy_scope_expands_without_authorizing_another_project
+    output, errors, status = run_definitions(<<~'ZSH')
+      parse_management_options --action install --scope frontend-rn --features frontend-rn-run --non-interactive || exit $?
+      print -r -- "${#${(s:,:)FEATURE_SCOPE}}"
+      validate_feature_scope frontend-android-run 2>/dev/null && exit 96
+      parse_feature_selection frontend-rn,frontend-rn-run || exit $?
+      print -r -- "${#SELECTED_KEYS}|${#SELECTED_FUNCTION_IDS}"
+      expand_frontend_feature_tokens frontend-rn,frontend-rn-run configuration && exit 97
+      exit 0
+    ZSH
+    assert status.success?, output + errors
+    assert_equal "10\n1|10\n", output
+  end
+
+  def test_frontend_install_adds_only_the_requested_action
+    Dir.mktmpdir('jobs-frontend-install-') do |directory|
+      config = File.join(directory, 'frontend-tools-features.conf')
+      File.write(config, 'frontend-rn-build,frontend-web-pull')
+      output, errors, status = run_definitions(<<~'ZSH', config)
+        FRONTEND_FEATURE_CONFIG_PATH="$1"
+        parse_feature_selection frontend-rn-run || exit $?
+        build_feature() { return 0; }
+        deploy_feature_to_applications() { ROOT_DEPLOYMENT_ACTIVE=0; return 0; }
+        register_and_enable_feature() { return 0; }
+        with_frontend_configuration_lock install_feature frontend-tools
+      ZSH
+      assert status.success?, output + errors
+      assert_equal 'frontend-rn-build,frontend-web-pull,frontend-rn-run', File.read(config)
+    end
+  end
+
+  def test_frontend_actions_report_exact_progress_identifiers
+    output, errors, status = run_definitions(<<~'ZSH')
+      parse_feature_selection frontend-rn-run,frontend-uniapp-clean || exit $?
+      emit_project_progress frontend-tools running
+    ZSH
+    assert status.success?, output + errors
+    assert_includes output, "JOBS_MANAGER_EVENT\tfrontend-rn-run\trunning\t"
+    assert_includes output, "JOBS_MANAGER_EVENT\tfrontend-uniapp-clean\trunning\t"
   end
 
   def test_environment_update_registration_initialization_never_starts_update

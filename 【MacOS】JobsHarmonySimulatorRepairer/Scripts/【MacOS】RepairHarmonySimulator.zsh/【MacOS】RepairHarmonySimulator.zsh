@@ -919,7 +919,9 @@ hr_intro_line() {
 }
 # 运行前明确真实可修复范围、取消方式与日志策略。
 hr_show_intro() {
-  hr_intro_line title '━━━━━━━━━━ Harmony 模拟器检测与修复 ━━━━━━━━━━'
+  local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Harmony 模拟器检测与修复}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  hr_intro_line title "$context_title"
   hr_intro_line body '1、仅处理 Apple Silicon Mac 上官方 DevEco Emulator 清单中的本地实例；不操作真机或 Android AVD。'
   hr_intro_line body '2、检查工具能力、Release 镜像、实例目录和 SDK 路径；支持启动、保留数据冷启动修复及失效 SDK 路径修复。'
   hr_intro_line body '3、重启将中断选中实例的运行任务，输入 YES 才执行。SDK 修复要求所有模拟器已关闭，完整备份后只改选中实例配置。'
@@ -1082,11 +1084,8 @@ JXA
 }
 # 清单由官方查询读取，未登记实例和真机不进入操作目标。
 hr_read_state() {
-  local parsed="" images=""
-  HR_INSTANCES="$(hr_query -list -details)" || return $?
-  parsed="$(hr_json instances "$HR_INSTANCES")" || { hr_error '实例 JSON 结构未知或身份重复，停止。'; return 1; }
-  HR_ROWS=("${(@f)parsed}")
-  [[ -n "$parsed" ]] || HR_ROWS=()
+  local images=""
+  hr_refresh_instances || return $?
   HR_IMAGES="$(hr_query -imageList -downloaded true)" || return $?
   images="$(hr_json images "$HR_IMAGES")" || { hr_error '镜像 JSON 无法解析，停止。'; return 1; }
   if [[ -z "$images" ]]; then
@@ -1095,6 +1094,15 @@ hr_read_state() {
   fi
   hr_log "ℹ 官方工具：$HR_BIN；本地实例：${#HR_ROWS[@]}"
 }
+
+hr_refresh_instances() {
+  local parsed=""
+  HR_INSTANCES="$(hr_query -list -details)" || return $?
+  parsed="$(hr_json instances "$HR_INSTANCES")" || { hr_error '实例 JSON 结构未知或身份重复，停止。'; return 1; }
+  HR_ROWS=("${(@f)parsed}")
+  [[ -n "$parsed" ]] || HR_ROWS=()
+}
+
 # 只接受与实例名称一致且无路径链接的本地目录及普通配置。
 hr_validate_instance() {
   local name="$1" directory="$2" running="$3" config="" line="" count=0
@@ -1152,17 +1160,26 @@ hr_inspect_sdk() {
 hr_select() {
   local row="" answer="" index=1
   (( ${#HR_ROWS[@]} )) || { hr_error '没有官方登记的本地实例，请先新建 Harmony 模拟器。'; return 1; }
-  if [[ -z "$HR_NAME" ]]; then
+  while [[ -z "$HR_NAME" ]]; do
+    index=1
     for row in "${HR_ROWS[@]}"; do
       hr_log "$index、${row%%$'\t'*}"
       (( index += 1 ))
     done
+    hr_log 'R、刷新设备'
     IFS= read -r "answer?$(jobs_prompt_render '选择实例（回车选 1；q 取消）：')" || return 130
-    [[ "$answer" != q && "$answer" != Q ]] || return 130
-    [[ -n "$answer" ]] || answer=1
+    case "$answer" in
+      [rR])
+        hr_refresh_instances || return $?
+        (( ${#HR_ROWS[@]} )) || hr_log '当前没有官方登记的本地实例。'
+        continue
+        ;;
+      [qQ]) return 130 ;;
+      '') answer=1 ;;
+    esac
     [[ "$answer" == <-> ]] && (( answer >= 1 && answer <= ${#HR_ROWS[@]} )) || { hr_error '无效实例编号。'; return 2; }
     HR_NAME="${HR_ROWS[$answer]%%$'\t'*}"
-  fi
+  done
   hr_revalidate
 }
 # 每次动作前重新读取官方登记，要求同一名称与同一实例路径。

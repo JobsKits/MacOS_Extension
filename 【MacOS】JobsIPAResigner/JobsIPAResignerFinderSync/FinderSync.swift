@@ -104,7 +104,7 @@ final class FinderSync: FIFinderSync {
     @objc private func resignSelectedFile(_ sender: NSMenuItem) {
         // 点击时重新读取 Finder 上下文，拒绝菜单打开后改变为目录或多选的目标。
         guard let fileURL = selectedFile(),
-              let requestURL = IPAResignRequest.url(for: fileURL) else {
+              let requestURL = IPAResignRequest.url(for: fileURL, menuTitle: sender.title) else {
             showFailure("请重新右键单个普通 .ipa 文件；目录、符号链接和多选均不支持 IPA 免编译重签。")
             return
         }

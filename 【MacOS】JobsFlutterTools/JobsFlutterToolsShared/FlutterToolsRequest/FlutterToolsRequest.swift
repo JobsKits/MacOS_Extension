@@ -220,7 +220,7 @@ enum FlutterToolsAction: String, CaseIterable {
 enum FlutterToolsRequest {
     static let scheme = "jobsfluttertools"
 
-    static func url(for projectURL: URL, action: FlutterToolsAction) -> URL? {
+    static func url(for projectURL: URL, action: FlutterToolsAction, menuTitle: String? = nil) -> URL? {
         guard projectURL.isFileURL else {
             return nil
         }
@@ -228,7 +228,23 @@ enum FlutterToolsRequest {
         components.scheme = scheme
         components.host = action.rawValue
         components.queryItems = [URLQueryItem(name: "path", value: projectURL.standardizedFileURL.path)]
+        if let menuTitle, let title = validatedTitle(menuTitle) {
+            components.queryItems?.append(URLQueryItem(name: "title", value: title))
+        }
         return components.url
+    }
+
+    static func menuTitle(from requestURL: URL) -> String? {
+        let items = URLComponents(url: requestURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return validatedTitle(items.first(where: { $0.name == "title" })?.value)
+    }
+
+    private static func validatedTitle(_ title: String?) -> String? {
+        guard let title, !title.isEmpty, title.utf8.count <= 1024,
+              title.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil else {
+            return nil
+        }
+        return title
     }
 
     static func action(from requestURL: URL) -> FlutterToolsAction? {
@@ -242,7 +258,8 @@ enum FlutterToolsRequest {
         guard let c = URLComponents(url: requestURL, resolvingAgainstBaseURL: false),
               c.scheme?.lowercased() == scheme, let host = c.host, FlutterToolsAction(rawValue: host) != nil,
               c.user == nil, c.password == nil, c.port == nil, c.path.isEmpty, c.fragment == nil,
-              let items = c.queryItems, items.count == 1, items[0].name == "path",
+              let items = c.queryItems, (1...2).contains(items.count), items[0].name == "path",
+              items.count == 1 || (items[1].name == "title" && validatedTitle(items[1].value) != nil),
               let path = items[0].value, path.hasPrefix("/"), !path.utf8.contains(0) else {
             return nil
         }

@@ -117,8 +117,7 @@ final class FinderSync: FIFinderSync {
     @objc private func showHash(_ sender: NSMenuItem) {
         // Finder 复制菜单只保留 tag，请求内容不依赖 representedObject。
         guard let request = requests.removeValue(forKey: sender.tag),
-              FileHashTarget.regularFile(request.fileURL) != nil,
-              let url = request.url else {
+              let url = FileHashRequest(fileURL: request.fileURL, identifier: request.identifier, menuTitle: sender.title)?.url else {
             showFailure("所选文件已失效，请重新打开右键菜单。")
             return
         }

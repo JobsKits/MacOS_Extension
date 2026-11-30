@@ -1864,29 +1864,37 @@ android_create() {
 }
 # 双击入口保留已有设备启动能力，同时显式提供新增入口。
 android_menu() {
-    local rows=$'新建 Android 模拟器\t__create__' name result=0
-    while IFS= read -r name; do
-        [[ -n "$name" ]] || continue
-        if [[ "$name" =~ '^[A-Za-z0-9][A-Za-z0-9_.-]*$' ]]; then
-            rows+=$'\n'"启动 ${name}"$'\t'"$name"
-        fi
-    done <<< "$ANDROID_SIM_AVDS"
-    if [[ -z "$ANDROID_SIM_AVDS" ]]; then
-        android_log '➤ 当前没有 AVD，进入新建流程。'
-        android_create
-        return $?
-    fi
+    local rows="" name="" result=0 output=""
     while true; do
-        android_choose '选择操作' "$rows" || return $?
+        rows=""
+        while IFS= read -r name; do
+            if [[ "$name" =~ '^[A-Za-z0-9][A-Za-z0-9_.-]*$' ]]; then
+                rows+="启动 ${name}"$'\t'"$name"$'\n'
+            fi
+        done <<< "$ANDROID_SIM_AVDS"
+        rows+=$'刷新设备\t__refresh__\n新建 Android 模拟器\t__create__'
+        android_choose '选择 Android 模拟器' "$rows" || return $?
         name="${ANDROID_SIM_SELECTED#*$'\t'}"
-        if [[ "$name" == __create__ ]]; then
-            result=0
-            android_create child || result=$?
-            (( result != 20 )) || continue
-            return "$result"
-        fi
-        android_launch "$name"
-        return $?
+        case "$name" in
+            __refresh__)
+                if output="$(android_timed 15 "$ANDROID_SIM_EMULATOR" -list-avds 2>&1)"; then
+                    ANDROID_SIM_AVDS="$output"
+                else
+                    ANDROID_SIM_AVDS=""
+                    android_log "✖ 读取已有 AVD 失败：$output" '1;31'
+                fi
+                ;;
+            __create__)
+                result=0
+                android_create child || result=$?
+                (( result != 20 )) || continue
+                return "$result"
+                ;;
+            *)
+                android_launch "$name"
+                return $?
+                ;;
+        esac
     done
 }
 # 汇总完整依赖与本地状态，健康时不安装或升级，缺失层明确返回失败。

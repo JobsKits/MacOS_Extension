@@ -1864,7 +1864,9 @@ fp_intro_line() {
 
 fp_show_intro() {
     [[ "${1:-}" != --help && "${1:-}" != --check ]] || return 0
-    fp_intro_line title '━━━━━━━━━━ Flutter打包 ━━━━━━━━━━'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Flutter 打包}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    fp_intro_line title "$context_title"
     fp_intro_line body '1、只处理指定文件夹自身的 Flutter 项目；Finder 子菜单指定 iOS、Android 或鸿蒙；直接运行未指定平台时用 fzf 选择。'
     fp_intro_line body '2、Android 支持 APK / AAB；iOS 构建 IPA；鸿蒙支持 HAP / APP，要求已适配的 ohos 工程与鸿蒙 Flutter SDK。'
     fp_intro_line body '3、将联网执行 flutter pub get、构建并写入项目 build 产物；不清理工程、不提交代码；仅交互选择缺少健康 fzf 时补齐必要工具。'

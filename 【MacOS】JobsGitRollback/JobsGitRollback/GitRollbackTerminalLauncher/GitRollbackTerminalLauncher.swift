@@ -19,11 +19,11 @@ struct GitRollbackTerminalLauncher {
 
     private let validator = GitRollbackMenuContext()
 
-    func launch(projectURL: URL) throws {
+    func launch(projectURL: URL, menuTitle: String? = nil) throws {
         guard let scriptURL = Bundle.main.url(forResource: "RollbackGitRepository", withExtension: "zsh") else {
             throw failure("App 缺少 RollbackGitRepository.zsh 资源，请重新构建完整工程。")
         }
-        let request = try prepare(projectURL: projectURL, businessScriptURL: scriptURL)
+        let request = try prepare(projectURL: projectURL, businessScriptURL: scriptURL, menuTitle: menuTitle)
         do {
             try dispatch(commandLine: request.commandLine)
         } catch {
@@ -32,7 +32,7 @@ struct GitRollbackTerminalLauncher {
         }
     }
 
-    func prepare(projectURL: URL, businessScriptURL: URL) throws -> PreparedRequest {
+    func prepare(projectURL: URL, businessScriptURL: URL, menuTitle: String? = nil) throws -> PreparedRequest {
         guard let identity = validator.identity(at: projectURL) else {
             throw failure("请选择有效 Git 工作树内真实存在的普通文件夹。")
         }
@@ -48,8 +48,11 @@ struct GitRollbackTerminalLauncher {
         let directoryURL = URL(fileURLWithPath: String(cString: createdPath), isDirectory: true)
         let carrierURL = directoryURL.appendingPathComponent("launch.zsh")
         let businessURL = directoryURL.appendingPathComponent("RollbackGitRepository.zsh")
+        let titleEnvironment = menuTitle.map { title in
+            return "JOBS_CONTEXT_MENU_TITLE=\(shellWord(title)) "
+        } ?? ""
         let request = PreparedRequest(
-            commandLine: "/bin/zsh \(shellWord(carrierURL.path))",
+            commandLine: "\(titleEnvironment)/bin/zsh \(shellWord(carrierURL.path))",
             directoryURL: directoryURL,
             carrierURL: carrierURL,
             businessURL: businessURL

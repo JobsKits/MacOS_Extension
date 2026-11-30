@@ -37,7 +37,7 @@ final class IOSSimulatorModel {
             let message: String
             var failureMessage: String?
             do {
-                try self.launcher.launch()
+                try self.launcher.launch(menuTitle: "🍎 新建 iOS 模拟器")
                 message = "已交给 Terminal；机型、iOS Runtime、创建结果与日志请查看终端。"
             } catch {
                 message = "Terminal 派发失败：\(error.localizedDescription)"

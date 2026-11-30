@@ -270,7 +270,10 @@ class FinderFeatureSelectionTests < Minitest::Test
           func verifyGroupCountBounds(context: String) {
               for controls in groupControls {
                   verifyTextBounds(controls.summary, context: "\(context) / \(controls.group.identifier)")
-                  expect(controls.summary.frame.minX >= controls.clear.frame.maxX, "\(context) count does not overlap group buttons")
+                  let heading = featureBoxes[controls.group.identifier]!.groupHeader!
+                  let title = heading.titleField
+                  expect(controls.checkbox.frame.maxX <= title.frame.minX && title.frame.maxX <= controls.summary.frame.minX, "\(context) checkbox, title and count are in visual order on the same row")
+                  expect(abs(title.frame.midY - controls.summary.frame.midY) < 1 && abs(title.frame.midY - controls.checkbox.frame.midY) < 1, "\(context) group controls are vertically centered")
               }
               verifyTextBounds(summaryLabel!, context: "\(context) / global selection")
           }
@@ -304,6 +307,8 @@ class FinderFeatureSelectionTests < Minitest::Test
                       }
                       refreshSelectionState()
                       expect(controls.summary.stringValue == "已选 \(count) / \(options.count)", "\(context) group count is exact")
+                      let wanted: NSControl.StateValue = count == 0 ? .off : count == options.count ? .on : .mixed
+                      expect(controls.checkbox.state == wanted, "\(context) group checkbox mirrors child selections")
                       verifyGroupCountBounds(context: "\(context) count \(count)")
                   }
               }
@@ -326,6 +331,7 @@ class FinderFeatureSelectionTests < Minitest::Test
                           (identifier, index < completed ? "succeeded" : (index == completed ? "running" : "waiting"))
                       })
                       refreshSelectionState()
+                      expect(selectAllButton?.isEnabled == false && groupControls.allSatisfy { !$0.checkbox.isEnabled }, "\(context) / \(operation) locks bulk selection while a worker owns the plan")
                       verifyGroupCountBounds(context: "\(context) / \(operation) running")
                       verifyTextBounds(executionLabel!, context: "\(context) / \(operation) \(completed)/\(total)")
                       for label in statusLabels.values {
@@ -353,7 +359,32 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(privateActions.allSatisfy { action in all.filter { $0 == action }.count == 1 }, "private export and import each occur exactly once")
               expect(FeatureOption.flutter.first { $0.identifier == privateActions[0] }?.title == "🔐 提取Flutter项目工程私库依赖", "private export title identifies its restricted dependency scope")
               expect(FeatureOption.flutter.first { $0.identifier == privateActions[1] }?.title == "📥 导入Flutter项目工程私库依赖", "private import remains distinct from public dependency import")
-              expect(FeatureGroup.all.count == 6, "right-click regrouping keeps the six management groups")
+              let frontendIDs = ["frontend-rn", "frontend-android", "frontend-harmony", "frontend-web", "frontend-uniapp"]
+              let frontendActions = ["configure", "run", "build", "pull", "export", "import", "upgrade", "automation", "doctor", "clean"]
+              let frontendGroups = groupControls.filter { frontendIDs.contains($0.group.identifier) }
+              expect(FeatureGroup.all.count == 11 && !FeatureGroup.all.contains { $0.identifier == "frontend" }, "the frontend tools belong to five separate top-level groups")
+              expect(frontendGroups.map { $0.group.identifier } == frontendIDs, "frontend groups appear in the expected order")
+              for frontend in frontendGroups {
+                  let expected = frontendActions.map { "\(frontend.group.identifier)-\($0)" }
+                  expect(frontend.group.identifiers == expected, "every framework exposes its own ten actionable leaves")
+                  expect(frontend.summary.stringValue == "已选 0 / 10", "each framework reports its own selection count")
+              }
+              let frontendLabels = frontendGroups.map { $0.group.title } + frontendGroups[0].group.options.map { $0.title }
+              for language in ["bo", "de", "es", "fr", "ja", "ko", "ru"] {
+                  for label in frontendLabels {
+                      let english = preferences.text(label, language: "en")
+                      let localized = preferences.text(label, language: language)
+                      expect(english != label && localized != english, "every frontend title and action has a translation in \(language)")
+                  }
+              }
+              let layout = ManagerPanelPreferences.normalizedFeatureGroupColumns([
+                  ["git", "frontend", "ide"],
+                  ["flutter", "general", "ios", "simulators", "frontend-android"]
+              ])
+              expect(layout == [
+                  ["git", "frontend-rn", "frontend-harmony", "frontend-web", "frontend-uniapp", "ide"],
+                  ["flutter", "general", "ios", "simulators", "frontend-android"]
+              ], "old group expands in place without moving explicitly positioned cards")
               expect(!all.contains("flutter-tools") && all.contains("flutter-package-ios") && all.contains("flutter-package-ohos"), "parent menus are not counted as actions")
               expect(all.count >= 29 && FeatureOption.ios.count >= 9, "existing functions plus requested iOS scripts")
               expect(Set(all).count == all.count, "unique function identifiers")
@@ -367,20 +398,25 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(FeatureOption.independent.filter { $0.identifier == "command-shortcut-create" }.map { $0.title } == ["创建脚本快捷入口"], "command launcher is one independent action")
               expect(FeatureOption.independent.filter { $0.identifier == "file-create" }.map { $0.title } == ["新建文件"], "file creation remains an independent action exactly once")
               expect(checkedIdentifiers().isEmpty, "management starts with no implicit selection")
-              expect(selectAllButton?.isEnabled == true && clearButton?.isEnabled == false && installButton?.isEnabled == false, "initial empty selection disables execution")
+              let selectAll = selectAllButton!
+              expect(selectAll.title == "全选" && selectAll.allowsMixedState && selectAll.isEnabled && selectAll.state == .off && installButton?.isEnabled == false, "the global checkbox starts unchecked and empty selection disables execution")
+              let footerButtons = buttonRow!.subviews.compactMap { $0 as? NSButton }
+              expect(footerButtons.contains { $0 === selectAll } && !footerButtons.contains { ["关闭", "全不选"].contains($0.title) }, "footer uses one Select All checkbox and leaves window closing to the title bar")
+              expect(window?.standardWindowButton(.closeButton) != nil, "the native window close remains available")
               selectAllButton?.performClick(nil)
               expect(checkedIdentifiers() == all, "global select retains stable output order")
+              expect(selectAll.state == .on, "the global checkbox reflects full selection")
               verifyGroupCountBounds(context: "all selected before clearing")
               for controls in groupControls {
                   let groupIDs = Set(controls.group.identifiers)
-                  controls.clear.performClick(nil)
+                  controls.checkbox.performClick(nil)
                   expect(checkedIdentifiers() == all.filter { !groupIDs.contains($0) }, "clear only the selected group")
-                  expect(controls.clear.isEnabled == false && controls.select.isEnabled, "empty group controls")
+                  expect(controls.checkbox.allowsMixedState && controls.checkbox.isEnabled && controls.checkbox.state == .off && selectAll.state == .mixed, "cleared group remains available and global checkbox becomes mixed")
                   expect(controls.summary.stringValue == "已选 0 / \(groupIDs.count)", "group count after clearing")
-                  controls.select.performClick(nil)
+                  controls.checkbox.performClick(nil)
                   expect(checkedIdentifiers() == all, "restore only the selected group")
               }
-              clearButton?.performClick(nil)
+              selectAll.performClick(nil)
               expect(checkedIdentifiers().isEmpty && installButton?.isEnabled == false, "global clear disables install")
               installClicked()
               if case .selected = outcome {
@@ -391,7 +427,7 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(ios.group.options[0].title == "Pod Install" && ios.group.options[1].title == "Pod Update", "Pod titles use initial capitals")
               expect(ios.group.identifiers.contains("ios-clean-build-artifacts"), "iOS cleanup belongs to the iOS group")
               expect(!all.contains("ios-clean-cache"), "overlapping iOS cleanup is not a second option")
-              expect(FeatureOption.all.filter { $0.identifier != "flutter-package-ohos" }.allSatisfy { !$0.title.contains("鸿蒙") }, "other platform names retain their existing names")
+              expect(FeatureOption.all.filter { $0.identifier != "flutter-package-ohos" }.allSatisfy { !$0.title.contains("鸿蒙") }, "only the relevant group header names HarmonyOS")
               expect(FeatureOption.all.first { $0.identifier == "flutter-package-ohos" }?.title == "打包鸿蒙（HAP + APP）", "Harmony packaging states both outputs")
               expect(FeatureOption.flutter.first { $0.identifier == "flutter-run" }?.title == "从终端运行 Flutter 项目", "Flutter run names the terminal")
               expect(FeatureOption.flutter.first { $0.identifier == "flutter-clean-build-artifacts" }?.title == "清理当前 Flutter 项目构建产物", "Flutter cleanup names its scope")
@@ -400,15 +436,23 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(FeatureOption.flutter.first { $0.identifier == "flutter-sdk-version" }?.title == "查看当前Flutter项目工程的SDK版本", "SDK inspection label matches its menu")
               let git = groupControls.first { $0.group.identifier == "git" }!
               expect(git.group.identifiers == ["git-pull", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"], "all six Git actions remain individually selectable")
-              ios.select.performClick(nil)
+              ios.checkbox.performClick(nil)
               expect(checkedIdentifiers() == all.filter { ios.group.identifiers.contains($0) }, "select one group from global empty")
               expect(checkedIdentifiers().count == ios.group.identifiers.count && installButton?.isEnabled == true, "iOS group includes pod install, IPA signing and ten scripts")
               checkboxes.first { $0.option.identifier == "ios-pod-build-check" }!.button.performClick(nil)
-              expect(ios.summary.stringValue == "已选 \(ios.group.identifiers.count - 1) / \(ios.group.identifiers.count)" && ios.select.isEnabled, "individual checkbox updates group")
+              expect(ios.summary.stringValue == "已选 \(ios.group.identifiers.count - 1) / \(ios.group.identifiers.count)" && ios.checkbox.state == .mixed && selectAll.state == .mixed, "individual checkbox updates both aggregate checkboxes")
               selectAllButton?.performClick(nil)
               expect(checkedIdentifiers() == all, "global select restores all groups")
+              let rn = frontendGroups[0]
+              rn.checkbox.performClick(nil)
+              checkboxes.first { $0.option.identifier == "frontend-rn-run" }!.button.performClick(nil)
+              expect(rn.summary.stringValue == "已选 1 / 10", "selecting RN run alone updates only the RN count")
+              expect(frontendGroups.dropFirst().allSatisfy { $0.summary.stringValue == "已选 10 / 10" }, "sibling frameworks retain their selections")
+              expect(rn.checkbox.state == .mixed, "a partly selected group uses mixed state")
+              rn.checkbox.performClick(nil)
+              expect(rn.checkbox.state == .on && rn.summary.stringValue == "已选 10 / 10", "clicking a mixed group selects its remaining rows")
               let flutter = groupControls.first { $0.group.identifier == "flutter" }!
-              flutter.clear.performClick(nil)
+              flutter.checkbox.performClick(nil)
               expect(checkedIdentifiers().count == all.count - FeatureOption.flutter.count, "Flutter clear changes all leaf actions only")
               checkboxes.first { $0.option.identifier == "flutter-package-android" }!.button.performClick(nil)
               expect(flutter.summary.stringValue == "已选 1 / 57", "one Flutter submenu can be installed")
@@ -424,6 +468,7 @@ class FinderFeatureSelectionTests < Minitest::Test
               actionChanged()
               expect(managementAction == "uninstall" && checkedIdentifiers() == selectedBeforeSwitch, "switching to uninstall preserves every selected feature")
               expect(installButton?.title == "卸载" && installButton?.isEnabled == true, "uninstall action uses the retained explicit selection")
+              expect(selectAllButton?.state == .on && groupControls.allSatisfy { $0.checkbox.state == .on }, "mode switch preserves the global and group checkbox states")
               expect(groupControls.allSatisfy { $0.summary.stringValue == "已选 \($0.group.options.count) / \($0.group.options.count)" }, "mode switch preserves group counts")
               clearAllClicked()
               checkboxes.first { $0.option.identifier == "git-pull" }!.button.performClick(nil)
@@ -460,9 +505,9 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(checkedIdentifiers() == expected, "global select cannot escape the scope")
               for controls in groupControls {
                   expect(Set(controls.group.identifiers).isSubset(of: scopeIdentifiers), "group controls use the visible scope")
-                  controls.clear.performClick(nil)
+                  controls.checkbox.performClick(nil)
                   expect(!checkedIdentifiers().contains { controls.group.identifiers.contains($0) }, "group clear affects the scoped group")
-                  controls.select.performClick(nil)
+                  controls.checkbox.performClick(nil)
                   expect(checkedIdentifiers() == expected, "group select cannot enable hidden siblings")
               }
               installClicked()
@@ -493,11 +538,10 @@ class FinderFeatureSelectionTests < Minitest::Test
                   expect(rect.width >= checkbox.button.fittingSize.width - 1, "checkbox label is not clipped")
               }
               for controls in groupControls {
-                  for button in [controls.select, controls.clear] {
-                      let rect = button.convert(button.bounds, to: content)
-                      let scroll = featureScrollView
-                      expect(scroll != nil || content.bounds.contains(rect), "group controls fit content or scroll document")
-                  }
+                  let checkbox = controls.checkbox
+                  let container = featureScrollView?.documentView ?? content
+                  let rect = checkbox.convert(checkbox.bounds, to: container)
+                  expect(container.bounds.contains(rect), "\(appearance.rawValue) \(screen) \(controls.group.identifier) group checkbox fits content or scroll document: rect \(rect) bounds \(container.bounds), heading \(String(describing: checkbox.superview?.frame)), host \(String(describing: checkbox.superview?.superview?.frame))")
               }
               let rect = installButton!.convert(installButton!.bounds, to: content)
               expect(content.bounds.contains(rect), "install visible")

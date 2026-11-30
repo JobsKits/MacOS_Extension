@@ -29,7 +29,7 @@ final class RunAuthorizationModel {
     }
 
     /// 宿主只转交单文件请求，实际权限修改在终端确认后执行。
-    func authorize(_ fileURL: URL, completion: @escaping () -> Void) {
+    func authorize(_ fileURL: URL, menuTitle: String? = nil, completion: @escaping () -> Void) {
         guard RunAuthorizationValidator().isRegularFile(at: fileURL) else {
             showFailure("目标已失效，请重新右键单个普通文件。")
             completion()
@@ -39,7 +39,7 @@ final class RunAuthorizationModel {
         DispatchQueue.global(qos: .userInitiated).async {
             let failureMessage: String?
             do {
-                try self.launcher.launch(fileURL: fileURL)
+                try self.launcher.launch(fileURL: fileURL, menuTitle: menuTitle)
                 failureMessage = nil
             } catch {
                 failureMessage = "Terminal 派发失败：\(error.localizedDescription)"

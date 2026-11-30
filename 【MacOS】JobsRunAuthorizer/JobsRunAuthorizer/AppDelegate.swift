@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.record("收到 Finder 单文件授权请求。")
         beginOperation()
-        model.authorize(fileURL) { [weak self] in
+        model.authorize(fileURL, menuTitle: RunAuthorizationRequest.menuTitle(from: request)) { [weak self] in
             self?.finishOperation()
         }
     }

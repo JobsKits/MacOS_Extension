@@ -934,7 +934,9 @@ log_message() {
 # 自述先于任何真实业务，普通动作的空输入一律跳过。
 show_script_intro_and_wait() {
   configure_runtime "$@" || { print -u2 -r -- '用法：脚本 [--check | --finder <iOS工程路径> | --help]'; exit 2; }
-  display_line '1;31' '================ JobsCodeSnippets 安装 / 升级 ================'
+  if [[ "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" != 1 ]]; then
+    display_line '1;31' '================ JobsCodeSnippets 安装 / 升级 ================'
+  fi
   display_line '0;34' "1、目标：$CODE_SNIPPETS_PATH"
   display_line '0;34' '2、缺失时安装；已有仓库时保存暂存、未暂存和未跟踪内容，再拉取合并。'
   display_line '0;34' '3、不自动生成提交或推送；冲突恢复原状，保留副本供手动合并。'

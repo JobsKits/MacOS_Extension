@@ -27,7 +27,7 @@ final class GitRollbackModel {
         try? data.write(to: logURL)
     }
 
-    func manage(_ projectURL: URL, completion: @escaping () -> Void) {
+    func manage(_ projectURL: URL, menuTitle: String? = nil, completion: @escaping () -> Void) {
         guard GitRollbackMenuContext().isFolder(at: projectURL) else {
             record("当前文件夹无效：\(projectURL.path)")
             completion()
@@ -37,7 +37,7 @@ final class GitRollbackModel {
         DispatchQueue.global(qos: .userInitiated).async {
             let message: String
             do {
-                try self.launcher.launch(projectURL: projectURL)
+                try self.launcher.launch(projectURL: projectURL, menuTitle: menuTitle)
                 message = "已交给 Terminal。Git 提交回退结果与日志请查看终端。\n\(projectURL.path)"
             } catch {
                 message = "Terminal 派发失败：\(error.localizedDescription)"

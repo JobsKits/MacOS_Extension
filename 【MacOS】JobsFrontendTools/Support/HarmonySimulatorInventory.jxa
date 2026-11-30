@@ -1,0 +1,62 @@
+// 解析 DevEco Emulator -list -details 的官方清单，并在启动后复核所选实例。
+function run(argv) {
+  const [mode, inventory, selectedIdentity] = argv;
+  const records = inventory.trim() === '[Empty]' ? [] : JSON.parse(inventory);
+  const instances = !Array.isArray(records) && typeof records?.name === 'string' ? [records] : records;
+  if (!Array.isArray(instances) || instances.length > 128) throw Error('鸿蒙模拟器清单无效。');
+
+  const names = new Set();
+  const ports = new Set();
+  const entries = instances.map(instance => {
+    if (!instance || Array.isArray(instance) || typeof instance !== 'object') throw Error('鸿蒙模拟器记录无效。');
+    const name = checkedText(instance.name);
+    const path = checkedText(instance.instancePath);
+    const type = checkedText(instance.deviceType);
+    const version = checkedText(getField(instance['os.osVersion'], instance.os?.osVersion));
+    const uuid = instance.uuid === undefined ? '' : checkedText(instance.uuid);
+    const running = String(instance.isRunning) === 'true';
+    if (name.startsWith('-') || !path.startsWith('/') || path === '/' || names.has(name)) {
+      throw Error('鸿蒙模拟器名称或实例路径无效。');
+    }
+    names.add(name);
+
+    const rawPort = getField(instance['hw.hdc.port'], instance.hw?.hdc?.port);
+    let target = '';
+    if (running && rawPort !== undefined) {
+      const port = Number(rawPort);
+      if (!/^\d+$/.test(String(rawPort)) || port < 1 || port > 65535 || ports.has(port)) {
+        throw Error('鸿蒙模拟器的 HDC 端口无效或重复。');
+      }
+      ports.add(port);
+      target = '127.0.0.1:' + port;
+    }
+    return {
+      identity: JSON.stringify([name, path, uuid, type, version]),
+      label: name + ' · ' + version + (running ? '（已启动）' : '（未启动）'),
+      name,
+      running,
+      target
+    };
+  });
+
+  if (mode === 'rows') return entries.map(entry => entry.identity + '\t' + entry.label).join('\n');
+  const selected = entries.find(entry => entry.identity === selectedIdentity);
+  if (!selected) throw Error('所选鸿蒙模拟器已变化，请重新选择。');
+  if (mode === 'state') return (selected.running ? 'running' : 'stopped') + '\t' + selected.name;
+  if (mode === 'target') return selected.target;
+  throw Error('未知的鸿蒙模拟器清单操作。');
+}
+
+function checkedText(value) {
+  if (typeof value !== 'string' || !value || /[\u0000-\u001f\u007f-\u009f]/.test(value)) {
+    throw Error('鸿蒙模拟器记录字段无效。');
+  }
+  return value;
+}
+
+function getField(flat, nested) {
+  if (flat !== undefined && nested !== undefined && String(flat) !== String(nested)) {
+    throw Error('鸿蒙模拟器记录中的字段值不一致。');
+  }
+  return flat === undefined ? nested : flat;
+}

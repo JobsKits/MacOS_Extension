@@ -1349,7 +1349,9 @@ repair_x_command_wait_prompt_if_possible() {
 show_readme_and_block() {
     clear 2>/dev/null || true
   print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
-  print -r -- '脚本名称：【MacOS】自检具体的某个本地pod是否能编译通过.command' | jobs_intro_style title
+  if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
+    print -r -- '脚本名称：【MacOS】自检具体的某个本地pod是否能编译通过.command' | jobs_intro_style title
+  fi
   print -r -- '核心用途：执行“自检具体的某个本地pod是否能编译通过”对应的自动化任务。' | jobs_intro_style body
   print -r -- '影响范围：可能修改当前项目、用户环境或脚本指定的目标。' | jobs_intro_style body
   print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body

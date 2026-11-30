@@ -73,7 +73,7 @@
 | 位置参数 | 缺省行为 |
 | --- | --- |
 | 第一个：IPA 路径 | 提示输入或拖入单个 IPA；输入 `q` 退出 |
-| 第二个：硬件 UDID | 扫描真实 iPhone / iPad；单台自动选中，多台使用 fzf，未找到时提供重扫 / 手填入口 |
+| 第二个：硬件 UDID | 扫描真实 iPhone / iPad；在 fzf 中选择设备或「刷新设备」，未找到时也可手填 |
 
 参数只预填 IPA 和设备，不会跳过运行自述、工程关联或安装确认。该脚本没有 `--file`、`--check`、`--help` 或无交互模式，不能套用其它扩展的命名选项。单独检查语法不会重签或安装：
 
@@ -96,7 +96,7 @@
 
 6、替换成功后，直接回车安装到已选设备；任何非空输入（包括空格）或输入结束则结束。安装超时为 180 秒，失败时保留重签 IPA，不回滚、不自动卸载旧 App，也不自动启动 App。
 
-业务使用系统 [**zsh**](https://www.zsh.org/)、原生 plist / 签名工具及 `xcrun otool`、`devicectl`，不需要 Python、Node 或 Ruby。多设备选择才自检 [**fzf**](https://formulae.brew.sh/formula/fzf)；需安装 / 修复时借助健康 [**Homebrew**](https://brew.sh/)，回车跳过并退出、输入任意字符才执行，不自动安装 Homebrew。
+业务使用系统 [**zsh**](https://www.zsh.org/)、原生 plist / 签名工具及 `xcrun otool`、`devicectl`，不需要 Python、Node 或 Ruby。交互选择设备时自检 [**fzf**](https://formulae.brew.sh/formula/fzf)；需安装 / 修复时借助健康 [**Homebrew**](https://brew.sh/)，回车跳过并退出、输入任意字符才执行，不自动安装 Homebrew。
 
 ```mermaid
 flowchart TD

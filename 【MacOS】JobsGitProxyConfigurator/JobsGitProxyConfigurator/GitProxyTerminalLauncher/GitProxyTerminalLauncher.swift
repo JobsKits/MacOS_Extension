@@ -17,11 +17,11 @@ struct GitProxyTerminalLauncher {
         let businessURL: URL
     }
 
-    func launch() throws {
+    func launch(menuTitle: String? = nil) throws {
         guard let scriptURL = Bundle.main.url(forResource: "ConfigureGitDynamicProxy", withExtension: "command") else {
             throw failure("App 缺少 ConfigureGitDynamicProxy.command 资源，请重新构建完整工程。")
         }
-        let request = try prepare(businessScriptURL: scriptURL)
+        let request = try prepare(businessScriptURL: scriptURL, menuTitle: menuTitle)
         do {
             try dispatch(commandLine: request.commandLine)
         } catch {
@@ -30,7 +30,7 @@ struct GitProxyTerminalLauncher {
         }
     }
 
-    func prepare(businessScriptURL: URL, temporaryDirectory: URL = FileManager.default.temporaryDirectory) throws -> PreparedRequest {
+    func prepare(businessScriptURL: URL, menuTitle: String? = nil, temporaryDirectory: URL = FileManager.default.temporaryDirectory) throws -> PreparedRequest {
         let scriptData = try Data(contentsOf: businessScriptURL)
         guard !scriptData.isEmpty else {
             throw failure("配置 Git 动态代理资源脚本为空，已停止。")
@@ -42,8 +42,11 @@ struct GitProxyTerminalLauncher {
         let directoryURL = URL(fileURLWithPath: String(cString: createdPath), isDirectory: true)
         let carrierURL = directoryURL.appendingPathComponent("launch.zsh")
         let businessURL = directoryURL.appendingPathComponent("ConfigureGitDynamicProxy.command")
+        let titleEnvironment = menuTitle.map { title in
+            return "JOBS_CONTEXT_MENU_TITLE=\(shellWord(title)) "
+        } ?? ""
         let request = PreparedRequest(
-            commandLine: "/bin/zsh \(shellWord(carrierURL.path))",
+            commandLine: "\(titleEnvironment)/bin/zsh \(shellWord(carrierURL.path))",
             directoryURL: directoryURL,
             carrierURL: carrierURL,
             businessURL: businessURL

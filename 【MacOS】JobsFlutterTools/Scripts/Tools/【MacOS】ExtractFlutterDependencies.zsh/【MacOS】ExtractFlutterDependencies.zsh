@@ -911,10 +911,14 @@ intro_line() {
 # 业务开始前打印内置自述并等待回车，EOF 与非空输入取消。
 show_script_intro_and_wait() {
   if (( PRIVATE_ONLY )); then
-    intro_line title '提取Flutter项目工程私库依赖'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜提取 Flutter 项目私库依赖}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    intro_line title "$context_title"
     intro_line body '私库模式：Git、path 和自建 Pub 源，含间接私库；不复制公共 Pub 包。'
   else
-    intro_line title '提取 Flutter 第三方依赖'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜提取 Flutter 第三方依赖}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    intro_line title "$context_title"
   fi
   intro_line body '1、复制实际解析的 Pub 直接、间接、开发依赖及插件包内平台源码。'
   intro_line body '2、只读源项目与缓存；输出独立目录、依赖清单和许可证，不自动 pub get。'

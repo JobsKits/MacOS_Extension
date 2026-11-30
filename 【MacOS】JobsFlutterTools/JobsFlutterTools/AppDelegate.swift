@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.record("收到 Finder 项目请求：\(projectURL.path)")
         beginOperation()
-        model.diagnose(projectURL, action: action) { [weak self] in
+        model.diagnose(projectURL, action: action, menuTitle: FlutterToolsRequest.menuTitle(from: request)) { [weak self] in
             self?.finishOperation()
         }
     }

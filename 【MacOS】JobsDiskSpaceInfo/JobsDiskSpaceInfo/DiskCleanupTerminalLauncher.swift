@@ -9,13 +9,16 @@ import AppKit
 
 enum DiskCleanupTerminalLauncher {
 
-    static func open(bundle: Bundle = .main) throws {
+    static func open(bundle: Bundle = .main, menuTitle: String? = nil) throws {
         guard let resource = bundle.resourceURL?.appendingPathComponent("【MacOS】清理磁盘空间.command", isDirectory: true)
             .appendingPathComponent("【MacOS】清理磁盘空间.command") else {
             throw failure("清理脚本缺失，请安装／更新本功能。")
         }
         let carrier = try prepareCarrier(script: resource)
-        let command = "/bin/zsh " + shellQuote(carrier.path)
+        let titleEnvironment = menuTitle.map { title in
+            return "JOBS_CONTEXT_MENU_TITLE=\(shellQuote(title)) "
+        } ?? ""
+        let command = titleEnvironment + "/bin/zsh " + shellQuote(carrier.path)
         let source = terminalScript(command: command)
         guard let script = NSAppleScript.makeDiskCleanupScript(source: source) else {
             removeCarrier(carrier)

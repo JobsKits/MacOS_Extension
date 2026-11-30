@@ -232,7 +232,8 @@ final class OrderedFinderMenu: FIFinderSync {
         guard plugin.resolvingSymlinksInPath().path == plugin.path,
               let bundle = Bundle(url: plugin), let bundleID = bundle.bundleIdentifier,
               !hasBuildRoute(for: bundleID),
-              bundle.object(forInfoDictionaryKey: "JobsOrderedFinderMenuVersion") as? Int == 1,
+              let version = bundle.object(forInfoDictionaryKey: "JobsOrderedFinderMenuVersion") as? Int,
+              version == 1 || (bundleID == "com.jobs.JobsFrontendTools.FinderSyncExtension" && version == 2),
               let info = bundle.object(forInfoDictionaryKey: "NSExtension") as? [String: Any],
               info["NSExtensionPointIdentifier"] as? String == "com.apple.FinderSync",
               bundle.executableURL.map({ FileManager.default.isExecutableFile(atPath: $0.path) }) == true else {

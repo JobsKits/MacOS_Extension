@@ -352,7 +352,8 @@ FM_NO_BACKUP=0
 
 # 首屏内容维护在脚本内；所有日志同时保留纯文本，颜色仅用于交互展示。
 fm_intro() {
-    local message='一键提取 / 导入 Flutter 依赖｜私库优先'
+    local message="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜一键提取 / 导入 Flutter 依赖}"
+    unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
         printf '\033[1;31m%s\033[0m\n' "$message"
     else

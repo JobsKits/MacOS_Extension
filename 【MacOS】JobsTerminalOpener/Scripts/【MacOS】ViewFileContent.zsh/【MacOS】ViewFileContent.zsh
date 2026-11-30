@@ -886,7 +886,13 @@ jobs_prompt_tee() {
 # JOBS_INPUT_CHOICE_STYLE_END
 
 show_file_content_intro() {
-  print -r -- '━━━━━━━━━━ 用终端查看文件内容 ━━━━━━━━━━'
+  local title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME:-${${(%):-%x}:t}}｜用终端查看文件内容}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+    printf '\033[1;31m%s\033[0m\n' "$title"
+  else
+    print -r -- "$title"
+  fi
   print -r -- '1、只读查看，不执行文件，不修改文件，不保存正文日志。'
   print -r -- '2、超过阈值先确认；二进制或未知编码另行确认后用十六进制显示。'
   jobs_prompt_output print -r -- '3、回车 / EOF 取消确认；Ctrl+C 中止。普通小文本直接显示。'

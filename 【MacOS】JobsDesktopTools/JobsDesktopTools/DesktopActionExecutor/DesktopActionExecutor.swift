@@ -13,19 +13,19 @@ struct DesktopActionExecutor {
         switch request.action {
         /// 使用 iOS 模拟器新建动作。
         case .createIOS:
-            try IOSSimulatorTerminalLauncher().launch()
+            try IOSSimulatorTerminalLauncher().launch(menuTitle: request.action.title)
         /// 使用 Android 模拟器新建动作。
         case .createAndroid:
-            try AndroidSimulatorTerminalLauncher().launch()
+            try AndroidSimulatorTerminalLauncher().launch(menuTitle: request.action.title)
         /// 使用 Harmony 模拟器新建动作。
         case .createHarmony:
-            try HarmonySimulatorTerminalLauncher().launch()
+            try HarmonySimulatorTerminalLauncher().launch(menuTitle: request.action.title)
         /// 检测和修复现有 Android 模拟器。
         case .repairAndroid:
-            try AndroidSimulatorRepairTerminalLauncher().launch()
+            try AndroidSimulatorRepairTerminalLauncher().launch(menuTitle: request.action.title)
         /// 检测和修复现有 Harmony 模拟器。
         case .repairHarmony:
-            try HarmonySimulatorRepairTerminalLauncher().launch()
+            try HarmonySimulatorRepairTerminalLauncher().launch(menuTitle: request.action.title)
         /// 显示或隐藏当前用户的隐藏文件。
         case .hiddenFiles:
             guard let target = request.showsHiddenFiles else {

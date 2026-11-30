@@ -19,11 +19,18 @@ struct FileVisibilityRequest {
             return nil
         }
         let snapshots = urls.compactMap(FileVisibilityContext.snapshot)
-        guard snapshots.count == urls.count,
-              Set(snapshots.map(\.path)).count == snapshots.count else {
+        guard snapshots.count == urls.count else {
             return nil
         }
-        self.items = snapshots
+        self.init(items: snapshots, hidden: hidden, identifier: identifier)
+    }
+
+    init?(items: [FileVisibilityContext.Item], hidden: Bool, identifier: UUID = UUID()) {
+        guard !items.isEmpty, items.count <= 128,
+              Set(items.map(\.path)).count == items.count else {
+            return nil
+        }
+        self.items = items
         self.hidden = hidden
         self.identifier = identifier
         guard url != nil else {

@@ -925,7 +925,13 @@ fd_describe_dependency_kind() {
 # 先说明单项操作与工程脚本执行影响，确认前只解析参数，不创建日志。
 fd_intro_and_wait() {
     local answer=""
-    print -r -- '━━━━━━━━━━ Flutter 项目分层依赖准备 ━━━━━━━━━━'
+    local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Flutter 项目分层依赖准备}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+        printf '\033[1;31m%s\033[0m\n' "$title"
+    else
+        print -r -- "$title"
+    fi
     print -r -- '1、入口范围：仅处理本次选择的工程和操作。'
     print -r -- '  按操作复用健康环境，缺失时提示准备并复检。'
     print -r -- '2、版本策略：沿用项目锁定版本和已有私库认证。'

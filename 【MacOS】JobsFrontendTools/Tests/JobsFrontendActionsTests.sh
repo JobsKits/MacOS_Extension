@@ -1,0 +1,313 @@
+#!/bin/zsh
+# 用途：在临时夹具校验 Finder 大前端工具的分派和安全边界。
+# 范围：只写临时目录，不安装依赖、不启动真实模拟器。
+
+fail() { print -u2 -r -- "$*"; exit 1; }
+
+main() {
+  setopt ERR_EXIT PIPE_FAIL
+  local directory="${${(%):-%x}:A:h:h}"
+  local worker="$directory/Support/JobsFrontendTools.sh"
+  local root result
+  root="$(mktemp -d "${TMPDIR:-/tmp}/jobs-frontend-tests.XXXXXXXX")"
+  trap "/bin/rm -r -- ${(q)root}" EXIT
+  export TMPDIR="$root"
+  mkdir -p "$root/RN with 空格/node_modules" "$root/tools" "$root/snapshots" "$root/backend" "$root/site/dist" "$root/site/.next" "$root/restore"
+  local rn="$root/RN with 空格"
+  printf '%s\n' '{"name":"fixture-rn","dependencies":{"expo":"1","react-native":"1"},"scripts":{"ios":"expo run:ios"}}' > "$rn/package.json"
+  touch "$rn/package-lock.json"
+  export HOME="$root/home" FIXTURE_CACHE="$root/existing cache" FIXTURE_CALLS="$root/npm-calls"
+  cat > "$root/tools/npm" <<'SH'
+#!/bin/sh
+case "$1" in
+  --version) printf '11.0.0\n' ;;
+  config) printf '%s\n' "$FIXTURE_CACHE" ;;
+  ci|update)
+    printf '%s\n' "$1:${npm_config_cache:-default}" >> "$FIXTURE_CALLS"
+    if [ -n "${FIXTURE_OTHER_ERROR:-}" ]; then
+      printf 'npm error code EACCES\nnpm error path %s/node_modules/foo\n' "$PWD" >&2
+      exit 42
+    fi
+    if [ -z "${npm_config_cache:-}" ]; then
+      if [ "$1" = update ]; then
+        printf 'npm error code EEXIST\nnpm error path %s/_cacache/tmp/file\nnpm error dest %s/_cacache/content-v2/file\n' "$FIXTURE_CACHE" "$FIXTURE_CACHE" >&2
+        if [ -z "${FIXTURE_NPM_EXISTS:-}" ]; then
+          printf 'npm error Invalid response body: EACCES: permission denied, rename cache file\n' >&2
+        fi
+        exit 13
+      fi
+      printf 'npm error code EACCES\nnpm error path %s/_cacache/index-v5/root-owned\n' "$FIXTURE_CACHE" >&2
+      exit 243
+    fi
+    if [ -n "${FIXTURE_BROKEN_EXPO:-}" ]; then exit 0; fi
+    mkdir -p node_modules/expo
+    printf '%s\n' '{"name":"expo","bin":{"expo":"cli.js"}}' > node_modules/expo/package.json
+    printf '%s\n' 'console.log("expo invoked <" + process.argv.slice(2).join("> <") + ">");' > node_modules/expo/cli.js
+    ;;
+  run) printf 'VITE_FIXTURE\n' ;;
+  *) exit 1 ;;
+esac
+SH
+  printf '%s\n' '#!/bin/sh' 'echo /Applications/Xcode.app/Contents/Developer' > "$root/tools/xcode-select"
+  cat > "$root/tools/xcrun" <<'SH'
+#!/bin/sh
+case "$1/$2" in
+  --find/simctl) exit 0 ;;
+  simctl/list)
+    if [ -n "${FIXTURE_REFRESH_MENU:-}" ] && [ ! -e "$FIXTURE_REFRESH_RECEIPT" ]; then
+      printf '%s\n' '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[{"udid":"00000000-0000-4000-8000-000000000002","name":"已移除模拟器","state":"Shutdown","isAvailable":true}]}}'
+    else
+      printf '%s\n' '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[{"udid":"00000000-0000-4000-8000-000000000001","name":"苹果测试机","state":"Booted","isAvailable":true}]}}'
+    fi
+    ;;
+  simctl/bootstatus|simctl/boot) exit 0 ;;
+  *) exit 1 ;;
+esac
+SH
+  export FIXTURE_MENU_LOG="$root/menu-log" FIXTURE_AVD_STATE="$root/avd-state" FIXTURE_REFRESH_RECEIPT="$root/refreshed"
+  cat > "$root/tools/fzf" <<'SH'
+#!/bin/sh
+[ "$1" != --version ] || { echo '0.70.0'; exit 0; }
+prompt=''
+for arg in "$@"; do
+  case "$arg" in --prompt=*) prompt="${arg#--prompt=}" ;; esac
+done
+rows="$(cat)"
+printf '%s\n%s\n' "$prompt" "$rows" >> "$FIXTURE_MENU_LOG"
+if [ -n "${FIXTURE_REFRESH_MENU:-}" ] && [ ! -e "$FIXTURE_REFRESH_RECEIPT" ]; then
+  case "$prompt" in
+    "$FIXTURE_REFRESH_MENU"*)
+      printf '%s\n' "$rows" | /usr/bin/grep -qx '刷新设备' || exit 7
+      : > "$FIXTURE_REFRESH_RECEIPT"
+      echo '刷新设备'
+      exit 0
+      ;;
+  esac
+fi
+case "$prompt" in
+  *iOS*设备类型*) printf '%s\n' "$rows" | awk '/模拟器/{print; exit}' ;;
+  *Android*设备类型*) printf '%s\n' "${FIXTURE_ANDROID_TYPE:-真机}" ;;
+  *Android*模拟器*)
+    if [ -n "${FIXTURE_ANDROID_AVD:-}" ]; then printf '%s\n' "${FIXTURE_ANDROID_AVD}"; else printf '%s\n' "$rows" | head -n 1; fi
+    ;;
+  *) printf '%s\n' "$rows" | head -n 1 ;;
+esac
+SH
+  printf '%s\n' '#!/bin/sh' 'echo 1.17.0' > "$root/tools/pod"
+  chmod +x "$root/tools/"*
+  export PATH="$root/tools:$PATH"
+  result="$(printf '\n' | "$worker" rn run "$rn" ios 2>&1)"
+  [[ "$result" == *'npm 缓存权限错误'* && "$result" == *'expo invoked <run:ios> <--device> <00000000-0000-4000-8000-000000000001>'* ]] || fail "$result"
+  [[ "$(<"$FIXTURE_CALLS")" == $'ci:default\n'"ci:$HOME/Library/Caches/JobsFrontendTools/npm" ]] || fail 'npm 应在权限错误后只重试一次'
+  result="$(printf '\n' | "$worker" rn run "$rn" ios 2>&1)"
+  [[ "$result" == *'expo invoked <run:ios> <--device> <00000000-0000-4000-8000-000000000001>'* && "$result" != *'正在按工程锁文件安装依赖'* ]] || fail "$result"
+  [[ "$(/usr/bin/wc -l < "$FIXTURE_CALLS")" -eq 2 ]] || fail '已有健康 Expo 时重复安装了依赖'
+  : > "$FIXTURE_MENU_LOG"
+  result="$(printf '\n' | FIXTURE_REFRESH_MENU='选择 iOS 模拟器' "$worker" rn run "$rn" ios 2>&1)"
+  [[ "$result" == *'expo invoked <run:ios> <--device> <00000000-0000-4000-8000-000000000001>'* ]] || fail "$result"
+  [[ "$(<"$FIXTURE_MENU_LOG")" == *已移除模拟器*苹果测试机* ]] || fail 'iOS 刷新未重新读取设备列表'
+  /bin/rm -- "$FIXTURE_REFRESH_RECEIPT"
+  : > "$FIXTURE_CALLS"
+  local exit_code=0
+  result="$(printf '\n' | FIXTURE_OTHER_ERROR=1 "$worker" rn pull "$rn" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 42 && "$(<"$FIXTURE_CALLS")" == 'ci:default' ]] || fail "$result"
+  : > "$FIXTURE_CALLS"
+  result="$(printf '\nYES\n' | "$worker" rn upgrade "$rn" 2>&1)"
+  [[ "$result" == *'npm 缓存权限错误'* && "$(<"$FIXTURE_CALLS")" == $'update:default\n'"update:$HOME/Library/Caches/JobsFrontendTools/npm" ]] || fail "$result"
+  : > "$FIXTURE_CALLS"
+  exit_code=0
+  result="$(printf '\nYES\n' | FIXTURE_NPM_EXISTS=1 "$worker" rn upgrade "$rn" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 13 && "$(<"$FIXTURE_CALLS")" == 'update:default' ]] || fail "$result"
+  /bin/rm -- "$rn/node_modules/expo/cli.js"
+  exit_code=0
+  result="$(printf '\n' | FIXTURE_BROKEN_EXPO=1 "$worker" rn run "$rn" ios 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'Expo CLI 不可用'* && "$result" != *'expo invoked'* ]] || fail "$result"
+
+  local android="$root/android" sdk="$root/sdk"
+  export FIXTURE_GRADLE_REFRESH_CALLS="$root/gradle-refresh-calls"
+  mkdir -p "$android/app/src/main" "$android/gradle/wrapper" "$sdk/platform-tools" "$sdk/build-tools/1" "$sdk/emulator" "$root/jdk/bin"
+  touch "$android/settings.gradle" "$android/app/src/main/AndroidManifest.xml" "$android/gradle/wrapper/gradle-wrapper.properties" "$android/gradle/wrapper/gradle-wrapper.jar"
+  cat > "$android/gradlew" <<'SH'
+#!/bin/sh
+case "$1" in
+  --console=plain)
+    echo 'app:installDebug - Install the debug APK'
+    echo 'dependencies - Root dependencies'
+    echo 'app:dependencies - App dependencies'
+    ;;
+  :app:dependencies|:dependencies)
+    printf '%s\n' "$@" >> "$FIXTURE_GRADLE_REFRESH_CALLS"
+    case "${FIXTURE_GRADLE_REFRESH_RESULT:-}" in
+      tls) echo 'Remote host terminated the handshake' >&2; exit 42 ;;
+      report) echo '\--- example:dependency:1.0 FAILED' ;;
+      *) echo 'Gradle dependency report fixture' ;;
+    esac
+    ;;
+  app:assembleDebug)
+    mkdir -p app/build/outputs/apk/debug
+    printf 'APK fixture\n' > app/build/outputs/apk/debug/app-debug.apk
+    ;;
+  *) exit 1 ;;
+esac
+SH
+  cat > "$sdk/platform-tools/adb" <<'SH'
+#!/bin/sh
+case "$1" in
+  version) echo 'Android Debug Bridge fixture' ;;
+  devices)
+    printf 'List of devices attached\nfixture-01 device model:fixture\nemulator-5554 device model:unrelated\n'
+    if [ -s "$FIXTURE_AVD_STATE" ]; then printf 'emulator-5556 device model:selected\n'; fi
+    ;;
+  -s)
+    target="$2"
+    shift 2
+    case "$1/$2" in
+      emu/avd)
+        if [ "$target" = emulator-5554 ]; then echo Running_Other; else cat "$FIXTURE_AVD_STATE"; fi
+        echo OK
+        exit 0
+        ;;
+      shell/getprop)
+        if [ "$3" = sys.boot_completed ]; then echo 1; else echo 0; fi
+        exit 0
+        ;;
+    esac
+    printf 'target=%s %s\n' "$target" "$*"
+    case "$1/$2" in
+      install/*) ;;
+      shell/cmd)
+        if [ "${FIXTURE_LAUNCH_MODE:-}" = missing ]; then
+          printf 'No activity found\n'
+        else
+          printf '%s\n' 'priority=0 preferredOrder=0' 'com.jobs.fixture/.Launcher$Alias'
+        fi
+        ;;
+      shell/am)
+        for argument in "$@"; do last_argument="$argument"; done
+        [ "$last_argument" = "'com.jobs.fixture/.Launcher\$Alias'" ] || exit 77
+        if [ "${FIXTURE_LAUNCH_MODE:-}" = timeout ]; then
+          printf 'Status: timeout\n'
+        else
+          printf 'Status: ok\n'
+        fi
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  *) exit 1 ;;
+esac
+SH
+  cat > "$sdk/emulator/emulator" <<'SH'
+#!/bin/sh
+case "$1" in
+  -list-avds)
+    if [ -n "${FIXTURE_REFRESH_MENU:-}" ] && [ ! -e "$FIXTURE_REFRESH_RECEIPT" ]; then
+      printf 'Removed_AVD\n'
+    else
+      printf 'Running_Other\nStopped_Target\n'
+    fi
+    ;;
+  -avd) printf '%s\n' "$2" > "$FIXTURE_AVD_STATE" ;;
+  *) exit 1 ;;
+esac
+SH
+  printf '%s\n' '#!/bin/sh' "printf \"package: name='com.jobs.fixture'\\n\"" > "$sdk/build-tools/1/aapt"
+  printf '%s\n' '#!/bin/sh' 'echo fixture-jdk' > "$root/jdk/bin/java"
+  chmod +x "$sdk/platform-tools/adb" "$sdk/build-tools/1/aapt" "$sdk/emulator/emulator" "$root/jdk/bin/java"
+  local answer
+  for answer in $'\nYES\n' $'\n \n' $'\n'; do
+    exit_code=0
+    result="$(printf %s "$answer" | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" "$worker" android upgrade "$android" 2>&1)" || exit_code=$?
+    [[ "$exit_code" == 130 && "$result" == *'已取消刷新依赖解析'* && ! -e "$FIXTURE_GRADLE_REFRESH_CALLS" ]] || fail "$result"
+  done
+  result="$(printf '\n\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" "$worker" android upgrade "$android" 2>&1)"
+  [[ "$result" == *'正在读取工程 Gradle 任务'*'直接按回车刷新依赖解析'*'正在刷新依赖解析'*'Gradle dependency report fixture'*'刷新依赖解析完成'* ]] || fail "$result"
+  [[ "$(<"$FIXTURE_GRADLE_REFRESH_CALLS")" == $':app:dependencies\n:dependencies\n--refresh-dependencies\n--console=plain' ]] || fail '刷新依赖解析参数错误'
+  exit_code=0
+  result="$(printf '\n\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" FIXTURE_GRADLE_REFRESH_RESULT=tls "$worker" android upgrade "$android" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 42 && "$result" == *'Remote host terminated the handshake'*'Gradle 访问依赖仓库时发生连接错误'*'刷新依赖解析失败，退出码 42'* ]] || fail "$result"
+  exit_code=0
+  result="$(printf '\n\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" FIXTURE_GRADLE_REFRESH_RESULT=report "$worker" android upgrade "$android" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'Gradle 依赖报告包含无法解析的项目'*'刷新依赖解析失败，退出码 1'* ]] || fail "$result"
+
+  result="$(printf '\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" "$worker" android run "$android" app:installDebug 2>&1)"
+  [[ "$result" == *'target=fixture-01 install'* && "$result" == *'target=fixture-01 shell am start -W'* && "$result" == *'Status: ok'* ]] || fail "$result"
+  result="$(printf '\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" FIXTURE_ANDROID_TYPE=模拟器 FIXTURE_ANDROID_AVD=Stopped_Target FIXTURE_REFRESH_MENU='选择 Android 模拟器' "$worker" android run "$android" app:installDebug 2>&1)"
+  [[ "$result" == *'正在启动 Android 模拟器 Stopped_Target'* && "$result" == *'target=emulator-5556 install'* && "$result" != *'target=emulator-5554 install'* ]] || fail "$result"
+  [[ "$(<"$FIXTURE_MENU_LOG")" == *$'Removed_AVD\n刷新设备\n新建模拟器…'*$'Running_Other\nStopped_Target\n刷新设备\n新建模拟器…'* ]] || fail 'Android 模拟器未刷新或入口排序错误'
+  /bin/rm -- "$FIXTURE_REFRESH_RECEIPT"
+  result="$(printf '\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" FIXTURE_ANDROID_TYPE=模拟器 FIXTURE_ANDROID_AVD=Stopped_Target "$worker" rn run "$rn" android 2>&1)"
+  [[ "$result" == *'expo invoked <run:android> <--device> <emulator-5556>'* && "$result" != *'正在启动 Android 模拟器'* ]] || fail "$result"
+  exit_code=0
+  result="$(printf '\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" FIXTURE_LAUNCH_MODE=timeout "$worker" android run "$android" app:installDebug 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'Activity Manager 启动失败或未确认启动'* ]] || fail "$result"
+  exit_code=0
+  result="$(printf '\n' | ANDROID_HOME="$sdk" JAVA_HOME="$root/jdk" FIXTURE_LAUNCH_MODE=missing "$worker" android run "$android" app:installDebug 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'找不到 com.jobs.fixture 的桌面启动入口'* && "$result" != *'shell am start'* ]] || fail "$result"
+
+  local harmony="$root/harmony" clt="$root/DevEco CLT"
+  mkdir -p "$harmony" "$clt/ohpm/bin" "$clt/hvigor/bin"
+  printf '{}\n' > "$harmony/oh-package.json5"
+  printf '{}\n' > "$harmony/build-profile.json5"
+  printf '%s\n' '#!/bin/sh' 'echo "OHPM $*"' > "$clt/ohpm/bin/ohpm"
+  chmod +x "$clt/ohpm/bin/ohpm"
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" "$worker" harmony pull "$harmony" 2>&1)"
+  [[ "$result" == *'OHPM install --all'* ]] || fail "$result"
+  exit_code=0
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" "$worker" harmony configure "$harmony" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'libsdl.org/harmonyos-devtools/'* && "$result" != *'OHPM install'* ]] || fail "$result"
+  printf '%s\n' '#!/bin/sh' 'echo "Hvigor $*"' > "$clt/hvigor/bin/hvigorw"
+  chmod +x "$clt/hvigor/bin/hvigorw"
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" "$worker" harmony configure "$harmony" 2>&1)"
+  [[ "$result" == *'Hvigor --version'* && "$result" == *'OHPM install --all'* ]] || fail "$result"
+  mkdir -p "$harmony/AppScope" "$harmony/entry/src/main" "$harmony/entry/build/outputs/hap"
+  printf '%s\n' '{bundleName:"com.jobs.fixture"}' > "$harmony/AppScope/app.json5"
+  printf '%s\n' '{mainElement:"EntryAbility"}' > "$harmony/entry/src/main/module.json5"
+  : > "$harmony/entry/build/outputs/hap/demo.hap"
+  cat > "$root/tools/hdc" <<'SH'
+#!/bin/sh
+case "$1" in
+  list)
+    if [ -e "$FIXTURE_REFRESH_RECEIPT" ]; then echo 'fresh-phone'; else echo 'old-phone'; fi
+    echo '127.0.0.1:9000'
+    ;;
+  -t) printf 'HDC target=%s action=%s\n' "$2" "$3" ;;
+  *) exit 1 ;;
+esac
+SH
+  chmod +x "$root/tools/hdc"
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" FIXTURE_REFRESH_MENU='选择鸿蒙真机' "$worker" harmony run "$harmony" 2>&1)"
+  [[ "$result" == *'HDC target=fresh-phone action=install'* ]] || fail "$result"
+  [[ "$(<"$FIXTURE_MENU_LOG")" == *$'old-phone\n刷新设备'*$'fresh-phone\n刷新设备'* ]] || fail '鸿蒙真机列表未刷新'
+  /bin/rm -- "$FIXTURE_REFRESH_RECEIPT"
+
+  printf '%s\n' '{"name":"fixture-api","scripts":{"start":"node api.js"}}' > "$root/backend/package.json"
+  if printf '\n' | "$worker" web doctor "$root/backend" >/dev/null 2>&1; then fail '误识别了纯后端'; fi
+  printf '%s\n' '{"name":"fixture-web","devDependencies":{"vite":"1"},"scripts":{"build":"echo VITE_FIXTURE"}}' > "$root/site/package.json"
+  printf '%s\n' '{"lockfileVersion":3}' > "$root/site/package-lock.json"
+  mkdir "$root/site/node_modules"
+  result="$(printf '\n' | "$worker" web build "$root/site" build 2>&1)"
+  [[ "$result" == *VITE_FIXTURE* ]] || fail "$result"
+  cp "$root/site/package.json" "$root/restore/package.json"
+  printf '\n' | "$worker" web export "$root/site" '' "$root/snapshots" >/dev/null 2>&1
+  local -a outputs=( "$root/snapshots/"* )
+  local snapshot="${outputs[1]}"
+  printf '\nYES\n' | "$worker" web import "$root/restore" '' "$snapshot" >/dev/null 2>&1
+  cmp "$root/site/package-lock.json" "$root/restore/package-lock.json"
+  printf '\ncorruption\n' >> "$snapshot/files/package-lock.json"
+  if printf '\nYES\n' | "$worker" web import "$root/restore" '' "$snapshot" >/dev/null 2>&1; then fail '接受了损坏的快照'; fi
+  cmp "$root/site/package-lock.json" "$root/restore/package-lock.json"
+
+  git -C "$root/site" init -q
+  print kept > "$root/site/.next/tracked.txt"
+  git -C "$root/site" add -f .next/tracked.txt
+  mkdir "$root/target-with-source"
+  ln -s "$root/target-with-source" "$root/site/.vite"
+  if printf '\nno\n' | "$worker" web clean "$root/site" >/dev/null 2>&1; then fail '取消清理应返回取消状态'; fi
+  [[ -d "$root/site/dist" ]] || fail '取消后 dist 应保留'
+  printf '\nYES\n' | "$worker" web clean "$root/site" >/dev/null 2>&1
+  [[ ! -e "$root/site/dist" && -f "$root/site/.next/tracked.txt" && -L "$root/site/.vite" && -d "$root/target-with-source" ]] || fail '清理范围错误'
+  print -r -- 'macOS 大前端命令、快照和清理夹具通过。'
+}
+
+main "$@"

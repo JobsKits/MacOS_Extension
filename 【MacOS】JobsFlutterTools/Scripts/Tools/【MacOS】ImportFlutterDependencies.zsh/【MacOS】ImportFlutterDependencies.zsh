@@ -909,10 +909,14 @@ intro_line() {
 # 确认用途后才访问业务路径或创建日志。
 show_script_intro_and_wait() {
   if (( PRIVATE_ONLY )); then
-    intro_line title '导入Flutter项目工程私库依赖'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜导入 Flutter 项目私库依赖}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    intro_line title "$context_title"
     intro_line body '私库模式：Git、path 和自建 Pub 源，含间接私库；不复制公共 Pub 包。'
   else
-    intro_line title '导入 Flutter 第三方依赖'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜导入 Flutter 第三方依赖}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    intro_line title "$context_title"
   fi
   intro_line body '1、输入或拖入“提取Flutter第三方依赖”生成的完整目录，不能只选 packages 子目录。'
   intro_line body '2、先核对清单、包名、版本及源码完整性；通过后显示来源、目标和写入计划。'

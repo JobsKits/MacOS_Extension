@@ -28,7 +28,7 @@ final class IOSToolsModel {
     }
 
     /// 校验项目仍是可识别的 iOS 项目后，把本次 iOS / CocoaPods 辅助工具交给 Terminal 执行。
-    func diagnose(_ projectURL: URL, action: IOSToolsAction, completion: @escaping () -> Void) {
+    func diagnose(_ projectURL: URL, action: IOSToolsAction, menuTitle: String? = nil, completion: @escaping () -> Void) {
         guard IOSProjectValidator().supports(action, at: projectURL),
               IOSFeatureConfiguration.enabledFeatures().contains(action) else {
             record("当前文件夹不是可识别的 iOS 项目：\(projectURL.path)")
@@ -39,7 +39,7 @@ final class IOSToolsModel {
         DispatchQueue.global(qos: .userInitiated).async {
             let message: String
             do {
-                try self.launcher.launch(projectURL: projectURL, action: action)
+                try self.launcher.launch(projectURL: projectURL, action: action, menuTitle: menuTitle)
                 message = "已交给 Terminal。iOS / CocoaPods 辅助工具结果与日志请查看终端。\n\(projectURL.path)"
             } catch {
                 message = "Terminal 派发失败：\(error.localizedDescription)"

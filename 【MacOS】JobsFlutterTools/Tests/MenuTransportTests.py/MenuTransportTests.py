@@ -804,6 +804,11 @@ expect(demoMenu.items.count == 1 && demoMenu.items[0] === demoItems[0] && demoMe
 _ = (demoItems[0].target as! NSObject).perform(demoItems[0].action!, with: demoItems[0])
 expect(FlutterToolsRequest.action(from: TestWorkspace.requests.last!) == .run, "Demo dispatch remains run action")
 expect(FlutterToolsRequest.projectURL(from: TestWorkspace.requests.last!)?.path == singleFile.path, "Demo URL preserves target file")
+expect(FlutterToolsRequest.menuTitle(from: TestWorkspace.requests.last!) == demoItems[0].title, "Demo URL preserves the rendered localized menu title")
+let customTitle = "▶️ 工程 ' “$” & 运行"
+let customRequest = FlutterToolsRequest.url(for: singleFile, action: .run, menuTitle: customTitle)!
+expect(FlutterToolsRequest.menuTitle(from: customRequest) == customTitle, "menu title round-trips punctuation and Unicode")
+
 let dartLink = project.appendingPathComponent("lib/shortcut.dart")
 try FileManager.default.createSymbolicLink(at: dartLink, withDestinationURL: singleFile)
 controller.selected = [dartLink]

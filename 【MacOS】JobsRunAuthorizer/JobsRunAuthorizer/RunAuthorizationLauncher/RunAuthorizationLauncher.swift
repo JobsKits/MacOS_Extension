@@ -19,11 +19,11 @@ struct RunAuthorizationLauncher {
 
     private let validator = RunAuthorizationValidator()
 
-    func launch(fileURL: URL) throws {
+    func launch(fileURL: URL, menuTitle: String? = nil) throws {
         guard let scriptURL = Bundle.main.url(forResource: "AuthorizeRun", withExtension: "zsh") else {
             throw failure("App 缺少 AuthorizeRun.zsh 资源，请重新构建完整工程。")
         }
-        let request = try prepare(fileURL: fileURL, businessScriptURL: scriptURL)
+        let request = try prepare(fileURL: fileURL, businessScriptURL: scriptURL, menuTitle: menuTitle)
         do {
             try dispatch(commandLine: request.commandLine)
         } catch {
@@ -32,7 +32,7 @@ struct RunAuthorizationLauncher {
         }
     }
 
-    func prepare(fileURL: URL, businessScriptURL: URL) throws -> PreparedRequest {
+    func prepare(fileURL: URL, businessScriptURL: URL, menuTitle: String? = nil) throws -> PreparedRequest {
         guard validator.isRegularFile(at: fileURL) else {
             throw failure("请选择单个普通文件；文件夹、应用包和符号链接不支持授予执行权限。")
         }
@@ -47,8 +47,11 @@ struct RunAuthorizationLauncher {
         let directoryURL = URL(fileURLWithPath: String(cString: createdPath), isDirectory: true)
         let carrierURL = directoryURL.appendingPathComponent("launch.zsh")
         let businessURL = directoryURL.appendingPathComponent("AuthorizeRun.zsh")
+        let titleEnvironment = menuTitle.map { title in
+            return "JOBS_CONTEXT_MENU_TITLE=\(shellWord(title)) "
+        } ?? ""
         let request = PreparedRequest(
-            commandLine: "/bin/zsh \(shellWord(carrierURL.path))",
+            commandLine: "\(titleEnvironment)/bin/zsh \(shellWord(carrierURL.path))",
             directoryURL: directoryURL,
             carrierURL: carrierURL,
             businessURL: businessURL

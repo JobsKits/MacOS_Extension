@@ -458,7 +458,7 @@ class DeploymentLocationPanelTests < Minitest::Test
               expect(!logTextView!.string.contains("JOBS_MANAGER_STOPPED"), "stop control protocol stays out of visible logs")
               expect(progressIndicator!.doubleValue == 1 && progressIndicator!.maxValue == 2, "skipped work does not count as settled work")
               expect(executionLabel!.stringValue.hasPrefix("已停止") && executionLabel!.stringValue.contains("失败 0") && executionLabel!.stringValue.contains("未执行 1") && executionLabel!.stringValue.contains("50.0%"), "stopped work is distinguished from failure and never fabricates full progress")
-              expect(statusLabels["file-create"]!.stringValue == "未执行" && installButton!.title == "安装 / 更新" && installButton!.isEnabled && closeButton!.isEnabled, "finished stop restores normal reusable controls")
+              expect(statusLabels["file-create"]!.stringValue == "未执行" && installButton!.title == "安装 / 更新" && installButton!.isEnabled && window!.standardWindowButton(.closeButton)?.isEnabled == true, "finished stop restores normal reusable controls")
               arguments = try Data(contentsOf: capture).split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
               expect(arguments.contains("--stop-request-file") && arguments.contains(request.path), "the worker receives its own stop path")
               try? FileManager.default.removeItem(at: logURL!.deletingLastPathComponent())

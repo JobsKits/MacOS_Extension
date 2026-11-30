@@ -62,15 +62,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             case .gitPull:
                 launchInBackground {
-                    try GitPullTerminalLauncher().launch(projectURL: request.fileURL)
+                    try GitPullTerminalLauncher().launch(projectURL: request.fileURL, menuTitle: request.action.title)
                 }
             case .gitRollback:
                 launchInBackground {
-                    try GitRollbackTerminalLauncher().launch(projectURL: request.fileURL)
+                    try GitRollbackTerminalLauncher().launch(projectURL: request.fileURL, menuTitle: request.action.title)
                 }
             case .gitProxy:
                 launchInBackground {
-                    try GitProxyTerminalLauncher().launch()
+                    try GitProxyTerminalLauncher().launch(menuTitle: request.action.title)
                 }
             case .gitEmptyCommitPush:
                 launchInBackground {

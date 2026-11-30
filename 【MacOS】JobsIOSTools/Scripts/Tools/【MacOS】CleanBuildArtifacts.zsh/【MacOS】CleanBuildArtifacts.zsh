@@ -1192,6 +1192,14 @@ jobs_clean_main() {
       jobs_clean_owned_derived_data "$target" && candidates+=("$target/Build")
     done
   fi
+  if [[ "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" != 1 ]]; then
+    local title="${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME:-${${(%):-%x}:t}}｜清理构建产物"
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+      printf '\033[1;31m%s\033[0m\n' "$title"
+    else
+      print -r -- "$title"
+    fi
+  fi
   print -r -- "工程类型：$kind"
   print -r -- "工程目录：$root"
   [[ "$scope" == android-openharmony ]] && print -- '清理范围：Android / OpenHarmony；保留 iOS、桌面平台与 Flutter 共享缓存。'

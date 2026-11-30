@@ -635,6 +635,7 @@ FEATURE_SELECTOR_BINARY_PATH="${WORKSPACE_DIR}/work/SelectFinderExtensionFeature
 TERMINAL_FEATURE_CONFIG_DIR=""
 TERMINAL_FEATURE_CONFIG_PATH=""
 IOS_FEATURE_CONFIG_DIR=""
+FRONTEND_FEATURE_CONFIG_PATH=""
 IOS_FEATURE_CONFIG_PATH=""
 FLUTTER_FEATURE_CONFIG_DIR=""
 FLUTTER_FEATURE_CONFIG_PATH=""
@@ -661,6 +662,8 @@ TERMINAL_OPENER_ENABLED_FEATURES=""
 IOS_TOOLS_ENABLED_FEATURES=""
 IOS_EXISTING_DEFAULT_FEATURES=""
 FLUTTER_TOOLS_ENABLED_FEATURES=""
+FRONTEND_TOOLS_ENABLED_FEATURES=""
+FRONTEND_FEATURES_REPLACEMENT=""
 MANAGEMENT_ACTION="install"
 FEATURE_SCOPE=""
 CLI_FEATURES=""
@@ -682,7 +685,7 @@ JOBS_FINDER_STOP_REQUEST_FILE=""
 JOBS_FINDER_BLOCKED_FILE=""
 MANAGER_CONTROL_DIRECTORY=""
 
-FEATURE_KEYS=(project-tools path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools terminal_opener ios-tools)
+FEATURE_KEYS=(project-tools path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools frontend-tools terminal_opener ios-tools)
 typeset -A FEATURE_TITLE
 typeset -A FEATURE_PROJECT_DIR
 typeset -A FEATURE_SCHEME
@@ -963,6 +966,23 @@ FEATURE_EXTENSION_ID[flutter-tools]="com.jobs.JobsFlutterTools.FinderSyncExtensi
 SELECTABLE_FUNCTION_TITLE[flutter-tools]="Flutter开发相关辅助工具 / Flutter项目修复"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-tools]="flutter-tools"
 
+FEATURE_TITLE[frontend-tools]="前端开发相关辅助工具"
+FEATURE_PROJECT_DIR[frontend-tools]="JobsFrontendTools"
+FEATURE_SCHEME[frontend-tools]="JobsFrontendTools"
+FEATURE_APP_NAME[frontend-tools]="JobsFrontendTools"
+FEATURE_APP_ID[frontend-tools]="com.jobs.JobsFrontendTools"
+FEATURE_EXTENSION_NAME[frontend-tools]="JobsFrontendToolsFinderSync.appex"
+FEATURE_EXTENSION_ID[frontend-tools]="com.jobs.JobsFrontendTools.FinderSyncExtension"
+FRONTEND_PROJECT_IDS=(frontend-rn frontend-android frontend-harmony frontend-web frontend-uniapp)
+FRONTEND_ACTION_IDS=(configure run build pull export import upgrade automation doctor clean)
+FRONTEND_FUNCTION_IDS=()
+for frontend_project_id in "${FRONTEND_PROJECT_IDS[@]}"; do
+  for frontend_action_id in "${FRONTEND_ACTION_IDS[@]}"; do
+    FRONTEND_FUNCTION_IDS+=("$frontend_project_id-$frontend_action_id")
+  done
+done
+unset frontend_project_id frontend_action_id
+
 FEATURE_TITLE[terminal_opener]="JobsTerminalOpener"
 FEATURE_PROJECT_DIR[terminal_opener]="JobsTerminalOpener"
 FEATURE_SCHEME[terminal_opener]="JobsTerminalOpener"
@@ -979,7 +999,7 @@ FEATURE_EXTENSION_NAME[ios-tools]="JobsIOSToolsFinderSync.appex"
 FEATURE_EXTENSION_ID[ios-tools]="com.jobs.JobsIOSTools.FinderSyncExtension"
 
 IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts)
-SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance)
+SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance "${FRONTEND_FUNCTION_IDS[@]}")
 SELECTABLE_FUNCTION_TITLE[git_remote]="打开 Git 远程地址"
 SELECTABLE_FUNCTION_PROJECT_KEY[git_remote]="project-tools"
 SELECTABLE_FUNCTION_TITLE[git_remote_copier]="复制 Git 远程地址"
@@ -1267,6 +1287,15 @@ SELECTABLE_FUNCTION_PROJECT_KEY[flutter-clean-build-artifacts]="flutter-tools"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-clean-build-artifacts]="clean-build-artifacts"
 SELECTABLE_FUNCTION_TITLE[flutter-maintenance]="依赖与缓存维护"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-maintenance]="flutter-tools"
+typeset -A FRONTEND_PROJECT_TITLES FRONTEND_ACTION_TITLES
+FRONTEND_PROJECT_TITLES=(frontend-rn RN frontend-android Android frontend-harmony 鸿蒙 frontend-web Web frontend-uniapp uni-app)
+FRONTEND_ACTION_TITLES=(configure 配置开发环境 run 从终端运行项目 build 构建与打包 pull 拉取项目依赖
+  export 提取依赖快照 import 导入依赖快照 upgrade 升级项目依赖 automation 自动化工具 doctor 项目体检 clean 清理构建产物)
+for frontend_feature_id in "${FRONTEND_FUNCTION_IDS[@]}"; do
+  SELECTABLE_FUNCTION_TITLE[$frontend_feature_id]="${FRONTEND_PROJECT_TITLES[${frontend_feature_id%-*}]} · ${FRONTEND_ACTION_TITLES[${frontend_feature_id##*-}]}"
+  SELECTABLE_FUNCTION_PROJECT_KEY[$frontend_feature_id]="frontend-tools"
+done
+unset frontend_feature_id
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-maintenance]="maintenance"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter_version_manager]="sdk-manage"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter_sdk_version]="sdk-version"
@@ -1376,6 +1405,7 @@ init_runtime() {
   IOS_FEATURE_CONFIG_PATH="${IOS_FEATURE_CONFIG_DIR}/EnabledFeatures.txt"
   FLUTTER_FEATURE_CONFIG_DIR="${HOME}/Library/Application Support/JobsFinderExtensions"
   FLUTTER_FEATURE_CONFIG_PATH="${FLUTTER_FEATURE_CONFIG_DIR}/flutter-tools-features.conf"
+  FRONTEND_FEATURE_CONFIG_PATH="${HOME}/Library/Application Support/JobsFinderExtensions/frontend-tools-features.conf"
   PROJECT_FEATURE_CONFIG_PATH="${HOME}/Library/Application Support/JobsProjectTools/EnabledFeatures.txt"
   DESKTOP_FEATURE_CONFIG_PATH="${HOME}/Library/Application Support/JobsDesktopTools/EnabledFeatures.txt"
   MANAGER_CONTROL_DIRECTORY="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp/}JobsFinderControl.XXXXXXXX")" || exit 1
@@ -1515,15 +1545,37 @@ append_selected_function_id_if_needed() {
   SELECTED_FUNCTION_IDS+=("$function_id")
   return 0
 }
-# 把原生 UI 返回的功能标识解析成工程和 Terminal 子功能。
+# 旧的前端组标识展开为全部叶子，配置重叠按损坏处理。
+expand_frontend_feature_tokens() {
+  local input="$1" mode="$2" token="" action="" identifier=""
+  local -a expanded=() items=()
+  [[ "$input" != ,* && "$input" != *, && "$input" != *,,* ]] || return 1
+  for token in ${(s:,:)input}; do
+    items=("$token")
+    if (( ${FRONTEND_PROJECT_IDS[(Ie)$token]} )); then
+      items=()
+      for action in "${FRONTEND_ACTION_IDS[@]}"; do items+=("$token-$action"); done
+    fi
+    for identifier in "${items[@]}"; do
+      if [[ "$mode" == configuration ]]; then
+        (( ${FRONTEND_FUNCTION_IDS[(Ie)$identifier]} && ! ${expanded[(Ie)$identifier]} )) || return 1
+      fi
+      (( ${expanded[(Ie)$identifier]} )) || expanded+=("$identifier")
+    done
+  done
+  print -nr -- "${(j:,:)expanded}"
+}
+# 把原生 UI 返回的功能标识解析成工程和子功能。
 parse_feature_selection() {
-  local selection_output="$1"
+  local selection_output=""
+  selection_output="$(expand_frontend_feature_tokens "$1" selection)" || return 1
   local selected_function_id=""
   local project_key=""
   local terminal_action=""
   local terminal_actions=()
   local ios_actions=()
   local flutter_actions=()
+  local frontend_actions=()
   typeset -U flutter_actions
   typeset -U ios_actions
 
@@ -1532,6 +1584,7 @@ parse_feature_selection() {
   TERMINAL_OPENER_ENABLED_FEATURES=""
   IOS_TOOLS_ENABLED_FEATURES=""
   FLUTTER_TOOLS_ENABLED_FEATURES=""
+  FRONTEND_TOOLS_ENABLED_FEATURES=""
   for selected_function_id in ${(s:,:)selection_output}; do
     [[ "$selected_function_id" == ios-clean-cache ]] && selected_function_id=ios-clean-build-artifacts
     project_key="${SELECTABLE_FUNCTION_PROJECT_KEY[$selected_function_id]}"
@@ -1545,6 +1598,8 @@ parse_feature_selection() {
     if [[ "$project_key" == "terminal_opener" ]]; then
       terminal_action="${SELECTABLE_FUNCTION_TERMINAL_ACTION[$selected_function_id]}"
       [[ -n "$terminal_action" ]] && terminal_actions+=("$terminal_action")
+    elif [[ "$project_key" == "frontend-tools" ]]; then
+      frontend_actions+=("$selected_function_id")
     elif [[ "$project_key" == "flutter-tools" ]]; then
       if [[ "$selected_function_id" == flutter-tools ]]; then
         flutter_actions+=("${FLUTTER_ACTION_IDS[@]}")
@@ -1566,6 +1621,7 @@ parse_feature_selection() {
   TERMINAL_OPENER_ENABLED_FEATURES="${(j:,:)terminal_actions}"
   IOS_TOOLS_ENABLED_FEATURES="${(j:,:)ios_actions}"
   FLUTTER_TOOLS_ENABLED_FEATURES="${(j:,:)flutter_actions}"
+  FRONTEND_TOOLS_ENABLED_FEATURES="${(j:,:)frontend_actions}"
 }
 # 编译功能选择窗口（源码更新后自动重编），产物缓存在 work 目录。
 build_feature_selector_if_needed() {
@@ -2095,6 +2151,7 @@ parse_management_options() {
     return 2
   fi
   local identifier=""
+  FEATURE_SCOPE="$(expand_frontend_feature_tokens "$FEATURE_SCOPE" selection)" || { print -u2 '选择范围格式无效。'; return 2; }
   for identifier in ${(s:,:)FEATURE_SCOPE}; do
     (( ${SELECTABLE_FUNCTION_IDS[(Ie)$identifier]} )) || { print -u2 -- "未知范围：$identifier"; return 2; }
   done
@@ -2102,9 +2159,10 @@ parse_management_options() {
 }
 # 严格限制面板返回值；不能从单功能入口越过其声明范围。
 validate_feature_scope() {
-  local identifier="" scope_ids=(${(s:,:)FEATURE_SCOPE})
-  [[ -n "$1" && "$1" != ,* && "$1" != *, && "$1" != *,,* ]] || return 1
-  for identifier in ${(s:,:)1}; do
+  local identifier="" normalized="" scope_ids=(${(s:,:)FEATURE_SCOPE})
+  [[ -n "$1" ]] || return 1
+  normalized="$(expand_frontend_feature_tokens "$1" selection)" || return 1
+  for identifier in ${(s:,:)normalized}; do
     (( ${SELECTABLE_FUNCTION_IDS[(Ie)$identifier]} )) || { print -u2 -- "未知功能：$identifier"; return 1; }
     if [[ -n "$FEATURE_SCOPE" ]] && (( ! ${scope_ids[(Ie)$identifier]} )); then
       print -u2 -- "功能超出当前管理范围：$identifier"
@@ -2116,6 +2174,7 @@ validate_feature_scope() {
 configuration_path_for_key() {
   case "$1" in
     flutter-tools) print -r -- "$FLUTTER_FEATURE_CONFIG_PATH" ;;
+    frontend-tools) print -r -- "$FRONTEND_FEATURE_CONFIG_PATH" ;;
     terminal_opener) print -r -- "$TERMINAL_FEATURE_CONFIG_PATH" ;;
     project-tools) print -r -- "$PROJECT_FEATURE_CONFIG_PATH" ;;
     desktop-tools) print -r -- "$DESKTOP_FEATURE_CONFIG_PATH" ;;
@@ -2129,6 +2188,7 @@ validate_group_configuration() {
   [[ "$value" != ,* && "$value" != *, && "$value" != *,,* ]] || return 1
   case "$key" in
     flutter-tools) allowed=("${FLUTTER_ACTION_IDS[@]}") ;;
+    frontend-tools) expand_frontend_feature_tokens "$value" configuration >/dev/null; return $? ;;
     terminal_opener) allowed=(open file-content file-merge file-split pod-install flutter-pub-get clean-build-artifacts codegraph-bootstrap git-empty-commit-push) ;;
     ios-tools) allowed=("${IOS_FUNCTION_IDS[@]}") ;;
     project-tools|desktop-tools)
@@ -2154,10 +2214,15 @@ read_group_configuration() {
     [[ -f "$config_path" && ! -L "$config_path" && ! -L "${config_path:h}" && -r "$config_path" ]] || return 1
     (( $(/usr/bin/wc -c < "$config_path") <= 8192 )) || return 1
     value="$(/bin/cat "$config_path")" || return 1
+    if [[ "$key" == frontend-tools ]]; then
+      expand_frontend_feature_tokens "$value" configuration || { print -u2 -- "功能配置损坏，已停止：$config_path"; return 1; }
+      return 0
+    fi
     validate_group_configuration "$key" "$value" || { print -u2 -- "功能配置损坏，已停止：$config_path"; return 1; }
     print -nr -- "$value"
     return 0
   fi
+  [[ "$key" != frontend-tools ]] || return 0
   metadata="$(/usr/bin/pluginkit -m -i "${FEATURE_EXTENSION_ID[$key]}" -A -D -vv 2>/dev/null)" || return 1
   if [[ "$key" == flutter-tools ]]; then
     if print -r -- "$metadata" | /usr/bin/awk '/^\+/ {found=1} END {exit !found}'; then
@@ -2194,6 +2259,7 @@ plan_group_feature_removal() {
   configured="$(read_group_configuration "$key")" || return 1
   case "$key" in
     flutter-tools) requested="$FLUTTER_TOOLS_ENABLED_FEATURES" ;;
+    frontend-tools) requested="$FRONTEND_TOOLS_ENABLED_FEATURES" ;;
     terminal_opener) requested="$TERMINAL_OPENER_ENABLED_FEATURES" ;;
   esac
   removed=(${(s:,:)requested})
@@ -2246,7 +2312,9 @@ plan_selected_uninstall_features() {
 }
 # 一个公开管理入口包含安装和卸载两分支，独立工程仍可整体拷走使用。
 run_independent_uninstall() {
-  local key="$1" entries=("$(jobs_layout_file "$(feature_package_directory "${FEATURE_PROJECT_DIR[$1]}")/Scripts/ManageExtension.zsh")"(N))
+  local key="$1" name=ManageExtension.zsh
+  [[ "$key" != frontend-tools ]] || name=ManageFrontendTools.zsh
+  local entries=("$(jobs_layout_file "$(feature_package_directory "${FEATURE_PROJECT_DIR[$key]}")/Scripts/$name")"(N))
   (( ${#entries} == 1 )) || { error_echo "无法确定唯一的功能管理入口：$key"; return 1; }
   local arguments=(--action uninstall --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION")
   [[ "$key" != ios-tools ]] || arguments+=(--features "$IOS_TOOLS_ENABLED_FEATURES")
@@ -2270,6 +2338,11 @@ uninstall_feature() {
     local active_result=0
     another_location_is_active "$key" || active_result=$?
     if (( active_result == 0 )); then
+      if [[ "$key" == frontend-tools ]]; then
+        UNINSTALL_OUTCOME=not-installed
+        note_echo '前端工具正在其它位置启用；本次未更改共享菜单。'
+        return 3
+      fi
       run_independent_uninstall "$key"
       return $?
     fi
@@ -2290,9 +2363,15 @@ uninstall_feature() {
       return ${pipestatus[1]}
     fi
   fi
-  if [[ "$key" == flutter-tools || "$key" == terminal_opener ]]; then
+  if [[ "$key" == flutter-tools || "$key" == terminal_opener || "$key" == frontend-tools ]]; then
     plan_group_feature_removal "$key" || return 1
     if [[ -n "$REMAINING_CONFIG_FEATURES" ]]; then
+      if [[ "$key" == frontend-tools ]] && ! frontend_installed_provider_supports_leaves; then
+        # 旧宿主无法读取准确动作 ID。先替换为兼容宿主，再发布变更。
+        local FRONTEND_FEATURES_REPLACEMENT="$REMAINING_CONFIG_FEATURES"
+        ensure_feature_projects_exist "$key" && install_feature "$key"
+        return $?
+      fi
       write_group_configuration "$(configuration_path_for_key "$key")" "$REMAINING_CONFIG_FEATURES"
       return $?
     fi
@@ -2302,6 +2381,29 @@ uninstall_feature() {
     write_group_configuration "$TERMINAL_FEATURE_CONFIG_PATH" '' || return 1
   fi
   return 0
+}
+# 版本 2 可读取子项配置，并可在旧排序扩展旁独立提供菜单。
+frontend_installed_provider_supports_leaves() {
+  local info="$(extension_path_for_key frontend-tools)/Contents/Info.plist"
+  [[ "$(/usr/bin/plutil -extract JobsOrderedFinderMenuVersion raw -expect integer "$info" 2>/dev/null)" == 2 ]]
+}
+# 独立包与总管理器共用子项状态，防止并行选区覆盖。
+with_frontend_configuration_lock() {
+  local task="$1" key="$2" descriptor="" library_lock_dir=""
+  [[ "$key" == frontend-tools ]] || { "$task" "$key"; return $?; }
+  library_lock_dir="${FRONTEND_FEATURE_CONFIG_PATH:h}"
+  [[ -n "$FRONTEND_FEATURE_CONFIG_PATH" && ! -L "$library_lock_dir" ]] || return 1
+  /bin/mkdir -p "$library_lock_dir" || return $?
+  local lock="$library_lock_dir/.frontend-tools.lock"
+  [[ ! -L "$lock" ]] || return 1
+  (umask 077; : >> "$lock") || return $?
+  zmodload zsh/system || return $?
+  zsystem flock -t 0 -f descriptor "$lock" || { error_echo '前端工具正在由另一个管理进程处理。'; return 1; }
+  {
+    JOBS_FRONTEND_CONFIG_LOCK_HELD=1 "$task" "$key"
+  } always {
+    zsystem flock -u "$descriptor"
+  }
 }
 # 汇总到实际菜单功能；某一安装单元失败时继续汇报其它已选功能的结果。
 uninstall_selected_features() {
@@ -2332,7 +2434,7 @@ uninstall_selected_features() {
     operation_result=0
     UNINSTALL_OUTCOME=""
     UNINSTALL_ABSENT_FUNCTION_IDS=()
-    uninstall_feature "$key" || operation_result=$?
+    with_frontend_configuration_lock uninstall_feature "$key" || operation_result=$?
     if (( operation_result == 77 )) || [[ -n "$JOBS_FINDER_BLOCKED_FILE" && -s "$JOBS_FINDER_BLOCKED_FILE" ]]; then
       operation_result=77
       blocked=1
@@ -2454,6 +2556,7 @@ begin_feature_configuration_transaction() {
   case "$key" in
     ios-tools) FEATURE_CONFIGURATION_PATH="$IOS_FEATURE_CONFIG_PATH" ;;
     flutter-tools) FEATURE_CONFIGURATION_PATH="$FLUTTER_FEATURE_CONFIG_PATH" ;;
+    frontend-tools) FEATURE_CONFIGURATION_PATH="$FRONTEND_FEATURE_CONFIG_PATH" ;;
     terminal_opener) FEATURE_CONFIGURATION_PATH="$TERMINAL_FEATURE_CONFIG_PATH" ;;
   esac
   [[ -n "$FEATURE_CONFIGURATION_PATH" ]] || return 0
@@ -2522,11 +2625,18 @@ install_feature() {
   fi
   local previous_features="" added_features=()
   typeset -U added_features
-  if [[ "$key" == flutter-tools || "$key" == terminal_opener ]]; then
+  if [[ "$key" == flutter-tools || "$key" == terminal_opener || "$key" == frontend-tools ]]; then
     previous_features="$(read_group_configuration "$key")" || return 1
     if [[ "$key" == flutter-tools ]]; then
       added_features=(${(s:,:)previous_features} ${(s:,:)FLUTTER_TOOLS_ENABLED_FEATURES})
       FLUTTER_TOOLS_ENABLED_FEATURES="${(j:,:)added_features}"
+    elif [[ "$key" == frontend-tools ]]; then
+      if [[ -n "$FRONTEND_FEATURES_REPLACEMENT" ]]; then
+        FRONTEND_TOOLS_ENABLED_FEATURES="$FRONTEND_FEATURES_REPLACEMENT"
+      else
+        added_features=(${(s:,:)previous_features} ${(s:,:)FRONTEND_TOOLS_ENABLED_FEATURES})
+        FRONTEND_TOOLS_ENABLED_FEATURES="${(j:,:)added_features}"
+      fi
     else
       added_features=(${(s:,:)previous_features} ${(s:,:)TERMINAL_OPENER_ENABLED_FEATURES})
       TERMINAL_OPENER_ENABLED_FEATURES="${(j:,:)added_features}"
@@ -2548,6 +2658,13 @@ install_feature() {
     persist_flutter_feature_selection "$key" || install_result=$?
     if [[ "$key" == flutter-tools ]]; then
       record_feature_configuration_publication || install_result=1
+    fi
+  fi
+  if (( install_result == 0 )) && [[ "$key" == frontend-tools ]]; then
+    if write_group_configuration "$FRONTEND_FEATURE_CONFIG_PATH" "$FRONTEND_TOOLS_ENABLED_FEATURES"; then
+      record_feature_configuration_publication || install_result=1
+    else
+      install_result=$?
     fi
   fi
   if (( install_result == 0 )); then
@@ -2649,7 +2766,7 @@ install_selected_features() {
     fi
     emit_project_progress "$key" running
     operation_result=0
-    ensure_feature_projects_exist "$key" && install_feature "$key" || operation_result=$?
+    ensure_feature_projects_exist "$key" && with_frontend_configuration_lock install_feature "$key" || operation_result=$?
     case "$operation_result" in
       129|130|143)
         INSTALL_CANCELLED_CODE="$operation_result"
@@ -2709,7 +2826,7 @@ ordered_menu_providers_ready() {
     if [[ "$info" == "${info:A}" && -f "$info" ]]; then
       version="$(/usr/bin/plutil -extract JobsOrderedFinderMenuVersion raw -expect integer "$info" 2>/dev/null)"
     fi
-    if [[ "$version" != 1 ]]; then
+    if [[ "$version" != 1 && ( "$key" != frontend-tools || "$version" != 2 ) ]]; then
       legacy+=("${FEATURE_TITLE[$key]}")
       continue
     fi

@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.record("收到 Finder 单文件移除执行权限请求。")
         beginOperation()
-        model.revoke(fileURL) { [weak self] in
+        model.revoke(fileURL, menuTitle: RunRevocationRequest.menuTitle(from: request)) { [weak self] in
             self?.finishOperation()
         }
     }

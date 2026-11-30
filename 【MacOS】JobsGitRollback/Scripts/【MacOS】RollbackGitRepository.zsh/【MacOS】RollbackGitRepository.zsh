@@ -991,8 +991,13 @@ error_echo() { log error "✖ $1"; }
 # 自述失败必须终止，不能进入后面的重置逻辑。
 show_script_intro_and_wait() {
   prepare_intro_context "$@"
-  print -r -- "============================== Git 提交回退 ==============================" | jobs_intro_style title
-  print -r -- "脚本名称：${SCRIPT_BASENAME}.command" | jobs_intro_style title
+  if [[ -n "${JOBS_CONTEXT_MENU_TITLE:-}" ]]; then
+    print -r -- "$JOBS_CONTEXT_MENU_TITLE" | jobs_intro_style title
+    unset JOBS_CONTEXT_MENU_TITLE
+  else
+    print -r -- "============================== Git 提交回退 ==============================" | jobs_intro_style title
+    print -r -- "脚本名称：${${(%):-%x}:t}" | jobs_intro_style title
+  fi
   print -r -- "1、soft 只移动当前分支，保留已有索引和工作区；是否有待提交内容以实际差异为准。" | jobs_intro_style body
   print -r -- "2、Sourcetree 多远端快照不同时转交 Terminal 明确选择；终端也支持选择历史提交 soft 回退。" | jobs_intro_style body
   print -r -- "3、默认采用 upstream；可用 --upstream refs/remotes/远端/分支明确指定，不自动 fetch。" | jobs_intro_style body

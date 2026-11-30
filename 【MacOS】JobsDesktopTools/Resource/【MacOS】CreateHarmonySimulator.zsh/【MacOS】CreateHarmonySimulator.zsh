@@ -1003,7 +1003,9 @@ hs_intro_line() {
 }
 # 任何运行入口先展示固定说明，帮助和只读检查由后续流程直接分流。
 hs_show_intro() {
-  hs_intro_line title '━━━━━━━━━━ 新建 Harmony 模拟器 ━━━━━━━━━━'
+  local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜新建 Harmony 模拟器}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  hs_intro_line title "$context_title"
   hs_intro_line body '1、仅支持 Apple Silicon macOS 与具备 -create / -imageList 的官方 DevEco Emulator（6.1.0 Beta1+）。'
   jobs_prompt_output hs_intro_line body '2、缺系统镜像时自动读取官方清单，用 fzf 选择稳定版镜像；下载失败持续重试；随后创建唯一实例并启动。'
   jobs_prompt_output hs_intro_line body '3、下载或启动前展示工具随附的许可原文，回车表示本人同意；任意非空输入取消。不改代理或 Shell 配置。'
@@ -2451,7 +2453,9 @@ hs_dispatch() {
 # 按当前已授权模式展示工具准备或模拟器创建自述。
 show_script_intro_and_wait() {
   if (( ${argv[(Ie)--tools-only]} > 0 )); then
-    hs_log '━━━━━━━━━━ 鸿蒙真机运行工具准备 ━━━━━━━━━━'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-━━━━━━━━━━ ${${(%):-%x}:t}｜鸿蒙真机运行工具准备 ━━━━━━━━━━}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    hs_log "$context_title"
     hs_log '复用已有 CLT / SDK；缺少时下载固定摘要工具包，本人阅读官方许可后继续；不下载系统镜像或创建设备。'
   else
     hs_show_intro # 先说明用途、影响、平台要求和取消方式。

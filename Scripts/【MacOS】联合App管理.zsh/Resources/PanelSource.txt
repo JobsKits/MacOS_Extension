@@ -7,6 +7,7 @@
 
 import AppKit
 import Darwin
+import QuartzCore
 
 // MARK: - Entry point
 // 标准输出只返回操作和功能 ID；错误写入标准错误，取消不产生业务计划。
@@ -24,121 +25,179 @@ do {
 struct FeatureOption {
     let identifier: String
     let title: String
+    let icon: String
+
+    init(identifier: String, title: String, icon: String) {
+        self.identifier = identifier
+        self.title = title
+        self.icon = icon
+    }
+
+    // 已有译文以含图标的标题为键，沿用原键。
+    init(identifier: String, titleWithIcon: String) {
+        self.init(identifier: identifier, title: titleWithIcon, icon: String(titleWithIcon.prefix(1)))
+    }
+
+    func displayTitle(_ translatedTitle: String) -> String {
+        let prefix = icon + " "
+        return translatedTitle.hasPrefix(prefix) ? translatedTitle : prefix + translatedTitle
+    }
 
     static let independent: [FeatureOption] = [
-        FeatureOption(identifier: "android_studio_opener", title: "用 Android Studio 打开项目"),
-        FeatureOption(identifier: "vscode_opener", title: "用 VSCode 打开项目"),
-        FeatureOption(identifier: "xcode_opener", title: "用 Xcode 打开项目"),
-        FeatureOption(identifier: "git-pull", title: "拉取 Git 到最新"),
-        FeatureOption(identifier: "git-rollback", title: "Git 提交回退"),
-        FeatureOption(identifier: "git_remote", title: "打开 Git 远程地址"),
-        FeatureOption(identifier: "git_remote_copier", title: "复制 Git 远程地址"),
-        FeatureOption(identifier: "path_copier", title: "复制绝对路径"),
-        FeatureOption(identifier: "command-shortcut-create", title: "创建脚本快捷入口"),
-        FeatureOption(identifier: "file-create", title: "新建文件"),
-        FeatureOption(identifier: "file-hash", title: "查看文件指纹 Hash（SHA-256）"),
-        FeatureOption(identifier: "file-visibility", title: "隐藏 / 显示所选项目"),
-        FeatureOption(identifier: "permanent-delete", title: "永久删除所选项目"),
-        FeatureOption(identifier: "send-to", title: "发送到外部磁盘或网络卷"),
-        FeatureOption(identifier: "disk-space-info", title: "磁盘空间总览（附：磁盘清理）"),
-        FeatureOption(identifier: "environment-update", title: "更新开发环境（update）"),
-        FeatureOption(identifier: "run-authorize", title: "授予执行权限（chmod +x）"),
-        FeatureOption(identifier: "run-revoke", title: "移除执行权限（chmod -x）"),
-        FeatureOption(identifier: "ipa-resign", title: "IPA 免编译重签"),
-        FeatureOption(identifier: "hidden-files-toggle", title: "显示 / 隐藏文件"),
-        FeatureOption(identifier: "ios-simulator-create", title: "新建 iOS 模拟器"),
-        FeatureOption(identifier: "android-simulator-create", title: "新建 Android 模拟器"),
-        FeatureOption(identifier: "harmony-simulator-create", title: "新建 Harmony 模拟器"),        FeatureOption(identifier: "android-simulator-repair", title: "Android 模拟器检测与修复"),
-        FeatureOption(identifier: "harmony-simulator-repair", title: "Harmony 模拟器检测与修复"),
-        FeatureOption(identifier: "git-proxy-configure", title: "配置 Git 动态代理")
+        FeatureOption(identifier: "android_studio_opener", title: "用 Android Studio 打开项目", icon: "🧭"),
+        FeatureOption(identifier: "vscode_opener", title: "用 VSCode 打开项目", icon: "📝"),
+        FeatureOption(identifier: "xcode_opener", title: "用 Xcode 打开项目", icon: "🛠️"),
+        FeatureOption(identifier: "git-pull", title: "拉取 Git 到最新", icon: "⬇️"),
+        FeatureOption(identifier: "git-rollback", title: "Git 提交回退", icon: "⏪"),
+        FeatureOption(identifier: "git_remote", title: "打开 Git 远程地址", icon: "🌐"),
+        FeatureOption(identifier: "git_remote_copier", title: "复制 Git 远程地址", icon: "🔗"),
+        FeatureOption(identifier: "path_copier", title: "复制绝对路径", icon: "📋"),
+        FeatureOption(identifier: "command-shortcut-create", title: "创建脚本快捷入口", icon: "📌"),
+        FeatureOption(identifier: "file-create", title: "新建文件", icon: "📃"),
+        FeatureOption(identifier: "file-hash", title: "查看文件指纹 Hash（SHA-256）", icon: "🔎"),
+        FeatureOption(identifier: "file-visibility", title: "隐藏 / 显示所选项目", icon: "🙈"),
+        FeatureOption(identifier: "permanent-delete", title: "永久删除所选项目", icon: "🗑️"),
+        FeatureOption(identifier: "send-to", title: "发送到外部磁盘或网络卷", icon: "💾"),
+        FeatureOption(identifier: "disk-space-info", title: "磁盘空间总览（附：磁盘清理）", icon: "📊"),
+        FeatureOption(identifier: "environment-update", title: "更新开发环境（update）", icon: "🔄"),
+        FeatureOption(identifier: "run-authorize", title: "授予执行权限（chmod +x）", icon: "🔓"),
+        FeatureOption(identifier: "run-revoke", title: "移除执行权限（chmod -x）", icon: "🔒"),
+        FeatureOption(identifier: "ipa-resign", title: "IPA 免编译重签", icon: "🖋️"),
+        FeatureOption(identifier: "hidden-files-toggle", title: "显示 / 隐藏文件", icon: "👁️"),
+        FeatureOption(identifier: "ios-simulator-create", title: "新建 iOS 模拟器", icon: "🍎"),
+        FeatureOption(identifier: "android-simulator-create", title: "新建 Android 模拟器", icon: "📱"),
+        FeatureOption(identifier: "harmony-simulator-create", title: "新建 Harmony 模拟器", icon: "🌈"),
+        FeatureOption(identifier: "android-simulator-repair", title: "Android 模拟器检测与修复", icon: "🩺"),
+        FeatureOption(identifier: "harmony-simulator-repair", title: "Harmony 模拟器检测与修复", icon: "🧰"),
+        FeatureOption(identifier: "git-proxy-configure", title: "配置 Git 动态代理", icon: "📡")
     ]
 
     static let terminal: [FeatureOption] = [
-        FeatureOption(identifier: "terminal_open", title: "用终端打开"),
-        FeatureOption(identifier: "file_content", title: "用终端查看文件内容"),
-        FeatureOption(identifier: "file_merge", title: "合并分卷"),
-        FeatureOption(identifier: "file_split", title: "拆分文件"),
-        FeatureOption(identifier: "pod_install", title: "Pod Install"),
-        FeatureOption(identifier: "clean_build_artifacts", title: "清理 Android / OpenHarmony 构建产物"),
-        FeatureOption(identifier: "codegraph_bootstrap", title: "更新代码地图（.codegraph）"),
-        FeatureOption(identifier: "git_empty_commit_push", title: "在终端创建空白 Commit 并 Push")
+        FeatureOption(identifier: "terminal_open", title: "用终端打开", icon: "💻"),
+        FeatureOption(identifier: "file_content", title: "用终端查看文件内容", icon: "📄"),
+        FeatureOption(identifier: "file_merge", title: "合并分卷", icon: "🧩"),
+        FeatureOption(identifier: "file_split", title: "拆分文件", icon: "✂️"),
+        FeatureOption(identifier: "pod_install", title: "Pod Install", icon: "➕"),
+        FeatureOption(identifier: "clean_build_artifacts", title: "清理 Android / OpenHarmony 构建产物", icon: "🧯"),
+        FeatureOption(identifier: "codegraph_bootstrap", title: "更新代码地图（.codegraph）", icon: "🗺️"),
+        FeatureOption(identifier: "git_empty_commit_push", title: "在终端创建空白 Commit 并 Push", icon: "📤")
     ]
 
     static let ios: [FeatureOption] = [
-        FeatureOption(identifier: "ios-disable-sandbox", title: "禁用 CocoaPods 构建沙盒"),
-        FeatureOption(identifier: "ios-install-cocoapods", title: "安装 CocoaPods"),
-        FeatureOption(identifier: "ios-pods-source-github", title: "CocoaPods 源：CDN → GitHub"),
-        FeatureOption(identifier: "ios-extract-pods", title: "提取项目所有 Pod 相关文件"),
-        FeatureOption(identifier: "ios-pod-update", title: "Pod Update"),
-        FeatureOption(identifier: "ios-xcode-dependencies", title: "查询 Xcode 工程依赖关系"),
-        FeatureOption(identifier: "ios-pod-repo-update", title: "更新 CocoaPods 本地仓库"),
-        FeatureOption(identifier: "ios-pod-build-check", title: "检查本地 Pod 能否编译（仅 .podspec 目录）"),
-        FeatureOption(identifier: "ios-code-snippets", title: "安装 / 升级 JobsCodeSnippets"),
-        FeatureOption(identifier: "ios-clean-build-artifacts", title: "清理 iOS/Xcode 构建产物")
+        FeatureOption(identifier: "ios-disable-sandbox", title: "禁用 CocoaPods 构建沙盒", icon: "🚫"),
+        FeatureOption(identifier: "ios-install-cocoapods", title: "安装 CocoaPods", icon: "🍫"),
+        FeatureOption(identifier: "ios-pods-source-github", title: "CocoaPods 源：CDN → GitHub", icon: "🛰️"),
+        FeatureOption(identifier: "ios-extract-pods", title: "提取项目所有 Pod 相关文件", icon: "🗂️"),
+        FeatureOption(identifier: "ios-pod-update", title: "Pod Update", icon: "⬆️"),
+        FeatureOption(identifier: "ios-xcode-dependencies", title: "查询 Xcode 工程依赖关系", icon: "🕸️"),
+        FeatureOption(identifier: "ios-pod-repo-update", title: "更新 CocoaPods 本地仓库", icon: "🔄"),
+        FeatureOption(identifier: "ios-pod-build-check", title: "检查本地 Pod 能否编译（仅 .podspec 目录）", icon: "✅"),
+        FeatureOption(identifier: "ios-code-snippets", title: "安装 / 升级 JobsCodeSnippets", icon: "✂️"),
+        FeatureOption(identifier: "ios-clean-build-artifacts", title: "清理 iOS/Xcode 构建产物", icon: "🧽")
     ]
 
     // 每个可执行子菜单独立选择，分组标题不参与安装计数。
     static let flutter: [FeatureOption] = [
-        FeatureOption(identifier: "flutter-project-setup", title: "一键配置 Flutter 项目"),
-        FeatureOption(identifier: "flutter-run", title: "从终端运行 Flutter 项目"),
-        FeatureOption(identifier: "flutter-pub-get", title: "拉取 Flutter Pub 依赖"),
-        FeatureOption(identifier: "flutter-android-dependencies", title: "拉取 Android 原生依赖"),
-        FeatureOption(identifier: "flutter-pods-dependencies", title: "拉取 CocoaPods 依赖"),
-        FeatureOption(identifier: "flutter-spm-dependencies", title: "拉取 Swift Package 依赖"),
-        FeatureOption(identifier: "flutter-ohos-dependencies", title: "拉取 OpenHarmony 依赖"),
-        FeatureOption(identifier: "flutter-native-dependencies", title: "准备原生库与构建依赖（组合操作）"),
-        FeatureOption(identifier: "flutter-flutter-precache", title: "下载Flutter平台资源"),
-        FeatureOption(identifier: "flutter-web-dependencies", title: "拉取 Web 工程依赖"),
-        FeatureOption(identifier: "flutter-upgrade-dependencies", title: "🔄 升级全部适用依赖"),
-        FeatureOption(identifier: "flutter-upgrade-pub", title: "📦 升级 Flutter Pub 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-android", title: "🤖 升级 Android 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-ios", title: "🍏 升级 iOS 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-macos", title: "🍎 升级 macOS 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-harmony", title: "🕊️ 升级 OpenHarmony 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-web", title: "🌐 升级 Web / JavaScript 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-linux", title: "🐧 升级 Linux 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-windows", title: "🪟 升级 Windows 依赖"),
-        FeatureOption(identifier: "flutter-upgrade-native", title: "🧱 升级原生清单依赖"),
-        FeatureOption(identifier: "flutter-export-all-dependencies", title: "🧳 一键提取 Flutter 依赖"),
-        FeatureOption(identifier: "flutter-extract", title: "提取 Flutter Pub 依赖"),
-        FeatureOption(identifier: "flutter-export-private-dependencies", title: "🔐 提取Flutter项目工程私库依赖"),
-        FeatureOption(identifier: "flutter-import-all-dependencies", title: "📥 一键导入 Flutter 依赖"),
-        FeatureOption(identifier: "flutter-import-dependencies", title: "导入 Flutter Pub 依赖"),
-        FeatureOption(identifier: "flutter-import-private-dependencies", title: "📥 导入Flutter项目工程私库依赖"),
-        FeatureOption(identifier: "flutter-export-gradle-dependencies", title: "提取 Gradle 分发与依赖缓存"),
-        FeatureOption(identifier: "flutter-import-gradle-dependencies", title: "导入 Gradle 分发与依赖缓存"),
-        FeatureOption(identifier: "flutter-export-pods-dependencies", title: "提取 CocoaPods 依赖"),
-        FeatureOption(identifier: "flutter-import-pods-dependencies", title: "导入 CocoaPods 依赖"),
-        FeatureOption(identifier: "flutter-export-spm-dependencies", title: "提取 Swift Package 依赖"),
-        FeatureOption(identifier: "flutter-import-spm-dependencies", title: "导入 Swift Package 依赖"),
-        FeatureOption(identifier: "flutter-export-ohos-dependencies", title: "提取 OpenHarmony 依赖"),
-        FeatureOption(identifier: "flutter-import-ohos-dependencies", title: "导入 OpenHarmony 依赖"),
-        FeatureOption(identifier: "flutter-export-native-dependencies", title: "提取 原生构建缓存"),
-        FeatureOption(identifier: "flutter-import-native-dependencies", title: "导入 原生构建缓存"),
-        FeatureOption(identifier: "flutter-export-precache-dependencies", title: "提取 Flutter 平台资源"),
-        FeatureOption(identifier: "flutter-import-precache-dependencies", title: "导入 Flutter 平台资源"),
-        FeatureOption(identifier: "flutter-export-web-dependencies", title: "提取 Web 依赖"),
-        FeatureOption(identifier: "flutter-import-web-dependencies", title: "导入 Web 依赖"),
-        FeatureOption(identifier: "flutter-sdk-version", title: "查看当前Flutter项目工程的SDK版本"),
-        FeatureOption(identifier: "flutter-sdk-manage", title: "安装/切换Flutter SDK"),
-        FeatureOption(identifier: "flutter-ohos-sdk-manage", title: "安装/切换Flutter@OpenHarmony SDK"),
-        FeatureOption(identifier: "flutter-java-manage", title: "安装/切换Java SDK"),
-        FeatureOption(identifier: "flutter-gradle-download", title: "下载Gradled分发与构建插件"),
-        FeatureOption(identifier: "flutter-codegen", title: "Flutter 自动化生产代码"),
-        FeatureOption(identifier: "flutter-package-ios", title: "打包 iOS"),
-        FeatureOption(identifier: "flutter-package-android", title: "打包 Android"),
-        FeatureOption(identifier: "flutter-package-ohos", title: "打包鸿蒙（HAP + APP）"),
-        FeatureOption(identifier: "flutter-native-doctor", title: "原生 Flutter 项目体检"),
-        FeatureOption(identifier: "flutter-harmony-doctor", title: "OpenHarmony Flutter 环境体检"),
-        FeatureOption(identifier: "flutter-repair-android", title: "修复 Android SDK / platforms 缺失"),
-        FeatureOption(identifier: "flutter-repair-imports", title: "修复 Flutter 项目中文路径"),
-        FeatureOption(identifier: "flutter-repair-namespace", title: "修复 Flutter 插件 namespace"),
-        FeatureOption(identifier: "flutter-repair-package-imports", title: "修复 Dart 相对 import 为 package 引用"),
-        FeatureOption(identifier: "flutter-clean-build-artifacts", title: "清理当前 Flutter 项目构建产物"),
-        FeatureOption(identifier: "flutter-maintenance", title: "依赖与缓存维护")
+        FeatureOption(identifier: "flutter-project-setup", title: "一键配置 Flutter 项目", icon: "🚀"),
+        FeatureOption(identifier: "flutter-run", title: "从终端运行 Flutter 项目", icon: "▶️"),
+        FeatureOption(identifier: "flutter-pub-get", title: "拉取 Flutter Pub 依赖", icon: "📥"),
+        FeatureOption(identifier: "flutter-android-dependencies", title: "拉取 Android 原生依赖", icon: "🤖"),
+        FeatureOption(identifier: "flutter-pods-dependencies", title: "拉取 CocoaPods 依赖", icon: "🥥"),
+        FeatureOption(identifier: "flutter-spm-dependencies", title: "拉取 Swift Package 依赖", icon: "🧬"),
+        FeatureOption(identifier: "flutter-ohos-dependencies", title: "拉取 OpenHarmony 依赖", icon: "🕊️"),
+        FeatureOption(identifier: "flutter-native-dependencies", title: "准备原生库与构建依赖（组合操作）", icon: "🧱"),
+        FeatureOption(identifier: "flutter-flutter-precache", title: "下载Flutter平台资源", icon: "🗃️"),
+        FeatureOption(identifier: "flutter-web-dependencies", title: "拉取 Web 工程依赖", icon: "🌐"),
+        FeatureOption(identifier: "flutter-upgrade-dependencies", titleWithIcon: "🔄 升级全部适用依赖"),
+        FeatureOption(identifier: "flutter-upgrade-pub", titleWithIcon: "📦 升级 Flutter Pub 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-android", titleWithIcon: "🤖 升级 Android 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-ios", titleWithIcon: "🍏 升级 iOS 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-macos", titleWithIcon: "🍎 升级 macOS 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-harmony", titleWithIcon: "🕊️ 升级 OpenHarmony 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-web", titleWithIcon: "🌐 升级 Web / JavaScript 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-linux", titleWithIcon: "🐧 升级 Linux 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-windows", titleWithIcon: "🪟 升级 Windows 依赖"),
+        FeatureOption(identifier: "flutter-upgrade-native", titleWithIcon: "🧱 升级原生清单依赖"),
+        FeatureOption(identifier: "flutter-export-all-dependencies", titleWithIcon: "🧳 一键提取 Flutter 依赖"),
+        FeatureOption(identifier: "flutter-extract", title: "提取 Flutter Pub 依赖", icon: "🧩"),
+        FeatureOption(identifier: "flutter-export-private-dependencies", titleWithIcon: "🔐 提取Flutter项目工程私库依赖"),
+        FeatureOption(identifier: "flutter-import-all-dependencies", titleWithIcon: "📥 一键导入 Flutter 依赖"),
+        FeatureOption(identifier: "flutter-import-dependencies", title: "导入 Flutter Pub 依赖", icon: "📤"),
+        FeatureOption(identifier: "flutter-import-private-dependencies", titleWithIcon: "📥 导入Flutter项目工程私库依赖"),
+        FeatureOption(identifier: "flutter-export-gradle-dependencies", title: "提取 Gradle 分发与依赖缓存", icon: "🧩"),
+        FeatureOption(identifier: "flutter-import-gradle-dependencies", title: "导入 Gradle 分发与依赖缓存", icon: "📤"),
+        FeatureOption(identifier: "flutter-export-pods-dependencies", title: "提取 CocoaPods 依赖", icon: "🧩"),
+        FeatureOption(identifier: "flutter-import-pods-dependencies", title: "导入 CocoaPods 依赖", icon: "📤"),
+        FeatureOption(identifier: "flutter-export-spm-dependencies", title: "提取 Swift Package 依赖", icon: "🧩"),
+        FeatureOption(identifier: "flutter-import-spm-dependencies", title: "导入 Swift Package 依赖", icon: "📤"),
+        FeatureOption(identifier: "flutter-export-ohos-dependencies", title: "提取 OpenHarmony 依赖", icon: "🧩"),
+        FeatureOption(identifier: "flutter-import-ohos-dependencies", title: "导入 OpenHarmony 依赖", icon: "📤"),
+        FeatureOption(identifier: "flutter-export-native-dependencies", title: "提取 原生构建缓存", icon: "🧩"),
+        FeatureOption(identifier: "flutter-import-native-dependencies", title: "导入 原生构建缓存", icon: "📤"),
+        FeatureOption(identifier: "flutter-export-precache-dependencies", title: "提取 Flutter 平台资源", icon: "🧩"),
+        FeatureOption(identifier: "flutter-import-precache-dependencies", title: "导入 Flutter 平台资源", icon: "📤"),
+        FeatureOption(identifier: "flutter-export-web-dependencies", title: "提取 Web 依赖", icon: "🧩"),
+        FeatureOption(identifier: "flutter-import-web-dependencies", title: "导入 Web 依赖", icon: "📤"),
+        FeatureOption(identifier: "flutter-sdk-version", title: "查看当前Flutter项目工程的SDK版本", icon: "🔎"),
+        FeatureOption(identifier: "flutter-sdk-manage", title: "安装/切换Flutter SDK", icon: "🔀"),
+        FeatureOption(identifier: "flutter-ohos-sdk-manage", title: "安装/切换Flutter@OpenHarmony SDK", icon: "🕊️"),
+        FeatureOption(identifier: "flutter-java-manage", title: "安装/切换Java SDK", icon: "☕"),
+        FeatureOption(identifier: "flutter-gradle-download", title: "下载Gradled分发与构建插件", icon: "📚"),
+        FeatureOption(identifier: "flutter-codegen", title: "Flutter 自动化生产代码", icon: "⚙️"),
+        FeatureOption(identifier: "flutter-package-ios", title: "打包 iOS", icon: "🍏"),
+        FeatureOption(identifier: "flutter-package-android", title: "打包 Android", icon: "🤖"),
+        FeatureOption(identifier: "flutter-package-ohos", title: "打包鸿蒙（HAP + APP）", icon: "📦"),
+        FeatureOption(identifier: "flutter-native-doctor", title: "原生 Flutter 项目体检", icon: "🧑‍⚕️"),
+        FeatureOption(identifier: "flutter-harmony-doctor", title: "OpenHarmony Flutter 环境体检", icon: "💓"),
+        FeatureOption(identifier: "flutter-repair-android", title: "修复 Android SDK / platforms 缺失", icon: "🩹"),
+        FeatureOption(identifier: "flutter-repair-imports", title: "修复 Flutter 项目中文路径", icon: "🈶"),
+        FeatureOption(identifier: "flutter-repair-namespace", title: "修复 Flutter 插件 namespace", icon: "🏷️"),
+        FeatureOption(identifier: "flutter-repair-package-imports", title: "修复 Dart 相对 import 为 package 引用", icon: "🔤"),
+        FeatureOption(identifier: "flutter-clean-build-artifacts", title: "清理当前 Flutter 项目构建产物", icon: "🗑️"),
+        FeatureOption(identifier: "flutter-maintenance", title: "依赖与缓存维护", icon: "♻️")
     ]
 
-    static let all: [FeatureOption] = independent + terminal + ios + flutter
+    static let frontend = FrontendFeatureCatalog.groups.flatMap { group in
+        return FrontendFeatureCatalog.options(in: group.identifier)
+    }
+
+    static let all: [FeatureOption] = independent + terminal + ios + flutter + frontend
+    static let byIdentifier = Dictionary(uniqueKeysWithValues: all.map { option in
+        return (option.identifier, option)
+    })
+}
+
+enum FrontendFeatureCatalog {
+    static let groups: [(identifier: String, title: String)] = [
+        ("frontend-rn", "⚛️ RN开发相关辅助工具"),
+        ("frontend-android", "🤖 Android开发相关辅助工具"),
+        ("frontend-harmony", "🕊️ 鸿蒙开发相关辅助工具"),
+        ("frontend-web", "🌐 Web开发相关辅助工具"),
+        ("frontend-uniapp", "🌈 uni-app开发相关辅助工具")
+    ]
+
+    static let actions: [(identifier: String, title: String)] = [
+        ("configure", "🚀 配置开发环境"),
+        ("run", "▶️ 从终端运行项目"),
+        ("build", "📦 构建与打包"),
+        ("pull", "📥 拉取项目依赖"),
+        ("export", "🧩 提取依赖快照"),
+        ("import", "📤 导入依赖快照"),
+        ("upgrade", "⬆️ 升级项目依赖"),
+        ("automation", "⚙️ 自动化工具"),
+        ("doctor", "🩺 项目体检"),
+        ("clean", "🧹 清理构建产物")
+    ]
+
+    static let groupIdentifiers = groups.map { group in
+        return group.identifier
+    }
+
+    static func options(in groupIdentifier: String) -> [FeatureOption] {
+        return actions.map { action in
+            return FeatureOption(identifier: "\(groupIdentifier)-\(action.identifier)", titleWithIcon: action.title)
+        }
+    }
 }
 
 /// 按用途组织选项；安装工程及输出标识的顺序仍由 FeatureOption.all 决定。
@@ -146,6 +205,12 @@ struct FeatureGroup {
     let identifier: String
     let title: String
     let identifiers: [String]
+    let icon: String
+
+    func titleWithoutIcon(_ localizedTitle: String) -> String {
+        let prefix = icon + " "
+        return localizedTitle.hasPrefix(prefix) ? String(localizedTitle.dropFirst(prefix.count)) : localizedTitle
+    }
 
     var options: [FeatureOption] {
         identifiers.compactMap { identifier in
@@ -156,24 +221,31 @@ struct FeatureGroup {
     static let all: [FeatureGroup] = [
         FeatureGroup(identifier: "ide", title: "IDE 项目打开", identifiers: [
             "android_studio_opener", "vscode_opener", "xcode_opener"
-        ]),
+        ], icon: "🛠️"),
         FeatureGroup(identifier: "git", title: "Git 工具", identifiers: [
             "git-pull", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"
-        ]),
+        ], icon: "🔀"),
         FeatureGroup(identifier: "general", title: "文件与通用工具", identifiers: [
             "path_copier", "command-shortcut-create", "file-create", "file-hash", "file-visibility", "permanent-delete", "send-to", "disk-space-info", "environment-update", "run-authorize", "run-revoke", "hidden-files-toggle", "terminal_open", "file_content", "file_merge", "file_split",
             "clean_build_artifacts", "codegraph_bootstrap"
-        ]),
-        FeatureGroup(identifier: "flutter", title: "Flutter 工具 · 子菜单功能", identifiers: FeatureOption.flutter.map { $0.identifier }),
-        FeatureGroup(identifier: "ios", title: "iOS / CocoaPods 工具", identifiers:
-            ["pod_install", "ios-pod-update", "ipa-resign"] + FeatureOption.ios
+        ], icon: "📁"),
+        FeatureGroup(identifier: "flutter", title: "Flutter 工具",
+                     identifiers: FeatureOption.flutter.map { $0.identifier }, icon: "🦋"),
+        FeatureGroup(identifier: "ios", title: "iOS / CocoaPods 工具",
+                     identifiers: ["pod_install", "ios-pod-update", "ipa-resign"] + FeatureOption.ios
                 .map { $0.identifier }
-                .filter { $0 != "ios-pod-update" }
-        ),
+                .filter { $0 != "ios-pod-update" },
+                     icon: "📱"),
         FeatureGroup(identifier: "simulators", title: "模拟器工具", identifiers: [
             "ios-simulator-create", "android-simulator-create", "harmony-simulator-create", "android-simulator-repair", "harmony-simulator-repair"
-        ])
-    ]
+        ], icon: "🖥️")
+    ] + FrontendFeatureCatalog.groups.map { group in
+        let identifiers = FrontendFeatureCatalog.options(in: group.identifier).map { option in
+            return option.identifier
+        }
+        return FeatureGroup(identifier: group.identifier, title: group.title, identifiers: identifiers,
+                            icon: String(group.title.prefix(1)))
+    }
 }
 
 /// 按字节分帧，避免 Pipe 在中文 UTF-8 字节中间切块导致乱码；兼容回车进度行。
@@ -312,6 +384,16 @@ private final class ManagerLogSplitView: NSSplitView {
 /// 复选框保留原生事件；普通行区域只在一次未拖动的按下/抬起后转交勾选。
 private final class ManagerFeatureColumn: NSView {
 
+    static let statusIconSize: CGFloat = 16
+    static let statusIconGap: CGFloat = 8
+    static let statusTrailingWidth = statusIconSize + statusIconGap
+    static let statusParagraphStyle: NSParagraphStyle = {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .right
+        style.lineBreakMode = .byWordWrapping
+        return style
+    }()
+
     struct Row {
         let button: NSButton
         let status: NSTextField
@@ -405,133 +487,454 @@ private final class ManagerFeatureColumn: NSView {
     }
 }
 
-/// 卡片只从标题区启动原生拖动，复选框与状态链接仍使用各自的鼠标事件。
-private final class ManagerFeatureBox: NSBox,
-                                       NSDraggingSource {
+/// 原始标题与吸顶标题共用同一拖动手柄，避免随字体改变字形和位置。
+private enum ManagerFeatureDragHandle {
+    static let reservedWidth: CGFloat = 26
+    static let trailingInset: CGFloat = 1.5
 
-    static let pasteboardType = NSPasteboard.PasteboardType("com.jobs.finderextensions.feature-group")
-    var groupIdentifier = ""
-    var groupToolbar: NSView?
-    var groupToolbarFrame = NSRect.zero
-    var canMove: () -> Bool = {
-        return true
-    }
-    private var mouseDownEvent: NSEvent?
-
-    private var dragTitleFrame: NSRect {
-        return NSRect(x: 0, y: bounds.height - 24, width: bounds.width, height: 24)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        let grip = "⋮⋮" as NSString
-        grip.draw(at: NSPoint(x: bounds.width - 24, y: titleRect.minY),
-                  withAttributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
-    }
-
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        addCursorRect(dragTitleFrame, cursor: canMove() ? .openHand : .arrow)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        guard canMove(), dragTitleFrame.contains(convert(event.locationInWindow, from: nil)) else {
-            super.mouseDown(with: event)
-            return
+    static func draw(trailingX: CGFloat, titleCenterY: CGFloat) {
+        let dots = NSBezierPath()
+        let diameter: CGFloat = 2.5
+        let centerX = trailingX - diameter / 2 - 5
+        for x in [centerX - 5, centerX, centerX + 5] {
+            for y in [titleCenterY - 2.5, titleCenterY + 2.5] {
+                dots.appendOval(in: NSRect(x: x - diameter / 2, y: y - diameter / 2,
+                                           width: diameter, height: diameter))
+            }
         }
-        mouseDownEvent = event
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard let start = mouseDownEvent, canMove(),
-              hypot(event.locationInWindow.x - start.locationInWindow.x, event.locationInWindow.y - start.locationInWindow.y) >= 4 else {
-            return
-        }
-        mouseDownEvent = nil
-        beginGroupDragging(with: event, from: self)
-    }
-
-    func beginGroupDragging(with event: NSEvent, from view: NSView) {
-        guard canMove() else {
-            return
-        }
-        let item = NSPasteboardItem()
-        item.setString(groupIdentifier, forType: Self.pasteboardType)
-        let draggingItem = NSDraggingItem(pasteboardWriter: item)
-        let previewFrame = NSRect(x: 0, y: view.bounds.height - 42, width: min(view.bounds.width, 380), height: 42)
-        let image = NSImage(size: previewFrame.size)
-        image.lockFocus()
-        NSColor.controlBackgroundColor.setFill()
-        NSRect(origin: .zero, size: previewFrame.size).fill()
-        (title as NSString).draw(at: NSPoint(x: 12, y: 13),
-                                withAttributes: [.font: titleFont, .foregroundColor: NSColor.labelColor])
-        image.unlockFocus()
-        draggingItem.setDraggingFrame(previewFrame, contents: image)
-        view.beginDraggingSession(with: [draggingItem], event: event, source: self)
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        mouseDownEvent = nil
-    }
-
-    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        return context == .withinApplication ? .move : []
+        NSColor.labelColor.setFill()
+        dots.fill()
     }
 }
 
-/// 滚过原始标题后保留当前分组上下文，拖动仍由原卡片承担。
-private final class ManagerFeaturePinnedHeader: NSView {
-
-    weak var sourceBox: ManagerFeatureBox? {
-        didSet {
-            if let previous = oldValue, previous !== sourceBox, let toolbar = previous.groupToolbar {
-                previous.contentView?.addSubview(toolbar)
-                toolbar.frame = previous.groupToolbarFrame
-            }
-            if let toolbar = sourceBox?.groupToolbar, toolbar.superview !== self {
-                addSubview(toolbar)
-            }
-        }
+private final class ManagerGroupSelectionIcon: NSView {
+    private enum Motion: String {
+        case folder = "general"
+        case butterfly = "flutter"
+        case monitor = "simulators"
+        case atom = "frontend-rn"
+        case globe = "frontend-web"
+        case bird = "frontend-harmony"
     }
-    let titleField = NSTextField(labelWithString: "")
-    private var mouseDownEvent: NSEvent?
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        titleField.textColor = .labelColor
-        titleField.setAccessibilityElement(false)
-        addSubview(titleField)
+    private let motion: Motion
+    private let artwork = CALayer()
+    private let movingPart = CAShapeLayer()
+    private let animationKey = "groupSelectionFeedback"
+    private(set) var isSelected = false
+
+    init?(groupIdentifier: String) {
+        guard let motion = Motion(rawValue: groupIdentifier) else {
+            return nil
+        }
+        self.motion = motion
+        super.init(frame: NSRect(x: 0, y: 0, width: 24, height: 24))
+        setAccessibilityElement(false)
+        wantsLayer = true
+        artwork.frame = bounds
+        movingPart.frame = bounds
+        layer?.addSublayer(artwork)
+        buildArtwork()
     }
 
     required init?(coder: NSCoder) {
         return nil
     }
 
-    override var isOpaque: Bool {
-        return true
+    func update(isSelected: Bool, animated: Bool) {
+        let stateChanged = self.isSelected != isSelected
+        self.isSelected = isSelected
+        guard stateChanged || animated else {
+            return
+        }
+        switch motion {
+        case .folder:
+            let from = (movingPart.presentation() ?? movingPart).path
+            let to = folderFront(open: isSelected)
+            setModelValue {
+                movingPart.path = to
+            }
+            if animated, let from {
+                playTransition("path", from: from, to: to, duration: 0.28)
+            }
+        case .monitor:
+            let from = (movingPart.presentation() ?? movingPart).fillColor
+            let to = monitorScreen(on: isSelected)
+            setModelValue {
+                movingPart.fillColor = to
+            }
+            if animated, let from {
+                playTransition("fillColor", from: from, to: to, duration: 0.24)
+            }
+        case .butterfly, .bird:
+            if animated {
+                let from = movingPart.presentation()?.transform.m11 ?? 1
+                let flight = CAKeyframeAnimation(keyPath: "transform.scale.x")
+                flight.values = [from, motion == .bird ? 0.45 : 0.22, 1, 0.5, 1]
+                flight.keyTimes = [0, 0.2, 0.43, 0.67, 1]
+                flight.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 4)
+                flight.duration = 0.42
+                movingPart.add(flight, forKey: animationKey)
+            }
+        case .atom:
+            if animated {
+                let transform = movingPart.presentation()?.transform ?? CATransform3DIdentity
+                let rotation = atan2(transform.m12, transform.m11)
+                let angle = (rotation + .pi).truncatingRemainder(dividingBy: .pi)
+                let end: CGFloat = angle > .pi / 2 ? 2 * .pi : .pi
+                playTransition("transform.rotation.z", from: angle, to: end,
+                               duration: 0.42)
+            }
+        case .globe:
+            if animated {
+                let offset = (movingPart.presentation()?.transform.m41 ?? 0).truncatingRemainder(dividingBy: 36)
+                let end: CGFloat = offset < -18 ? -72 : -36
+                playTransition("transform.translation.x", from: offset, to: end,
+                               duration: 0.55)
+            }
+        }
+    }
+
+    func stopAnimation() {
+        movingPart.removeAnimation(forKey: animationKey)
+    }
+
+    private func setModelValue(_ update: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        update()
+        CATransaction.commit()
+        stopAnimation()
+    }
+
+    private func playTransition(_ keyPath: String, from: Any, to: Any, duration: CFTimeInterval) {
+        let animation = CABasicAnimation(keyPath: keyPath)
+        animation.fromValue = from
+        animation.toValue = to
+        animation.duration = duration
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        movingPart.add(animation, forKey: animationKey)
+    }
+
+    private func color(_ rgb: UInt32, alpha: CGFloat = 1) -> CGColor {
+        return CGColor(red: CGFloat((rgb >> 16) & 255) / 255,
+                       green: CGFloat((rgb >> 8) & 255) / 255,
+                       blue: CGFloat(rgb & 255) / 255, alpha: alpha)
+    }
+
+    private func polygon(_ points: [(CGFloat, CGFloat)]) -> CGPath {
+        let path = CGMutablePath()
+        path.addLines(between: points.map { CGPoint(x: $0.0, y: $0.1) })
+        path.closeSubpath()
+        return path
+    }
+
+    @discardableResult
+    private func draw(_ path: CGPath, fill: UInt32?, stroke: UInt32? = nil,
+                      width: CGFloat = 1, into parent: CALayer? = nil) -> CAShapeLayer {
+        let shape = CAShapeLayer()
+        shape.frame = bounds
+        shape.path = path
+        shape.fillColor = fill.map { color($0) }
+        shape.strokeColor = stroke.map { color($0) }
+        shape.lineWidth = width
+        shape.lineJoin = .round
+        shape.lineCap = .round
+        (parent ?? artwork).addSublayer(shape)
+        return shape
+    }
+
+    private func buildArtwork() {
+        switch motion {
+        case .folder:
+            draw(polygon([(2, 5), (2, 18), (8.5, 18), (10.5, 16), (21, 16), (21, 5)]),
+                 fill: 0xe4a23e, stroke: 0x9b5a17)
+            draw(CGPath(roundedRect: CGRect(x: 6, y: 9, width: 12, height: 6),
+                        cornerWidth: 1, cornerHeight: 1, transform: nil), fill: 0xfff0c8)
+            movingPart.name = "folder-front"
+            movingPart.path = folderFront(open: false)
+            movingPart.fillColor = color(0xffc45e)
+            movingPart.strokeColor = color(0x9b5a17)
+            movingPart.lineJoin = .round
+            artwork.addSublayer(movingPart)
+        case .monitor:
+            draw(polygon([(10, 8), (14, 8), (14, 5), (18, 5), (18, 4), (6, 4), (6, 5), (10, 5)]),
+                 fill: 0x47566c)
+            draw(CGPath(roundedRect: CGRect(x: 2, y: 7, width: 20, height: 13),
+                        cornerWidth: 2, cornerHeight: 2, transform: nil), fill: 0x43536a, stroke: 0x27384c)
+            movingPart.name = "monitor-screen"
+            movingPart.path = CGPath(roundedRect: CGRect(x: 4, y: 9, width: 16, height: 9),
+                                     cornerWidth: 1, cornerHeight: 1, transform: nil)
+            movingPart.fillColor = monitorScreen(on: false)
+            artwork.addSublayer(movingPart)
+        case .butterfly, .bird:
+            movingPart.name = "wings"
+            movingPart.fillColor = nil
+            artwork.addSublayer(movingPart)
+            if motion == .butterfly {
+                buildButterfly()
+            } else {
+                buildBird()
+            }
+        case .atom:
+            movingPart.name = "atom-orbits"
+            movingPart.fillColor = nil
+            artwork.addSublayer(movingPart)
+            let orbit = CGPath(ellipseIn: CGRect(x: -10, y: -3.8, width: 20, height: 7.6), transform: nil)
+            for turn in 0..<3 {
+                let rotation = CGAffineTransform(rotationAngle: CGFloat(turn) * .pi / 3)
+                var placement = rotation.concatenating(CGAffineTransform(translationX: 12, y: 12))
+                if let path = orbit.copy(using: &placement) {
+                    draw(path, fill: nil, stroke: 0x17618c, width: 2.2, into: movingPart)
+                    draw(path, fill: nil, stroke: 0x7ee0ff, width: 0.9, into: movingPart)
+                }
+            }
+            draw(CGPath(ellipseIn: CGRect(x: 10.4, y: 10.4, width: 3.2, height: 3.2), transform: nil), fill: 0x176c9c)
+        case .globe:
+            buildGlobe()
+        }
+    }
+
+    private func folderFront(open: Bool) -> CGPath {
+        return polygon(open
+            ? [(2, 5), (5, 11.5), (23, 11.5), (21, 5)]
+            : [(2, 5), (2, 15), (21, 15), (21, 5)])
+    }
+
+    private func monitorScreen(on: Bool) -> CGColor {
+        return color(on ? 0xffffff : 0x000000)
+    }
+
+    private func buildButterfly() {
+        let wing = CGMutablePath()
+        wing.move(to: CGPoint(x: 12, y: 11))
+        wing.addQuadCurve(to: CGPoint(x: 2, y: 19), control: CGPoint(x: 6, y: 21.5))
+        wing.addQuadCurve(to: CGPoint(x: 7, y: 10), control: CGPoint(x: 0, y: 13))
+        wing.addQuadCurve(to: CGPoint(x: 6, y: 5), control: CGPoint(x: 3, y: 6))
+        wing.addQuadCurve(to: CGPoint(x: 12, y: 11), control: CGPoint(x: 10, y: 4))
+        wing.closeSubpath()
+        drawWingPair(wing, fill: 0x3aafed, stroke: 0x1a496f)
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: 12, y: 6))
+        body.addLine(to: CGPoint(x: 12, y: 15.5))
+        body.move(to: CGPoint(x: 10, y: 18))
+        body.addQuadCurve(to: CGPoint(x: 12, y: 15.5), control: CGPoint(x: 11.7, y: 17))
+        body.addQuadCurve(to: CGPoint(x: 14, y: 18), control: CGPoint(x: 12.3, y: 17))
+        draw(body, fill: nil, stroke: 0x1a496f, width: 1.4)
+    }
+
+    private func buildBird() {
+        let wing = CGMutablePath()
+        wing.move(to: CGPoint(x: 12, y: 10))
+        wing.addQuadCurve(to: CGPoint(x: 2, y: 20), control: CGPoint(x: 5, y: 12))
+        wing.addQuadCurve(to: CGPoint(x: 12, y: 14), control: CGPoint(x: 8, y: 20))
+        wing.closeSubpath()
+        drawWingPair(wing, fill: 0xf4fbff, stroke: 0x47718c)
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: 5, y: 5))
+        body.addQuadCurve(to: CGPoint(x: 14, y: 13), control: CGPoint(x: 9.5, y: 10))
+        body.addQuadCurve(to: CGPoint(x: 18.5, y: 14.5), control: CGPoint(x: 15, y: 17))
+        body.addLine(to: CGPoint(x: 22, y: 14))
+        body.addLine(to: CGPoint(x: 18.5, y: 12.5))
+        body.addQuadCurve(to: CGPoint(x: 10.5, y: 7), control: CGPoint(x: 16, y: 8.5))
+        body.closeSubpath()
+        draw(body, fill: 0xffffff, stroke: 0x47718c)
+        draw(CGPath(ellipseIn: CGRect(x: 16.7, y: 13.4, width: 1.1, height: 1.1), transform: nil),
+             fill: 0x253d52)
+    }
+
+    private func drawWingPair(_ wing: CGPath, fill: UInt32, stroke: UInt32) {
+        draw(wing, fill: fill, stroke: stroke, into: movingPart)
+        var reflection = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 24, ty: 0)
+        if let otherWing = wing.copy(using: &reflection) {
+            draw(otherWing, fill: fill, stroke: stroke, into: movingPart)
+        }
+    }
+
+    private func buildGlobe() {
+        let circle = CGPath(ellipseIn: CGRect(x: 2.5, y: 2.5, width: 19, height: 19), transform: nil)
+        draw(circle, fill: 0x288fd0)
+        let viewport = CALayer()
+        viewport.frame = bounds
+        let mask = CAShapeLayer()
+        mask.frame = bounds
+        mask.path = circle
+        viewport.mask = mask
+        artwork.addSublayer(viewport)
+
+        let continents: [[(CGFloat, CGFloat)]] = [
+            [(4, 17), (7, 21), (13, 20), (14, 17), (11, 16), (10, 13), (7, 14)],
+            [(10, 11), (14, 12), (16, 9), (14, 6), (12, 4), (11, 7)],
+            [(20, 16), (22, 20), (28, 19), (31, 17), (29, 14), (26, 15), (23, 13)],
+            [(22, 13), (26, 13), (27, 10), (24, 6), (22, 8)],
+            [(31, 9), (34, 10), (35, 7), (31, 6)]
+        ]
+        let map = CGMutablePath()
+        // 重复纹理以整周期结束，地球转动后可无缝回到静止画面。
+        for offset in [CGFloat(0), 36, 72] {
+            for land in continents {
+                map.addPath(polygon(land.map { ($0.0 + offset, $0.1) }))
+            }
+        }
+        movingPart.name = "globe-map"
+        movingPart.path = map
+        movingPart.fillColor = color(0x87d7a1)
+        viewport.addSublayer(movingPart)
+        let shading = CAGradientLayer()
+        shading.frame = bounds
+        shading.startPoint = CGPoint(x: 0, y: 0.5)
+        shading.endPoint = CGPoint(x: 1, y: 0.5)
+        shading.colors = [color(0x0a436e, alpha: 0.55), CGColor.clear, CGColor.clear,
+                          color(0x0a436e, alpha: 0.65)]
+        shading.locations = [0, 0.32, 0.68, 1]
+        viewport.addSublayer(shading)
+        draw(circle, fill: nil, stroke: 0x1c5f94, width: 1.2)
+    }
+}
+
+/// 同一个标题行在卡片上方与列表顶部复用，拖动与勾选仍走各自的原生事件。
+private final class ManagerFeatureGroupHeader: NSView {
+    let group: FeatureGroup
+    let checkbox: NSButton
+    let titleField: NSTextField
+    let summary: NSTextField
+    let iconLabel: NSTextField
+    let selectionIcon: ManagerGroupSelectionIcon?
+    weak var sourceBox: ManagerFeatureBox?
+    private var mouseDownEvent: NSEvent?
+
+    init(group: FeatureGroup, checkbox: NSButton, titleField: NSTextField, summary: NSTextField) {
+        self.group = group
+        self.checkbox = checkbox
+        self.titleField = titleField
+        self.summary = summary
+        iconLabel = NSTextField(labelWithString: group.icon)
+        selectionIcon = ManagerGroupSelectionIcon(groupIdentifier: group.identifier)
+        super.init(frame: .zero)
+        addSubview(checkbox)
+        iconLabel.font = .systemFont(ofSize: 15)
+        iconLabel.setAccessibilityElement(false)
+        iconLabel.sizeToFit()
+        iconLabel.wantsLayer = true
+        addSubview(iconLabel)
+        if let selectionIcon {
+            iconLabel.isHidden = true
+            addSubview(selectionIcon)
+        }
+        addSubview(titleField)
+        addSubview(summary)
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    var idealSize: NSSize {
+        return NSSize(width: checkbox.frame.width + 6 + displayedIcon.frame.width + 4 + titleField.frame.width + 12 +
+                      summary.frame.width + ManagerFeatureDragHandle.reservedWidth,
+                      height: max(30, checkbox.frame.height + 6, titleField.frame.height + 6, summary.frame.height + 6))
+    }
+
+    private var displayedIcon: NSView {
+        return selectionIcon as NSView? ?? iconLabel
+    }
+
+    private var rowContentBounds: NSRect {
+        guard let rows = sourceBox?.contentView else {
+            return bounds
+        }
+        return convert(rows.bounds, from: rows)
+    }
+
+    var dragHandleTrailingX: CGFloat {
+        return rowContentBounds.maxX - ManagerFeatureDragHandle.trailingInset
+    }
+
+    private var dragHandleMinX: CGFloat {
+        return rowContentBounds.maxX - ManagerFeatureDragHandle.reservedWidth
+    }
+
+    override func layout() {
+        super.layout()
+        checkbox.setFrameOrigin(NSPoint(x: rowContentBounds.minX, y: bounds.midY - checkbox.frame.height / 2))
+        let icon = displayedIcon
+        icon.setFrameOrigin(NSPoint(x: checkbox.frame.maxX + 6, y: bounds.midY - icon.frame.height / 2))
+        let titleX = icon.frame.maxX + 4
+        let titleWidth = min(ceil(titleField.fittingSize.width) + 4,
+                             max(0, dragHandleMinX - titleX - 12 - summary.frame.width))
+        titleField.frame = NSRect(x: titleX, y: bounds.midY - titleField.frame.height / 2,
+                                  width: titleWidth, height: titleField.frame.height)
+        summary.setFrameOrigin(NSPoint(x: titleField.frame.maxX + 12, y: bounds.midY - summary.frame.height / 2))
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.windowBackgroundColor.setFill()
-        bounds.fill()
-        ("⋮⋮" as NSString).draw(at: NSPoint(x: bounds.width - 24, y: titleField.frame.minY),
-                               withAttributes: [.font: titleField.font!, .foregroundColor: NSColor.secondaryLabelColor])
+        super.draw(dirtyRect)
+        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let background = dark ? NSColor(srgbRed: 0.10, green: 0.24, blue: 0.42, alpha: 1)
+            : NSColor(srgbRed: 0.80, green: 0.89, blue: 1, alpha: 1)
+        background.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
+        ManagerFeatureDragHandle.draw(trailingX: dragHandleTrailingX, titleCenterY: bounds.midY)
+    }
+
+    func animateSelection(isSelected: Bool, reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) {
+        if let selectionIcon {
+            selectionIcon.update(isSelected: isSelected, animated: !reduceMotion)
+            if reduceMotion {
+                selectionIcon.stopAnimation()
+            }
+            return
+        }
+        guard let layer = iconLabel.layer else {
+            return
+        }
+        let key = "groupSelectionFeedback"
+        guard !reduceMotion else {
+            layer.removeAnimation(forKey: key)
+            return
+        }
+        let currentScale = layer.presentation()?.transform.m11 ?? 1
+        let scales: [CGFloat] = [currentScale, isSelected ? 1.16 : 0.86, 1]
+        let feedback = CAKeyframeAnimation(keyPath: "transform")
+        feedback.values = scales.map { scale in
+            var transform = CATransform3DMakeScale(scale, scale, 1)
+            // AppKit 的图层锚点可能在角上，补偿平移让图标始终绕中心缩放。
+            transform.m41 = (1 - scale) * (0.5 - layer.anchorPoint.x) * layer.bounds.width
+            transform.m42 = (1 - scale) * (0.5 - layer.anchorPoint.y) * layer.bounds.height
+            return NSValue(caTransform3D: transform)
+        }
+        feedback.keyTimes = [0, 0.38, 1]
+        feedback.timingFunctions = [
+            CAMediaTimingFunction(name: .easeOut),
+            CAMediaTimingFunction(name: .easeInEaseOut)
+        ]
+        feedback.duration = 0.24
+        layer.add(feedback, forKey: key)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else {
             return nil
         }
-        return hit is NSButton ? hit : self
+        return hit === checkbox || hit.isDescendant(of: checkbox) ? hit : self
     }
 
     override func resetCursorRects() {
-        let titleArea = NSRect(x: 0, y: bounds.height - 28, width: bounds.width, height: 28)
-        addCursorRect(titleArea, cursor: sourceBox?.canMove() == true ? .openHand : .arrow)
+        let dragArea = NSRect(x: checkbox.frame.maxX, y: bounds.minY,
+                              width: max(0, bounds.width - checkbox.frame.maxX), height: bounds.height)
+        addCursorRect(dragArea, cursor: sourceBox?.canMove() == true ? .openHand : .arrow)
     }
 
     override func mouseDown(with event: NSEvent) {
-        mouseDownEvent = sourceBox?.canMove() == true ? event : nil
+        guard checkbox.isEnabled || sourceBox?.canMove() == true else {
+            return
+        }
+        mouseDownEvent = event
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -544,7 +947,214 @@ private final class ManagerFeaturePinnedHeader: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        defer { mouseDownEvent = nil }
+        let point = convert(event.locationInWindow, from: nil)
+        guard let start = mouseDownEvent, event.window === window, bounds.contains(point),
+              !checkbox.frame.contains(point), checkbox.isEnabled,
+              hypot(event.locationInWindow.x - start.locationInWindow.x,
+                    event.locationInWindow.y - start.locationInWindow.y) < 4,
+              convert(start.locationInWindow, from: nil).x < dragHandleMinX,
+              point.x < dragHandleMinX else {
+            return
+        }
+        window?.makeFirstResponder(checkbox)
+        checkbox.performClick(nil)
+    }
+
+    func cancelPendingSelection() {
         mouseDownEvent = nil
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        cancelPendingSelection()
+        super.scrollWheel(with: event)
+    }
+}
+
+private final class ManagerFeatureBox: NSView, NSDraggingSource {
+    static let pasteboardType = NSPasteboard.PasteboardType("com.jobs.finderextensions.feature-group")
+    var groupIdentifier = ""
+    private(set) var groupHeader: ManagerFeatureGroupHeader?
+    let bodyBox = NSBox()
+    private var headerSpacing: CGFloat = 0
+    var canMove: () -> Bool = {
+        return true
+    }
+
+    var contentView: NSView? {
+        return bodyBox.contentView
+    }
+
+    var title: String {
+        return groupHeader?.titleField.stringValue ?? ""
+    }
+
+    var groupHeaderFrame: NSRect {
+        guard let contentView, let groupHeader else {
+            return .zero
+        }
+        let height = groupHeader.frame.height
+        let frame = NSRect(x: bodyBox.frame.minX, y: bounds.maxY - height, width: bodyBox.frame.width, height: height)
+        return contentView.convert(frame, from: self)
+    }
+
+    func configure(body: ManagerFeatureColumn, header: ManagerFeatureGroupHeader, spacing: CGFloat) {
+        let contentFrame = body.frame
+        headerSpacing = spacing
+        groupHeader = header
+        header.sourceBox = self
+        bodyBox.titlePosition = .noTitle
+        bodyBox.contentView = body
+        bodyBox.setFrameFromContentFrame(contentFrame)
+        bodyBox.setFrameOrigin(.zero)
+        addSubview(bodyBox)
+        setFrameSize(NSSize(width: bodyBox.frame.width,
+                            height: bodyBox.frame.height + headerSpacing + header.frame.height))
+        bodyBox.layoutSubtreeIfNeeded()
+        restoreGroupHeader()
+    }
+
+    func restoreGroupHeader() {
+        guard let contentView, let groupHeader else {
+            return
+        }
+        addSubview(groupHeader)
+        groupHeader.frame = convert(groupHeaderFrame, from: contentView)
+    }
+
+    override func layout() {
+        super.layout()
+        guard let contentView, let groupHeader else {
+            return
+        }
+        bodyBox.frame = NSRect(x: 0, y: 0, width: bounds.width,
+                               height: bounds.height - groupHeader.frame.height - headerSpacing)
+        bodyBox.layoutSubtreeIfNeeded()
+        if groupHeader.superview === self {
+            groupHeader.frame = convert(groupHeaderFrame, from: contentView)
+        }
+    }
+
+    func beginGroupDragging(with event: NSEvent, from view: NSView) {
+        guard canMove() else {
+            return
+        }
+        let item = NSPasteboardItem()
+        item.setString(groupIdentifier, forType: Self.pasteboardType)
+        let draggingItem = NSDraggingItem(pasteboardWriter: item)
+        let previewFrame = NSRect(x: 0, y: view.bounds.midY - 21, width: min(view.bounds.width, 380), height: 42)
+        let image = NSImage(size: previewFrame.size)
+        image.lockFocus()
+        NSColor.controlBackgroundColor.setFill()
+        NSRect(origin: .zero, size: previewFrame.size).fill()
+        let font = groupHeader?.titleField.font ?? NSFont.systemFont(ofSize: 13, weight: .semibold)
+        (title as NSString).draw(at: NSPoint(x: 12, y: 13),
+                                withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
+        image.unlockFocus()
+        draggingItem.setDraggingFrame(previewFrame, contents: image)
+        view.beginDraggingSession(with: [draggingItem], event: event, source: self)
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        return context == .withinApplication ? .move : []
+    }
+}
+
+/// 滚过原始标题后保留当前分组上下文，拖动仍由原卡片承担。
+private final class ManagerFeaturePinnedHeader: NSView {
+
+    weak var sourceBox: ManagerFeatureBox? {
+        didSet {
+            if let previous = oldValue, previous !== sourceBox {
+                previous.restoreGroupHeader()
+            }
+            if let header = sourceBox?.groupHeader, header.superview !== self {
+                addSubview(header)
+            }
+        }
+    }
+
+    override var isOpaque: Bool {
+        return true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.windowBackgroundColor.setFill()
+        bounds.fill()
+    }
+}
+
+private final class ManagerFeatureWindow: NSWindow {
+    var onMouseDown: ((NSPoint) -> Void)?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown {
+            onMouseDown?(event.locationInWindow)
+        }
+        super.sendEvent(event)
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        performClose(sender)
+    }
+}
+
+private final class ManagerFeatureSearchResults: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
+    let table = NSTableView()
+    var titles: [NSAttributedString] = []
+    var emptyTitle = ""
+    var choose: ((Int) -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("feature-search-title"))
+        column.resizingMask = .autoresizingMask
+        table.addTableColumn(column)
+        table.headerView = nil
+        table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+        table.autoresizingMask = [.width]
+        table.rowHeight = 25
+        table.intercellSpacing = NSSize(width: 0, height: 1)
+        table.backgroundColor = .controlBackgroundColor
+        table.dataSource = self
+        table.delegate = self
+        table.target = self
+        table.action = #selector(resultClicked)
+        documentView = table
+        borderType = .lineBorder
+        hasVerticalScroller = true
+        autohidesScrollers = true
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        return max(1, titles.count)
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        return titles.indices.contains(row)
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let label = NSTextField(labelWithString: emptyTitle)
+        label.lineBreakMode = .byTruncatingTail
+        label.toolTip = titles.indices.contains(row) ? titles[row].string : nil
+        if titles.indices.contains(row) {
+            label.attributedStringValue = titles[row]
+        } else {
+            label.textColor = .secondaryLabelColor
+        }
+        return label
+    }
+
+    @objc private func resultClicked() {
+        if titles.indices.contains(table.clickedRow) {
+            choose?(table.clickedRow)
+        }
     }
 }
 
@@ -609,31 +1219,34 @@ private final class ManagerFeatureList: NSView {
             addSubview(header)
             pinnedHeaders.append(header)
         }
-        for header in pinnedHeaders {
-            header.isHidden = true
-            header.sourceBox = nil
-        }
         let top = visibleRect.maxY
-        for (index, column) in columns.enumerated() {
-            guard let box = column.value.first(where: { box in
-                return box.frame.minY < top && box.convert(box.titleRect, to: self).maxY > top
-            }) else {
+        let pinnedBoxes = columns.map { column in
+            return column.value.first { box in
+                guard let content = box.contentView else {
+                    return false
+                }
+                return box.frame.minY < top && content.convert(box.groupHeaderFrame, to: self).maxY > top
+            }
+        }
+        for (index, header) in pinnedHeaders.enumerated() {
+            let box = pinnedBoxes.indices.contains(index) ? pinnedBoxes[index] : nil
+            if header.sourceBox !== box {
+                header.sourceBox = nil
+            }
+            header.isHidden = box == nil
+        }
+        for (index, box) in pinnedBoxes.enumerated() {
+            guard let box, let content = box.contentView, let titleRow = box.groupHeader else {
                 continue
             }
             let header = pinnedHeaders[index]
             header.sourceBox = box
-            header.titleField.stringValue = box.title
-            header.titleField.font = box.titleFont
-            header.titleField.sizeToFit()
-            let titleHeight = max(28, header.titleField.frame.height + 8)
-            let toolbarHeight = box.groupToolbar?.frame.height ?? 0
-            let height = titleHeight + toolbarHeight + 4
+            let natural = box.convert(box.groupHeaderFrame, from: content)
             // 下一组自然推走当前标题，避免吸顶条压住后一个分组。
-            let y = max(top - height, box.frame.minY)
-            header.frame = NSRect(x: box.frame.minX, y: y, width: box.frame.width, height: height)
-            header.titleField.setFrameOrigin(NSPoint(x: 7, y: toolbarHeight + 4 + (titleHeight - header.titleField.frame.height) / 2))
-            box.groupToolbar?.setFrameOrigin(NSPoint(x: 5, y: 4))
-            header.isHidden = false
+            let y = max(top - natural.height, box.frame.minY)
+            header.frame = NSRect(x: box.frame.minX, y: y, width: box.frame.width, height: natural.height)
+            titleRow.frame = NSRect(x: natural.minX, y: 0, width: natural.width, height: natural.height)
+            titleRow.needsLayout = true
             header.needsDisplay = true
         }
     }
@@ -851,10 +1464,17 @@ private final class ManagerLogTextView: NSTextView {
 final class FeatureSelectionController: NSObject,
                                         NSWindowDelegate,
                                         NSSplitViewDelegate,
+                                        NSSearchFieldDelegate,
                                         NSApplicationDelegate {
 
     private enum CloseChoice {
         case background, quit, cancel
+    }
+    private struct CloseChoiceSheet {
+        let window: NSPanel
+        let title: NSTextField
+        let message: NSTextField
+        let buttons: [NSButton]
     }
     private enum Outcome {
         case selected(String, [String])
@@ -893,8 +1513,10 @@ final class FeatureSelectionController: NSObject,
     private var summaryLabel: NSTextField?
     private var installButton: NSButton?
     private var selectAllButton: NSButton?
-    private var clearButton: NSButton?
-    private var groupControls: [(group: FeatureGroup, select: NSButton, clear: NSButton, summary: NSTextField)] = []
+    private var groupControls: [(group: FeatureGroup, checkbox: NSButton, summary: NSTextField)] = []
+    private var featureSearchField: NSSearchField?
+    private var featureSearchResults: ManagerFeatureSearchResults?
+    private var featureSearchMatches: [NSButton] = []
 
     private var managementAction: String
     private let scopeIdentifiers: Set<String>
@@ -984,14 +1606,14 @@ final class FeatureSelectionController: NSObject,
     private var logHandle: FileHandle?
     private var logErrorPresenter: ((String) -> Void)?
     private var liveOutputLength = 0
-    private var closeButton: NSButton?
     private var followLogButton: NSButton?
     private(set) var lastExitStatus: Int32?
     private var backgroundStatusItem: NSStatusItem?
     private var backgroundStateItem: NSMenuItem?
     private var backgroundShowItem: NSMenuItem?
     private var backgroundQuitItem: NSMenuItem?
-    private var closeChoiceAlert: NSAlert?
+    private var closeChoiceSheet: CloseChoiceSheet?
+    private var closeChoiceAppearanceObservation: NSKeyValueObservation?
     private var closeChoicePending = false
     private var closeChoiceID: UUID?
     private var isExiting = false
@@ -1083,7 +1705,8 @@ final class FeatureSelectionController: NSObject,
     private var visibleGroups: [FeatureGroup] {
         FeatureGroup.all.compactMap { group in
             let identifiers = group.identifiers.filter { scopeIdentifiers.contains($0) }
-            return identifiers.isEmpty ? nil : FeatureGroup(identifier: group.identifier, title: group.title, identifiers: identifiers)
+            return identifiers.isEmpty ? nil : FeatureGroup(identifier: group.identifier, title: group.title,
+                                                             identifiers: identifiers, icon: group.icon)
         }
     }
 
@@ -1257,7 +1880,8 @@ final class FeatureSelectionController: NSObject,
             }
             self.closeChoicePending = false
             self.closeChoiceID = nil
-            self.closeChoiceAlert = nil
+            self.closeChoiceAppearanceObservation = nil
+            self.closeChoiceSheet = nil
             // 选择框显示后再核验一次，任务状态改变时仍以保全任务为先。
             if self.isRunning {
                 self.sendPanelToBackground()
@@ -1276,35 +1900,132 @@ final class FeatureSelectionController: NSObject,
             closeChoicePresenter(completion)
             return
         }
-        let alert = NSAlert()
-        alert.window.appearance = window?.appearance
-        alert.messageText = preferences.text("关闭管理面板")
-        alert.informativeText = preferences.text("退到系统状态栏，还是完全退出安装／卸载面板？")
-        alert.addButton(withTitle: preferences.text("退到后台"))
-        alert.addButton(withTitle: preferences.text("完全退出"))
-        alert.addButton(withTitle: preferences.text("取消")).keyEquivalent = "\u{1b}"
-        for button in alert.buttons {
-            button.font = ManagerPanelPreferences.scriptFont(button.font ?? .systemFont(ofSize: NSFont.systemFontSize),
-                                                            language: preferences.resolvedLanguage)
-        }
-        closeChoiceAlert = alert
-        if let window {
-            alert.beginSheetModal(for: window) { response in
-                completion(response == .alertFirstButtonReturn ? .background :
-                    (response == .alertSecondButtonReturn ? .quit : .cancel))
-            }
-        } else {
+        guard let window else {
             completion(.cancel)
+            return
         }
+        let sheet = makeCloseChoiceSheet()
+        closeChoiceSheet = sheet
+        closeChoiceAppearanceObservation = NSApplication.shared.observe(\.effectiveAppearance) { [weak self] _, _ in
+            self?.applyCloseChoiceAppearance()
+        }
+        applyCloseChoiceAppearance()
+        window.beginSheet(sheet.window) { response in
+            completion(response == .alertFirstButtonReturn ? .background :
+                (response == .alertSecondButtonReturn ? .quit : .cancel))
+        }
+    }
+
+    private func makeCloseChoiceSheet() -> CloseChoiceSheet {
+        let language = preferences.resolvedLanguage
+        let title = NSTextField(wrappingLabelWithString: preferences.text("关闭管理面板", language: language))
+        title.font = ManagerPanelPreferences.scriptFont(.systemFont(ofSize: 17, weight: .semibold), language: language)
+        title.alignment = .center
+        let body = language == "zh-Hans"
+            ? "退到系统状态栏？还是完全退出安装／卸载面板？"
+            : preferences.text("退到系统状态栏，还是完全退出安装／卸载面板？", language: language)
+        let message = NSTextField(wrappingLabelWithString: body)
+        message.font = ManagerPanelPreferences.scriptFont(.systemFont(ofSize: 12), language: language)
+        message.textColor = .secondaryLabelColor
+        message.alignment = .center
+
+        let choices: [(String, NSApplication.ModalResponse)] = [
+            ("退到后台", .alertFirstButtonReturn),
+            ("完全退出", .alertSecondButtonReturn),
+            ("取消", .alertThirdButtonReturn)
+        ]
+        let actionFont = ManagerPanelPreferences.scriptFont(.systemFont(ofSize: 13, weight: .medium),
+                                                           language: language)
+        let buttons = choices.map { label, response in
+            let button = NSButton(title: preferences.text(label, language: language), target: self,
+                                  action: #selector(closeChoiceClicked(_:)))
+            button.tag = response.rawValue
+            button.isBordered = false
+            button.wantsLayer = true
+            button.layer?.cornerRadius = 6
+            button.font = actionFont
+            button.attributedTitle = NSAttributedString(string: button.title, attributes: [
+                .foregroundColor: response == .alertThirdButtonReturn ? NSColor.labelColor : NSColor.white,
+                .font: actionFont
+            ])
+            return button
+        }
+        let background = buttons[0]
+        background.keyEquivalent = "\r"
+        buttons[1].hasDestructiveAction = true
+        buttons[2].keyEquivalent = "\u{1b}"
+
+        let inset: CGFloat = 20
+        let gap: CGFloat = 8
+        let captions = buttons.map { button in
+            return button.attributedTitle.size()
+        }
+        let buttonWidth = max(96, ceil(captions.map(\.width).max() ?? 0) + 28)
+        let buttonHeight = max(30, ceil(captions.map(\.height).max() ?? 0) + 12)
+        let contentWidth = max(276, buttonWidth + inset * 2)
+        let textWidth = contentWidth - inset * 2
+        let textBounds = NSRect(x: 0, y: 0, width: textWidth, height: CGFloat.greatestFiniteMagnitude)
+        let titleHeight = ceil(title.cell?.cellSize(forBounds: textBounds).height ?? 24)
+        let messageHeight = ceil(message.cell?.cellSize(forBounds: textBounds).height ?? 20)
+        let buttonsHeight = buttonHeight * CGFloat(buttons.count) + gap * CGFloat(buttons.count - 1)
+        let messageY = inset + buttonsHeight + 20
+        let titleY = messageY + messageHeight + 8
+        let height = titleY + titleHeight + inset
+        let sheet = NSPanel(contentRect: NSRect(x: 0, y: 0, width: contentWidth, height: height),
+                            styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        sheet.title = title.stringValue
+        sheet.titleVisibility = .hidden
+        sheet.titlebarAppearsTransparent = true
+        sheet.isReleasedWhenClosed = false
+        title.frame = NSRect(x: inset, y: titleY, width: textWidth, height: titleHeight)
+        message.frame = NSRect(x: inset, y: messageY, width: textWidth, height: messageHeight)
+        sheet.contentView?.addSubview(title)
+        sheet.contentView?.addSubview(message)
+        var top = inset + buttonsHeight
+        for button in buttons {
+            top -= buttonHeight
+            button.frame = NSRect(x: inset, y: top, width: textWidth, height: buttonHeight)
+            sheet.contentView?.addSubview(button)
+            top -= gap
+        }
+        sheet.defaultButtonCell = background.cell as? NSButtonCell
+        sheet.initialFirstResponder = background
+        return CloseChoiceSheet(window: sheet, title: title, message: message, buttons: buttons)
+    }
+
+    private func applyCloseChoiceAppearance() {
+        guard let sheet = closeChoiceSheet else {
+            return
+        }
+        let appearance = window?.appearance ?? NSApplication.shared.effectiveAppearance
+        sheet.window.appearance = appearance
+        appearance.performAsCurrentDrawingAppearance {
+            let fills: [NSColor] = [
+                .controlAccentColor,
+                NSColor(srgbRed: 207.0 / 255.0, green: 34.0 / 255.0, blue: 46.0 / 255.0, alpha: 1),
+                NSColor.labelColor.withAlphaComponent(0.08)
+            ]
+            for (button, fill) in zip(sheet.buttons, fills) {
+                button.layer?.backgroundColor = fill.cgColor
+            }
+        }
+    }
+
+    @objc private func closeChoiceClicked(_ button: NSButton) {
+        guard let sheet = closeChoiceSheet?.window, button.window === sheet, let parent = sheet.sheetParent else {
+            return
+        }
+        parent.endSheet(sheet, returnCode: NSApplication.ModalResponse(rawValue: button.tag))
     }
 
     private func dismissCloseChoice() {
         closeChoicePending = false
         closeChoiceID = nil
-        if let alert = closeChoiceAlert, let parent = alert.window.sheetParent {
-            parent.endSheet(alert.window, returnCode: .cancel)
+        closeChoiceAppearanceObservation = nil
+        if let sheet = closeChoiceSheet?.window, let parent = sheet.sheetParent {
+            parent.endSheet(sheet, returnCode: .cancel)
         }
-        closeChoiceAlert = nil
+        closeChoiceSheet = nil
     }
 
     private func ensureBackgroundStatusItem() -> Bool {
@@ -1428,11 +2149,65 @@ final class FeatureSelectionController: NSObject,
 
     func windowDidResignKey(_ notification: Notification) {
         cancelPendingFeatureSelections()
+        featureSearchResults?.isHidden = true
     }
 
     private func cancelPendingFeatureSelections() {
         for box in featureBoxes.values {
             (box.contentView as? ManagerFeatureColumn)?.cancelPendingSelection()
+            box.groupHeader?.cancelPendingSelection()
+        }
+    }
+
+    func controlTextDidBeginEditing(_ notification: Notification) {
+        if notification.object as? NSSearchField === featureSearchField {
+            refreshFeatureSearch(showResults: true)
+        }
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        if notification.object as? NSSearchField === featureSearchField {
+            refreshFeatureSearch(showResults: true)
+        }
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        guard control === featureSearchField, let results = featureSearchResults else {
+            return false
+        }
+        switch commandSelector {
+        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
+            guard !featureSearchMatches.isEmpty else {
+                return false
+            }
+            results.isHidden = false
+            layoutFeatureSearchResults()
+            let current = results.table.selectedRow
+            let step = commandSelector == #selector(NSResponder.moveDown(_:)) ? 1 : -1
+            let next = current < 0 ? (step == 1 ? 0 : featureSearchMatches.count - 1)
+                : min(featureSearchMatches.count - 1, max(0, current + step))
+            results.table.selectRowIndexes(IndexSet(integer: next), byExtendingSelection: false)
+            results.table.scrollRowToVisible(next)
+            return true
+        case #selector(NSResponder.insertNewline(_:)):
+            if !results.isHidden {
+                locateFeatureSearchMatch(max(0, results.table.selectedRow))
+            }
+            return true
+        case #selector(NSResponder.cancelOperation(_:)):
+            if !results.isHidden {
+                results.isHidden = true
+            } else {
+                featureSearchField?.stringValue = ""
+                textView.string = ""
+                refreshFeatureSearch(showResults: false)
+            }
+            return true
+        case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)):
+            results.isHidden = true
+            return false
+        default:
+            return false
         }
     }
 
@@ -1471,6 +2246,7 @@ final class FeatureSelectionController: NSObject,
 private extension FeatureSelectionController {
     func buildWindow(screenSize: NSSize? = nil) {
         checkboxes.removeAll()
+        featureSearchMatches.removeAll()
         groupControls.removeAll()
         featureBoxes.removeAll()
         featureBoxSizes.removeAll()
@@ -1670,13 +2446,13 @@ private extension FeatureSelectionController {
             width: contentWidth,
             height: split.bounds.height - split.dividerThickness - logHeight
         ))
-        minimumUpperPaneHeight = (compact ? 80 : 100) + executionHeight + buttonHeight + listGap + 4
+        // 在紧凑屏幕为搜索和偏好控件的换行预留空间。
+        minimumUpperPaneHeight = (compact ? 72 : 100) + executionHeight + buttonHeight + listGap + 4
         executionRow.setFrameOrigin(.zero)
         executionRow.autoresizingMask = [.width]
         buttonRow.frame = NSRect(x: 0, y: executionHeight + 4, width: contentWidth, height: buttonHeight)
         buttonRow.autoresizingMask = [.width]
         installButton?.autoresizingMask = [.minXMargin]
-        closeButton?.autoresizingMask = [.minXMargin]
         cleanupNowButton?.autoresizingMask = [.minXMargin]
         featureList.frame = NSRect(
             x: 0,
@@ -1699,7 +2475,7 @@ private extension FeatureSelectionController {
         )
         header.autoresizingMask = [.width, .minYMargin]
         container.addSubview(header)
-        let window = NSWindow(
+        let window = ManagerFeatureWindow(
             contentRect: NSRect(origin: .zero, size: contentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -1715,6 +2491,24 @@ private extension FeatureSelectionController {
         )
         window.delegate = self
         self.window = window
+        let searchResults = ManagerFeatureSearchResults()
+        searchResults.choose = { [weak self] row in
+            self?.locateFeatureSearchMatch(row)
+        }
+        featureSearchResults = searchResults
+        container.addSubview(searchResults, positioned: .above, relativeTo: nil)
+        window.onMouseDown = { [weak self] point in
+            guard let self, let search = self.featureSearchField, let results = self.featureSearchResults else {
+                return
+            }
+            if search.bounds.contains(search.convert(point, from: nil)) {
+                if results.isHidden {
+                    self.refreshFeatureSearch(showResults: true)
+                }
+            } else if !results.bounds.contains(results.convert(point, from: nil)) {
+                results.isHidden = true
+            }
+        }
         headerTopInset = topInset
         headerListGap = headerGap
         minimumWindowHeightWithoutWrap = window.contentMinSize.height
@@ -1727,8 +2521,105 @@ private extension FeatureSelectionController {
         applyPanelPreferences()
     }
 
-    /// 默认左侧收纳通用功能，右侧专放 Flutter；窄屏仅折叠显示，不改保存的双列布局。
-    func makeFeatureList(boxes: [NSBox],
+    func refreshFeatureSearch(showResults: Bool) {
+        guard let search = featureSearchField, let results = featureSearchResults else {
+            return
+        }
+        let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        featureSearchMatches.removeAll(keepingCapacity: true)
+        var titles: [NSAttributedString] = []
+        for (option, button) in checkboxes {
+            let title = option.displayTitle(preferences.text(option.title, language: interfaceLanguage))
+            let characters = title as NSString
+            let highlighted = NSMutableAttributedString(string: title, attributes: [
+                .font: button.font ?? NSFont.systemFont(ofSize: 13)
+            ])
+            var next = 0
+            var matched = false
+            while !query.isEmpty && next < characters.length {
+                let range = characters.range(of: query, options: [.caseInsensitive, .literal],
+                                             range: NSRange(location: next, length: characters.length - next))
+                guard range.location != NSNotFound else {
+                    break
+                }
+                highlighted.addAttributes([
+                    .backgroundColor: NSColor(srgbRed: 1, green: 0.86, blue: 0.28, alpha: 1),
+                    .foregroundColor: NSColor.black
+                ], range: range)
+                matched = true
+                next = NSMaxRange(range)
+            }
+            if matched {
+                button.attributedTitle = highlighted
+                featureSearchMatches.append(button)
+                titles.append(highlighted)
+            } else {
+                button.title = title
+            }
+        }
+        let titleCounts = Dictionary(grouping: titles, by: { $0.string }).mapValues { $0.count }
+        results.titles = titles.enumerated().map { index, title in
+            guard titleCounts[title.string, default: 0] > 1,
+                  let box = featureBoxes.values.first(where: { $0.contentView === featureSearchMatches[index].superview }) else {
+                return title
+            }
+            let identifiedTitle = NSMutableAttributedString(attributedString: title)
+            identifiedTitle.append(NSAttributedString(string: "  ·  " + box.title, attributes: [
+                .font: ManagerPanelPreferences.scriptFont(.systemFont(ofSize: 11), language: interfaceLanguage),
+                .foregroundColor: NSColor.secondaryLabelColor
+            ]))
+            return identifiedTitle
+        }
+        results.emptyTitle = preferences.text("没有匹配的功能", language: interfaceLanguage)
+        results.table.reloadData()
+        results.table.deselectAll(nil)
+        results.table.scrollRowToVisible(0)
+        results.isHidden = !showResults || query.isEmpty
+        layoutFeatureSearchResults()
+    }
+
+    func layoutFeatureSearchResults() {
+        guard let content = window?.contentView, let search = featureSearchField,
+              let results = featureSearchResults, !results.isHidden else {
+            return
+        }
+        let anchor = search.convert(search.bounds, to: content)
+        let gap: CGFloat = 10
+        let top = anchor.minY - gap
+        let rowHeight = results.table.rowHeight + results.table.intercellSpacing.height
+        let rowCount = min(8, max(1, results.titles.count))
+        let height = min(CGFloat(rowCount) * rowHeight + 2, max(0, top - 12))
+        results.frame = NSRect(x: anchor.minX, y: top - height, width: anchor.width, height: height)
+        results.table.sizeLastColumnToFit()
+    }
+
+    func locateFeatureSearchMatch(_ index: Int) {
+        guard featureSearchMatches.indices.contains(index), let scroll = featureScrollView,
+              let document = featureDocument else {
+            return
+        }
+        featureSearchResults?.isHidden = true
+        cancelPendingFeatureSelections()
+        let button = featureSearchMatches[index]
+        let row = button.convert(button.bounds, to: document)
+        let clip = scroll.contentView
+        let visible = scroll.documentVisibleRect
+        let pinnedTop = document.pinnedHeaders.first { header in
+            return !header.isHidden && header.frame.minX <= row.midX && row.midX < header.frame.maxX
+        }?.frame.minY ?? visible.maxY
+        guard row.minY < visible.minY || row.maxY > pinnedTop else {
+            return
+        }
+        let headerHeight = featureBoxes.values.first { $0.contentView === button.superview }?.groupHeader?.frame.height ?? 0
+        let targetY = row.maxY + headerHeight + 4 - visible.height
+        let y = max(0, min(targetY, document.bounds.height - visible.height))
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
+        scroll.reflectScrolledClipView(clip)
+        document.updatePinnedHeaders()
+    }
+
+    /// 双列显示完整分组，窄屏按现有排列临时改为单列。
+    func makeFeatureList(boxes: [ManagerFeatureBox],
                          screenSize: NSSize,
                          reservedHeight: CGFloat) -> NSView {
         let gap: CGFloat = 14
@@ -1821,12 +2712,15 @@ private extension FeatureSelectionController {
                 }
                 y -= natural.height
                 box.frame = NSRect(x: x, y: y, width: width, height: natural.height)
+                box.needsLayout = true
                 box.layoutSubtreeIfNeeded()
                 if let content = box.contentView {
                     for (key, status) in statusLabels where status.superview === content {
-                        status.setFrameOrigin(NSPoint(x: content.bounds.width - status.frame.width, y: status.frame.minY))
+                        let x = content.bounds.maxX - ManagerFeatureColumn.statusTrailingWidth - status.frame.width
+                        status.setFrameOrigin(NSPoint(x: x, y: status.frame.minY))
                         if let icon = statusIcons[key], let spinner = activityIndicators[key] {
-                            let frame = NSRect(x: status.frame.minX - 24, y: icon.frame.minY, width: 16, height: 16)
+                            let frame = NSRect(x: status.frame.maxX + ManagerFeatureColumn.statusIconGap, y: icon.frame.minY,
+                                               width: ManagerFeatureColumn.statusIconSize, height: ManagerFeatureColumn.statusIconSize)
                             icon.frame = frame
                             spinner.frame = frame
                         }
@@ -1906,43 +2800,37 @@ private extension FeatureSelectionController {
         return true
     }
 
-    func makeGroupBox(group: FeatureGroup, spacing: CGFloat) -> NSBox {
+    func makeGroupBox(group: FeatureGroup, spacing: CGFloat) -> ManagerFeatureBox {
         let box = ManagerFeatureBox()
         box.groupIdentifier = group.identifier
-        box.title = group.title
-        box.titleFont = .systemFont(ofSize: 13, weight: .semibold)
 
         let column = ManagerFeatureColumn()
         column.rowSpacing = spacing
-        let controls = NSView()
-        let select = NSButton(title: "全选", target: self, action: #selector(selectGroupClicked(_:)))
-        let clear = NSButton(title: "全不选", target: self, action: #selector(clearGroupClicked(_:)))
-        var controlsWidth: CGFloat = 0
-        var controlsHeight: CGFloat = 0
-        for button in [select, clear] {
-            styleAuxiliaryButton(button)
-            button.identifier = NSUserInterfaceItemIdentifier(group.identifier)
-            button.setAccessibilityLabel("\(group.title)：\(button.title)")
-            fitLocalizedControl(button)
-            button.setFrameOrigin(NSPoint(x: controlsWidth, y: 0))
-            controls.addSubview(button)
-            controlsWidth += button.frame.width + 8
-            controlsHeight = max(controlsHeight, button.frame.height)
-        }
-        let summary = NSTextField(labelWithString: "已选 0 / \(group.options.count)")
+        let checkbox = NSButton(title: "", target: self, action: #selector(toggleGroupClicked(_:)))
+        checkbox.setButtonType(.switch)
+        checkbox.allowsMixedState = true
+        checkbox.identifier = NSUserInterfaceItemIdentifier(group.identifier)
+        checkbox.setAccessibilityLabel(group.title)
+        checkbox.sizeToFit()
+
+        let title = NSTextField(labelWithString: group.titleWithoutIcon(group.title))
+        title.font = .systemFont(ofSize: 15, weight: .semibold)
+        title.setAccessibilityElement(false)
+        fitLabel(title, reserving: [group.title], transform: group.titleWithoutIcon)
+
+        let summary = NSTextField(labelWithString: "已选 0 / \(group.identifiers.count)")
         summary.font = .systemFont(ofSize: 11)
-        summary.textColor = .secondaryLabelColor
-        fitLabel(summary, reserving: (0...group.options.count).map { count in
-            "已选 \(count) / \(group.options.count)"
+        summary.textColor = .labelColor
+        fitLabel(summary, reserving: (0...group.identifiers.count).map { count in
+            return "已选 \(count) / \(group.identifiers.count)"
         })
-        summary.setFrameOrigin(NSPoint(x: controlsWidth, y: (controlsHeight - summary.frame.height) / 2))
-        controls.addSubview(summary)
-        controlsWidth += summary.frame.width
-        controls.setFrameSize(NSSize(width: controlsWidth, height: controlsHeight))
-        groupControls.append((group, select, clear, summary))
+        let groupHeader = ManagerFeatureGroupHeader(group: group, checkbox: checkbox, titleField: title, summary: summary)
+        let headerSize = groupHeader.idealSize
+        groupHeader.setFrameSize(headerSize)
+        groupControls.append((group, checkbox, summary))
         var optionButtons: [NSButton] = []
-        var contentWidth = controlsWidth
-        var contentHeight = controlsHeight + spacing
+        var contentWidth = headerSize.width
+        var contentHeight: CGFloat = 0
         let statusTexts = ["未选择", "已选择", "等待中", "清理中…", "卸载中…", "安装中…", "已清理", "已卸载", "安装成功", "未执行", "未安装，无需卸载", "失败，见日志"]
         let statusSample = NSTextField(labelWithString: "未选择")
         statusSample.font = .systemFont(ofSize: 11)
@@ -1958,6 +2846,7 @@ private extension FeatureSelectionController {
             checkbox.setButtonType(.switch)
             checkbox.font = .systemFont(ofSize: 13)
             checkbox.state = .off
+            checkbox.identifier = NSUserInterfaceItemIdentifier(option.identifier)
             checkboxes.append((option, checkbox))
             // 分组外框、滚动条与窗口边距也计入屏宽，窄屏仍可退成完整的一列。
             fitLocalizedControl(checkbox, maximumWidth: max(200, featureColumnWidth - statusWidth - 46))
@@ -1967,11 +2856,7 @@ private extension FeatureSelectionController {
         }
         contentHeight -= spacing
         column.setFrameSize(NSSize(width: contentWidth, height: contentHeight))
-        controls.setFrameOrigin(NSPoint(x: 0, y: contentHeight - controlsHeight))
-        box.groupToolbar = controls
-        box.groupToolbarFrame = controls.frame
-        column.addSubview(controls)
-        var y = controls.frame.minY - spacing
+        var y = contentHeight
         for checkbox in optionButtons {
             let rowHeight = max(statusHeight, checkbox.frame.height)
             y -= rowHeight
@@ -1981,12 +2866,14 @@ private extension FeatureSelectionController {
             let status = NSTextField(labelWithString: "未选择")
             status.font = .systemFont(ofSize: 11)
             status.textColor = .secondaryLabelColor
+            status.alignment = .right
             status.cell?.wraps = true
             status.cell?.isScrollable = false
             status.cell?.usesSingleLineMode = false
             status.maximumNumberOfLines = 0
             status.lineBreakMode = .byWordWrapping
-            status.frame = NSRect(x: contentWidth - statusWidth, y: checkbox.frame.midY - statusHeight / 2, width: statusWidth, height: statusHeight)
+            let statusX = contentWidth - ManagerFeatureColumn.statusTrailingWidth - statusWidth
+            status.frame = NSRect(x: statusX, y: checkbox.frame.midY - statusHeight / 2, width: statusWidth, height: statusHeight)
             status.identifier = NSUserInterfaceItemIdentifier(identifier)
             let click = NSClickGestureRecognizer(target: self, action: #selector(failedStatusClicked(_:)))
             click.isEnabled = false
@@ -1994,8 +2881,10 @@ private extension FeatureSelectionController {
             column.addSubview(status)
             statusLabels[identifier] = status
             column.rows.append(ManagerFeatureColumn.Row(button: checkbox, status: status, height: rowHeight))
-            // 图标与活动指示器共用固定列，状态文字不随图标显隐而移动。
-            let iconFrame = NSRect(x: status.frame.minX - 24, y: checkbox.frame.midY - 8, width: 16, height: 16)
+            // 固定在右对齐文字后方，图标和活动指示器切换时仍共用同一位置。
+            let iconSize = ManagerFeatureColumn.statusIconSize
+            let iconFrame = NSRect(x: status.frame.maxX + ManagerFeatureColumn.statusIconGap,
+                                   y: checkbox.frame.midY - iconSize / 2, width: iconSize, height: iconSize)
             let icon = NSImageView(frame: iconFrame)
             icon.imageScaling = .scaleProportionallyDown
             icon.setAccessibilityElement(false)
@@ -2009,8 +2898,7 @@ private extension FeatureSelectionController {
             activityIndicators[identifier] = activity
             y -= spacing
         }
-        box.contentView = column
-        box.setFrameFromContentFrame(NSRect(origin: .zero, size: NSSize(width: contentWidth, height: contentHeight)))
+        box.configure(body: column, header: groupHeader, spacing: spacing)
         featureBoxes[group.identifier] = box
         featureBoxSizes[group.identifier] = box.frame.size
         return box
@@ -2019,14 +2907,10 @@ private extension FeatureSelectionController {
     func makeButtonRow(width: CGFloat) -> NSView {
         let row = NSView()
 
-        let selectAllButton = NSButton(title: "全选", target: self, action: #selector(selectAllClicked))
-        styleAuxiliaryButton(selectAllButton)
-        let clearButton = NSButton(title: "全不选", target: self, action: #selector(clearAllClicked))
-        styleAuxiliaryButton(clearButton)
-
-        let cancelButton = NSButton(title: "关闭", target: self, action: #selector(cancelClicked))
-        cancelButton.bezelStyle = .rounded
-        cancelButton.keyEquivalent = "\u{1b}"
+        let selectAllButton = NSButton(title: "全选", target: self, action: #selector(toggleAllClicked))
+        selectAllButton.setButtonType(.switch)
+        selectAllButton.allowsMixedState = true
+        selectAllButton.font = .systemFont(ofSize: 13)
 
         // 预留较长的安装标题宽度，避免从卸载切回安装时裁掉文字。
         let installButton = NSButton(title: "安装 / 更新", target: self, action: #selector(installClicked))
@@ -2034,40 +2918,26 @@ private extension FeatureSelectionController {
         installButton.keyEquivalent = "\r"
 
         var height: CGFloat = 0
-        for button in [selectAllButton, clearButton, cancelButton, installButton] + [cleanupNowButton].compactMap({ $0 }) {
-            let limit = button === cancelButton ? width * 0.11 : (button === cleanupNowButton ? width * 0.24 - 18 : width * 0.19)
+        for button in [selectAllButton, installButton] + [cleanupNowButton].compactMap({ $0 }) {
+            let limit = button === cleanupNowButton ? width * 0.24 - 18 : width * 0.19
             fitLocalizedControl(button, maximumWidth: max(60, floor(limit) - 10))
             row.addSubview(button)
             height = max(height, button.frame.height)
         }
-        selectAllButton.setFrameOrigin(.zero)
-        clearButton.setFrameOrigin(NSPoint(x: selectAllButton.frame.maxX + 10, y: 0))
         if let cleanup = cleanupNowButton {
             cleanup.setFrameSize(NSSize(width: cleanup.frame.width + 18, height: max(24, cleanup.frame.height)))
-            cleanup.setFrameOrigin(NSPoint(x: width - cleanup.frame.width, y: 0))
         }
-        let installRight = cleanupNowButton.map { $0.frame.minX - 10 } ?? width
-        installButton.setFrameOrigin(NSPoint(x: installRight - installButton.frame.width, y: 0))
-        cancelButton.setFrameOrigin(NSPoint(x: installButton.frame.minX - cancelButton.frame.width - 10, y: 0))
         row.setFrameSize(NSSize(width: width, height: max(height, cleanupNowButton?.frame.height ?? 0)))
-        for control in row.subviews {
-            control.setFrameOrigin(NSPoint(x: control.frame.minX, y: (row.frame.height - control.frame.height) / 2))
-        }
 
         self.selectAllButton = selectAllButton
-        self.clearButton = clearButton
         self.installButton = installButton
-        self.closeButton = cancelButton
+        layoutButtonRow(row)
         return row
     }
 
-    func styleAuxiliaryButton(_ button: NSButton) {
-        button.bezelStyle = .rounded
-        button.font = .systemFont(ofSize: 12, weight: .medium)
-    }
-
     /// 按实际字体预留所有动态文案的最大尺寸，避免计数变长后裁字或推动邻近控件。
-    func fitLabel(_ label: NSTextField, reserving values: [String], maximumWidth: CGFloat? = nil) {
+    func fitLabel(_ label: NSTextField, reserving values: [String], maximumWidth: CGFloat? = nil,
+                  transform: (String) -> String = { $0 }) {
         let original = label.stringValue
         let originalFont = label.font ?? NSFont.systemFont(ofSize: 12)
         let limit = maximumWidth ?? maximumTextWidth
@@ -2075,7 +2945,7 @@ private extension FeatureSelectionController {
         for value in values {
             for language in ManagerPanelPreferences.languages where language != "system" {
                 label.font = ManagerPanelPreferences.scriptFont(originalFont, language: language)
-                label.stringValue = preferences.text(value, language: language)
+                label.stringValue = transform(preferences.text(value, language: language))
                 label.sizeToFit()
                 size.width = max(size.width, label.frame.width)
                 size.height = max(size.height, label.frame.height)
@@ -2092,7 +2962,7 @@ private extension FeatureSelectionController {
             var height: CGFloat = 0
             for value in values {
                 for language in ManagerPanelPreferences.languages where language != "system" {
-                    let text = preferences.text(value, language: language)
+                    let text = transform(preferences.text(value, language: language))
                     let font = ManagerPanelPreferences.scriptFont(originalFont, language: language)
                     let bounds = (text as NSString).boundingRect(with: NSSize(width: limit - 4, height: .greatestFiniteMagnitude),
                         options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font])
@@ -2576,6 +3446,7 @@ private extension FeatureSelectionController {
                 label.attributedStringValue = NSAttributedString(string: text, attributes: [
                     .font: label.font ?? NSFont.systemFont(ofSize: 11),
                     .foregroundColor: color,
+                    .paragraphStyle: ManagerFeatureColumn.statusParagraphStyle,
                     .underlineStyle: canOpenLog ? NSUnderlineStyle.single.rawValue : 0
                 ])
                 label.toolTip = canOpenLog ? logURL.map { "点击在新终端显示本次完整日志：\($0.path)" } : nil
@@ -2723,37 +3594,53 @@ private extension FeatureSelectionController {
         refreshSelectionState()
     }
 
-    @objc func selectAllClicked() {
+    @objc func toggleAllClicked() {
+        guard !isRunning else {
+            refreshSelectionState()
+            return
+        }
+        if checkboxes.allSatisfy({ $0.button.state == .on }) {
+            clearAllClicked()
+        } else {
+            selectAllClicked()
+        }
+    }
+
+    func selectAllClicked() {
         checkboxes.forEach {
             $0.button.state = .on
         }
         refreshSelectionState()
     }
 
-    @objc func clearAllClicked() {
+    func clearAllClicked() {
         checkboxes.forEach {
             $0.button.state = .off
         }
         refreshSelectionState()
     }
 
-    @objc func selectGroupClicked(_ sender: NSButton) {
-        setGroupSelection(sender, state: .on)
-    }
-
-    @objc func clearGroupClicked(_ sender: NSButton) {
-        setGroupSelection(sender, state: .off)
-    }
-
-    func setGroupSelection(_ sender: NSButton, state: NSControl.StateValue) {
-        guard let group = visibleGroups.first(where: { $0.identifier == sender.identifier?.rawValue }) else {
+    @objc func toggleGroupClicked(_ sender: NSButton) {
+        guard !isRunning, let controls = groupControls.first(where: { $0.checkbox === sender }) else {
+            refreshSelectionState()
             return
         }
-        let identifiers = Set(group.identifiers)
-        for checkbox in checkboxes where identifiers.contains(checkbox.option.identifier) {
+        let identifiers = Set(controls.group.identifiers)
+        let groupCheckboxes = checkboxes.filter { checkbox in
+            return identifiers.contains(checkbox.option.identifier)
+        }
+        let state: NSControl.StateValue = groupCheckboxes.allSatisfy { $0.button.state == .on } ? .off : .on
+        for checkbox in groupCheckboxes {
             checkbox.button.state = state
         }
-        refreshSelectionState()
+        refreshSelectionState(animatedGroup: controls.group.identifier)
+    }
+
+    func bulkSelectionState(selected: Int, total: Int) -> NSControl.StateValue {
+        if selected == 0 {
+            return .off
+        }
+        return selected == total ? .on : .mixed
     }
 
     /// 只打开系统设置；添加与启用授权必须由用户在系统界面完成。
@@ -2826,27 +3713,34 @@ private extension FeatureSelectionController {
         return FeatureOption.all.map { $0.identifier }.filter { selected.contains($0) }
     }
 
-    func refreshSelectionState() {
-        let checkedCount = checkboxes.filter { $0.button.state == .on }.count
+    func refreshSelectionState(animatedGroup: String? = nil) {
+        let selectedIdentifiers = Set(checkboxes.filter { $0.button.state == .on }.map { $0.option.identifier })
+        let checkedCount = selectedIdentifiers.count
         let canStop = isRunning && activeWorkerAction == "install"
         installButton?.title = canStop ? (stopRequested ? "停止中…" : "停止安装") : actionTitle
         installButton?.isEnabled = canStop ? !stopRequested : (checkedCount > 0 && !isRunning)
-        clearButton?.isEnabled = checkedCount > 0 && !isRunning
-        selectAllButton?.isEnabled = checkedCount < checkboxes.count && !isRunning
+        selectAllButton?.state = bulkSelectionState(selected: checkedCount, total: checkboxes.count)
+        selectAllButton?.isEnabled = !checkboxes.isEmpty && !isRunning
         actionControl?.isEnabled = !isRunning
         installLocationButton?.isEnabled = !isRunning
         refreshCleanupBuildProductsOption()
-        closeButton?.isEnabled = true
         for checkbox in checkboxes {
             checkbox.button.isEnabled = !isRunning
         }
         summaryLabel?.stringValue = "已选 \(checkedCount) / \(checkboxes.count) 项；空选不能执行，切换操作保留勾选。"
         for controls in groupControls {
-            let identifiers = Set(controls.group.identifiers)
-            let count = checkboxes.filter { identifiers.contains($0.option.identifier) && $0.button.state == .on }.count
-            controls.select.isEnabled = count < identifiers.count && !isRunning
-            controls.clear.isEnabled = count > 0 && !isRunning
+            let identifiers = controls.group.identifiers
+            let count = identifiers.filter { selectedIdentifiers.contains($0) }.count
+            controls.checkbox.state = bulkSelectionState(selected: count, total: identifiers.count)
+            controls.checkbox.isEnabled = !isRunning
             controls.summary.stringValue = "已选 \(count) / \(identifiers.count)"
+            let header = featureBoxes[controls.group.identifier]?.groupHeader
+            let isSelected = controls.checkbox.state == .on
+            if controls.group.identifier == animatedGroup {
+                header?.animateSelection(isSelected: isSelected)
+            } else {
+                header?.selectionIcon?.update(isSelected: isSelected, animated: false)
+            }
         }
         refreshExecutionState()
     }
@@ -2893,16 +3787,48 @@ final class ManagerPanelPreferences {
         }
     }
 
-    /// 稳定分组 ID 跨语言、模式和独立包共用；损坏／旧值只过滤失效 ID 并补齐新增组。
-    static let defaultFeatureGroupColumns = [["ide", "git", "general", "ios", "simulators"], ["flutter"]]
+    /// 以完整面板中各组的实际高度为基准，缩短两列底部的高度差。
+    static let defaultFeatureGroupColumns = [
+        ["general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"],
+        ["git", "flutter", "ide", "frontend-web"]
+    ]
+
+    private static let previousDefaultFeatureGroupColumns = [
+        ["git", "general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony"],
+        ["flutter", "ide", "frontend-web", "frontend-uniapp"]
+    ]
 
     var featureGroupColumns: [[String]] {
         get {
-            let stored = defaults.array(forKey: "featureGroupColumns.v1") as? [[String]]
-            return Self.normalizedFeatureGroupColumns(stored ?? Self.defaultFeatureGroupColumns)
+            if let stored = defaults.array(forKey: "featureGroupColumns.v3") as? [[String]] {
+                return Self.normalizedFeatureGroupColumns(stored)
+            }
+            if let previous = defaults.array(forKey: "featureGroupColumns.v2") as? [[String]] {
+                if previous == Self.previousDefaultFeatureGroupColumns {
+                    return Self.defaultFeatureGroupColumns
+                }
+                return Self.normalizedFeatureGroupColumns(previous)
+            }
+            guard let legacy = defaults.array(forKey: "featureGroupColumns.v1") as? [[String]] else {
+                return Self.defaultFeatureGroupColumns
+            }
+            let legacyLeft: Set<String> = ["ide", "git", "general", "ios", "simulators"]
+            let legacyRightColumns = [
+                ["flutter"],
+                ["flutter", "frontend"],
+                ["flutter"] + FrontendFeatureCatalog.groupIdentifiers
+            ]
+            if legacy.count == 2, legacy[0].count == legacyLeft.count, Set(legacy[0]) == legacyLeft,
+               legacyRightColumns.contains(legacy[1]) {
+                let balanced = Self.defaultFeatureGroupColumns
+                let retained = legacy[0].filter { balanced[0].contains($0) }
+                let added = balanced[0].filter { !legacyLeft.contains($0) }
+                return [retained + added, balanced[1]]
+            }
+            return Self.normalizedFeatureGroupColumns(legacy)
         }
         set {
-            defaults.set(Self.normalizedFeatureGroupColumns(newValue), forKey: "featureGroupColumns.v1")
+            defaults.set(Self.normalizedFeatureGroupColumns(newValue), forKey: "featureGroupColumns.v3")
         }
     }
 
@@ -2910,12 +3836,20 @@ final class ManagerPanelPreferences {
         let allowed = Set(FeatureGroup.all.map { group in
             return group.identifier
         })
+        let explicitlyPlaced = Set(input.prefix(2).flatMap { column in
+            return column
+        })
+        let legacyFrontendGroups = FrontendFeatureCatalog.groupIdentifiers.filter { identifier in
+            return !explicitlyPlaced.contains(identifier)
+        }
         var seen = Set<String>()
         var result = [Array<String>(), Array<String>()]
         for column in 0..<2 {
             for identifier in input.indices.contains(column) ? input[column] : [] {
-                if allowed.contains(identifier), seen.insert(identifier).inserted {
-                    result[column].append(identifier)
+                // 旧前端大组在原列原位置展开，已单独移动的新分组按各自位置处理。
+                let groupIdentifiers = identifier == "frontend" ? legacyFrontendGroups : [identifier]
+                for groupIdentifier in groupIdentifiers where allowed.contains(groupIdentifier) && seen.insert(groupIdentifier).inserted {
+                    result[column].append(groupIdentifier)
                 }
             }
         }
@@ -3132,7 +4066,33 @@ final class ManagerPanelPreferences {
         "Open projects in IDEs": "IDE ནང་ལས་གཞི་ཁ་ཕྱེ་བ།",
         "Git tools": "Git ལག་ཆ།",
         "Files and general tools": "ཡིག་ཆ་དང་སྤྱི་སྤྱོད་ལག་ཆ།",
-        "Flutter tools · submenu actions": "Flutter ལག་ཆ། · ཡན་ལག་འདེམས་ཐོའི་བྱ་བ།",
+        "Flutter tools": "Flutter ལག་ཆ།",
+        "Search features": "བྱེད་ནུས་འཚོལ།",
+        "No matching features": "མཐུན་པའི་བྱེད་ནུས་མ་རྙེད།",
+        "Upgrade all applicable dependencies": "འབྲེལ་ཡོད་བརྟེན་ཆ་ཚང་མ་རིམ་སྤར།",
+        "Upgrade Flutter Pub dependencies": "Flutter Pub བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade Android dependencies": "Android བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade iOS dependencies": "iOS བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade macOS dependencies": "macOS བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade OpenHarmony dependencies": "OpenHarmony བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade Web / JavaScript dependencies": "Web / JavaScript བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade Linux dependencies": "Linux བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade Windows dependencies": "Windows བརྟེན་ཆ་རིམ་སྤར།",
+        "Upgrade dependencies from native manifests": "རང་བྱུང་ཐོ་གཞུང་ནས་བརྟེན་ཆ་རིམ་སྤར།",
+        "⚛️ RN development tools": "⚛️ RN གསར་སྤེལ་ལག་ཆ།",
+        "🤖 Android development tools": "🤖 Android གསར་སྤེལ་ལག་ཆ།",
+        "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS གསར་སྤེལ་ལག་ཆ།",
+        "🌐 Web development tools": "🌐 Web གསར་སྤེལ་ལག་ཆ།",
+        "🌈 uni-app development tools": "🌈 uni-app གསར་སྤེལ་ལག་ཆ།",
+        "🚀 Configure development environment": "🚀 གསར་སྤེལ་ཁོར་ཡུག་སྒྲིག་འགོད།",
+        "▶️ Run project in Terminal": "▶️ མཐའ་སྣེར་ལས་གཞི་འཁོར་སྐྱོད།",
+        "📦 Build and package": "📦 བཟོ་སྐྲུན་དང་ཐུམ་སྒྲིལ།",
+        "📥 Fetch project dependencies": "📥 ལས་གཞིའི་བརྟེན་འབྲེལ་ལེན་པ།",
+        "🧩 Export dependency snapshot": "🧩 བརྟེན་འབྲེལ་པར་རིས་ཕྱིར་འདོན།",
+        "📤 Import dependency snapshot": "📤 བརྟེན་འབྲེལ་པར་རིས་ནང་འདྲེན།",
+        "⬆️ Upgrade project dependencies": "⬆️ ལས་གཞིའི་བརྟེན་འབྲེལ་རིམ་སྤར།",
+        "⚙️ Automation tools": "⚙️ རང་འགུལ་ལག་ཆ།",
+        "🩺 Project diagnostics": "🩺 ལས་གཞི་བརྟག་དཔྱད།",
         "iOS / CocoaPods tools": "iOS / CocoaPods ལག་ཆ།",
         "Simulator tools": "ལད་ཟློས་ཆས་ཀྱི་ལག་ཆ།",
         "Open project in Android Studio": "Android Studio ནང་ལས་གཞི་ཁ་ཕྱེ།",
@@ -3145,8 +4105,6 @@ final class ManagerPanelPreferences {
         "Copy absolute path": "ལྟོས་མེད་ལམ་བུ་འདྲ་བཤུས།",
         "Create file": "ཡིག་ཆ་གསར་བཟོ།",
         "View file fingerprint Hash (SHA-256)": "ཡིག་ཆའི་མཛུབ་རྗེས་ཨང་ (SHA-256) སྟོན།",
-        "Hide / show selected items": "བདམས་པའི་རྣམ་གྲངས་སྦེད / སྟོན།",
-        "Send to external disk or network volume": "ཕྱིའི་སྡེར་མའམ་དྲ་རྒྱའི་གསོག་སྡུད་སྡེ་ཚན་ལ་གཏོང་།",
         "Grant execute permission (chmod +x)": "ལག་བསྟར་ཆོག་མཆན་སྤྲོད། (chmod +x)",
         "Remove execute permission (chmod -x)": "ལག་བསྟར་ཆོག་མཆན་ཕྱིར་འཐེན། (chmod -x)",
         "Re-sign IPA without building": "སྒྲིག་སྒྱུར་མ་བྱས་པར་ IPA ལ་སླར་མིང་རྟགས་འགོད།",
@@ -3411,7 +4369,10 @@ final class ManagerPanelPreferences {
         "Quit completely": "རྦད་དེ་ཕྱིར་འདོན།",
         "Show management panel": "དོ་དམ་པང་ལེབ་སྟོན།",
         "Status: {0}": "གནས་ཚུལ། {0}",
-        "A task is running. You can quit after it finishes.": "ལས་ཀ་འཁོར་སྐྱོད་བཞིན་ཡོད། ལེགས་འགྲུབ་རྗེས་རྦད་དེ་ཕྱིར་འདོན་བྱེད་ཆོག"
+        "A task is running. You can quit after it finishes.": "ལས་ཀ་འཁོར་སྐྱོད་བཞིན་ཡོད། ལེགས་འགྲུབ་རྗེས་རྦད་དེ་ཕྱིར་འདོན་བྱེད་ཆོག",
+        "Hide / show selected items": "བདམས་པའི་རྣམ་གྲངས་སྦེད / སྟོན།",
+        "Send to external disk or network volume": "ཕྱིའི་སྡེར་མའམ་དྲ་རྒྱའི་གསོག་སྡུད་སྡེ་ཚན་ལ་གཏོང་།",
+        "Permanently delete selected items": "བདམས་པ་རྩ་བ་ནས་སུབ།"
       },
       "ja": {
         "Update development environment (update)": "開発環境を更新（update）",
@@ -3498,7 +4459,33 @@ final class ManagerPanelPreferences {
         "Open projects in IDEs": "IDE でプロジェクトを開く",
         "Git tools": "Git ツール",
         "Files and general tools": "ファイルと共通ツール",
-        "Flutter tools · submenu actions": "Flutter ツール・サブメニュー操作",
+        "Flutter tools": "Flutter ツール",
+        "Search features": "機能を検索",
+        "No matching features": "一致する機能がありません",
+        "Upgrade all applicable dependencies": "対象の依存関係をすべて更新",
+        "Upgrade Flutter Pub dependencies": "Flutter Pub の依存関係を更新",
+        "Upgrade Android dependencies": "Android の依存関係を更新",
+        "Upgrade iOS dependencies": "iOS の依存関係を更新",
+        "Upgrade macOS dependencies": "macOS の依存関係を更新",
+        "Upgrade OpenHarmony dependencies": "OpenHarmony の依存関係を更新",
+        "Upgrade Web / JavaScript dependencies": "Web / JavaScript の依存関係を更新",
+        "Upgrade Linux dependencies": "Linux の依存関係を更新",
+        "Upgrade Windows dependencies": "Windows の依存関係を更新",
+        "Upgrade dependencies from native manifests": "ネイティブマニフェストの依存関係を更新",
+        "⚛️ RN development tools": "⚛️ RN 開発ツール",
+        "🤖 Android development tools": "🤖 Android 開発ツール",
+        "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS 開発ツール",
+        "🌐 Web development tools": "🌐 Web 開発ツール",
+        "🌈 uni-app development tools": "🌈 uni-app 開発ツール",
+        "🚀 Configure development environment": "🚀 開発環境を設定",
+        "▶️ Run project in Terminal": "▶️ ターミナルでプロジェクトを実行",
+        "📦 Build and package": "📦 ビルドとパッケージ作成",
+        "📥 Fetch project dependencies": "📥 プロジェクトの依存関係を取得",
+        "🧩 Export dependency snapshot": "🧩 依存関係のスナップショットをエクスポート",
+        "📤 Import dependency snapshot": "📤 依存関係のスナップショットをインポート",
+        "⬆️ Upgrade project dependencies": "⬆️ プロジェクトの依存関係を更新",
+        "⚙️ Automation tools": "⚙️ 自動化ツール",
+        "🩺 Project diagnostics": "🩺 プロジェクト診断",
         "iOS / CocoaPods tools": "iOS / CocoaPods ツール",
         "Simulator tools": "シミュレーターツール",
         "Open project in Android Studio": "Android Studio でプロジェクトを開く",
@@ -3511,8 +4498,6 @@ final class ManagerPanelPreferences {
         "Copy absolute path": "絶対パスをコピー",
         "Create file": "ファイルを作成",
         "View file fingerprint Hash (SHA-256)": "ファイルのハッシュを表示（SHA-256）",
-        "Hide / show selected items": "選択した項目を非表示 / 表示",
-        "Send to external disk or network volume": "外部ディスクまたはネットワークボリュームに送る",
         "Grant execute permission (chmod +x)": "実行権限を付与（chmod +x）",
         "Remove execute permission (chmod -x)": "実行権限を削除（chmod -x）",
         "Re-sign IPA without building": "ビルドせずに IPA を再署名",
@@ -3777,7 +4762,10 @@ final class ManagerPanelPreferences {
         "Quit completely": "完全に終了",
         "Show management panel": "管理パネルを表示",
         "Status: {0}": "状態：{0}",
-        "A task is running. You can quit after it finishes.": "タスクを実行中です。完了後に完全に終了できます。"
+        "A task is running. You can quit after it finishes.": "タスクを実行中です。完了後に完全に終了できます。",
+        "Hide / show selected items": "選択した項目を非表示 / 表示",
+        "Send to external disk or network volume": "外部ディスクまたはネットワークボリュームに送る",
+        "Permanently delete selected items": "選択項目を完全に削除"
       },
       "fr": {
         "Update development environment (update)": "Mettre à jour l’environnement de développement (update)",
@@ -3864,7 +4852,33 @@ final class ManagerPanelPreferences {
         "Open projects in IDEs": "Ouvrir les projets dans les IDE",
         "Git tools": "Outils Git",
         "Files and general tools": "Fichiers et outils généraux",
-        "Flutter tools · submenu actions": "Outils Flutter · actions du sous-menu",
+        "Flutter tools": "Outils Flutter",
+        "Search features": "Rechercher une fonction",
+        "No matching features": "Aucune fonction correspondante",
+        "Upgrade all applicable dependencies": "Mettre à niveau toutes les dépendances applicables",
+        "Upgrade Flutter Pub dependencies": "Mettre à niveau les dépendances Flutter Pub",
+        "Upgrade Android dependencies": "Mettre à niveau les dépendances Android",
+        "Upgrade iOS dependencies": "Mettre à niveau les dépendances iOS",
+        "Upgrade macOS dependencies": "Mettre à niveau les dépendances macOS",
+        "Upgrade OpenHarmony dependencies": "Mettre à niveau les dépendances OpenHarmony",
+        "Upgrade Web / JavaScript dependencies": "Mettre à niveau les dépendances Web / JavaScript",
+        "Upgrade Linux dependencies": "Mettre à niveau les dépendances Linux",
+        "Upgrade Windows dependencies": "Mettre à niveau les dépendances Windows",
+        "Upgrade dependencies from native manifests": "Mettre à niveau les dépendances des manifestes natifs",
+        "⚛️ RN development tools": "⚛️ Outils de développement RN",
+        "🤖 Android development tools": "🤖 Outils de développement Android",
+        "🕊️ HarmonyOS development tools": "🕊️ Outils de développement HarmonyOS",
+        "🌐 Web development tools": "🌐 Outils de développement Web",
+        "🌈 uni-app development tools": "🌈 Outils de développement uni-app",
+        "🚀 Configure development environment": "🚀 Configurer l’environnement de développement",
+        "▶️ Run project in Terminal": "▶️ Exécuter le projet dans Terminal",
+        "📦 Build and package": "📦 Compiler et empaqueter",
+        "📥 Fetch project dependencies": "📥 Récupérer les dépendances du projet",
+        "🧩 Export dependency snapshot": "🧩 Exporter un instantané des dépendances",
+        "📤 Import dependency snapshot": "📤 Importer un instantané des dépendances",
+        "⬆️ Upgrade project dependencies": "⬆️ Mettre à jour les dépendances du projet",
+        "⚙️ Automation tools": "⚙️ Outils d’automatisation",
+        "🩺 Project diagnostics": "🩺 Diagnostiquer le projet",
         "iOS / CocoaPods tools": "Outils iOS / CocoaPods",
         "Simulator tools": "Outils de simulateur",
         "Open project in Android Studio": "Ouvrir le projet dans Android Studio",
@@ -3877,8 +4891,6 @@ final class ManagerPanelPreferences {
         "Copy absolute path": "Copier le chemin absolu",
         "Create file": "Créer un fichier",
         "View file fingerprint Hash (SHA-256)": "Afficher l’empreinte du fichier (SHA-256)",
-        "Hide / show selected items": "Masquer / afficher les éléments sélectionnés",
-        "Send to external disk or network volume": "Envoyer vers un disque externe ou un volume réseau",
         "Grant execute permission (chmod +x)": "Accorder le droit d’exécution (chmod +x)",
         "Remove execute permission (chmod -x)": "Retirer le droit d’exécution (chmod -x)",
         "Re-sign IPA without building": "Signer à nouveau l’IPA sans compiler",
@@ -4143,7 +5155,10 @@ final class ManagerPanelPreferences {
         "Quit completely": "Quitter complètement",
         "Show management panel": "Afficher le panneau de gestion",
         "Status: {0}": "État : {0}",
-        "A task is running. You can quit after it finishes.": "Une tâche est en cours. Vous pourrez quitter une fois celle-ci terminée."
+        "A task is running. You can quit after it finishes.": "Une tâche est en cours. Vous pourrez quitter une fois celle-ci terminée.",
+        "Hide / show selected items": "Masquer / afficher les éléments sélectionnés",
+        "Send to external disk or network volume": "Envoyer vers un disque externe ou un volume réseau",
+        "Permanently delete selected items": "Supprimer définitivement la sélection"
       },
       "es": {
         "Update development environment (update)": "Actualizar el entorno de desarrollo (update)",
@@ -4230,7 +5245,33 @@ final class ManagerPanelPreferences {
         "Open projects in IDEs": "Abrir proyectos en los IDE",
         "Git tools": "Herramientas Git",
         "Files and general tools": "Archivos y herramientas generales",
-        "Flutter tools · submenu actions": "Herramientas Flutter · acciones del submenú",
+        "Flutter tools": "Herramientas Flutter",
+        "Search features": "Buscar funciones",
+        "No matching features": "No hay funciones coincidentes",
+        "Upgrade all applicable dependencies": "Actualizar todas las dependencias aplicables",
+        "Upgrade Flutter Pub dependencies": "Actualizar dependencias de Flutter Pub",
+        "Upgrade Android dependencies": "Actualizar dependencias de Android",
+        "Upgrade iOS dependencies": "Actualizar dependencias de iOS",
+        "Upgrade macOS dependencies": "Actualizar dependencias de macOS",
+        "Upgrade OpenHarmony dependencies": "Actualizar dependencias de OpenHarmony",
+        "Upgrade Web / JavaScript dependencies": "Actualizar dependencias de Web / JavaScript",
+        "Upgrade Linux dependencies": "Actualizar dependencias de Linux",
+        "Upgrade Windows dependencies": "Actualizar dependencias de Windows",
+        "Upgrade dependencies from native manifests": "Actualizar dependencias de los manifiestos nativos",
+        "⚛️ RN development tools": "⚛️ Herramientas de desarrollo de RN",
+        "🤖 Android development tools": "🤖 Herramientas de desarrollo de Android",
+        "🕊️ HarmonyOS development tools": "🕊️ Herramientas de desarrollo de HarmonyOS",
+        "🌐 Web development tools": "🌐 Herramientas de desarrollo de Web",
+        "🌈 uni-app development tools": "🌈 Herramientas de desarrollo de uni-app",
+        "🚀 Configure development environment": "🚀 Configurar el entorno de desarrollo",
+        "▶️ Run project in Terminal": "▶️ Ejecutar el proyecto en Terminal",
+        "📦 Build and package": "📦 Compilar y empaquetar",
+        "📥 Fetch project dependencies": "📥 Obtener las dependencias del proyecto",
+        "🧩 Export dependency snapshot": "🧩 Exportar instantánea de dependencias",
+        "📤 Import dependency snapshot": "📤 Importar instantánea de dependencias",
+        "⬆️ Upgrade project dependencies": "⬆️ Actualizar las dependencias del proyecto",
+        "⚙️ Automation tools": "⚙️ Herramientas de automatización",
+        "🩺 Project diagnostics": "🩺 Diagnóstico del proyecto",
         "iOS / CocoaPods tools": "Herramientas iOS / CocoaPods",
         "Simulator tools": "Herramientas de simuladores",
         "Open project in Android Studio": "Abrir proyecto en Android Studio",
@@ -4243,8 +5284,6 @@ final class ManagerPanelPreferences {
         "Copy absolute path": "Copiar ruta absoluta",
         "Create file": "Crear archivo",
         "View file fingerprint Hash (SHA-256)": "Ver la huella del archivo (SHA-256)",
-        "Hide / show selected items": "Ocultar / mostrar los elementos seleccionados",
-        "Send to external disk or network volume": "Enviar a un disco externo o volumen de red",
         "Grant execute permission (chmod +x)": "Conceder permiso de ejecución (chmod +x)",
         "Remove execute permission (chmod -x)": "Quitar permiso de ejecución (chmod -x)",
         "Re-sign IPA without building": "Volver a firmar el IPA sin compilar",
@@ -4509,7 +5548,10 @@ final class ManagerPanelPreferences {
         "Quit completely": "Salir completamente",
         "Show management panel": "Mostrar el panel de gestión",
         "Status: {0}": "Estado: {0}",
-        "A task is running. You can quit after it finishes.": "Hay una tarea en curso. Podrá salir cuando termine."
+        "A task is running. You can quit after it finishes.": "Hay una tarea en curso. Podrá salir cuando termine.",
+        "Hide / show selected items": "Ocultar / mostrar los elementos seleccionados",
+        "Send to external disk or network volume": "Enviar a un disco externo o volumen de red",
+        "Permanently delete selected items": "Eliminar permanentemente la selección"
       },
       "de": {
         "Update development environment (update)": "Entwicklungsumgebung aktualisieren (update)",
@@ -4596,7 +5638,33 @@ final class ManagerPanelPreferences {
         "Open projects in IDEs": "Projekte in Entwicklungsumgebungen öffnen",
         "Git tools": "Git-Werkzeuge",
         "Files and general tools": "Dateien und allgemeine Werkzeuge",
-        "Flutter tools · submenu actions": "Flutter-Werkzeuge · Untermenüaktionen",
+        "Flutter tools": "Flutter-Werkzeuge",
+        "Search features": "Funktionen suchen",
+        "No matching features": "Keine passenden Funktionen",
+        "Upgrade all applicable dependencies": "Alle zutreffenden Abhängigkeiten aktualisieren",
+        "Upgrade Flutter Pub dependencies": "Flutter-Pub-Abhängigkeiten aktualisieren",
+        "Upgrade Android dependencies": "Android-Abhängigkeiten aktualisieren",
+        "Upgrade iOS dependencies": "iOS-Abhängigkeiten aktualisieren",
+        "Upgrade macOS dependencies": "macOS-Abhängigkeiten aktualisieren",
+        "Upgrade OpenHarmony dependencies": "OpenHarmony-Abhängigkeiten aktualisieren",
+        "Upgrade Web / JavaScript dependencies": "Web-/JavaScript-Abhängigkeiten aktualisieren",
+        "Upgrade Linux dependencies": "Linux-Abhängigkeiten aktualisieren",
+        "Upgrade Windows dependencies": "Windows-Abhängigkeiten aktualisieren",
+        "Upgrade dependencies from native manifests": "Abhängigkeiten aus nativen Manifesten aktualisieren",
+        "⚛️ RN development tools": "⚛️ RN-Entwicklungswerkzeuge",
+        "🤖 Android development tools": "🤖 Android-Entwicklungswerkzeuge",
+        "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS-Entwicklungswerkzeuge",
+        "🌐 Web development tools": "🌐 Web-Entwicklungswerkzeuge",
+        "🌈 uni-app development tools": "🌈 uni-app-Entwicklungswerkzeuge",
+        "🚀 Configure development environment": "🚀 Entwicklungsumgebung konfigurieren",
+        "▶️ Run project in Terminal": "▶️ Projekt im Terminal ausführen",
+        "📦 Build and package": "📦 Erstellen und paketieren",
+        "📥 Fetch project dependencies": "📥 Projektabhängigkeiten abrufen",
+        "🧩 Export dependency snapshot": "🧩 Abhängigkeits-Snapshot exportieren",
+        "📤 Import dependency snapshot": "📤 Abhängigkeits-Snapshot importieren",
+        "⬆️ Upgrade project dependencies": "⬆️ Projektabhängigkeiten aktualisieren",
+        "⚙️ Automation tools": "⚙️ Automatisierungswerkzeuge",
+        "🩺 Project diagnostics": "🩺 Projektdiagnose",
         "iOS / CocoaPods tools": "iOS-/CocoaPods-Werkzeuge",
         "Simulator tools": "Simulatorwerkzeuge",
         "Open project in Android Studio": "Projekt in Android Studio öffnen",
@@ -4609,8 +5677,6 @@ final class ManagerPanelPreferences {
         "Copy absolute path": "Absoluten Pfad kopieren",
         "Create file": "Datei erstellen",
         "View file fingerprint Hash (SHA-256)": "Dateiprüfsumme anzeigen (SHA-256)",
-        "Hide / show selected items": "Ausgewählte Elemente ausblenden / einblenden",
-        "Send to external disk or network volume": "An externen Datenträger oder Netzwerkvolume senden",
         "Grant execute permission (chmod +x)": "Ausführungsrecht erteilen (chmod +x)",
         "Remove execute permission (chmod -x)": "Ausführungsrecht entziehen (chmod -x)",
         "Re-sign IPA without building": "IPA ohne Build erneut signieren",
@@ -4875,7 +5941,10 @@ final class ManagerPanelPreferences {
         "Quit completely": "Vollständig beenden",
         "Show management panel": "Verwaltungsfenster anzeigen",
         "Status: {0}": "Status: {0}",
-        "A task is running. You can quit after it finishes.": "Eine Aufgabe wird ausgeführt. Nach ihrem Abschluss können Sie beenden."
+        "A task is running. You can quit after it finishes.": "Eine Aufgabe wird ausgeführt. Nach ihrem Abschluss können Sie beenden.",
+        "Hide / show selected items": "Ausgewählte Elemente ausblenden / einblenden",
+        "Send to external disk or network volume": "An externen Datenträger oder Netzwerkvolume senden",
+        "Permanently delete selected items": "Auswahl endgültig löschen"
       },
       "ru": {
         "Update development environment (update)": "Обновить среду разработки (update)",
@@ -4962,7 +6031,33 @@ final class ManagerPanelPreferences {
         "Open projects in IDEs": "Открытие проектов в IDE",
         "Git tools": "Инструменты Git",
         "Files and general tools": "Файлы и общие инструменты",
-        "Flutter tools · submenu actions": "Инструменты Flutter · действия подменю",
+        "Flutter tools": "Инструменты Flutter",
+        "Search features": "Поиск функций",
+        "No matching features": "Подходящие функции не найдены",
+        "Upgrade all applicable dependencies": "Обновить все применимые зависимости",
+        "Upgrade Flutter Pub dependencies": "Обновить зависимости Flutter Pub",
+        "Upgrade Android dependencies": "Обновить зависимости Android",
+        "Upgrade iOS dependencies": "Обновить зависимости iOS",
+        "Upgrade macOS dependencies": "Обновить зависимости macOS",
+        "Upgrade OpenHarmony dependencies": "Обновить зависимости OpenHarmony",
+        "Upgrade Web / JavaScript dependencies": "Обновить зависимости Web / JavaScript",
+        "Upgrade Linux dependencies": "Обновить зависимости Linux",
+        "Upgrade Windows dependencies": "Обновить зависимости Windows",
+        "Upgrade dependencies from native manifests": "Обновить зависимости из нативных манифестов",
+        "⚛️ RN development tools": "⚛️ Инструменты разработки RN",
+        "🤖 Android development tools": "🤖 Инструменты разработки Android",
+        "🕊️ HarmonyOS development tools": "🕊️ Инструменты разработки HarmonyOS",
+        "🌐 Web development tools": "🌐 Инструменты разработки Web",
+        "🌈 uni-app development tools": "🌈 Инструменты разработки uni-app",
+        "🚀 Configure development environment": "🚀 Настроить среду разработки",
+        "▶️ Run project in Terminal": "▶️ Запустить проект в Терминале",
+        "📦 Build and package": "📦 Собрать и упаковать",
+        "📥 Fetch project dependencies": "📥 Загрузить зависимости проекта",
+        "🧩 Export dependency snapshot": "🧩 Экспортировать снимок зависимостей",
+        "📤 Import dependency snapshot": "📤 Импортировать снимок зависимостей",
+        "⬆️ Upgrade project dependencies": "⬆️ Обновить зависимости проекта",
+        "⚙️ Automation tools": "⚙️ Инструменты автоматизации",
+        "🩺 Project diagnostics": "🩺 Диагностика проекта",
         "iOS / CocoaPods tools": "Инструменты iOS / CocoaPods",
         "Simulator tools": "Инструменты эмуляторов",
         "Open project in Android Studio": "Открыть проект в Android Studio",
@@ -4975,8 +6070,6 @@ final class ManagerPanelPreferences {
         "Copy absolute path": "Копировать абсолютный путь",
         "Create file": "Создать файл",
         "View file fingerprint Hash (SHA-256)": "Показать хеш файла (SHA-256)",
-        "Hide / show selected items": "Скрыть / показать выбранные объекты",
-        "Send to external disk or network volume": "Отправить на внешний диск или сетевой том",
         "Grant execute permission (chmod +x)": "Разрешить выполнение (chmod +x)",
         "Remove execute permission (chmod -x)": "Запретить выполнение (chmod -x)",
         "Re-sign IPA without building": "Повторно подписать IPA без сборки",
@@ -5241,7 +6334,10 @@ final class ManagerPanelPreferences {
         "Quit completely": "Полностью выйти",
         "Show management panel": "Показать панель управления",
         "Status: {0}": "Состояние: {0}",
-        "A task is running. You can quit after it finishes.": "Выполняется задача. Выйти можно после её завершения."
+        "A task is running. You can quit after it finishes.": "Выполняется задача. Выйти можно после её завершения.",
+        "Hide / show selected items": "Скрыть / показать выбранные объекты",
+        "Send to external disk or network volume": "Отправить на внешний диск или сетевой том",
+        "Permanently delete selected items": "Удалить выбранное навсегда"
       },
       "ko": {
         "Update development environment (update)": "개발 환경 업데이트 (update)",
@@ -5328,7 +6424,33 @@ final class ManagerPanelPreferences {
         "Open projects in IDEs": "IDE에서 프로젝트 열기",
         "Git tools": "Git 도구",
         "Files and general tools": "파일 및 일반 도구",
-        "Flutter tools · submenu actions": "Flutter 도구 · 하위 메뉴 작업",
+        "Flutter tools": "Flutter 도구",
+        "Search features": "기능 검색",
+        "No matching features": "일치하는 기능이 없습니다",
+        "Upgrade all applicable dependencies": "적용 가능한 모든 종속성 업그레이드",
+        "Upgrade Flutter Pub dependencies": "Flutter Pub 종속성 업그레이드",
+        "Upgrade Android dependencies": "Android 종속성 업그레이드",
+        "Upgrade iOS dependencies": "iOS 종속성 업그레이드",
+        "Upgrade macOS dependencies": "macOS 종속성 업그레이드",
+        "Upgrade OpenHarmony dependencies": "OpenHarmony 종속성 업그레이드",
+        "Upgrade Web / JavaScript dependencies": "Web / JavaScript 종속성 업그레이드",
+        "Upgrade Linux dependencies": "Linux 종속성 업그레이드",
+        "Upgrade Windows dependencies": "Windows 종속성 업그레이드",
+        "Upgrade dependencies from native manifests": "네이티브 매니페스트의 종속성 업그레이드",
+        "⚛️ RN development tools": "⚛️ RN 개발 도구",
+        "🤖 Android development tools": "🤖 Android 개발 도구",
+        "🕊️ HarmonyOS development tools": "🕊️ HarmonyOS 개발 도구",
+        "🌐 Web development tools": "🌐 Web 개발 도구",
+        "🌈 uni-app development tools": "🌈 uni-app 개발 도구",
+        "🚀 Configure development environment": "🚀 개발 환경 설정",
+        "▶️ Run project in Terminal": "▶️ 터미널에서 프로젝트 실행",
+        "📦 Build and package": "📦 빌드 및 패키징",
+        "📥 Fetch project dependencies": "📥 프로젝트 종속성 가져오기",
+        "🧩 Export dependency snapshot": "🧩 종속성 스냅샷 내보내기",
+        "📤 Import dependency snapshot": "📤 종속성 스냅샷 가져오기",
+        "⬆️ Upgrade project dependencies": "⬆️ 프로젝트 종속성 업데이트",
+        "⚙️ Automation tools": "⚙️ 자동화 도구",
+        "🩺 Project diagnostics": "🩺 프로젝트 진단",
         "iOS / CocoaPods tools": "iOS / CocoaPods 도구",
         "Simulator tools": "시뮬레이터 도구",
         "Open project in Android Studio": "Android Studio에서 프로젝트 열기",
@@ -5341,8 +6463,6 @@ final class ManagerPanelPreferences {
         "Copy absolute path": "절대 경로 복사",
         "Create file": "파일 만들기",
         "View file fingerprint Hash (SHA-256)": "파일 해시 보기 (SHA-256)",
-        "Hide / show selected items": "선택한 항목 숨기기 / 표시",
-        "Send to external disk or network volume": "외장 디스크 또는 네트워크 볼륨으로 보내기",
         "Grant execute permission (chmod +x)": "실행 권한 부여 (chmod +x)",
         "Remove execute permission (chmod -x)": "실행 권한 제거 (chmod -x)",
         "Re-sign IPA without building": "빌드 없이 IPA 다시 서명",
@@ -5607,7 +6727,10 @@ final class ManagerPanelPreferences {
         "Quit completely": "완전히 종료",
         "Show management panel": "관리 패널 표시",
         "Status: {0}": "상태: {0}",
-        "A task is running. You can quit after it finishes.": "작업이 실행 중입니다. 완료된 후 완전히 종료할 수 있습니다."
+        "A task is running. You can quit after it finishes.": "작업이 실행 중입니다. 완료된 후 완전히 종료할 수 있습니다.",
+        "Hide / show selected items": "선택한 항목 숨기기 / 표시",
+        "Send to external disk or network volume": "외장 디스크 또는 네트워크 볼륨으로 보내기",
+        "Permanently delete selected items": "선택 항목 영구 삭제"
       }
     }
     """#
@@ -5703,7 +6826,24 @@ final class ManagerPanelPreferences {
     IDE 项目打开|Open projects in IDEs
     Git 工具|Git tools
     文件与通用工具|Files and general tools
-    Flutter 工具 · 子菜单功能|Flutter tools · submenu actions
+    Flutter 工具|Flutter tools
+    搜索功能|Search features
+    没有匹配的功能|No matching features
+    ⚛️ RN开发相关辅助工具|⚛️ RN development tools
+    🤖 Android开发相关辅助工具|🤖 Android development tools
+    🕊️ 鸿蒙开发相关辅助工具|🕊️ HarmonyOS development tools
+    🌐 Web开发相关辅助工具|🌐 Web development tools
+    🌈 uni-app开发相关辅助工具|🌈 uni-app development tools
+    🚀 配置开发环境|🚀 Configure development environment
+    ▶️ 从终端运行项目|▶️ Run project in Terminal
+    📦 构建与打包|📦 Build and package
+    📥 拉取项目依赖|📥 Fetch project dependencies
+    🧩 提取依赖快照|🧩 Export dependency snapshot
+    📤 导入依赖快照|📤 Import dependency snapshot
+    ⬆️ 升级项目依赖|⬆️ Upgrade project dependencies
+    ⚙️ 自动化工具|⚙️ Automation tools
+    🩺 项目体检|🩺 Project diagnostics
+    🧹 清理构建产物|🧹 Clean build output
     iOS / CocoaPods 工具|iOS / CocoaPods tools
     模拟器工具|Simulator tools
     用 Android Studio 打开项目|Open project in Android Studio
@@ -5839,10 +6979,17 @@ private extension FeatureSelectionController {
             return
         }
         let source = (control as? NSButton)?.title ?? control.stringValue
+        let feature = control.identifier.flatMap { identifier in
+            return FeatureOption.byIdentifier[identifier.rawValue]
+        }
+        func title(for language: String) -> String {
+            let translated = preferences.text(source, language: language)
+            return feature?.displayTitle(translated) ?? translated
+        }
         let originalFont = control.font ?? NSFont.systemFont(ofSize: 13)
         var size = NSSize.zero
         for language in ManagerPanelPreferences.languages where language != "system" {
-            let value = preferences.text(source, language: language)
+            let value = title(for: language)
             control.font = ManagerPanelPreferences.scriptFont(originalFont, language: language)
             if let button = control as? NSButton {
                 button.title = value
@@ -5866,7 +7013,7 @@ private extension FeatureSelectionController {
             button.cell?.lineBreakMode = .byWordWrapping
             var height: CGFloat = 0
             for language in ManagerPanelPreferences.languages where language != "system" {
-                let text = preferences.text(source, language: language)
+                let text = title(for: language)
                 let font = ManagerPanelPreferences.scriptFont(originalFont, language: language)
                 let bounds = (text as NSString).boundingRect(with: NSSize(width: limit - 28, height: .greatestFiniteMagnitude),
                     options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font])
@@ -5881,6 +7028,13 @@ private extension FeatureSelectionController {
         let row = NSView()
         let themeLabel = NSTextField(labelWithString: "🎨 主题")
         let languageLabel = NSTextField(labelWithString: "🌐 语言")
+        let search = NSSearchField(frame: NSRect(x: 0, y: 0, width: 0, height: 26))
+        search.delegate = self
+        search.target = self
+        search.action = #selector(featureSearchSubmitted)
+        search.sendsWholeSearchString = true
+        search.identifier = NSUserInterfaceItemIdentifier("feature-search")
+        featureSearchField = search
         let theme = NSPopUpButton(frame: .zero, pullsDown: false)
         let language = NSPopUpButton(frame: .zero, pullsDown: false)
         for (value, title) in zip(ManagerPanelPreferences.themes, ["跟随系统", "黑夜", "白天"]) {
@@ -5901,7 +7055,7 @@ private extension FeatureSelectionController {
         language.selectItem(at: ManagerPanelPreferences.languages.firstIndex(of: preferences.language) ?? 0)
         themeControl = theme
         languageControl = language
-        for control in [themeLabel, theme, languageLabel, language] {
+        for control in [search, themeLabel, theme, languageLabel, language] {
             control.font = .systemFont(ofSize: 12)
             if let popup = control as? NSPopUpButton {
                 popup.controlSize = .small
@@ -5914,15 +7068,20 @@ private extension FeatureSelectionController {
         return row
     }
 
-    /// 只按当前文案测宽，避免中文标题后留下英文预留空白。
-    func layoutPreferencesRow(_ row: NSView) {
-        var x: CGFloat = 0
+    /// 先测量当前主题和语言控件，再把可用宽度分给搜索框。
+    func layoutPreferencesRow(_ row: NSView, maximumWidth: CGFloat = .greatestFiniteMagnitude,
+                              titleSpace: CGFloat = 0) {
         let controls = row.subviews.compactMap { view in
             return view as? NSControl
         }
-        let height = max(28, controls.map { $0.frame.height }.max() ?? 28)
+        let search = featureSearchField
+        func spacing(after control: NSControl) -> CGFloat {
+            return control === themeControl || control === search ? 16 : 6
+        }
+
+        var reservedWidth: CGFloat = -6
         for control in controls {
-            if control is NSTextField {
+            if control is NSTextField && control !== search {
                 control.sizeToFit()
             } else if let popup = control as? NSPopUpButton {
                 let title = popup.title
@@ -5931,8 +7090,24 @@ private extension FeatureSelectionController {
                 popup.setFrameSize(NSSize(width: min(132, max(100, width)), height: 28))
                 popup.alignment = .center
             }
+            reservedWidth += spacing(after: control)
+            if control !== search {
+                reservedWidth += control.frame.width
+            }
+        }
+        if let search {
+            let widthBelowTitle = maximumWidth - reservedWidth
+            let widthBesideTitle = widthBelowTitle - titleSpace
+            let available = widthBesideTitle >= 224 ? widthBesideTitle : widthBelowTitle
+            let width = min(360, max(0, available))
+            search.setFrameSize(NSSize(width: width, height: search.frame.height))
+        }
+
+        let height = max(28, controls.map { $0.frame.height }.max() ?? 28)
+        var x: CGFloat = 0
+        for control in controls {
             control.setFrameOrigin(NSPoint(x: x, y: (height - control.frame.height) / 2))
-            x += control.frame.width + (control === themeControl ? 16 : 6)
+            x += control.frame.width + spacing(after: control)
         }
         row.setFrameSize(NSSize(width: x - 6, height: height))
     }
@@ -5968,7 +7143,7 @@ private extension FeatureSelectionController {
     }
 
     func layoutButtonRow(_ row: NSView) {
-        guard let install = installButton, let close = closeButton else {
+        guard let install = installButton else {
             return
         }
         var right = row.bounds.width
@@ -5977,7 +7152,6 @@ private extension FeatureSelectionController {
             right = cleanup.frame.minX - 10
         }
         install.setFrameOrigin(NSPoint(x: right - install.frame.width, y: 0))
-        close.setFrameOrigin(NSPoint(x: install.frame.minX - close.frame.width - 10, y: 0))
         for control in row.subviews {
             control.setFrameOrigin(NSPoint(x: control.frame.minX, y: (row.bounds.height - control.frame.height) / 2))
         }
@@ -5994,8 +7168,9 @@ private extension FeatureSelectionController {
         if let row = buttonRow {
             layoutButtonRow(row)
         }
-        layoutPreferencesRow(toolbar)
-        let wraps = header.bounds.width < headerTitleFrame.width + 24 + toolbar.frame.width
+        let titleSpace = headerTitleFrame.width + 24
+        layoutPreferencesRow(toolbar, maximumWidth: header.bounds.width, titleSpace: titleSpace)
+        let wraps = header.bounds.width < titleSpace + toolbar.frame.width
         let extraHeight = wraps ? toolbar.frame.height + 8 : 0
         let height = headerBaseHeight + extraHeight
         header.frame = NSRect(x: header.frame.minX,
@@ -6012,11 +7187,16 @@ private extension FeatureSelectionController {
         if window.contentMinSize.height != minimumHeight {
             window.contentMinSize = NSSize(width: window.contentMinSize.width, height: minimumHeight)
         }
+        layoutFeatureSearchResults()
     }
 
     @objc func themeChanged() {
         preferences.theme = themeControl?.selectedItem?.representedObject as? String ?? "system"
         applyPanelPreferences()
+    }
+
+    @objc func featureSearchSubmitted() {
+        refreshFeatureSearch(showResults: true)
     }
 
     @objc func languageChanged() {
@@ -6038,6 +7218,7 @@ private extension FeatureSelectionController {
         default:
             window?.appearance = nil
         }
+        applyCloseChoiceAppearance()
         themeControl?.selectItem(at: ManagerPanelPreferences.themes.firstIndex(of: preferences.theme) ?? 0)
         languageControl?.selectItem(at: ManagerPanelPreferences.languages.firstIndex(of: preferences.language) ?? 0)
         localizeInterface()
@@ -6092,10 +7273,13 @@ private extension FeatureSelectionController {
     }
 
     func localizeView(_ view: NSView) {
+        if view is ManagerFeatureSearchResults {
+            return
+        }
         // 吸顶副本直接跟随已经翻译的原卡片，避免重复绑定译文。
         if let header = view as? ManagerFeaturePinnedHeader {
-            if let toolbar = header.sourceBox?.groupToolbar {
-                localizeView(toolbar)
+            if let groupHeader = header.sourceBox?.groupHeader {
+                localizeView(groupHeader)
             }
             return
         }
@@ -6104,6 +7288,12 @@ private extension FeatureSelectionController {
             let original = originalPanelFonts[key] ?? font
             originalPanelFonts[key] = original
             control.font = ManagerPanelPreferences.scriptFont(original, language: interfaceLanguage)
+        }
+        if let search = view as? NSSearchField, search === featureSearchField {
+            let title = preferences.text("搜索功能", language: interfaceLanguage)
+            search.placeholderString = title
+            search.setAccessibilityLabel(title)
+            return
         }
         if let tooltip = view.toolTip {
             view.toolTip = localizedValue(tooltip, object: view, property: "tooltip")
@@ -6114,6 +7304,13 @@ private extension FeatureSelectionController {
         if let popup = view as? NSPopUpButton {
             if let menu = popup.menu {
                 localizeMenu(menu)
+            }
+        } else if let button = view as? NSButton,
+                  let identifier = button.identifier,
+                  let option = FeatureOption.byIdentifier[identifier.rawValue] {
+            let title = option.displayTitle(preferences.text(option.title, language: interfaceLanguage))
+            if button.title != title {
+                button.title = title
             }
         } else if let button = view as? NSButton {
             let source = button.attributedTitle
@@ -6127,7 +7324,13 @@ private extension FeatureSelectionController {
             }
         } else if let field = view as? NSTextField {
             let attributes = field.attributedStringValue
-            let title = localizedValue(field.stringValue, object: field, property: "text")
+            let title: String
+            if let header = field.superview as? ManagerFeatureGroupHeader, field === header.titleField {
+                let group = header.group
+                title = group.titleWithoutIcon(preferences.text(group.title, language: interfaceLanguage))
+            } else {
+                title = localizedValue(field.stringValue, object: field, property: "text")
+            }
             var values = attributes.length > 0 ? attributes.attributes(at: 0, effectiveRange: nil) : [:]
             values[.font] = field.font
             field.attributedStringValue = NSAttributedString(string: title, attributes: values)
@@ -6136,21 +7339,18 @@ private extension FeatureSelectionController {
                 segmented.setLabel(localizedValue(segmented.label(forSegment: index) ?? "", object: segmented, property: "segment\(index)"), forSegment: index)
             }
         }
-        if let box = view as? NSBox {
-            let key = ObjectIdentifier(box)
-            let original = originalPanelFonts[key] ?? box.titleFont
-            originalPanelFonts[key] = original
-            box.titleFont = ManagerPanelPreferences.scriptFont(original, language: interfaceLanguage)
-            box.title = localizedValue(box.title, object: box, property: "title")
-        }
         // 原始日志是诊断证据，不把后端输出和用户路径当作待翻译文案。
         for child in view.subviews where !(child is NSTextView) {
             localizeView(child)
+        }
+        if let groupHeader = view as? ManagerFeatureGroupHeader {
+            groupHeader.needsLayout = true
         }
     }
 
     func localizeInterface() {
         // 每次刷新只读取一次系统 UI 语言；逐控件翻译复用缓存，流式输出不阻塞主线程。
+        let previousLanguage = interfaceLanguage
         interfaceLanguage = preferences.resolvedLanguage
         if let window {
             window.title = localizedValue(window.title, object: window, property: "title")
@@ -6160,6 +7360,9 @@ private extension FeatureSelectionController {
         }
         if let menu = NSApplication.shared.mainMenu {
             localizeMenu(menu)
+        }
+        if previousLanguage != interfaceLanguage && featureSearchField?.stringValue.isEmpty == false {
+            refreshFeatureSearch(showResults: featureSearchResults?.isHidden == false)
         }
         featureDocument?.updatePinnedHeaders()
         updateBackgroundStatus()

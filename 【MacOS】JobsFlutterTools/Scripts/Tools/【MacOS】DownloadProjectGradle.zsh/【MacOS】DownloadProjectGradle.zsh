@@ -462,7 +462,13 @@ dg_report_distribution_version() {
 # 第一屏自述同时解释插件解析会执行项目构建脚本。
 dg_intro_and_wait() {
     local answer=""
-    print -r -- '━━━━━━━━━━ DownloadProjectGradle.zsh｜下载 Gradle 插件 ━━━━━━━━━━'
+    local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜下载 Gradle 插件}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+        printf '\033[1;31m%s\033[0m\n' "$title"
+    else
+        print -r -- "$title"
+    fi
     print -r -- '1、读取项目 Wrapper 固定版本与环境配置，按实际 Java 做兼容检查；不会自动升级 Gradle / AGP。'
     print -r -- '2、下载包先校验 SHA256；官方备用线路、有界重试和断点续传；可选镜像仅限本次进程。'
     print -r -- '3、在 android 执行 Gradle help 解析 AGP / Kotlin 等构建插件，会执行该项目构建脚本并写正常缓存；不编译 App。'

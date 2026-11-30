@@ -3038,10 +3038,11 @@ select_ios_simulator() {
   ROWS=("${(@f)table}")
   [[ -n "$table" ]] || ROWS=()
   if [[ "$mode" == unified ]]; then
-    ROWS+=($'__create__\t新建 iOS 虚拟设备')
+    ROWS+=($'__refresh__:device\t刷新设备' $'__create__\t新建 iOS 虚拟设备')
     select_row 'iOS 虚拟设备：' 1 || return $?
     case "$REPLY" in
       __back__) return 10 ;;
+      __refresh__:device) return 20 ;;
       __create__) run_simulator_creator ios; return $? ;;
       *) simulator_id="$REPLY" ;;
     esac
@@ -3305,10 +3306,11 @@ start_android_emulator() {
       identities[$avd]="$identity"
     done
     if [[ "$mode" == unified ]]; then
-      ROWS+=($'__create__\t新建 Android 虚拟设备')
+      ROWS+=($'__refresh__:device\t刷新设备' $'__create__\t新建 Android 虚拟设备')
     fi
     select_row 'Android 虚拟设备：' 1 || return $?
     [[ "$REPLY" != __back__ ]] || return 10
+    [[ "$mode" != unified || "$REPLY" != __refresh__:device ]] || return 20
     if [[ "$mode" == unified && "$REPLY" == __create__ ]]; then
       run_simulator_creator android
       return $?
@@ -3381,7 +3383,7 @@ choose_existing_device() {
       fi
     fi
     (( ${#ROWS} > 0 )) || log 'ℹ 暂无当前项目可运行的目标，可重新加载设备列表。'
-    ROWS+=($'refresh\t重新加载设备列表')
+    ROWS+=($'refresh\t刷新设备')
     select_row "$heading" 1 || return $?
     case "$REPLY" in
       refresh) continue ;;
@@ -3478,7 +3480,7 @@ start_existing_harmony_emulator() {
   ROWS=("${(@f)key}")
   [[ -n "$key" ]] || ROWS=()
   if [[ "$mode" == unified ]]; then
-    ROWS+=($'__create__\t新建 Harmony 虚拟设备')
+    ROWS+=($'__refresh__:device\t刷新设备' $'__create__\t新建 Harmony 虚拟设备')
   else
     (( ${#ROWS} )) || { log 'ℹ 尚无已有鸿蒙模拟器，可从虚拟设备菜单新建。'; return 10; }
   fi
@@ -3486,6 +3488,7 @@ start_existing_harmony_emulator() {
   key="$REPLY"
   case "$key" in
     __back__) return 10 ;;
+    __refresh__:device) [[ "$mode" == unified ]] && return 20; return 1 ;;
     __create__) [[ "$mode" == unified ]] || return 1; run_simulator_creator harmony; return $? ;;
     __harmony_instance__:*) ;;
     *) return 1 ;;
@@ -3547,7 +3550,7 @@ choose_device() {
     ROWS=($'__existing__\t目前已有的真实移动端设备'
       $'__virtual__\t移动端虚拟设备'
       $'__other__\t其他运行目标（桌面 / Web）'
-      $'refresh\t重新加载设备列表')
+      $'refresh\t刷新设备')
     result=0
     select_row '选择 Flutter 运行设备：' || result=$?
     case "$result" in 0) ;; 1|130) exit 0 ;; *) return "$result" ;; esac

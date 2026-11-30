@@ -956,7 +956,9 @@ validate_selected_file() {
 # 展示用途后分流只读入口，普通入口只在终端中接受空行确认。
 show_script_intro_and_wait() {
     local answer=''
-    display_message title 'JobsRunAuthorizationRevoker｜移除执行权限（chmod -x）'
+    local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    display_message title "${menu_title:-${${(%):-%x}:t}｜移除执行权限（chmod -x）}"
     display_message body '1、只对选中的一个普通文件执行 chmod -x，保留读写位并保持当前 umask。'
     display_message body '2、不修改文件内容、ACL 或隔离属性，不执行目标；不阻止解释器读取脚本。'
     display_message body '3、直接回车继续；任意非空输入或 Ctrl+C 取消，输入结束时停止。'

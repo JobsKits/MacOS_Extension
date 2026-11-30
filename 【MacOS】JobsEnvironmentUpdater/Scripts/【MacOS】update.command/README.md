@@ -28,14 +28,22 @@
 
 需要同时保留相邻 `../_lib/` 的五组模块。更新包括系统及开发工具维护，直接运行即自动执行维护；帮助和参数错误不启动升级、不初始化日志。日志保留在 `$TMPDIR/update.log`；失败、缺失和权限受限按实际结果汇总，不把跳过项显示为成功。
 
-播放器使用 [**IINA**](https://iina.io/)。已由 Homebrew 管理时进入 `brew upgrade --cask iina`；手动安装在 `/Applications/IINA.app` 时只读取本地版本和 cask 元数据。无法确认版本完全一致时，脚本将该项记为跳过并保留现有 App。[播放器验证记录](../../../../项目相关报告/右键菜单顺序资产盘点.md#environment-update-iina)
+Apple Terminal 沿用原窗口配色，升级完成行以绿色粗体显示。执行期间不发送 OSC 配色查询，落盘日志保留纯文本。非交互输出、`NO_COLOR` 及既有纯文本模式不添加 ANSI。
 
-公共 CocoaPods Specs 刷新从官方分片索引或其镜像发现稳定样本，再校验两源的同一份 podspec。索引无可用版本或候选均未通过时保留现有缓存。
+播放器使用 [**IINA**](https://iina.io/)。已由 Homebrew 管理时使用 `brew upgrade --cask iina`。手动安装在 `/Applications/IINA.app` 时，只读核对本地版本、独立构建号与 cask 元数据。无法确认完全一致时，脚本将该项记为待处理的跳过并保留现有 App。[播放器验证记录](../../../../项目相关报告/右键菜单顺序资产盘点.md#environment-update-iina)
 
-原始维护源位于 `JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/【MacOS】update.command`；菜单副本与终端入口同步采用默认低打扰行为。同步时逐项核对其它业务与依赖，保留各自已有业务差异，不将两份主脚本声称为逐字节相同。测试和原源完整说明不放进运行包，不把原仓库相对路径当作随包资源。
+确认未装或停用的 cask，以及确认未安装的 OpenCLI，计入跳过统计。命令失败及阻断更新的跳过仍保留真实退出状态。
+
+已有 Android SDK 时，通过 [**Android sdkmanager**](https://developer.android.com/tools/sdkmanager) 查询 Google 稳定频道，按数字选取最高正式平台和 Build Tools，定向安装并复检修订与关键文件。继续保留已有版本及项目绑定。
+
+缺少必需的 Homebrew 且采用用户目录安装时，先定位并检查可用 Git。显式开发目录或已有开发目录异常时按实际诊断停止。需要补齐 Apple Command Line Tools 时，仅交互终端打开一次原生安装窗口并持续复检，`Ctrl+C` 可退出。
+
+公共 CocoaPods Specs 刷新从官方分片索引、官方镜像或官方 CDN 仓库的原始索引发现稳定样本，再校验两源的同一份 podspec。索引连接和整体下载分别限时。索引无可用版本或候选均未通过时记录原因并保留现有缓存。
+
+原始维护源位于 `JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/【MacOS】update.command`；菜单及终端入口在同一任务逐项同步业务、依赖与可分发资源，沿用自己的标题来源及本地资源定位。测试和原源完整说明不放进运行包，不把原仓库相对路径当作随包资源。
 
 ## 三、验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-默认入口、帮助／参数错误、管理员授权及无额外输入的隔离验收状态见[资产盘点](../../../../项目相关报告/update桌面菜单资产盘点.md)；快照及引号验证见[测试说明](../../Tests/README.md)。未执行真实更新或联网下载。
+默认入口、帮助／参数错误、管理员授权及无额外输入的隔离验收状态见[资产盘点](../../../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)；快照及引号验证见[测试说明](../../Tests/README.md)。未执行真实更新或联网下载。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

@@ -1316,7 +1316,9 @@ brew_install_or_upgrade() {
 show_script_intro_and_wait() {
   clear
   print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
-  print -r -- '脚本名称：【MacOS】⬆️双击更新Cocoapods本地仓库.command' | jobs_intro_style title
+  if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
+    print -r -- '脚本名称：【MacOS】⬆️双击更新Cocoapods本地仓库.command' | jobs_intro_style title
+  fi
   print -r -- '核心用途：在目标 Podfile 所在目录以同一次安装刷新规格，网络选择由工程自己的适配入口负责。' | jobs_intro_style body
   print -r -- '影响范围：刷新规格与安装依赖，复用工作空间、Pods 和锁文件，不清空缓存。' | jobs_intro_style body
   print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body

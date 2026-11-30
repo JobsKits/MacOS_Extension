@@ -37,7 +37,7 @@ final class AndroidSimulatorRepairModel {
             let message: String
             var failureMessage: String?
             do {
-                try self.launcher.launch()
+                try self.launcher.launch(menuTitle: "🩺 Android 模拟器检测与修复")
                 message = "已交给 Terminal；所选 Android Emulator、诊断、逐项修复结果与日志请查看终端。"
             } catch {
                 message = "Terminal 派发失败：\(error.localizedDescription)"

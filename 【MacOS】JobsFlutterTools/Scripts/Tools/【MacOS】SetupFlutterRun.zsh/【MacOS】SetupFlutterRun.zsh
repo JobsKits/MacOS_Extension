@@ -624,10 +624,9 @@ sr_choose_device() {
             pe_log '⚠ 暂无目标平台可运行设备；连接并授权真机，或通过下面入口创建/启动模拟器后重新加载。'
         fi
         [[ -z "$rows" ]] || rows+=$'\n'
-        rows+=$'refresh\t重新加载设备列表'
+        rows+=$'refresh\t刷新设备\nstop\t保留环境准备结果，稍后连接设备'
         [[ "$SR_TARGET" != ios ]] || rows+=$'\ncreate\t新建并启动iOS模拟器（完整型号/Runtime选择）'
         [[ "$SR_TARGET" != android ]] || rows+=$'\ncreate\t启动已有/创建Android模拟器（完整工具入口）'
-        rows+=$'\nstop\t保留环境准备结果，稍后连接设备'
         result=0; pe_select 设备 "$rows" || result=$?
         (( result != 10 )) || return 10
         (( result == 0 )) || return "$result"

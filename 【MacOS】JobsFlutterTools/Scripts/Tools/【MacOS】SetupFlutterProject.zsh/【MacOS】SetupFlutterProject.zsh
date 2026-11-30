@@ -1188,7 +1188,13 @@ typeset -g SF_FLUTTER_VERSION="" SF_DART_VERSION="" SF_FVM_VERSION="" SF_JENV_VE
 # 第一屏展示各阶段真实影响，参数检查和只读模式不会写日志。
 sf_intro_and_wait() {
     local answer=""
-    print -r -- '━━━━━━━━━━ SetupFlutterProject.zsh｜一键配置 Flutter 项目 ━━━━━━━━━━'
+    local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜一键配置 Flutter 项目}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+        printf '\033[1;31m%s\033[0m\n' "$title"
+    else
+        print -r -- "$title"
+    fi
     print -r -- '1、先用fzf选择Flutter来源（默认FVM）；Android/OpenHarmony再选择Java来源（默认jEnv），其它目标不要求JDK。'
     print -r -- '2、按选择安装或切换SDK；缺少工具会提示安装。系统Flutter可通过Homebrew安装；系统Java可复用或通过Homebrew安装指定版本。'
     print -r -- '3、按目标准备固定Gradle与平台资源，pub get后解析Maven、Pods/SPM、OHPM/Hvigor或Web锁定包，再实际构建准备FFI/CMake等延迟依赖。'

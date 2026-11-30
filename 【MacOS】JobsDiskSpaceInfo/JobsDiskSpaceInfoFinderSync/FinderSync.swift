@@ -64,7 +64,7 @@ final class FinderSync: FIFinderSync {
     }
 
     @objc private func cleanDiskSpace(_ sender: NSMenuItem) {
-        guard let request = DiskCleanupRequest().url,
+        guard let request = DiskCleanupRequest(menuTitle: sender.title).url,
               let app = DiskCleanupHost.applicationURL(forExtension: providerBundle.bundleURL) else {
             NSAlert.showDiskCleanupFailure("找不到当前扩展所属的完整宿主，请安装／更新本功能。")
             return

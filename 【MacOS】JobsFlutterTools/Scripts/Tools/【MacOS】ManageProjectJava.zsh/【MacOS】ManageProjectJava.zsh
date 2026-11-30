@@ -508,7 +508,9 @@ pj_validate_project() {
 # 第一屏先说明用途和完整影响；只读检查模式不等待输入。
 show_script_intro_and_wait() {
     local answer="" result=0
-    pj_intro_line title '━━━━━━━━━━ 项目 Java 环境安装 / 切换（jEnv）━━━━━━━━━━'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜项目 Java 环境安装 / 切换（jEnv）}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    pj_intro_line title "$context_title"
     pj_intro_line body '1、仅管理指定 Flutter 根目录的 .java-version；可以复用本机 JDK，或安装指定 Java 主版本。'
     pj_intro_line body '2、确认后，缺少 jEnv / JDK 时会通过已安装的 Homebrew 自动补齐；下载源是 Homebrew 官方 Formulae，软件安装影响本机共享工具目录。'
     pj_intro_line body '3、向 jEnv 注册 JDK 并只执行项目 jenv local；不修改 jenv global、Shell 配置、全局 Flutter jdk-dir 或系统 Java 链接。'

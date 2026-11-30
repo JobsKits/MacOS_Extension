@@ -3422,7 +3422,9 @@ open_outputs() {
 # 打印脚本内置自述，并按运行入口决定是否等待用户确认。
 show_script_intro_and_wait() {
   print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
-  print -r -- '脚本名称：【MacOS】🔍查询Xcode工程依赖关系.command' | jobs_intro_style title
+  if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
+    print -r -- '脚本名称：【MacOS】🔍查询Xcode工程依赖关系.command' | jobs_intro_style title
+  fi
   print -r -- '核心用途：执行“🔍查询Xcode工程依赖关系”对应的移动端项目自动化任务。' | jobs_intro_style body
   print -r -- '影响范围：可能修改项目依赖、生成文件、构建产物或开发工具配置。' | jobs_intro_style body
   print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body

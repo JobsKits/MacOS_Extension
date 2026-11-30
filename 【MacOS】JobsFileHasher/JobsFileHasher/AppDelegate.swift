@@ -55,7 +55,7 @@ final class AppDelegate: NSObject,
             return
         }
         do {
-            try FileHashTerminalLauncher.open(request.fileURL)
+            try FileHashTerminalLauncher.open(request.fileURL, menuTitle: request.menuTitle)
         } catch {
             showFailure(error.localizedDescription)
         }

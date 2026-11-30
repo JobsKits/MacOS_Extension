@@ -1821,7 +1821,9 @@ show_script_intro_and_wait() {
   prepare_plain_output_context
   parse_script_arguments "$@"
   intro_line title "================ 脚本内置自述 ================"
-  intro_line title "脚本名称：${SCRIPT_BASENAME}.command"
+  local context_title="${JOBS_CONTEXT_MENU_TITLE:-脚本名称：${${(%):-%x}:t}}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  intro_line title "$context_title"
   intro_line body "1、用途：默认检查 Flutter 开发环境，也可显式选择 pub-get 或 clean-get。"
   intro_line body "2、影响：doctor 只请求诊断（SDK 自身可能准备缓存）；pub-get 在项目 SDK 缺失 / 损坏时先进入安装/切换流程，经确认准备工具、SDK 和项目 FVM / IDE 配置，再拉取依赖；clean-get 还会清理缓存。"
   jobs_prompt_output intro_line body "3、策略：Sourcetree 连续执行；独立终端回车确认；Ctrl+C 取消。"

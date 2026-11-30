@@ -247,6 +247,27 @@ class PanelPreferencesTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
 
   def test_preferences_translation_theme_and_existing_control_state
+    assert_native_panel_harness('Native panel preferences and live-state preservation passed')
+  end
+
+  def test_native_group_layout_and_reordering
+    assert_native_panel_harness('Native card drag callbacks, cross-column persistence and active worker preservation passed',
+                                '--group-reordering-only')
+  end
+
+  def test_native_feature_row_icons
+    assert_native_panel_harness('Native feature icons passed in all languages', '--feature-icons-only')
+  end
+
+  def test_native_trailing_status_columns
+    assert_native_panel_harness('Native trailing status columns and title mappings passed', '--status-columns-only')
+  end
+
+  def test_native_feature_search
+    assert_native_panel_harness('Native feature search passed', '--feature-search-only')
+  end
+
+  private def assert_native_panel_harness(success_message, *arguments)
     source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
     source = source.sub(%r{// MARK: - Entry point.*?// MARK: - Feature catalog}m, '')
     harness = <<~'SWIFT'
@@ -274,6 +295,108 @@ class PanelPreferencesTests < Minitest::Test
           func enumerateDraggingItems(options enumOpts: NSDraggingItemEnumerationOptions, for view: NSView?, classes classArray: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
       }
       extension FeatureSelectionController {
+          func verifyFeatureSearch() {
+              preferences.language = "zh-Hans"
+              preferences.theme = "light"
+              buildWindow(screenSize: NSSize(width: 1440, height: 900))
+              let search = featureSearchField!
+              let results = featureSearchResults!
+              let scroll = featureScrollView!
+              let document = featureDocument!
+              let editor = NSTextView()
+              let start = checkboxes.first { $0.option.identifier == "path_copier" }!.button
+              start.performClick(nil)
+              let plan = checkedIdentifiers()
+              func input(_ text: String) {
+                  search.stringValue = text
+                  controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: search))
+              }
+              func verifySearchAlignment() {
+                  let field = featureSearchField!
+                  let dropdown = featureSearchResults!
+                  let content = window!.contentView!
+                  let anchor = field.convert(field.bounds, to: content)
+                  expect(!dropdown.isHidden && anchor.minY - dropdown.frame.maxY == 10,
+                         "the dropdown leaves 10 points below the search field")
+                  expect(dropdown.frame.minX == anchor.minX && dropdown.frame.maxX == anchor.maxX,
+                         "the dropdown shares both side edges with the search field")
+                  expect(content.bounds.contains(dropdown.frame), "the dropdown stays in its window")
+              }
+              func highlights(_ title: NSAttributedString) -> [String] {
+                  var matches: [String] = []
+                  let text = title.string as NSString
+                  title.enumerateAttribute(.backgroundColor, in: NSRange(location: 0, length: title.length)) { color, range, _ in
+                      if color != nil {
+                          matches.append(text.substring(with: range))
+                      }
+                  }
+                  return matches
+              }
+              expect(results.isHidden && search.stringValue.isEmpty, "new panel has no query or dropdown")
+              expect(search.frame.width == 360, "wide screens reserve a wider search field before entering a query")
+              input("  fLuTtEr  ")
+              expect(!results.isHidden && featureSearchMatches.count > 8, "case-insensitive substring search returns a scrollable list")
+              expect(results.table.numberOfRows == featureSearchMatches.count, "the table exposes all matches")
+              verifySearchAlignment()
+              expect(results.titles.allSatisfy { !highlights($0).isEmpty }, "every result paints the matching characters")
+              expect(featureSearchMatches.allSatisfy { !highlights($0.attributedTitle).isEmpty }, "original controls paint the same matching characters")
+              expect(highlights(start.attributedTitle).isEmpty, "unmatched titles have no marker")
+              writePreview(name: "feature-search-light")
+              preferences.theme = "dark"
+              applyPanelPreferences()
+              writePreview(name: "feature-search-dark", dark: true)
+              input("构建与打包")
+              verifySearchAlignment()
+              expect(featureSearchMatches.count == FrontendFeatureCatalog.groups.count, "identical titles in different groups remain independently locatable")
+              expect(Set(featureSearchMatches.compactMap { $0.identifier?.rawValue }).count == featureSearchMatches.count, "every result tracks a distinct original identifier")
+              expect(Set(results.titles.map { $0.string }).count == featureSearchMatches.count, "duplicate titles include their group names")
+              expect(control(search, textView: editor, doCommandBy: #selector(NSResponder.moveDown(_:))), "Down selects the first result")
+              expect(control(search, textView: editor, doCommandBy: #selector(NSResponder.moveDown(_:))), "Down advances without toggling the original")
+              let target = featureSearchMatches[1]
+              refreshExecutionSummary()
+              expect(results.table.selectedRow == 1 && !highlights(target.attributedTitle).isEmpty,
+                     "progress refresh preserves the dropdown selection and original highlighter")
+              expect(control(search, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:))), "Enter locates a search result")
+              expect(results.isHidden && checkedIdentifiers() == plan, "locating closes the list and keeps the plan")
+              expect(scroll.documentVisibleRect.contains(target.convert(target.bounds, to: document)), "the original matching row is visible after navigation")
+              expect(!highlights(target.attributedTitle).isEmpty, "the located original keeps its match marker")
+              input("[.*]")
+              verifySearchAlignment()
+              expect(!results.isHidden && featureSearchMatches.isEmpty && results.table.numberOfRows == 1,
+                     "punctuation is searched literally and no matches show an empty state")
+              expect(control(search, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))) && results.isHidden,
+                     "Escape dismisses results")
+              input("绝对路径")
+              expect(featureSearchMatches.count == 1 && featureSearchMatches[0] === start, "a Chinese substring matches its localized title")
+              verifySearchAlignment()
+              preferences.language = "en"
+              applyPanelPreferences()
+              expect(search.stringValue == "绝对路径" && featureSearchMatches.isEmpty, "switching languages retains and rematches the query")
+              input("absolute")
+              expect(featureSearchMatches.count == 1 && featureSearchMatches[0] === start, "English search matches the currently shown title")
+              input("")
+              expect(results.isHidden && highlights(start.attributedTitle).isEmpty && checkedIdentifiers() == plan,
+                     "clearing removes the marker and preserves selections")
+              preferences.language = "de"
+              preferences.theme = "system"
+              buildWindow(screenSize: NSSize(width: 800, height: 600))
+              let narrowSearch = featureSearchField!
+              let toolbar = preferencesToolbar!
+              let narrowWidth = narrowSearch.frame.width
+              expect(narrowWidth > 224 && narrowWidth < 360,
+                     "long localized controls limit only the wider search field on compact screens: \(narrowWidth)")
+              expect(headerView!.bounds.contains(toolbar.frame), "the search and preferences fit together on compact screens")
+              narrowSearch.stringValue = "Flutter"
+              controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: narrowSearch))
+              verifySearchAlignment()
+              writePreview(name: "feature-search-compact")
+              let compactSize = window!.contentView!.bounds.size
+              window!.setContentSize(NSSize(width: compactSize.width + 120, height: compactSize.height))
+              expect(narrowSearch.frame.width == 360, "resizing restores the preferred search width")
+              verifySearchAlignment()
+              print("Native feature search passed")
+          }
+
           func writePreview(name: String, dark: Bool = false) {
               guard let directory = ProcessInfo.processInfo.environment["JOBS_PANEL_PREVIEW_DIR"],
                     let view = window?.contentView,
@@ -313,18 +436,18 @@ class PanelPreferencesTests < Minitest::Test
                   buildWindow(screenSize: size)
                   print("international layout \(Int(size.width)): \(window!.frame.size)")
                   let headerControls = headerView!.subviews.compactMap { $0 as? NSControl }.map { "\($0.stringValue): \($0.frame)" }
-                  let groups = featureScrollView!.documentView!.subviews.compactMap { $0 as? NSBox }.map { "\($0.title): \($0.frame), content \($0.contentView!.bounds)" }
+                  let groups = featureScrollView!.documentView!.subviews.compactMap { $0 as? ManagerFeatureBox }.map { "\($0.title): \($0.frame), content \($0.contentView!.bounds)" }
                   expect(window!.frame.width <= size.width && window!.frame.height <= size.height, "complete manager fits \(size) with every language reserved: \(window!.frame), header \(headerControls), list \(featureScrollView!.frame), groups \(groups), execution \(executionLabel!.frame)")
                   let originalWindow = window!
                   let document = featureScrollView!.documentView!
-                  var columnLeading: [CGFloat: CGFloat] = [:]
-                  for box in document.subviews.compactMap({ $0 as? NSBox }) {
+                  var columnTrailing: [CGFloat: CGFloat] = [:]
+                  for box in document.subviews.compactMap({ $0 as? ManagerFeatureBox }) {
                       for label in statusLabels.values where label.superview === box.contentView {
-                          let x = label.convert(label.bounds, to: document).minX
-                          if let expected = columnLeading[box.frame.minX] {
-                              expect(abs(x - expected) < 0.5, "status text aligns across all groups in the same visual column")
+                          let x = label.convert(label.bounds, to: document).maxX
+                          if let expected = columnTrailing[box.frame.minX] {
+                              expect(abs(x - expected) < 0.5, "status text shares a trailing edge across all groups in the same visual column")
                           } else {
-                              columnLeading[box.frame.minX] = x
+                              columnTrailing[box.frame.minX] = x
                           }
                       }
                   }
@@ -334,7 +457,8 @@ class PanelPreferencesTests < Minitest::Test
                       expect(window === originalWindow, "internationalization updates existing controls")
                       let availableContent = NSWindow.contentRect(forFrameRect: NSRect(origin: .zero, size: size), styleMask: window!.styleMask)
                       expect(window!.frame.width <= size.width && window!.frame.height <= size.height, "each localized window fits the display after layout")
-                      expect(window!.contentMinSize.width <= availableContent.width && window!.contentMinSize.height <= availableContent.height, "minimum size preserves the display budget including the title bar")
+                      expect(window!.contentMinSize.width <= availableContent.width && window!.contentMinSize.height <= availableContent.height,
+                             "\(language) minimum \(window!.contentMinSize) fits \(availableContent.size), title \(headerTitleFrame.width), toolbar \(preferencesToolbar!.frame.width)")
                       for item in checkboxes {
                           verifyLocalizedBounds(item.button, context: "\(language) feature")
                       }
@@ -378,7 +502,7 @@ class PanelPreferencesTests < Minitest::Test
 
           func verifyStatusColumns() {
               buildWindow(screenSize: NSSize(width: 1280, height: 800))
-              let originalLeading = statusLabels.mapValues { $0.frame.minX }
+              let originalTrailing = statusLabels.mapValues { $0.frame.maxX }
               for language in ManagerPanelPreferences.languages where language != "system" {
                   preferences.language = language
                   for theme in ["light", "dark", "system"] {
@@ -393,10 +517,14 @@ class PanelPreferencesTests < Minitest::Test
                               let label = statusLabels[identifier]!
                               let icon = statusIcons[identifier]!
                               let activity = activityIndicators[identifier]!
-                              expect(icon.frame == activity.frame, "status icon and spinner occupy the same fixed column")
+                              let rightEdge = label.superview!.bounds.maxX
+                              expect(icon.frame == activity.frame, "status icon and spinner occupy the same fixed trailing column")
                               expect(abs(icon.frame.midY - checkbox.button.frame.midY) < 0.5, "status icon is vertically centered on its row")
-                              expect(label.frame.minX == originalLeading[identifier], "every status keeps its original text leading")
-                              expect(abs(label.frame.minX - icon.frame.maxX - 8) < 0.5, "all status icons use the same text gap")
+                              expect(label.frame.maxX == originalTrailing[identifier], "every status keeps a stable text trailing edge")
+                              expect(abs(icon.frame.maxX - rightEdge) < 0.5, "status controls reach the right edge of each card")
+                              expect(abs(icon.frame.minX - label.frame.maxX - 8) < 0.5, "all status icons use the same trailing text gap")
+                              let paragraph = label.attributedStringValue.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+                              expect(label.alignment == .right && paragraph?.alignment == .right, "plain and attributed status text align right")
                               expect(!label.stringValue.contains("✅"), "success glyph never changes the text column")
                               expect(icon.isHidden == (state == "running"), "only the spinner is displayed during active work")
                               if state == "succeeded" {
@@ -419,7 +547,7 @@ class PanelPreferencesTests < Minitest::Test
               applyPanelPreferences()
               writePreview(name: "simplified-light-status-columns")
               preferences.theme = "system"
-              print("Native fixed status columns and title mappings passed")
+              print("Native trailing status columns and title mappings passed")
           }
 
           func verifyPinnedGroupActions() {
@@ -427,27 +555,32 @@ class PanelPreferencesTests < Minitest::Test
               let document = featureDocument!
               let ios = featureBoxes["ios"]!
               let controls = groupControls.first { $0.group.identifier == "ios" }!
+              let checkbox = controls.checkbox
+              let activeWindow = window!
               let expectedPlan = FeatureOption.all.map { $0.identifier }
               selectAllClicked()
-              let title = ios.convert(ios.titleRect, to: document)
+              expect(activeWindow.makeFirstResponder(checkbox) && activeWindow.firstResponder === checkbox, "the native group checkbox can take keyboard focus")
+              let title = ios.contentView!.convert(ios.groupHeaderFrame, to: document)
               scroll.contentView.scroll(to: NSPoint(x: 0, y: title.midY - scroll.contentSize.height))
               scroll.reflectScrolledClipView(scroll.contentView)
               guard let header = document.pinnedHeaders.first(where: { !$0.isHidden && $0.sourceBox === ios }) else {
                   fatalError("the original group actions remain reachable after their title scrolls out")
               }
-              for button in [controls.select, controls.clear] {
-                  let point = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: header.superview)
-                  expect(header.hitTest(point) === button, "pinned toolbar preserves native button hit testing instead of starting a card drag")
-              }
-              controls.clear.performClick(nil)
+              let point = checkbox.convert(NSPoint(x: checkbox.bounds.midX, y: checkbox.bounds.midY), to: header.superview)
+              expect(header.hitTest(point) === checkbox, "pinned header preserves native checkbox hit testing instead of starting a card drag")
+              expect(activeWindow.firstResponder === checkbox, "pinning preserves keyboard focus on the original checkbox")
+              expect(checkbox.state == .on, "pinned checkbox displays the group's live full selection")
+              checkbox.performClick(nil)
               let iosIdentifiers = Set(controls.group.identifiers)
               expect(checkedIdentifiers() == expectedPlan.filter { !iosIdentifiers.contains($0) }, "clearing the pinned group affects only that group's feature identifiers")
-              controls.select.performClick(nil)
+              expect(checkbox.state == .off, "pinned checkbox updates immediately when cleared")
+              checkbox.performClick(nil)
               expect(checkedIdentifiers() == expectedPlan, "selecting the pinned group restores only its own cleared features")
               clearAllClicked()
               scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, document.bounds.maxY - scroll.contentSize.height)))
               scroll.reflectScrolledClipView(scroll.contentView)
-              expect(ios.groupToolbar?.superview === ios.contentView && ios.groupToolbar?.frame == ios.groupToolbarFrame, "returning to the top restores the original group toolbar parent and frame")
+              expect(ios.groupHeader?.superview === ios && ios.groupHeader?.frame == ios.convert(ios.groupHeaderFrame, from: ios.contentView), "returning to the top restores the original group heading above its card")
+              expect(activeWindow.firstResponder === checkbox, "unpinning preserves keyboard focus on the original checkbox")
           }
 
           func verifyPinnedGroupHeaders() {
@@ -461,8 +594,10 @@ class PanelPreferencesTests < Minitest::Test
               let originalLog = logTextView!.string
               let originalWorker = worker
               let originalStates = featureStates
-              let originalToolbars = featureBoxes.mapValues { $0.groupToolbar! }
-              let originalToolbarFrames = featureBoxes.mapValues { $0.groupToolbarFrame }
+              let originalHeaders = featureBoxes.mapValues { $0.groupHeader! }
+              let originalHeaderFrames = featureBoxes.mapValues { box in
+                  return box.convert(box.groupHeaderFrame, from: box.contentView)
+              }
               defer {
                   preferences.language = originalLanguage
                   preferences.theme = originalTheme
@@ -483,26 +618,27 @@ class PanelPreferencesTests < Minitest::Test
               preferences.theme = "light"
               applyPanelPreferences()
               let ios = featureBoxes["ios"]!
-              let iosTitle = ios.convert(ios.titleRect, to: document)
+              let iosTitleSource = groupControls.first { $0.group.identifier == ios.groupIdentifier }!.group.title
+              let iosTitle = ios.contentView!.convert(ios.groupHeaderFrame, to: document)
               scrollToTop(iosTitle.midY)
               guard let iosHeader = visibleHeader(for: ios) else {
                   fatalError("a half-clipped group title gains its complete pinned title through clip bounds notifications")
               }
-              expect(iosHeader.titleField.stringValue == ios.title, "pinned title names the partially clipped group")
+              expect(iosHeader.sourceBox?.groupHeader?.titleField.stringValue == preferences.text(iosTitleSource), "pinned title names the partially clipped group")
               expect(abs(iosHeader.frame.maxY - document.visibleRect.maxY) < 0.5, "pinned title follows the actual viewport top")
               expect(document.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(iosHeader.frame), "a pinned title stays inside its visual column and viewport")
               for box in [ios, featureBoxes["flutter"]!] {
-                  let toolbar = box.groupToolbar!
+                  let groupHeader = box.groupHeader!
                   let header = visibleHeader(for: box)!
                   let controls = groupControls.first { $0.group.identifier == box.groupIdentifier }!
-                  expect(toolbar === originalToolbars[box.groupIdentifier] && toolbar.superview === header, "pinning moves the actual group toolbar without copying its controls")
-                  expect(header.bounds.contains(toolbar.frame) && !toolbar.frame.intersects(header.titleField.frame), "the complete original toolbar fits below the pinned title")
-                  for button in [controls.select, controls.clear] {
-                      expect(header.bounds.contains(button.convert(button.bounds, to: header)) && !button.isEnabled, "pinned group buttons remain complete and disabled during the active worker")
-                      expect(button.target === self && button.identifier?.rawValue == box.groupIdentifier, "pinned group buttons preserve their target and stable group identifier")
-                  }
-                  expect(controls.select.action == #selector(selectGroupClicked(_:)) && controls.clear.action == #selector(clearGroupClicked(_:)), "pinning preserves the original group selection actions")
-                  expect(header.bounds.contains(controls.summary.convert(controls.summary.bounds, to: header)), "the complete dynamic selection count remains inside the pinned toolbar")
+                  expect(groupHeader === originalHeaders[box.groupIdentifier] && groupHeader.superview === header, "pinning moves the actual group header without copying its controls")
+                  expect(header.bounds.contains(groupHeader.frame), "the complete original group header fits in the pinned row")
+                  let checkbox = controls.checkbox
+                  let title = groupHeader.titleField
+                  expect(header.bounds.contains(checkbox.convert(checkbox.bounds, to: header)) && !checkbox.isEnabled && checkbox.state == .on, "the checked pinned checkbox remains visible and locked during the active worker")
+                  expect(checkbox.target === self && checkbox.identifier?.rawValue == box.groupIdentifier && checkbox.action == #selector(toggleGroupClicked(_:)), "pinning preserves the checkbox action and stable group identifier")
+                  expect(checkbox.frame.maxX <= title.frame.minX && title.frame.maxX <= controls.summary.frame.minX, "checkbox, title and count keep their order on the pinned row")
+                  expect(header.bounds.contains(controls.summary.convert(controls.summary.bounds, to: header)), "the complete dynamic selection count remains inside the pinned row")
               }
               let flutter = featureBoxes["flutter"]!
               guard let flutterHeader = visibleHeader(for: flutter) else {
@@ -520,10 +656,11 @@ class PanelPreferencesTests < Minitest::Test
                   for theme in ["light", "dark", "system"] {
                       preferences.theme = theme
                       applyPanelPreferences()
-                      expect(visibleHeader(for: ios)?.titleField.stringValue == ios.title, "visible pinned title follows each language and theme without stale text")
-                      verifyLocalizedBounds(iosHeader.titleField, context: "\(language) pinned group title")
-                      let toolbar = ios.groupToolbar!
-                      expect(iosHeader.bounds.contains(toolbar.frame), "localized group actions and counts remain inside the pinned header")
+                      let groupHeader = ios.groupHeader!
+                      groupHeader.layoutSubtreeIfNeeded()
+                      expect(visibleHeader(for: ios)?.sourceBox?.groupHeader?.titleField.stringValue == preferences.text(iosTitleSource), "visible pinned title follows each language and theme without stale text")
+                      verifyLocalizedBounds(groupHeader.titleField, context: "\(language) pinned group title")
+                      expect(iosHeader.bounds.contains(groupHeader.frame), "localized group actions and counts remain inside the pinned header")
                       for controls in groupControls where controls.group.identifier == "ios" {
                           verifyLocalizedBounds(controls.summary, context: "\(language) pinned group count")
                       }
@@ -539,31 +676,120 @@ class PanelPreferencesTests < Minitest::Test
               }
               expect(pushedHeader.frame.minY >= ios.frame.minY - 0.5 && pushedHeader.frame.maxY > document.visibleRect.maxY, "the outgoing pinned title is pushed off at its own card boundary")
               let simulators = featureBoxes["simulators"]!
-              let nextTitle = simulators.convert(simulators.titleRect, to: document)
+              let nextTitle = simulators.contentView!.convert(simulators.groupHeaderFrame, to: document)
               scrollToTop(simulators.frame.maxY + 1)
               expect(visibleHeader(for: ios) == nil && visibleHeader(for: simulators) == nil, "the next complete native title is not covered by the outgoing pinned title")
               scrollToTop(nextTitle.midY)
-              expect(visibleHeader(for: ios) == nil && visibleHeader(for: simulators)?.titleField.stringValue == simulators.title, "crossing the next title switches context to that group")
-              expect(ios.groupToolbar?.superview === ios.contentView && ios.groupToolbar?.frame == originalToolbarFrames["ios"], "switching pinned groups restores the preceding toolbar's original parent and frame")
+              expect(visibleHeader(for: ios) == nil && visibleHeader(for: simulators)?.sourceBox?.groupHeader?.titleField.stringValue == simulators.title, "crossing the next title switches context to that group")
+              expect(ios.groupHeader?.superview === ios && ios.groupHeader?.frame == originalHeaderFrames["ios"], "switching pinned groups restores the preceding header's original parent and frame")
               scrollToTop(document.bounds.maxY)
               for (identifier, box) in featureBoxes {
-                  expect(box.groupToolbar === originalToolbars[identifier] && box.groupToolbar?.superview === box.contentView && box.groupToolbar?.frame == originalToolbarFrames[identifier], "returning to native titles restores every original toolbar without replacement")
+                  expect(box.groupHeader === originalHeaders[identifier] && box.groupHeader?.superview === box && box.groupHeader?.frame == originalHeaderFrames[identifier], "returning to native titles restores every original header above its card without replacement")
               }
               expect(checkboxes.allSatisfy { !$0.button.isEnabled }, "scrolling never unlocks feature selection while a worker runs")
               print("Native clipped-title pinning, column boundaries and localized live-state preservation passed")
           }
 
-          func verifyGroupReordering() {
-              let stored = preferences.defaults.object(forKey: "featureGroupColumns.v1")
-              defer {
-                  if let stored { preferences.defaults.set(stored, forKey: "featureGroupColumns.v1") }
-                  else { preferences.defaults.removeObject(forKey: "featureGroupColumns.v1") }
-              }
-              preferences.defaults.removeObject(forKey: "featureGroupColumns.v1")
-              preferences.language = "zh-Hans"
-              buildWindow(screenSize: NSSize(width: 1440, height: 900))
-              expect(displayedGroupColumns == [["ide", "git", "general", "ios", "simulators"], ["flutter"]], "new full panel keeps Flutter alone on the right")
+          func verifyGroupHeadersAboveCards() {
+              window!.contentView!.layoutSubtreeIfNeeded()
+              let scroll = featureScrollView!
               let document = featureDocument!
+              let top = max(0, document.bounds.maxY - scroll.contentSize.height)
+              scroll.contentView.scroll(to: NSPoint(x: 0, y: top))
+              scroll.reflectScrolledClipView(scroll.contentView)
+              document.updatePinnedHeaders()
+              for (identifier, box) in featureBoxes {
+                  box.layoutSubtreeIfNeeded()
+                  let titleRow = box.groupHeader!
+                  expect(titleRow.superview === box && box.bodyBox.superview === box, "\(identifier) uses separate views for its heading and shaded rows at the top of the list")
+                  expect(titleRow.frame.minY > box.bodyBox.frame.maxY, "\(identifier) heading sits entirely above the shaded card with a gap")
+                  expect(titleRow.frame == box.convert(box.groupHeaderFrame, from: box.contentView), "\(identifier) pins from the displayed heading position")
+                  let firstCheckbox = checkboxes.first { $0.button.superview === box.contentView }!.button
+                  let checkboxX = titleRow.convert(titleRow.checkbox.frame.origin, to: box).x
+                  let firstRowX = box.convert(firstCheckbox.frame.origin, from: box.contentView).x
+                  expect(abs(checkboxX - firstRowX) < 0.5, "\(identifier) aligns the outside heading checkbox with the row checkboxes")
+              }
+          }
+
+          func verifyGroupReordering() {
+              let legacyKey = "featureGroupColumns.v1"
+              let previousKey = "featureGroupColumns.v2"
+              let currentKey = "featureGroupColumns.v3"
+              let keys = [legacyKey, previousKey, currentKey]
+              let stored = keys.map { preferences.defaults.object(forKey: $0) }
+              defer {
+                  for (key, value) in zip(keys, stored) {
+                      preferences.defaults.set(value, forKey: key)
+                  }
+              }
+              for key in keys {
+                  preferences.defaults.removeObject(forKey: key)
+              }
+              preferences.language = "zh-Hans"
+              preferences.theme = "light"
+              let wideScreen = NSSize(width: 1440, height: 900)
+              let previousColumns = [
+                  ["git", "general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony"],
+                  ["flutter", "ide", "frontend-web", "frontend-uniapp"]
+              ]
+              let expectedColumns = [
+                  ["general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"],
+                  ["git", "flutter", "ide", "frontend-web"]
+              ]
+              buildWindow(screenSize: wideScreen)
+              verifyGroupHeadersAboveCards()
+              let defaultColumns = displayedGroupColumns
+              expect(defaultColumns == expectedColumns, "the default displays uni-app as the last group in the left column")
+              let groupIdentifiers = defaultColumns.flatMap { $0 }
+              expect(defaultColumns.count == 2 && groupIdentifiers.count == featureBoxes.count && Set(groupIdentifiers) == Set(featureBoxes.keys), "each whole group appears in the two-column layout")
+              expect(checkboxes.count == 151, "the complete catalog still displays 151 feature rows")
+              let uniappBox = featureBoxes["frontend-uniapp"]!
+              let uniappRows = checkboxes.filter { $0.button.superview === uniappBox.contentView }
+              expect(uniappRows.count == 10 && uniappRows.allSatisfy { $0.option.identifier.hasPrefix("frontend-uniapp-") }, "all ten uni-app rows remain inside their original group")
+              let document = featureDocument!
+              expect(uniappBox.frame.minX == groupColumnFrames[0].minX && uniappBox.frame.maxY < featureBoxes["frontend-harmony"]!.frame.minY, "the AppKit frame places uni-app below HarmonyOS in the left column")
+              let scroll = featureScrollView!
+              let webBox = featureBoxes["frontend-web"]!
+              let heightDifference = abs(uniappBox.frame.minY - webBox.frame.minY)
+              expect(heightDifference <= 5 * 26, "the default keeps the column bottoms within five rows: \(heightDifference) points")
+              scroll.contentView.scroll(to: .zero)
+              scroll.reflectScrolledClipView(scroll.contentView)
+              expect(document.visibleRect.contains(uniappBox.frame), "the bottom viewport shows the entire uni-app card")
+              expect(document.visibleRect.intersects(webBox.frame), "the bottom viewport reaches the last group in the right column")
+              writePreview(name: "simplified-light-uni-app-left-bottom")
+              preferences.defaults.set(previousColumns, forKey: previousKey)
+              expect(preferences.featureGroupColumns == expectedColumns, "the exact previous v2 default adopts the current placement")
+              var reorderedPrevious = previousColumns
+              reorderedPrevious[0].swapAt(0, 1)
+              preferences.defaults.set(reorderedPrevious, forKey: previousKey)
+              expect(preferences.featureGroupColumns == reorderedPrevious, "v2 preserves user changes to order within the same column")
+              var movedPrevious = previousColumns
+              let webGroup = movedPrevious[1].remove(at: 2)
+              movedPrevious[0].insert(webGroup, at: 1)
+              preferences.defaults.set(movedPrevious, forKey: previousKey)
+              expect(preferences.featureGroupColumns == movedPrevious, "v2 preserves user changes to group columns and order")
+              preferences.defaults.set(previousColumns, forKey: previousKey)
+              preferences.featureGroupColumns = previousColumns
+              expect(ManagerPanelPreferences(defaults: preferences.defaults).featureGroupColumns == previousColumns, "the user can restore the former layout and retain it after reopening")
+              preferences.defaults.removeObject(forKey: currentKey)
+              preferences.defaults.removeObject(forKey: previousKey)
+              let legacyLeft = ["ide", "git", "general", "ios", "simulators"]
+              let legacyRight = ["flutter"] + FrontendFeatureCatalog.groupIdentifiers
+              for right in [["flutter"], ["flutter", "frontend"], legacyRight] {
+                  preferences.defaults.set([legacyLeft, right], forKey: legacyKey)
+                  expect(preferences.featureGroupColumns == defaultColumns, "existing stock layouts adopt the new defaults")
+              }
+              let reorderedLeft = ["ide", "git", "general", "simulators", "ios"]
+              preferences.defaults.set([reorderedLeft, ["flutter"]], forKey: legacyKey)
+              let migratedLeft = ["general", "simulators", "ios", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"]
+              expect(preferences.featureGroupColumns == [migratedLeft, defaultColumns[1]], "same-column ordering survives the default layout migration")
+              let customLegacy = [legacyLeft, ["frontend-web", "flutter", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"]]
+              preferences.defaults.set(customLegacy, forKey: legacyKey)
+              expect(preferences.featureGroupColumns == customLegacy, "a previously rearranged layout keeps its column and order")
+              preferences.featureGroupColumns = [legacyLeft, legacyRight]
+              expect(preferences.featureGroupColumns == [legacyLeft, legacyRight], "a deliberate drag pattern can still match the former default")
+              preferences.defaults.removeObject(forKey: currentKey)
+              preferences.defaults.removeObject(forKey: legacyKey)
               let originalBoxes = featureBoxes
               let originalButtons = checkboxes.map { $0.button }
               verifyPinnedGroupActions()
@@ -578,20 +804,20 @@ class PanelPreferencesTests < Minitest::Test
               let currentWorker = worker
               verifyPinnedGroupHeaders()
               let drag = IsolatedGroupDraggingInfo()
-              drag.draggingSource = featureBoxes["git"]!
+              drag.draggingSource = featureBoxes["general"]!
               drag.draggingDestinationWindow = window
-              drag.draggingPasteboard.setString("git", forType: ManagerFeatureBox.pasteboardType)
+              drag.draggingPasteboard.setString("general", forType: ManagerFeatureBox.pasteboardType)
               drag.draggingLocation = document.convert(NSPoint(x: groupColumnFrames[1].midX, y: document.bounds.maxY - 1), to: nil)
               expect(document.draggingEntered(drag) == .move && document.prepareForDragOperation(drag), "native destination accepts the current card title drag")
               expect(document.performDragOperation(drag), "native destination handles the drop while a worker runs")
               document.concludeDragOperation(drag)
-              expect(preferences.featureGroupColumns[1] == ["git", "flutter"], "native drop inserts before the tall Flutter card")
+              expect(preferences.featureGroupColumns[1] == ["general"] + defaultColumns[1], "native drop inserts before the first card in the other column")
               expect(worker === currentWorker && runningIdentifiers == expectedPlan && featureStates["path_copier"] == "running", "dragging preserves the live worker, execution order and state")
               expect(checkboxes.map { $0.button } == originalButtons && checkedIdentifiers() == expectedPlan && logTextView!.string == "unchanged worker output\n", "dragging reuses selected controls and raw logs")
               expect(!checkboxes[0].button.isEnabled, "dragging never unlocks task selection")
               drag.draggingSource = NSView()
               expect(document.draggingEntered(drag).isEmpty && !document.performDragOperation(drag), "foreign dragging sources are rejected")
-              drag.draggingSource = originalBoxes["git"]!
+              drag.draggingSource = originalBoxes["general"]!
               drag.draggingPasteboard.setString("flutter", forType: ManagerFeatureBox.pasteboardType)
               expect(document.draggingUpdated(drag).isEmpty, "mismatched card identifiers are rejected")
               for key in FeatureGroup.all.map({ $0.identifier }) {
@@ -614,9 +840,10 @@ class PanelPreferencesTests < Minitest::Test
               scoped.buildWindow(screenSize: NSSize(width: 1440, height: 900))
               expect(scoped.displayedGroupColumns.count == 1 && preferences.featureGroupColumns == saved, "single-group panels have no empty right column and never reset global placement")
               buildWindow(screenSize: NSSize(width: 800, height: 600))
-              expect(displayedGroupColumns.count == 1 && preferences.featureGroupColumns == saved, "narrow fallback preserves stored two-column placement")
-              preferences.featureGroupColumns = [["unknown", "git", "git"], ["flutter", "git"]]
-              expect(preferences.featureGroupColumns == [["git", "ide", "general", "ios", "simulators"], ["flutter"]], "invalid and duplicate saved ids are removed and missing groups restored")
+              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 151, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
+              verifyGroupHeadersAboveCards()
+              preferences.featureGroupColumns = [["unknown", "general", "general"], ["git", "flutter", "general"]]
+              expect(preferences.featureGroupColumns == defaultColumns, "invalid and duplicate saved ids are removed and missing groups restored")
               preferences.featureGroupColumns = [FeatureGroup.all.map { $0.identifier }, []]
               buildWindow(screenSize: NSSize(width: 1440, height: 900))
               expect(displayedGroupColumns[1].isEmpty && groupColumnFrames.count == 2, "a persisted empty column remains a usable drop destination")
@@ -633,6 +860,29 @@ class PanelPreferencesTests < Minitest::Test
               applyPanelPreferences()
               writePreview(name: "simplified-dark-full", dark: true)
               print("Native card drag callbacks, cross-column persistence and active worker preservation passed")
+          }
+
+          func verifyFeatureRowIcons() {
+              for size in [NSSize(width: 1440, height: 900), NSSize(width: 800, height: 600)] {
+                  buildWindow(screenSize: size)
+                  expect(checkboxes.count == 151, "every selectable menu row is covered")
+                  let selected = checkboxes.first { $0.option.identifier == "path_copier" }!.button
+                  selected.performClick(nil)
+                  for language in ManagerPanelPreferences.languages where language != "system" {
+                      preferences.language = language
+                      applyPanelPreferences()
+                      expect(checkedIdentifiers() == ["path_copier"], "icon localization preserves selection")
+                      for (option, button) in checkboxes {
+                          let prefix = option.icon + " "
+                          let localized = preferences.text(option.title, language: language)
+                          let body = localized.hasPrefix(prefix) ? String(localized.dropFirst(prefix.count)) : localized
+                          expect(option.icon.count == 1 && !body.hasPrefix(prefix), "one icon is assigned to \(option.identifier)")
+                          expect(button.title == prefix + body, "\(language) renders one icon before the localized title for \(option.identifier)")
+                          verifyLocalizedBounds(button, context: "\(language) \(option.identifier)")
+                      }
+                  }
+              }
+              print("Native feature icons passed in all languages")
           }
 
           func verifyInstallControlRow() {
@@ -730,7 +980,8 @@ class PanelPreferencesTests < Minitest::Test
               verifyToolbarGeometry(wrapped: false)
               // 隔离窗口临时放宽最小宽度，只验证标题/偏好栏的窄窗回退，不改变产品默认约束。
               window!.contentMinSize = NSSize(width: preferencesToolbar!.frame.width + 52, height: originalMinimumSize.height)
-              let narrowWidth = headerTitleFrame.width + 24 + preferencesToolbar!.frame.width - 20 + 52
+              let settingsWidth = preferencesToolbar!.frame.width - featureSearchField!.frame.width
+              let narrowWidth = headerTitleFrame.width + 24 + settingsWidth + 204 + 52
               window!.setContentSize(NSSize(width: narrowWidth, height: originalContentSize.height + 80))
               verifyToolbarGeometry(wrapped: true)
               window!.contentMinSize = originalMinimumSize
@@ -755,15 +1006,18 @@ class PanelPreferencesTests < Minitest::Test
                   expect(window === originalWindow && first === originalButton, "same live window and selection controls")
                   expect(first.state == .on && checkedIdentifiers() == ["path_copier"], "language changes preserve selection")
                   expect(logTextView!.string == originalLog && lastExitStatus == 3, "language changes preserve raw log and task result")
-                  expect(first.title == preferences.text("复制绝对路径"), "feature catalog changes language")
+                  expect(first.title == "📋 " + preferences.text("复制绝对路径"), "feature catalog changes language")
                   expect(failure.stringValue == preferences.text("失败，见日志"), "failure status changes language")
                   expect(failure.toolTip!.contains("原始日志 中文.log"), "tooltip retains original path")
                   expect(failure.attributedStringValue.attribute(.underlineStyle, at: 0, effectiveRange: nil) as? Int == 1, "localized error remains an underlined link")
                   expect(executionLabel!.stringValue == preferences.text("任务失败：成功 0，失败 1；退出码 3；进度 100.0%；安装总用时 00:00:12"), "completed summary changes language")
                   expect(NSApplication.shared.mainMenu!.items[1].title == preferences.text("编辑"), "edit menu changes language")
                   expect(languageControl!.itemTitles.contains("简体中文") && languageControl!.itemTitles.contains("繁體中文"), "language names remain readable endonyms")
+                  expect(selectAllButton?.title == preferences.text("全选"), "global selection checkbox title changes language")
                   for group in groupControls {
-                      expect(group.select.title == preferences.text("全选"), "group selection title changes language")
+                      let localized = preferences.text(group.group.title)
+                      expect(featureBoxes[group.group.identifier]?.groupHeader?.titleField.stringValue == group.group.titleWithoutIcon(localized),
+                             "group heading title changes language")
                   }
               }
               for theme in ManagerPanelPreferences.themes {
@@ -782,15 +1036,15 @@ class PanelPreferencesTests < Minitest::Test
               preferences.systemLanguages = { [systemLanguage] }
               languageControl!.selectItem(at: 0)
               languageChanged()
-              expect(first.title == "複製絕對路徑", "system mode initially resolves traditional Chinese")
+              expect(first.title == "📋 複製絕對路徑", "system mode initially resolves traditional Chinese")
               systemLanguage = "en-GB"
               NotificationCenter.default.post(name: NSLocale.currentLocaleDidChangeNotification, object: nil)
-              expect(first.title == "Copy absolute path", "system language notification refreshes existing controls")
+              expect(first.title == "📋 Copy absolute path", "system language notification refreshes existing controls")
               languageControl!.selectItem(at: 1)
               languageChanged()
               systemLanguage = "zh-TW"
               NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
-              expect(first.title == "复制绝对路径", "explicit language remains fixed after system changes")
+              expect(first.title == "📋 复制绝对路径", "explicit language remains fixed after system changes")
               for (language, theme, name) in [("en", "light", "english-day"), ("zh-Hant", "dark", "traditional-night")] where ProcessInfo.processInfo.environment["JOBS_PANEL_PREVIEW_DIR"] != nil {
                   preferences.language = language
                   preferences.theme = theme
@@ -826,6 +1080,26 @@ class PanelPreferencesTests < Minitest::Test
           defaults.removePersistentDomain(forName: domain)
       }
       let preferences = ManagerPanelPreferences(defaults: defaults, systemLanguages: { ["zh-CN"] })
+      if CommandLine.arguments.contains("--feature-search-only") {
+          FeatureSelectionController(preferences: preferences).verifyFeatureSearch()
+          defaults.removePersistentDomain(forName: domain)
+          exit(0)
+      }
+      if CommandLine.arguments.contains("--group-reordering-only") {
+          FeatureSelectionController(preferences: preferences).verifyGroupReordering()
+          defaults.removePersistentDomain(forName: domain)
+          exit(0)
+      }
+      if CommandLine.arguments.contains("--feature-icons-only") {
+          FeatureSelectionController(preferences: preferences).verifyFeatureRowIcons()
+          defaults.removePersistentDomain(forName: domain)
+          exit(0)
+      }
+      if CommandLine.arguments.contains("--status-columns-only") {
+          FeatureSelectionController(scope: ["path_copier", "file-create", "file-hash"], preferences: preferences).verifyStatusColumns()
+          defaults.removePersistentDomain(forName: domain)
+          exit(0)
+      }
       expect(preferences.theme == "system" && preferences.language == "system", "new users follow system")
       for (identifier, expected) in [("zh-TW", "zh-Hant"), ("zh-HK", "zh-Hant"), ("zh-MO", "zh-Hant"), ("zh-Hant-US", "zh-Hant"), ("zh-Hans-HK", "zh-Hans"), ("zh-SG", "zh-Hans"), ("zh_CN", "zh-Hans"), ("fr-FR", "fr"), ("bo-CN", "bo"), ("ja-JP", "ja"), ("es-ES", "es"), ("de-DE", "de"), ("ru-RU", "ru"), ("ko-KR", "ko"), ("en-US", "en")] {
           expect(ManagerPanelPreferences.resolveLanguage(identifier) == expected, "system UI language resolution: \(identifier)")
@@ -862,7 +1136,6 @@ class PanelPreferencesTests < Minitest::Test
       }
       preferences.verifyCompleteCatalog()
       preferences.language = "zh-Hans"
-      FeatureSelectionController(preferences: preferences).verifyGroupReordering()
       FeatureSelectionController(preferences: preferences).verifyInternationalLayout()
       try FeatureSelectionController(scope: ["path_copier", "git-pull", "flutter-project-setup"], preferences: preferences).verifyPreferences(directory: URL(fileURLWithPath: CommandLine.arguments[1]))
       FeatureSelectionController(scope: ["path_copier"], installLocation: "applications", preferences: preferences).verifyInstallControlRow()
@@ -876,9 +1149,9 @@ class PanelPreferencesTests < Minitest::Test
       assert status.success?, output
       artifacts = ENV['JOBS_PANEL_PREVIEW_DIR'] || directory
       Dir.mkdir(artifacts) unless Dir.exist?(artifacts)
-      output, status = Open3.capture2e(executable, artifacts)
+      output, status = Open3.capture2e(executable, artifacts, *arguments)
       assert status.success?, output
-      assert_includes output, 'Native panel preferences and live-state preservation passed'
+      assert_includes output, success_message
     end
   end
 
@@ -903,7 +1176,7 @@ class PanelPreferencesTests < Minitest::Test
     assert_equal catalog, JSON.parse(embedded[1])
     tokens = ->(value) { value.scan(/\{\d+\}/).sort }
     catalog.each do |language, entries|
-      assert_equal 362, entries.length, "complete shared catalog: #{language}"
+      assert_equal 391, entries.length, "complete shared catalog: #{language}"
       entries.each do |english, translated|
         refute_empty translated, "nonempty translation: #{language} / #{english}"
         assert_equal tokens.call(english), tokens.call(translated), "preserved tokens: #{language} / #{english}"

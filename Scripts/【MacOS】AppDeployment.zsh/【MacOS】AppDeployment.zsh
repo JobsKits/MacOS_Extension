@@ -695,13 +695,14 @@ jobs_deployment_ordered_menu_route_marker() {
   print -r -- "$HOME/Library/Application Support/JobsFinderExtensions/OrderedFinderMenuBuildRoutes/$extension_id"
 }
 jobs_deployment_note_ordered_menu_build_route() {
-  local app="" module="" info="" marker="" temporary="" result=0
+  local app="" module="" info="" version="" marker="" temporary="" result=0
   for app in "${JOBS_DEPLOYMENT_PREVIOUS_APPS[@]}"; do
     module="${app:t}"
     [[ "$app" == */Jobs自定义右键菜单.app/Contents/Applications/"$module" ]] || continue
     info="$app/Contents/PlugIns/$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_NAME/Contents/Info.plist"
     [[ -f "$info" && "$info" == "${info:A}" ]] || continue
-    [[ "$(/usr/bin/plutil -extract JobsOrderedFinderMenuVersion raw -expect integer "$info" 2>/dev/null)" == 1 ]] || continue
+    version="$(/usr/bin/plutil -extract JobsOrderedFinderMenuVersion raw -expect integer "$info" 2>/dev/null)"
+    [[ "$version" == 1 || ( "$version" == 2 && "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID" == com.jobs.JobsFrontendTools.FinderSyncExtension ) ]] || continue
     marker="$(jobs_deployment_ordered_menu_route_marker "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID")" || return $?
     [[ "$marker" == "${marker:A}" && ( ! -e "$marker" || -f "$marker" ) ]] || return 1
     /bin/mkdir -p -- "${marker:h}" || return $?

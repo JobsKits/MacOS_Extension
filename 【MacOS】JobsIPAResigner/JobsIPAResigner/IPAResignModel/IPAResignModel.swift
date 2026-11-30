@@ -29,7 +29,7 @@ final class IPAResignModel {
     }
 
     /// 宿主只派发普通 IPA 请求，重签和安装由可见终端确认。
-    func resign(_ fileURL: URL, completion: @escaping () -> Void) {
+    func resign(_ fileURL: URL, menuTitle: String? = nil, completion: @escaping () -> Void) {
         guard IPAResignValidator().isRegularFile(at: fileURL) else {
             showFailure("目标已失效，请重新右键单个普通 .ipa 文件。")
             completion()
@@ -39,7 +39,7 @@ final class IPAResignModel {
         DispatchQueue.global(qos: .userInitiated).async {
             let failureMessage: String?
             do {
-                try self.launcher.launch(fileURL: fileURL)
+                try self.launcher.launch(fileURL: fileURL, menuTitle: menuTitle)
                 failureMessage = nil
             } catch {
                 failureMessage = "Terminal 派发失败：\(error.localizedDescription)"

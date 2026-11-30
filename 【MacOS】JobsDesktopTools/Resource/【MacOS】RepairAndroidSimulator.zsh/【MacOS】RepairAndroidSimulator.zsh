@@ -915,7 +915,9 @@ intro_line() {
 }
 # 第一屏声明作用范围；只读与帮助参数允许无交互执行。
 show_script_intro_and_wait() {
-  intro_line title '━━━━━━━━━━ Android 模拟器检测与修复 ━━━━━━━━━━'
+  local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Android 模拟器检测与修复}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  intro_line title "$context_title"
   intro_line body '1、用途：诊断 /data 空间与安装位置；仅接受 Android Emulator，排除物理真机。'
   intro_line body '2、影响：每项修复单独确认；卸载删除所选包数据，容量配置须先停机并完整备份 AVD。'
   intro_line body '3、边界：不自动安装 SDK，不批量删内置应用，不 Wipe Data；配置增大不保证已有 userdata 扩容。'
@@ -1026,7 +1028,10 @@ collect_devices() {
   output="$("$ADB_BIN" devices 2>&1)" || { log "错误：adb devices 失败：$output"; exit 1; }
   DEVICE_SERIALS=("${(@f)$(print -r -- "$output" | /usr/bin/awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}')}")
   DEVICE_SERIALS=("${(@)DEVICE_SERIALS:#}")
-  (( ${#DEVICE_SERIALS[@]} > 0 )) || { log '错误：未发现在线 Android Emulator；请先启动 AVD。物理真机不会列入。'; exit 1; }
+  if [[ "${1:-}" != refresh ]] && (( ${#DEVICE_SERIALS[@]} == 0 )); then
+    log '错误：未发现在线 Android Emulator；请先启动 AVD。物理真机不会列入。'
+    exit 1
+  fi
 }
 # 从 emulator console 取得真实 AVD 名称，并复验 qemu 属性。
 device_avd_name() {
@@ -1057,14 +1062,23 @@ select_device() {
   elif (( ${#DEVICE_SERIALS[@]} == 1 )); then
     DEVICE_ID="${DEVICE_SERIALS[1]}"
   else
-    for (( index=1; index <= ${#DEVICE_SERIALS[@]}; index++ )); do
-      log "$index、${DEVICE_SERIALS[$index]}"
+    while true; do
+      for (( index=1; index <= ${#DEVICE_SERIALS[@]}; index++ )); do
+        log "$index、${DEVICE_SERIALS[$index]}"
+      done
+      log 'R、刷新设备'
+      read -r "answer?$(jobs_prompt_render '选择模拟器序号（直接回车取消）：')" || exit 0
+      if [[ "$answer" == [rR] ]]; then
+        collect_devices refresh
+        (( ${#DEVICE_SERIALS[@]} > 0 )) || log '当前没有在线模拟器。'
+        continue
+      fi
+      [[ "$answer" =~ '^[0-9]+$' && ${#answer} -le 3 ]] || exit 0
+      index=$((10#$answer))
+      (( index >= 1 && index <= ${#DEVICE_SERIALS[@]} )) || { log '错误：序号不在列表中。'; exit 1; }
+      DEVICE_ID="${DEVICE_SERIALS[$index]}"
+      break
     done
-    read -r "answer?$(jobs_prompt_render '选择模拟器序号（直接回车取消）：')" || exit 0
-    [[ "$answer" =~ '^[0-9]+$' && ${#answer} -le 3 ]] || exit 0
-    index=$((10#$answer))
-    (( index >= 1 && index <= ${#DEVICE_SERIALS[@]} )) || { log '错误：序号不在列表中。'; exit 1; }
-    DEVICE_ID="${DEVICE_SERIALS[$index]}"
   fi
   AVD_NAME="$(device_avd_name "$DEVICE_ID")" || { log '错误：无法确认所选 Android Emulator 的 AVD 身份。'; exit 1; }
   log "选择：$DEVICE_ID；AVD：$AVD_NAME"

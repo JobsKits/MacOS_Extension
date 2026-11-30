@@ -11,14 +11,24 @@ import FinderSync
 // Each Finder extension carries the resolver so it can still build independently.
 private extension FinderSync {
 
+    static func normalizedTarget(_ url: URL) -> URL {
+        // Standardization removes the host even from a non-local file URL.
+        guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else {
+            return url
+        }
+        return url.standardizedFileURL
+    }
+
     static func finderTarget(from read: @autoclosure () -> URL?) -> URL? {
         #if JOBS_ORDERED_FINDER_MENU
-        return orderedFinderTarget()
+        let candidate = orderedFinderTarget()
         #else
-        guard var source = read() else {
+        let candidate = read()
+        #endif
+        guard var source = candidate else {
             return nil
         }
-        guard source.isFileURL else {
+        guard source.isFileURL, source.host == nil || source.host == "" || source.host == "localhost" else {
             return source
         }
         let accessed = source.startAccessingSecurityScopedResource()
@@ -35,7 +45,7 @@ private extension FinderSync {
         }
         // Foundation classifies POSIX symlinks as aliases too. Preserve each tool's symlink rules.
         guard values.isSymbolicLink != true, values.isAliasFile == true else {
-            return source
+            return normalizedTarget(source)
         }
         guard let target = try? URL(resolvingAliasFileAt: source, options: [.withoutUI, .withoutMounting]),
               target.isFileURL,
@@ -43,13 +53,12 @@ private extension FinderSync {
               resolvedValues.isAliasFile != true, resolvedValues.isSymbolicLink != true else {
             return nil
         }
-        return target
-        #endif
+        return normalizedTarget(target)
     }
 
     static func finderSelection(from read: @autoclosure () -> [URL]?) -> [URL]? {
         #if JOBS_ORDERED_FINDER_MENU
-        return orderedFinderSelection()
+        return orderedFinderSelection()?.map(normalizedTarget)
         #else
         guard let sources = read() else {
             return nil
@@ -95,13 +104,16 @@ final class FinderSync: FIFinderSync {
         }
         #endif
         let urls: [URL]
+        let target: URL?
         switch menuKind {
         /// Finder supplies the actual selected files and folders.
         case .contextualMenuForItems:
             urls = Self.finderSelection(from: FIFinderSyncController.default().selectedItemURLs()) ?? []
+            target = urls.count > 1 ? Self.finderTarget(from: FIFinderSyncController.default().targetedURL()) : nil
         /// The sidebar's targeted URL is the actual folder.
         case .contextualMenuForSidebar:
             urls = Self.finderTarget(from: FIFinderSyncController.default().targetedURL()).map { [$0] } ?? []
+            target = nil
         /// Background and virtual locations do not represent selected objects.
         default:
             return nil
@@ -109,10 +121,16 @@ final class FinderSync: FIFinderSync {
         guard !urls.isEmpty else {
             return nil
         }
+        let selection = urls.count <= 128 ? urls.compactMap(FileVisibilityContext.inspect) : []
+        let complete = selection.count == urls.count
+        let actions = complete
+            ? FileVisibilityContext.actions(for: selection, targetedItem: target.flatMap(FileVisibilityContext.snapshot))
+            : [true, false]
+        let items = selection.map(\.item)
         let menu = NSMenu.make()
-        for hidden in [true, false] {
+        for hidden in actions {
             let title = FileVisibilityLocalization.text(hidden ? "hide" : "show")
-            guard let request = FileVisibilityRequest(urls: urls, hidden: hidden),
+            guard complete, let request = FileVisibilityRequest(items: items, hidden: hidden),
                   nextTag < Int.max else {
                 menu.byAddItem(NSMenuItem.make(title: title, enabled: false))
                 continue

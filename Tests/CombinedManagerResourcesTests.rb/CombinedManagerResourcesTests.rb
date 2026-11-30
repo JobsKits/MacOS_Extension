@@ -250,7 +250,7 @@ class CombinedManagerResourcesTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   LIBRARY = '【MacOS】联合App管理.zsh'
   DEPLOYMENT = '【MacOS】AppDeployment.zsh'
-  PACKAGES = %w[JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsFileVisibility JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsTerminalOpener JobsIOSTools].freeze
+  PACKAGES = %w[JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsFileVisibility JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools].freeze
 
   def fixture
     Dir.mktmpdir('jobs-combined-manager-') do |directory|
@@ -277,7 +277,7 @@ class CombinedManagerResourcesTests < Minitest::Test
 
   def prepare_package(path, contents)
     FileUtils.mkdir_p(File.join(path, 'Scripts/Tools'))
-    File.write(File.join(path, 'Scripts/ManageExtension.zsh'), "# #{contents}\n")
+    File.write(File.join(path, 'Scripts', manager_name(contents)), "# #{contents}\n")
     File.write(File.join(path, 'Scripts/Tools/business.zsh'), 'must not be copied')
     FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', DEPLOYMENT)), File.join(path, 'Scripts'))
     if File.basename(path).delete_prefix('【MacOS】') == 'JobsProjectTools'
@@ -285,6 +285,10 @@ class CombinedManagerResourcesTests < Minitest::Test
     elsif File.basename(path).delete_prefix('【MacOS】') == 'JobsDesktopTools'
       File.write(File.join(path, 'Scripts/ManageDesktopTools.zsh'), '# desktop manager')
     end
+  end
+
+  def manager_name(package)
+    package == 'JobsFrontendTools' ? 'ManageFrontendTools.zsh' : 'ManageExtension.zsh'
   end
 
   def prepare(source, app)
@@ -299,7 +303,7 @@ class CombinedManagerResourcesTests < Minitest::Test
       manager = File.join(app, 'Contents/Resources/ManagerRoot')
       assert_equal PACKAGES.sort, Dir.children(manager).grep(/^Jobs/).sort
       PACKAGES.each do |name|
-        assert File.file?(File.join(manager, name, 'Scripts/ManageExtension.zsh'))
+        assert File.file?(File.join(manager, name, 'Scripts', manager_name(name)))
         refute File.exist?(File.join(manager, name, 'Scripts/Tools'))
       end
       %w[RootWorker PanelSource GuiBootstrap].zip(%w[ManageFinderExtensions.zsh SelectFinderExtensionFeatures.swift FinderManagerGUI.zsh]).each do |snapshot, name|

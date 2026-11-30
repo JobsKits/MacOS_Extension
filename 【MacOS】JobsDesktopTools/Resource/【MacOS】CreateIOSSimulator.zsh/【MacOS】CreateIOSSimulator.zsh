@@ -2084,7 +2084,9 @@ sim_run_requested_action() {
 # 首屏只说明行为并确认，确认前不探测 Xcode 或写日志。
 show_script_intro_and_wait() {
     sim_prepare_context
-    sim_intro_line title '━━━━━━━━━━ 新建 iOS 模拟器 ━━━━━━━━━━'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜新建 iOS 模拟器}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    sim_intro_line title "$context_title"
     jobs_prompt_output sim_intro_line body '1、完整型号中优先显示有可搭配系统的机型，无可搭配系统的机型带标注；选完型号后只列匹配该型号的系统；↑/↓ 选择与回车确认，子层可返回；最终确认后创建并启动新模拟器。'
     sim_intro_line body '2、保留现有设备与调试会话；不安装 Xcode / Runtime，不更改 Shell 或代理；仅交互缺少健康 fzf 时准备必要依赖。'
     sim_intro_line body '3、Ctrl+C 随时停止；系统选择时 ← 返回型号，Esc / Ctrl+C 取消；创建前通过默认取消的键盘菜单明确确认，← 可返回组合。'

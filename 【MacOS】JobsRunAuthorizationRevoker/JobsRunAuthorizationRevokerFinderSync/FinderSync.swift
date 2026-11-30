@@ -112,7 +112,7 @@ final class FinderSync: FIFinderSync {
     @objc private func revokeSelectedFile(_ sender: NSMenuItem) {
         // 权限可能在菜单打开后改变，派发前重新读取文件状态。
         guard let fileURL = selectedFile(),
-              let requestURL = RunRevocationRequest.url(for: fileURL) else {
+              let requestURL = RunRevocationRequest.url(for: fileURL, menuTitle: sender.title) else {
             showFailure("请重新右键单个已有执行权限的普通文件。")
             return
         }

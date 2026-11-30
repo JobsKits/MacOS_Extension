@@ -41,9 +41,13 @@ class EnvironmentUpdateMenuIntegrationTests < Minitest::Test
       // 此套保留独立包无清单路径；联合菜单由 OrderedDesktopMenuTests.swift 编译真实协调器验证。
       final class OrderedDesktopMenuCoordinator {
           init(extensionURL: URL) {}
-          func menu(isContainer: Bool, targetedURL: URL?) -> (handled: Bool, menu: NSMenu?) {
+          func menu(isContainer: Bool,
+                    targetedURL: URL?,
+                    actionTarget: FIFinderSync) -> (handled: Bool, menu: NSMenu?) {
               return (false, nil)
           }
+
+          func performOrderedAction(_ item: NSMenuItem) {}
       }
 
       enum FIMenuKind: Int, CaseIterable {

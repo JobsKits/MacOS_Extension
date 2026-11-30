@@ -46,6 +46,10 @@ enum FileHashBehaviorTests {
         let request = FileHashRequest(fileURL: file)!
         let roundTrip = FileHashRequest(url: request.url!)!
         try require(roundTrip.fileURL == file && roundTrip.identifier == request.identifier, "URL round trip preserves unusual path")
+        let menuTitle = "🔎 查看文件指纹 ' \" $(touch HACKED) `echo no`"
+        let menuRequest = FileHashRequest(fileURL: file, menuTitle: menuTitle)!
+        try require(FileHashRequest(url: menuRequest.url!)?.menuTitle == menuTitle, "URL round trip preserves the Finder menu label")
+        try require(FileHashRequest(url: URL(string: request.url!.absoluteString + "&menuTitle=%1B")!) == nil, "reject terminal control characters in menu label")
         try require(FileHashRequest(url: URL(string: request.url!.absoluteString + "&p=extra")!) == nil, "reject duplicate URL key")
         try require(FileHashRequest(url: URL(string: request.url!.absoluteString.replacingOccurrences(of: "jobsfilehasher:", with: "other:"))!) == nil, "reject foreign scheme")
         let replacement = root.appendingPathComponent("replacement")
@@ -54,18 +58,26 @@ enum FileHashBehaviorTests {
         try FileManager.default.removeItem(at: replacement)
         try FileManager.default.createSymbolicLink(at: replacement, withDestinationURL: file)
         try require(FileHashRequest(url: stale) == nil, "revalidate URL after selection changes")
-        try verifyCarrier(root: root, file: file)
+        try verifyCarrier(root: root, file: file, menuTitle: menuTitle)
         print("PASS: file hash vectors, guards, clipboard sequencing, URL transport and terminal carrier")
     }
 
     private static func verifyCarrier(root: URL,
-                                      file: URL) throws {
+                                      file: URL,
+                                      menuTitle: String) throws {
         let captured = root.appendingPathComponent("captured")
+        let capturedTitle = root.appendingPathComponent("captured-title")
         let fake = root.appendingPathComponent("fake 'hash'\napp")
-        let script = "#!/bin/zsh\n[[ \"$1\" == --hash-file ]] || exit 9\n/usr/bin/printf '%s' \"$2\" > " + FileHashTerminalLauncher.shellQuote(captured.path) + "\nexit 37\n"
+        let script = """
+        #!/bin/zsh
+        [[ "$1" == --hash-file ]] || exit 9
+        /usr/bin/printf '%s' "$2" > \(FileHashTerminalLauncher.shellQuote(captured.path))
+        /usr/bin/printf '%s' "$JOBS_CONTEXT_MENU_TITLE" > \(FileHashTerminalLauncher.shellQuote(capturedTitle.path))
+        exit 37
+        """
         try script.write(to: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)
-        let carrier = try FileHashTerminalLauncher.prepareCarrier(executable: fake, file: file, temporaryRoot: root)
+        let carrier = try FileHashTerminalLauncher.prepareCarrier(executable: fake, file: file, temporaryRoot: root, menuTitle: menuTitle)
         let directory = carrier.deletingLastPathComponent()
         let fileMode = try FileManager.default.attributesOfItem(atPath: carrier.path)[.posixPermissions] as! NSNumber
         let dirMode = try FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as! NSNumber
@@ -75,6 +87,7 @@ enum FileHashBehaviorTests {
         process.waitUntilExit()
         try require(process.terminationStatus == 37, "carrier preserves business status")
         try require(Data(contentsOf: captured) == Data(file.path.utf8), "carrier passes path literally")
+        try require(Data(contentsOf: capturedTitle) == Data(menuTitle.utf8), "carrier passes the Finder menu label literally")
         try require(!FileManager.default.fileExists(atPath: directory.path), "carrier self cleans")
         try require(!FileManager.default.fileExists(atPath: root.appendingPathComponent("HACKED").path), "no command injection")
         for (signal, expectedStatus) in [("INT", Int32(130)), ("TERM", Int32(143)), ("HUP", Int32(129))] {

@@ -1,0 +1,7 @@
+# <span id="前言">前端开发辅助工具独立管理</span>
+
+通过功能目录的 [管理入口](../../【MacOS】管理前端开发辅助工具Finder扩展.command) 安装或卸载。单独复制到别处时保留 `JobsFrontendTools.xcodeproj`、`Scripts`、源码和 `Support`。独立管理器使用包内构建位置，并在刷新 Finder 后检查安装登记。应用程序模式由完整仓库的总管理面板提供。回车取消操作，脚本输出保留在当前终端。
+
+部署模块按脚本所在位置查找，支持中文路径及未设置语言环境的启动方式。模块缺失或为链接时，日志会给出查找的完整路径，当前安装或卸载停止。
+
+<a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

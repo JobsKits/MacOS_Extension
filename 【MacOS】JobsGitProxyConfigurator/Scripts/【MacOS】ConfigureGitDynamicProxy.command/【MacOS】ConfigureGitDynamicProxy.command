@@ -916,7 +916,9 @@ show_script_intro_and_wait() {
         body=$'\033[0;34m'
         reset=$'\033[0m'
     fi
-    printf '%sJobs Git 动态代理｜双击安装与精确恢复%s\n' "$title" "$reset"
+    local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    printf '%s%s%s\n' "$title" "${menu_title:-${${(%):-%x}:t}｜Git 动态代理与精确恢复}" "$reset"
     printf '%s1、默认优先使用已启用且可达的系统代理；代理不可用时探测直连。Git 业务最多执行一次。%s\n' "$body" "$reset"
     printf '%s2、只修改用户 .zshrc 末尾 PATH 块、专用运行文件和已安装 Sourcetree 的两个 Git 选择键。%s\n' "$body" "$reset"
     printf '%s3、代理仅传给当次 Git 子进程，流量经过选定代理；退出即撤回。不改 .gitconfig、系统代理、VPN 或项目远端。%s\n' "$body" "$reset"

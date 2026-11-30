@@ -19,11 +19,11 @@ struct IPAResignLauncher {
 
     private let validator = IPAResignValidator()
 
-    func launch(fileURL: URL) throws {
+    func launch(fileURL: URL, menuTitle: String? = nil) throws {
         guard let scriptURL = Bundle.main.url(forResource: "ResignIPA", withExtension: "command") else {
             throw failure("App 缺少 ResignIPA.command 资源，请重新构建完整工程。")
         }
-        let request = try prepare(fileURL: fileURL, businessScriptURL: scriptURL)
+        let request = try prepare(fileURL: fileURL, businessScriptURL: scriptURL, menuTitle: menuTitle)
         do {
             try dispatch(commandLine: request.commandLine)
         } catch {
@@ -32,7 +32,7 @@ struct IPAResignLauncher {
         }
     }
 
-    func prepare(fileURL: URL, businessScriptURL: URL) throws -> PreparedRequest {
+    func prepare(fileURL: URL, businessScriptURL: URL, menuTitle: String? = nil) throws -> PreparedRequest {
         guard validator.isRegularFile(at: fileURL) else {
             throw failure("请选择单个普通 .ipa 文件；目录、符号链接和多选不支持 IPA 免编译重签。")
         }
@@ -47,8 +47,11 @@ struct IPAResignLauncher {
         let directoryURL = URL(fileURLWithPath: String(cString: createdPath), isDirectory: true)
         let carrierURL = directoryURL.appendingPathComponent("launch.zsh")
         let businessURL = directoryURL.appendingPathComponent("ResignIPA.command")
+        let titleEnvironment = menuTitle.map { title in
+            return "JOBS_CONTEXT_MENU_TITLE=\(shellWord(title)) "
+        } ?? ""
         let request = PreparedRequest(
-            commandLine: "/bin/zsh \(shellWord(carrierURL.path))",
+            commandLine: "\(titleEnvironment)/bin/zsh \(shellWord(carrierURL.path))",
             directoryURL: directoryURL,
             carrierURL: carrierURL,
             businessURL: businessURL

@@ -324,6 +324,30 @@ class AppDeploymentTests < Minitest::Test
     assert File.file?(File.join(resources, 'ManagerRoot/Scripts/SelectFinderExtensionFeatures.swift'))
   end
 
+  def test_frontend_uninstall_from_moved_independent_entry_under_c_locale
+    package = frontend_uninstall_package
+    entry = File.join(package, '【MacOS】管理前端开发辅助工具Finder扩展.command')
+    built = File.join(package, 'work/DerivedData/Build/Products/Debug/JobsFrontendTools.app')
+    assert_frontend_uninstall(entry, built, 'build')
+  end
+
+  def test_frontend_uninstall_from_combined_manager_resources_under_c_locale
+    package = frontend_uninstall_package
+    library_name = '【MacOS】联合App管理.zsh'
+    library = File.join(File.dirname(File.dirname(LIBRARY)), library_name, library_name)
+    published = File.join(@container, 'Contents/Resources/ManagerRoot/JobsFrontendTools')
+    output, error, result = Open3.capture3('/bin/zsh', '-f', '-c',
+      'source "$1" && jobs_combined_manager_copy_package "$2" "$3"', 'fixture', library, package, published)
+    assert result.success?, output + error
+    FileUtils.remove_entry(package)
+    entry = File.join(published, 'Scripts/ManageFrontendTools.zsh')
+    deployed = File.join(@container, 'Contents/Applications/JobsFrontendTools.app')
+    sibling = File.join(@container, 'Contents/Applications/JobsOther.app')
+    make_app(sibling, 'unselected')
+    assert_frontend_uninstall(entry, deployed, 'applications')
+    assert_equal 'unselected', File.read(resource(sibling))
+  end
+
   def test_deployed_bundle_keeps_resources_after_source_is_removed
     shell('jobs_deployment_install "$BUILT" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" && jobs_deployment_commit || exit 1')
     FileUtils.remove_entry(@derived)
@@ -1177,6 +1201,25 @@ class AppDeploymentTests < Minitest::Test
     ZSH
   end
 
+  def test_frontend_leaf_provider_is_excluded_from_ordered_menu_in_build_route
+    make_app(@deployed, 'provider')
+    shell(<<~'ZSH')
+      jobs_deployment_ordered_menu_route_marker() {
+        print -r -- "$TEST_ROOT/isolated-build-routes/$1"
+      }
+      info="$DEPLOYED/Contents/PlugIns/$EXTENSION/Contents/Info.plist"
+      /usr/libexec/PlistBuddy -c 'Add :JobsOrderedFinderMenuVersion integer 2' "$info" || exit 2
+      JOBS_DEPLOYMENT_PREVIOUS_APPS=("$DEPLOYED")
+      JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_NAME="$EXTENSION"
+      JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID="$EXTENSION_ID"
+      marker="$(jobs_deployment_ordered_menu_route_marker "$EXTENSION_ID")" || exit 3
+      jobs_deployment_note_ordered_menu_build_route && [[ ! -e "$marker" ]] || exit 4
+      JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID=com.jobs.JobsFrontendTools.FinderSyncExtension
+      marker="$(jobs_deployment_ordered_menu_route_marker "$JOBS_DEPLOYMENT_TRANSACTION_EXTENSION_ID")" || exit 5
+      jobs_deployment_note_ordered_menu_build_route && [[ -f "$marker" ]] || exit 6
+    ZSH
+  end
+
   def test_removing_last_provider_unregisters_only_owned_ordered_menu
     make_app(@deployed, 'installed')
     identity = 'com.jobs.finderextensions.orderedmenu'
@@ -1767,8 +1810,8 @@ class AppDeploymentTests < Minitest::Test
     File.join(app, 'Contents/Resources/业务.zsh')
   end
 
-  def make_app(app, content, app_id: APP_ID, extension_id: EXTENSION_ID)
-    [[app, app_id, 'FixtureHost'], [File.join(app, 'Contents/PlugIns', EXTENSION), extension_id, 'FixtureExtension']].each do |bundle, identifier, executable|
+  def make_app(app, content, app_id: APP_ID, extension_id: EXTENSION_ID, extension_name: EXTENSION)
+    [[app, app_id, 'FixtureHost'], [File.join(app, 'Contents/PlugIns', extension_name), extension_id, 'FixtureExtension']].each do |bundle, identifier, executable|
       FileUtils.mkdir_p(File.join(bundle, 'Contents/MacOS'))
       File.write(File.join(bundle, 'Contents/Info.plist'), <<~XML)
         <?xml version="1.0" encoding="UTF-8"?>
@@ -1790,6 +1833,45 @@ class AppDeploymentTests < Minitest::Test
     end
     FileUtils.mkdir_p(File.dirname(resource(app)))
     File.write(resource(app), content)
+  end
+
+  def frontend_uninstall_package
+    source = File.join(File.dirname(File.dirname(File.dirname(LIBRARY))), '【MacOS】JobsFrontendTools')
+    package = File.join(@root, '搬迁 % 含空格', File.basename(source))
+    FileUtils.mkdir_p(package)
+    FileUtils.cp_r(File.join(source, 'Scripts'), package)
+    FileUtils.cp(File.join(source, '【MacOS】管理前端开发辅助工具Finder扩展.command'), package)
+    library_name = '【MacOS】AppDeployment.zsh'
+    # Keep real path resolution, bundle checks and removal, with substitutions for system registration.
+    File.open(File.join(package, 'Scripts', library_name, library_name), 'a') do |file|
+      file.puts <<~'ZSH'
+        jobs_deployment_enabled_extension_paths() { return 0; }
+        jobs_deployment_remove_extension_path() { print -r -- "$1" >> "$FIXTURE_CALLS"; }
+        jobs_deployment_unregister_host_command() { print -r -- "$1" >> "$FIXTURE_CALLS"; }
+        jobs_deployment_sign_container() { return 0; }
+      ZSH
+    end
+    package
+  end
+
+  def assert_frontend_uninstall(entry, app, location)
+    extension_name = 'JobsFrontendToolsFinderSync.appex'
+    make_app(app, 'frontend', app_id: 'com.jobs.JobsFrontendTools',
+      extension_id: 'com.jobs.JobsFrontendTools.FinderSyncExtension', extension_name: extension_name)
+    home = File.join(@root, 'test-home')
+    config = File.join(home, 'Library/Application Support/JobsFinderExtensions/frontend-tools-features.conf')
+    FileUtils.mkdir_p(File.dirname(config))
+    File.write(config, 'frontend-rn-build,frontend-web-pull')
+    calls = File.join(@root, 'frontend-unregister')
+    environment = { 'HOME' => home, 'LC_ALL' => 'C', 'LANG' => 'C',
+                    'JOBS_FINDER_APPLICATIONS_DIR' => @applications,
+                    'JOBS_FINDER_BUILT_APP_PATH' => nil, 'FIXTURE_CALLS' => calls }
+    output, error, result = Open3.capture3(environment, '/bin/zsh', '-f', entry,
+      '--action', 'uninstall', '--non-interactive', '--skip-finder-restart', '--install-location', location, chdir: @root)
+    assert result.success?, "exit=#{result.exitstatus}\n#{output}\n#{error}"
+    assert_equal [File.join(app, 'Contents/PlugIns', extension_name), app], File.readlines(calls, chomp: true)
+    refute File.exist?(app)
+    assert_equal '', File.read(config)
   end
 
   def set_active(app)

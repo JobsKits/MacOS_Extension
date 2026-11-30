@@ -908,7 +908,9 @@ fv_message() {
 }
 # 确认前不写文件，所有业务在当前交互终端进行。
 fv_intro() {
-  fv_message '======== Jobs 文件拆分 / 分卷合并 ========' '1;31'
+  local context_title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME:-${${(%):-%x}:t}}｜文件拆分 / 分卷合并}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  fv_message "$context_title" '1;31'
   fv_message '1、拆分只接收一个普通文件；合并只接收同目录、同名、完整且不重复的一组所选分卷。'
   fv_message '2、上限支持 50 / 100 / 1900 MiB 或自定义；兼容 文件名@序号of总数，按数字顺序合并。'
   fv_message '3、大小与 SHA-256 校验通过才发布；已有目标不覆盖，原文件和分卷始终保留。'

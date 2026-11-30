@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 两种系统 URL 回调共享同一入口；先记账，异步完成后仍不重复打开终端。
         model.record("收到 Finder 项目请求：\(projectURL.path)")
         beginOperation()
-        model.diagnose(projectURL, action: action) { [weak self] in
+        model.diagnose(projectURL, action: action, menuTitle: IOSToolsRequest.menuTitle(from: request)) { [weak self] in
             self?.finishOperation()
         }
     }

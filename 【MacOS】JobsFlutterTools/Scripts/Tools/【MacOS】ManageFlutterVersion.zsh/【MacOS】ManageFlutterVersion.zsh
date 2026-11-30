@@ -2035,7 +2035,9 @@ fm_validate_invocation() {
 # 第一屏先解释用途；精确项目只读校验之后等待回车，再准备运行环境。
 show_script_intro_and_wait() {
     local answer=""
-    fm_intro_line title '━━━━━━━━━━ Flutter SDK 安装 / 切换（FVM）━━━━━━━━━━'
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Flutter SDK 安装 / 切换（FVM）}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    fm_intro_line title "$context_title"
     fm_intro_line body '1、仅处理指定目录自身的 Flutter 项目，通过 fzf 单选历史版本 / 当前最新 stable。'
     fm_intro_line body '2、先体检 Git / curl / CLT、Homebrew、fzf、FVM 及实际运行依赖；健康工具复用，缺失或损坏的必要选择器在本流程补齐并复检。'
     fm_intro_line body '3、最终确认后可能修改目标 .fvmrc、.fvm、.gitignore、VSCode 配置及 FVM 缓存；跳过 pub get，不修改全局 SDK / Shell 配置 / 网络代理。'

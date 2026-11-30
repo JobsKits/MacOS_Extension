@@ -9,12 +9,15 @@ import AppKit
 
 enum EnvironmentUpdateTerminalLauncher {
 
-    static func open(bundle: Bundle = .main) throws {
+    static func open(bundle: Bundle = .main, menuTitle: String? = nil) throws {
         guard let resources = bundle.resourceURL?.appendingPathComponent("Scripts", isDirectory: true) else {
             throw failure("随包 update 资源缺失，请安装／更新本功能。")
         }
         let carrier = try prepareCarrier(resources: resources)
-        let command = "/bin/zsh " + shellQuote(carrier.path)
+        let titleEnvironment = menuTitle.map { title in
+            return "JOBS_CONTEXT_MENU_TITLE=\(shellQuote(title)) "
+        } ?? ""
+        let command = titleEnvironment + "/bin/zsh " + shellQuote(carrier.path)
         let source = terminalScript(command: command)
         guard let script = NSAppleScript.makeEnvironmentUpdateScript(source: source) else {
             removeCarrier(carrier)

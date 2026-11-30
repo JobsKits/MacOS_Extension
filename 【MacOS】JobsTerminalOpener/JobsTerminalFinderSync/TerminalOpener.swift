@@ -19,6 +19,29 @@ struct TerminalOpener {
         case cleanBuildArtifacts = "clean-build-artifacts"
         case codeGraphBootstrap = "codegraph-bootstrap"
         case gitEmptyCommitPush = "git-empty-commit-push"
+
+        var menuTitle: String {
+            switch self {
+            case .open:
+                return "💻 用终端打开"
+            case .fileContent:
+                return "📄 用终端查看文件内容"
+            case .fileMerge:
+                return "🧩 合并分卷"
+            case .fileSplit:
+                return "✂️ 拆分文件"
+            case .podInstall:
+                return "📦 拉取 CocoaPods 依赖"
+            case .flutterPubGet:
+                return "📥 拉取 Flutter 依赖"
+            case .cleanBuildArtifacts:
+                return "🧯 清理 Android / OpenHarmony 构建产物"
+            case .codeGraphBootstrap:
+                return "🗺️ 更新代码地图（.codegraph）"
+            case .gitEmptyCommitPush:
+                return "📤 在终端创建空白 Commit 并 Push"
+            }
+        }
     }
 
     struct PreparedTerminalRequest {
@@ -71,6 +94,7 @@ extension TerminalOpener {
         let targetDirectoryURL = try terminalWorkingDirectory(from: directoryURL, action: action)
         let targetWord = terminalShellWord(targetDirectoryURL.path)
         let businessScript: String
+        var businessScriptName: String? = nil
 
         switch action {
         /// 普通打开保留交互 Shell 的工作目录。
@@ -86,6 +110,7 @@ extension TerminalOpener {
                 throw TerminalOpenError.terminalCommandFailed("缺少文件内容查看脚本，请重新构建或安装扩展。")
             }
             businessScript = try String(contentsOf: scriptURL, encoding: .utf8)
+            businessScriptName = scriptURL.lastPathComponent
         /// 多文件请求由完整选择专用入口准备。
         case .fileMerge, .fileSplit:
             throw TerminalOpenError.terminalCommandFailed("请从文件选择入口启动分卷操作。")
@@ -109,6 +134,7 @@ extension TerminalOpener {
                 throw TerminalOpenError.terminalCommandFailed("缺少构建产物清理脚本，请重新构建或安装扩展。")
             }
             businessScript = "set -- \"$1\" --android-openharmony\n" + (try String(contentsOf: scriptURL, encoding: .utf8))
+            businessScriptName = scriptURL.lastPathComponent
         /// CodeGraph 的依赖链与地图操作使用同一个私有载体。
         case .codeGraphBootstrap:
             businessScript = codeGraphDependencyCommand()
@@ -117,7 +143,8 @@ extension TerminalOpener {
             businessScript = "cd -- \"$1\" || exit 1\n" + gitEmptyCommitPushCommand()
         }
 
-        return try preparePrivateScript(businessScript: businessScript, arguments: [targetDirectoryURL.path], action: action)
+        return try preparePrivateScript(businessScript: businessScript, arguments: [targetDirectoryURL.path],
+                                        action: action, businessScriptName: businessScriptName)
     }
 
     /// 多选参数只进入权限为 0600 的私有载体；Terminal 输入始终是一条短命令。
@@ -133,7 +160,8 @@ extension TerminalOpener {
         return try preparePrivateScript(
             businessScript: script,
             arguments: [action == .fileMerge ? "merge" : "split"] + urls.map(\.path),
-            action: action
+            action: action,
+            businessScriptName: scriptURL.lastPathComponent
         )
     }
 
@@ -154,7 +182,8 @@ extension TerminalOpener {
         return urls[0].deletingLastPathComponent()
     }
 
-    private func preparePrivateScript(businessScript: String, arguments: [String], action: Action) throws -> PreparedTerminalRequest {
+    private func preparePrivateScript(businessScript: String, arguments: [String], action: Action,
+                                      businessScriptName: String?) throws -> PreparedTerminalRequest {
         var directoryTemplate = Array(
             FileManager.default.temporaryDirectory
                 .appendingPathComponent("JobsTerminalOpener-XXXXXX", isDirectory: true)
@@ -173,7 +202,11 @@ extension TerminalOpener {
         )
 
         do {
-            let script = terminalScriptCleanupPrefix() + "\nset -- " + arguments.map(terminalShellWord).joined(separator: " ") + "\n" + businessScript + "\n"
+            let displayName = businessScriptName ?? scriptURL.lastPathComponent
+            let argumentsLine = "set -- " + arguments.map(terminalShellWord).joined(separator: " ")
+            let script = terminalScriptCleanupPrefix() + "\nJOBS_TERMINAL_BUSINESS_SCRIPT_NAME=" +
+                terminalShellWord(displayName) + "\nJOBS_CONTEXT_MENU_TITLE=" + terminalShellWord(action.menuTitle) +
+                "\n" + argumentsLine + "\n" + businessScript + "\n"
             guard FileManager.default.createFile(
                 atPath: scriptURL.path,
                 contents: Data(script.utf8),
@@ -669,7 +702,9 @@ private extension TerminalOpener {
         show_script_intro_and_wait() {
           local answer=""
           codegraph_configure_output_mode
-          codegraph_intro_line title '━━━━━━━━━━ 更新代码地图（.codegraph）━━━━━━━━━━'
+          local context_title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME}｜更新代码地图（.codegraph）}"
+          unset JOBS_CONTEXT_MENU_TITLE
+          codegraph_intro_line title "$context_title"
           codegraph_intro_line body "1、目标目录：$CODEGRAPH_TARGET_DIRECTORY；仅处理该目录自身的 .codegraph。"
           codegraph_intro_line body '2、已有地图执行 sync；索引过旧或未完成时执行 index 全量重建；首次执行 init --yes。复用健康 CLI，不主动升级全局工具。'
           codegraph_intro_line body '3、每次体检 CodeGraph、Node/npm、Homebrew、bash/curl/Git/Command Line Tools 和地图校验工具；未参与本次执行的安装上游异常会明确警告。'
@@ -1256,6 +1291,13 @@ private extension TerminalOpener {
           local index_status="0"
           local commit_hash=""
 
+          local title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME}｜创建并推送空提交}"
+          unset JOBS_CONTEXT_MENU_TITLE
+          if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
+            printf '\033[1;31m%s\033[0m\n' "$title"
+          else
+            print -r -- "$title"
+          fi
           printf '\n▶ 正在检查当前文件夹是否由 Git 管理：%s\n' "$PWD"
           git_bin="$(command -v git 2>/dev/null || true)"
           if [[ -z "$git_bin" ]] || ! "$git_bin" --version >/dev/null 2>&1; then

@@ -15,9 +15,9 @@ struct IOSToolsLauncher {
         let directoryURL: URL?
     }
 
-    func launch(projectURL: URL, action: IOSToolsAction) throws {
+    func launch(projectURL: URL, action: IOSToolsAction, menuTitle: String? = nil) throws {
         if action == .podInstall {
-            let request = try prepare(projectURL: projectURL, action: action, toolsURL: projectURL)
+            let request = try prepare(projectURL: projectURL, action: action, toolsURL: projectURL, menuTitle: menuTitle)
             try dispatch(commandLine: request.commandLine)
             return
         }
@@ -25,7 +25,7 @@ struct IOSToolsLauncher {
               FileManager.default.fileExists(atPath: toolsURL.appendingPathComponent("DispatchIOSTools.zsh").path) else {
             throw failure("App 缺少 iOS 工具资源，请重新安装。")
         }
-        let request = try prepare(projectURL: projectURL, action: action, toolsURL: toolsURL)
+        let request = try prepare(projectURL: projectURL, action: action, toolsURL: toolsURL, menuTitle: menuTitle)
         do {
             try dispatch(commandLine: request.commandLine)
         } catch {
@@ -36,12 +36,25 @@ struct IOSToolsLauncher {
         }
     }
 
-    func prepare(projectURL: URL, action: IOSToolsAction, toolsURL: URL) throws -> PreparedRequest {
+    func prepare(projectURL: URL, action: IOSToolsAction, toolsURL: URL, menuTitle: String? = nil) throws -> PreparedRequest {
         guard IOSProjectValidator().supports(action, at: projectURL) else {
             throw failure("请选择合法 iOS 项目根目录。")
         }
         if action == .podInstall {
-            return PreparedRequest(commandLine: "cd -- \(shellWord(projectURL.standardizedFileURL.path)) && pod install", directoryURL: nil)
+            let titleCommand = menuTitle.map { title in
+                let printTitle = #"""
+                if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[1;31m%s\033[0m\n' "$1"
+                else
+                    printf '%s\n' "$1"
+                fi
+                """#
+                return "/bin/zsh -c \(shellWord(printTitle)) -- \(shellWord(title)) && "
+            } ?? ""
+            return PreparedRequest(
+                commandLine: "cd -- \(shellWord(projectURL.standardizedFileURL.path)) && \(titleCommand)pod install",
+                directoryURL: nil
+            )
         }
         var template = Array(FileManager.default.temporaryDirectory.appendingPathComponent("JobsIOSTools-XXXXXX").path.utf8CString)
         guard let path = mkdtemp(&template) else {
@@ -75,7 +88,13 @@ struct IOSToolsLauncher {
             guard FileManager.default.createFile(atPath: carrier.path, contents: Data(body.utf8), attributes: [.posixPermissions: 0o600]) else {
                 throw failure("无法写入私有载体。")
             }
-            return PreparedRequest(commandLine: "/bin/zsh -l \(shellWord(carrier.path))", directoryURL: directory)
+            let titleEnvironment = menuTitle.map { title in
+                return "JOBS_CONTEXT_MENU_TITLE=\(shellWord(title)) "
+            } ?? ""
+            return PreparedRequest(
+                commandLine: "\(titleEnvironment)/bin/zsh -l \(shellWord(carrier.path))",
+                directoryURL: directory
+            )
         } catch {
             try? FileManager.default.removeItem(at: directory)
             throw error

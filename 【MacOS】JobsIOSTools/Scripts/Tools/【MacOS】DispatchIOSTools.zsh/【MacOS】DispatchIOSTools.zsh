@@ -906,7 +906,12 @@ intro_line() {
 }
 
 show_script_intro_and_wait() {
-  intro_line title '━━━━━━━━━━ iOS / CocoaPods 辅助工具 ━━━━━━━━━━'
+  local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  if [[ -n "$menu_title" ]]; then
+    export JOBS_CONTEXT_MENU_TITLE_SHOWN=1
+  fi
+  intro_line title "${menu_title:-${${(%):-%x}:t}｜iOS / CocoaPods 辅助工具}"
   jobs_prompt_output intro_line body '1、用途：在 Finder 选择的项目执行随包工具，原脚本的回车与危险确认均保留。'
   intro_line body '2、影响：具体动作可能清理缓存、修改 Podfile / Xcode 配置、安装工具或更新依赖。'
   intro_line body '3、策略：先校验项目与固定动作，再进入原脚本；--plan 只读检查。Ctrl+C 取消。'

@@ -559,11 +559,11 @@ final class FinderSync: FIFinderSync {
     }
 
     @objc private func runSelected(_ sender: NSMenuItem) {
-        perform(.run, for: .contextualMenuForItems)
+        perform(.run, for: .contextualMenuForItems, menuTitle: sender.title)
     }
 
     @objc private func runContainer(_ sender: NSMenuItem) {
-        perform(.run, for: targetedMenuKind(for: sender))
+        perform(.run, for: targetedMenuKind(for: sender), menuTitle: sender.title)
     }
 
     @objc private func pubGetSelected(_ sender: NSMenuItem) {
@@ -902,7 +902,7 @@ final class FinderSync: FIFinderSync {
         perform(.repairPackageImports, for: targetedMenuKind(for: sender))
     }
 
-    private func perform(_ action: FlutterToolsAction, for menuKind: FIMenuKind) {
+    private func perform(_ action: FlutterToolsAction, for menuKind: FIMenuKind, menuTitle: String? = nil) {
         // Finder 转发菜单动作时不依赖 representedObject，重新查询本次菜单上下文。
         guard FlutterFeatureConfiguration.permits(action, enabled: FlutterFeatureConfiguration.enabledFeatures()),
               let projectURL = candidateURL(for: menuKind),
@@ -914,7 +914,7 @@ final class FinderSync: FIFinderSync {
             showFailure("鸿蒙打包需要当前 Flutter 工程包含普通 ohos 目录、ohos/build-profile.json5 和 ohos/oh-package.json5，请先完成鸿蒙适配。")
             return
         }
-        guard let requestURL = FlutterToolsRequest.url(for: projectURL, action: action) else {
+        guard let requestURL = FlutterToolsRequest.url(for: projectURL, action: action, menuTitle: menuTitle) else {
             showFailure("无法创建 Flutter 开发辅助工具请求，请重新选择项目。")
             return
         }

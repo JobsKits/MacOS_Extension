@@ -914,7 +914,9 @@ show_script_intro_and_wait() {
       --check|--dry-run|--help|-h) preview=1 ;;
     esac
   done
-  intro_line title '修复 Dart 相对 import 为 package 引用'
+  local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜修复 Dart 相对 import 为 package 引用}"
+  unset JOBS_CONTEXT_MENU_TITLE
+  intro_line title "$context_title"
   intro_line body '1、按每个 Dart 文件的位置解析 import，转换为 package:pubspec包名/lib内路径。'
   intro_line body '2、仅处理指向本项目 lib 的真实文件；跳过第三方、生成代码、链接和 export / part。'
   intro_line body '3、先显示逐条计划，输入 YES 才备份并写入；其它输入或 Ctrl+C 取消。'

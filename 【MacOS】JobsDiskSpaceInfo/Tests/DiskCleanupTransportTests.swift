@@ -11,13 +11,19 @@ import AppKit
 enum DiskCleanupTransportTests {
 
     static func main() throws {
-        let request = DiskCleanupRequest()
+        let title = "💽 清理磁盘空间 ' \" $(touch injected) `touch injected`"
+        let request = DiskCleanupRequest(menuTitle: title)
         precondition(DiskCleanupRequest(url: request.url!)?.identifier == request.identifier)
+        precondition(DiskCleanupRequest(url: request.url!)?.menuTitle == title)
+        let legacyRequest = DiskCleanupRequest()
+        precondition(DiskCleanupRequest(url: legacyRequest.url!)?.identifier == legacyRequest.identifier)
         let invalid = [
             "jobsdiskspaceinfo://clean", "jobsdiskspaceinfo://clean?id=invalid",
             "jobsdiskspaceinfo://clean/path?id=\(request.identifier)",
             "jobsdiskspaceinfo://clean?id=\(request.identifier)&p=/tmp",
             "jobsdiskspaceinfo://clean?id=\(request.identifier)&id=\(request.identifier)",
+            "jobsdiskspaceinfo://clean?id=\(request.identifier)&menuTitle=%1b",
+            "jobsdiskspaceinfo://clean?id=\(request.identifier)&menuTitle=",
             "jobsdiskspaceinfo://user@clean?id=\(request.identifier)",
             "jobsdiskspaceinfo://clean:123?id=\(request.identifier)",
             "jobsdiskspaceinfo://clean?id=\(request.identifier)#extra",
@@ -28,7 +34,8 @@ enum DiskCleanupTransportTests {
         }
         let delegate = AppDelegate.make()
         var launches = 0
-        delegate.launchCleanup = {
+        delegate.launchCleanup = { receivedTitle in
+            precondition(receivedTitle == title)
             launches += 1
         }
         delegate.application(NSApplication.shared, open: [request.url!, request.url!, URL(string: invalid[0])!])

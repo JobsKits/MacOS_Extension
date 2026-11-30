@@ -493,12 +493,190 @@ class ManagerFeatureRowTests < Minitest::Test
               expect(column.bounds.width >= originalColumnWidth - 1, "equal-column relayout retains full row width")
               single("status")
               let box = featureBoxes["git"]!
-              let headerPoint = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.maxY - 10), to: nil)
-              expect(hit(headerPoint) !== column && hit(headerPoint) !== button, "group drag title is outside the row interaction target")
+              let header = box.groupHeader!
+              let document = featureDocument!
+              let scroll = featureScrollView!
+              let headerTop = column.convert(box.groupHeaderFrame, to: document).maxY
+              let headerOffset = max(0, min(document.bounds.height - scroll.contentSize.height,
+                                            headerTop - scroll.contentSize.height + 6))
+              scroll.contentView.scroll(to: NSPoint(x: 0, y: headerOffset))
+              scroll.reflectScrolledClipView(scroll.contentView)
+              document.updatePinnedHeaders()
+              pump()
+              let headerRect = header.convert(header.bounds, to: document)
+              let cardRect = box.bodyBox.convert(box.bodyBox.bounds, to: document)
+              expect(abs(headerRect.minX - cardRect.minX) < 0.5 && abs(headerRect.maxX - cardRect.maxX) < 0.5,
+                     "group header aligns with both outer card edges")
+              let headerCheckX = header.checkbox.convert(.zero, to: document).x
+              let rowCheckX = button.convert(.zero, to: document).x
+              expect(abs(headerCheckX - rowCheckX) < 0.5, "group and row checkboxes retain the same left edge")
+              let titlePoint = header.convert(NSPoint(x: header.titleField.frame.midX, y: header.bounds.midY), to: nil)
+              let countPoint = header.convert(NSPoint(x: header.summary.frame.midX, y: header.bounds.midY), to: nil)
+              let backgroundPoint = header.convert(NSPoint(x: header.titleField.frame.midX, y: 1), to: nil)
+              let checkboxPoint = header.checkbox.convert(NSPoint(x: header.checkbox.bounds.midX, y: header.checkbox.bounds.midY), to: nil)
+              let handlePoint = header.convert(NSPoint(x: header.dragHandleTrailingX - 4, y: header.bounds.midY), to: nil)
+              let ringRight = icon.convert(NSPoint(x: icon.bounds.maxX, y: icon.bounds.midY), to: nil).x
+              let rightDot = header.convert(NSPoint(x: header.dragHandleTrailingX, y: header.bounds.midY), to: nil).x
+              expect(abs(ringRight - rightDot) <= 2, "rightmost handle dot aligns with the right edge of the status indicator")
+              expect(hit(titlePoint) === header && hit(handlePoint) === header, "group title and drag handle are reachable")
+              expect(header.checkbox.state == .mixed, "a partially selected group stays mixed")
+              expect(featureBoxes.values.allSatisfy { $0.groupHeader?.iconLabel.stringValue.isEmpty == false },
+                     "every displayed group has an icon")
+              expect(featureBoxes["flutter"]?.title == "Flutter 工具", "Flutter group title omits the submenu suffix")
+              let animationKey = "groupSelectionFeedback"
+              let groupIcon = header.iconLabel
+              let originalIconFrame = groupIcon.frame
+              let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+              func expectIconFeedback(_ input: String) {
+                  let animation = groupIcon.layer?.animation(forKey: animationKey)
+                  if reduceMotion {
+                      expect(animation == nil, "\(input) respects Reduce Motion")
+                  } else {
+                      expect(animation?.repeatCount == 0 && animation?.repeatDuration == 0,
+                             "\(input) runs one icon animation")
+                  }
+                  expect(groupIcon.frame == originalIconFrame, "\(input) leaves icon layout unchanged")
+                  groupIcon.layer?.removeAnimation(forKey: animationKey)
+              }
+              expect(groupIcon.layer?.animation(forKey: animationKey) == nil, "leaf selection does not animate the group icon")
               let beforeHeader = probe.count
-              click(headerPoint)
-              expect(probe.count == beforeHeader && checkedIdentifiers() == [identifier], "group title press and release never toggles a feature")
+              click(handlePoint)
+              expect(checkedIdentifiers() == [identifier], "clicking the drag handle preserves selection")
+              expect(groupIcon.layer?.animation(forKey: animationKey) == nil, "clicking the drag handle does not animate the group icon")
+              click(titlePoint)
+              expect(Set(checkedIdentifiers()) == Set([identifier, "git-rollback"]) && header.checkbox.state == .on,
+                     "clicking the group title selects the whole partially selected group")
+              expectIconFeedback("group title selection")
+              refreshSelectionState()
+              expect(groupIcon.layer?.animation(forKey: animationKey) == nil, "refresh does not replay group feedback")
+              click(countPoint)
+              expect(checkedIdentifiers().isEmpty && header.checkbox.state == .off, "clicking the group count clears the group")
+              expectIconFeedback("group count deselection")
+              click(checkboxPoint)
+              expect(Set(checkedIdentifiers()) == Set([identifier, "git-rollback"]), "clicking the group checkbox selects the group")
+              expectIconFeedback("group checkbox selection")
+              click(checkboxPoint)
+              expect(checkedIdentifiers().isEmpty, "clicking the group checkbox again clears the group")
+              expectIconFeedback("group checkbox deselection")
+              click(backgroundPoint)
+              expect(Set(checkedIdentifiers()) == Set([identifier, "git-rollback"]), "clicking the blue background selects the group")
+              expectIconFeedback("group background selection")
+              click(backgroundPoint)
+              expect(checkedIdentifiers().isEmpty, "clicking the blue background again clears the group")
+              expectIconFeedback("group background deselection")
+              worker = Process(); refreshSelectionState()
+              click(titlePoint)
+              expect(checkedIdentifiers().isEmpty && !header.checkbox.isEnabled, "busy group title preserves locked selection")
+              expect(groupIcon.layer?.animation(forKey: animationKey) == nil, "busy group title does not animate the icon")
+              worker = nil; refreshSelectionState()
+              header.animateSelection(isSelected: true, reduceMotion: false)
+              expect(groupIcon.layer?.animation(forKey: animationKey) != nil, "group feedback can animate on the icon layer")
+              header.animateSelection(isSelected: true, reduceMotion: true)
+              expect(groupIcon.layer?.animation(forKey: animationKey) == nil, "Reduce Motion clears ongoing group feedback")
+              expect(probe.count == beforeHeader, "group interactions do not dispatch the individual row action")
               print("rows \(Int(screen.width)) checks complete")
+          }
+
+          func verifyGroupSelectionIcons(_ screen: NSSize) {
+              buildWindow(screenSize: screen)
+              window!.makeKeyAndOrderFront(nil)
+              defer { window?.orderOut(nil) }
+              let document = featureDocument!
+              let scroll = featureScrollView!
+              let animationKey = "groupSelectionFeedback"
+              let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+              let motions = [
+                  ("general", "folder-front", "path"),
+                  ("flutter", "wings", "transform.scale.x"),
+                  ("simulators", "monitor-screen", "fillColor"),
+                  ("frontend-rn", "atom-orbits", "transform.rotation.z"),
+                  ("frontend-harmony", "wings", "transform.scale.x"),
+                  ("frontend-web", "globe-map", "transform.translation.x")
+              ]
+              func motionLayer(_ name: String, in layer: CALayer) -> CALayer? {
+                  if layer.name == name { return layer }
+                  return layer.sublayers?.lazy.compactMap { motionLayer(name, in: $0) }.first
+              }
+              for (group, layerName, keyPath) in motions {
+                  let box = featureBoxes[group]!
+                  let header = box.groupHeader!
+                  let icon = header.selectionIcon!
+                  let layer = motionLayer(layerName, in: icon.layer!)!
+                  let leafRows = checkboxes.filter { $0.button.superview === box.contentView }
+                  let groupIdentifiers = Set(leafRows.map { $0.option.identifier })
+                  expect(leafRows.count == 2, "\(group) has two independent options in the fixture")
+                  let headerTop = box.contentView!.convert(box.groupHeaderFrame, to: document).maxY
+                  let offset = max(0, min(document.bounds.height - scroll.contentSize.height,
+                                          headerTop - scroll.contentSize.height + 6))
+                  scroll.contentView.scroll(to: NSPoint(x: 0, y: offset))
+                  scroll.reflectScrolledClipView(scroll.contentView)
+                  document.updatePinnedHeaders()
+                  pump()
+                  let originalFrame = icon.frame
+                  let shape = layer as? CAShapeLayer
+                  let closedFolder = group == "general" ? shape?.path : nil
+                  if group == "general" {
+                      expect(closedFolder != nil, "folder has a visible front path")
+                  }
+                  func verifyState(_ selected: Bool, context: String) {
+                      expect(icon.isSelected == selected, "\(group) \(context) tracks whether all leaves are selected")
+                      expect(icon.frame == originalFrame, "\(group) \(context) preserves its icon slot")
+                      if let closedFolder {
+                          expect(shape?.path.map { CFEqual(closedFolder, $0) } == !selected,
+                                 "folder front path reflects \(context)")
+                      }
+                      if group == "simulators" {
+                          let fill = shape?.fillColor
+                          let color = fill.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.sRGB) }
+                          let level: CGFloat = selected ? 1 : 0
+                          let matches = color.map { color in
+                              return [color.redComponent, color.greenComponent, color.blueComponent].allSatisfy { abs($0 - level) < 0.01 }
+                          }
+                          expect(matches == true,
+                                 "simulator monitor has the expected white or black screen for \(context)")
+                      }
+                  }
+                  func verifyMotion(_ selected: Bool, context: String, motionReduced: Bool) {
+                      verifyState(selected, context: context)
+                      let animation = layer.animation(forKey: animationKey)
+                      if motionReduced {
+                          expect(animation == nil, "\(group) \(context) respects Reduce Motion")
+                      } else {
+                          expect((animation as? CAPropertyAnimation)?.keyPath == keyPath &&
+                                 animation?.repeatCount == 0 && animation?.repeatDuration == 0,
+                                 "\(group) \(context) runs its specific motion once")
+                      }
+                  }
+                  expect(!icon.isHiddenOrHasHiddenAncestor && icon.window === window!, "\(group) uses visible native icon art")
+                  verifyState(false, context: "initial")
+                  leafRows[0].button.performClick(nil)
+                  expect(header.checkbox.state == .mixed, "\(group) first leaf leaves the group partially selected")
+                  verifyState(false, context: "partial")
+                  leafRows[1].button.performClick(nil)
+                  verifyState(true, context: "all individual leaves")
+                  expect(layer.animation(forKey: animationKey) == nil, "\(group) leaf selection starts no group feedback")
+                  clearAllClicked()
+                  verifyState(false, context: "cleared")
+                  selectAllClicked()
+                  verifyState(true, context: "global selection")
+                  expect(layer.animation(forKey: animationKey) == nil, "\(group) global selection starts no group feedback")
+                  clearAllClicked()
+                  let titlePoint = header.convert(NSPoint(x: header.titleField.frame.midX, y: header.bounds.midY), to: nil)
+                  expect(hit(titlePoint) === header, "\(group) group title is in the native hit chain")
+                  click(titlePoint)
+                  expect(Set(checkedIdentifiers()) == groupIdentifiers, "\(group) title selects only its own leaves")
+                  verifyMotion(true, context: "title selection", motionReduced: reduceMotion)
+                  let checkboxPoint = header.checkbox.convert(NSPoint(x: header.checkbox.bounds.midX,
+                                                                      y: header.checkbox.bounds.midY), to: nil)
+                  click(checkboxPoint)
+                  expect(checkedIdentifiers().isEmpty, "\(group) checkbox clears its own leaves")
+                  verifyMotion(false, context: "checkbox deselection", motionReduced: reduceMotion)
+                  header.animateSelection(isSelected: true, reduceMotion: false)
+                  verifyMotion(true, context: "animation enabled", motionReduced: false)
+                  header.animateSelection(isSelected: false, reduceMotion: true)
+                  verifyMotion(false, context: "animation reduced", motionReduced: true)
+              }
+              print("group-specific icon feedback checked at width \(Int(screen.width))")
           }
       }
       let application = NSApplication.shared
@@ -509,12 +687,16 @@ class ManagerFeatureRowTests < Minitest::Test
       defer { defaults.removePersistentDomain(forName: suite) }
       let preferences = ManagerPanelPreferences(defaults: defaults, systemLanguages: { ["zh-Hans"] })
       let scope = ["git-pull", "git-rollback", "path_copier", "file-hash", "flutter-native-dependencies", "flutter-gradle-download", "pod_install"]
+      let motionScope = ["path_copier", "file-create", "flutter-run", "flutter-native-dependencies",
+                         "ios-simulator-create", "android-simulator-create", "frontend-rn-run", "frontend-rn-build",
+                         "frontend-harmony-run", "frontend-harmony-build", "frontend-web-run", "frontend-web-build"]
       let bootstrap = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
       bootstrap.makeKeyAndOrderFront(nil)
       application.activate(ignoringOtherApps: true)
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
           for size in [NSSize(width: 1440, height: 900), NSSize(width: 800, height: 600)] {
               FeatureSelectionController(scope: scope, preferences: preferences).verifyRows(size, root: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true))
+              FeatureSelectionController(scope: motionScope, preferences: preferences).verifyGroupSelectionIcons(size)
           }
           print("feature row checks passed: \(checks)")
           application.stop(nil)
