@@ -90,6 +90,8 @@
 
 交互日志位于系统临时目录的 `JobsHarmonySimulatorRepairer.XXXXXX/RepairHarmonySimulator.log`；宿主诊断为 `/tmp/JobsHarmonySimulatorRepairer.log`。`--check` 不创建本工具日志、备份或临时配置。
 
+官方启停命令的输出实时进入终端和纯文本日志，退出后继续报告状态回读进度。帮助和终端日志中的 URL 在支持样式时以绿色下划线显示。
+
 ## 四、<span id="backup">备份、恢复与结果判断</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 SDK 修复只处理官方清单中路径尾部与名称一致的普通实例目录，配置须含唯一匹配 `name=`。重复 SDK 键、链接目录 / 内容、仍在运行或无法读取进程表时拒绝写入；保守要求所有 Harmony / Android 模拟器退出。预留完整备份容量加 1 GB 余量，备份保存到实例父目录的 `.<名称>.jobs-repair-backup.XXXXXX/instance/`，逐文件比较后再次核对身份、停机状态、原配置摘要，才原子替换失效 SDK 键。备份不自动删除。SDK 路径拒绝控制字符及非规范链接路径；发布前再次检查身份、停机与原配置摘要，外部变更则保留原文件、备份及候选配置。

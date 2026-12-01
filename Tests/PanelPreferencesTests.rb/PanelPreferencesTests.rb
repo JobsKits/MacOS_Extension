@@ -742,7 +742,7 @@ class PanelPreferencesTests < Minitest::Test
               expect(defaultColumns == expectedColumns, "the default displays uni-app as the last group in the left column")
               let groupIdentifiers = defaultColumns.flatMap { $0 }
               expect(defaultColumns.count == 2 && groupIdentifiers.count == featureBoxes.count && Set(groupIdentifiers) == Set(featureBoxes.keys), "each whole group appears in the two-column layout")
-              expect(checkboxes.count == 151, "the complete catalog still displays 151 feature rows")
+              expect(checkboxes.count == 154, "the complete catalog still displays 154 feature rows")
               let uniappBox = featureBoxes["frontend-uniapp"]!
               let uniappRows = checkboxes.filter { $0.button.superview === uniappBox.contentView }
               expect(uniappRows.count == 10 && uniappRows.allSatisfy { $0.option.identifier.hasPrefix("frontend-uniapp-") }, "all ten uni-app rows remain inside their original group")
@@ -840,7 +840,7 @@ class PanelPreferencesTests < Minitest::Test
               scoped.buildWindow(screenSize: NSSize(width: 1440, height: 900))
               expect(scoped.displayedGroupColumns.count == 1 && preferences.featureGroupColumns == saved, "single-group panels have no empty right column and never reset global placement")
               buildWindow(screenSize: NSSize(width: 800, height: 600))
-              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 151, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
+              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 154, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
               verifyGroupHeadersAboveCards()
               preferences.featureGroupColumns = [["unknown", "general", "general"], ["git", "flutter", "general"]]
               expect(preferences.featureGroupColumns == defaultColumns, "invalid and duplicate saved ids are removed and missing groups restored")
@@ -865,7 +865,7 @@ class PanelPreferencesTests < Minitest::Test
           func verifyFeatureRowIcons() {
               for size in [NSSize(width: 1440, height: 900), NSSize(width: 800, height: 600)] {
                   buildWindow(screenSize: size)
-                  expect(checkboxes.count == 151, "every selectable menu row is covered")
+                  expect(checkboxes.count == 154, "every selectable menu row is covered")
                   let selected = checkboxes.first { $0.option.identifier == "path_copier" }!.button
                   selected.performClick(nil)
                   for language in ManagerPanelPreferences.languages where language != "system" {
@@ -1176,7 +1176,7 @@ class PanelPreferencesTests < Minitest::Test
     assert_equal catalog, JSON.parse(embedded[1])
     tokens = ->(value) { value.scan(/\{\d+\}/).sort }
     catalog.each do |language, entries|
-      assert_equal 391, entries.length, "complete shared catalog: #{language}"
+      assert_equal 393, entries.length, "complete shared catalog: #{language}"
       entries.each do |english, translated|
         refute_empty translated, "nonempty translation: #{language} / #{english}"
         assert_equal tokens.call(english), tokens.call(translated), "preserved tokens: #{language} / #{english}"

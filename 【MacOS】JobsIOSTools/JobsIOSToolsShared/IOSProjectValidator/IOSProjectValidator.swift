@@ -18,7 +18,7 @@ struct IOSProjectValidator {
         switch action {
         case .podInstall:
             return DependencyProjectValidator().isCocoaPodsProject(at: url)
-        case .cleanBuildArtifacts:
+        case .cleanBuildArtifacts, .createSimulator, .runProject, .packageProject:
             return DependencyProjectValidator().buildArtifactProjectKind(at: url) == .ios
         case .podBuildCheck:
             return hasDirectPodspec(at: url)

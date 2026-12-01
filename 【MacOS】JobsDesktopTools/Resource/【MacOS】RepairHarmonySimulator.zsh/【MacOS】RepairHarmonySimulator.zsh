@@ -952,23 +952,36 @@ hr_help() {
   print -r -- '环境：HARMONY_EMULATOR_BIN 指定官方 Emulator；DEVECO_STUDIO_HOME / TOOL_HOME 指定 DevEco / CLT 根目录。'
   print -r -- '--check 仅查询工具、已下载镜像、既有实例与本地配置；诊断异常返回非零，不写日志。'
   print -r -- 'SDK 路径修复需关闭全部模拟器、输入 YES，完整备份实例后仅修复选中实例 config.ini。'
-  print -r -- "官方依据：$HR_OFFICIAL_URL"
+  jobs_prompt_output print -r -- "官方依据：$HR_OFFICIAL_URL"
 }
 # 名称沿用官方创建器的保守字符集，阻止选项和控制字符注入。
 hr_valid_name() {
   [[ -n "$1" && ${#1} -le 64 && "$1" == [a-zA-Z]* && "$1" != *[^a-zA-Z0-9_+\ ]* && "$1" != *' ' ]]
 }
-# 终端与独立日志同步保留业务结果。
-hr_log() {
-  print -r -- "$*"
-  [[ -z "$HR_LOG" ]] || print -r -- "$*" >> "$HR_LOG"
-  return 0
+# 先写纯文本，再分别显示日志与错误流。
+hr_log_stream() {
+  if [[ -n "$HR_LOG" ]]; then
+    jobs_prompt_tee "$HR_LOG"
+  else
+    jobs_prompt_stream
+  fi
 }
-# 失败始终可见且保留非零状态。
+hr_log() {
+  print -r -- "$*" | hr_log_stream
+}
+# 错误仍走原 stderr；仅下游展示器插入样式。
 hr_error() {
-  print -u2 -r -- "✖ $*"
-  [[ -z "$HR_LOG" ]] || print -r -- "✖ $*" >> "$HR_LOG"
+  hr_log "✖ $*" >&2
   return 1
+}
+# 保留官方 stdin，流式显示并记录输出，退出码以官方命令为先。
+hr_command_live() {
+  local -a statuses
+  hr_log "ℹ 正在执行官方 Emulator $1：$HR_NAME"
+  hr_command "$@" 2>&1 | hr_log_stream
+  statuses=("${pipestatus[@]}")
+  (( statuses[1] == 0 )) || return "${statuses[1]}"
+  return "${statuses[2]}"
 }
 # 只在交互授权后创建私有日志，--check 不触发。
 hr_initialize_log() {
@@ -1288,17 +1301,21 @@ hr_repair_sdk() {
 }
 # 官方状态轮询到明确布尔值才进入下一步，超时保持未完成。
 hr_wait_running() {
-  local expected="$1" attempt=0
+  local expected="$1" attempt=0 started="$SECONDS"
+  hr_log "ℹ 正在等待实例达到 isRunning=$expected；按 Ctrl+C 可取消。"
   for attempt in {1..30}; do
     hr_revalidate || return $?
     [[ "$HR_RUNNING" != "$expected" ]] || return 0
+    if (( attempt % 5 == 0 && attempt < 30 )); then
+      hr_log "ℹ 仍在等待 isRunning=$expected，已用时 $(( SECONDS - started )) 秒。"
+    fi
     /bin/sleep 2
   done
   hr_error "实例未在限定时间达到 isRunning=$expected；保留现场，不继续下游动作。"
 }
 # 生命周期命令保留退出码；停止失败或停机状态未确认绝不继续启动。
 hr_lifecycle() {
-  local action="$1" answer="" output="" result=0
+  local action="$1" answer="" result=0
   if [[ "$action" == restart ]]; then
     (( HR_COLD_BOOT )) || { hr_error '当前 Emulator 未声明 -bootMode，不能执行保留数据冷启动，请更新官方工具。'; return 1; }
     hr_log "⚠ 将对 $HR_NAME 执行保留数据的 coldboot，运行中的应用和调试会话将中断。"
@@ -1306,8 +1323,7 @@ hr_lifecycle() {
     [[ "$answer" == YES ]] || { hr_log '已取消重启。'; return 0; }
     hr_revalidate || return $?
     if [[ "$HR_RUNNING" == true ]]; then
-      output="$(hr_command -stop "$HR_NAME" 2>&1)" || result=$?
-      hr_log "$output"
+      hr_command_live -stop "$HR_NAME" || result=$?
       (( result == 0 )) || { hr_error "官方停止失败（$result），未继续启动。"; return "$result"; }
     fi
     hr_wait_running false || return $?
@@ -1318,11 +1334,10 @@ hr_lifecycle() {
   fi
   result=0
   if [[ "$action" == restart ]]; then
-    output="$(hr_command -start "$HR_NAME" -bootMode coldboot 2>&1)" || result=$?
+    hr_command_live -start "$HR_NAME" -bootMode coldboot || result=$?
   else
-    output="$(hr_command -start "$HR_NAME" 2>&1)" || result=$?
+    hr_command_live -start "$HR_NAME" || result=$?
   fi
-  hr_log "$output"
   (( result == 0 )) || { hr_error "官方启动失败（$result），请在 DevEco Device Manager 查看，未自动重试。"; return "$result"; }
   hr_wait_running true || return $?
   hr_log '✔ 已验证所选实例 isRunning=true；系统开机完成、HDC 连接和应用运行仍需在模拟器窗口核对。'

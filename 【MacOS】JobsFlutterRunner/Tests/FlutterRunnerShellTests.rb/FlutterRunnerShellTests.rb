@@ -1040,6 +1040,26 @@ class FlutterRunnerShellTests < Minitest::Test
     assert_equal "7\n", File.read(File.join(session, 'exitcode'))
   end
 
+  def test_run_intro_shows_selected_project_before_confirmation
+    project = File.join(@tmp, '工程 with 空格')
+    FileUtils.mkdir_p(File.join(project, 'lib'))
+    File.write(File.join(project, 'pubspec.yaml'), "dependencies: {flutter: {sdk: flutter}}\n")
+    demo = File.join(project, 'lib', '单独 Demo.dart')
+    File.write(demo, 'void main() {}')
+    { project => nil, demo => 'Demo 入口：单独 Demo.dart' }.each do |entry, demo_line|
+      out, err, result = Open3.capture3(
+        { 'NO_COLOR' => '', 'TMPDIR' => @tmp },
+        '/bin/zsh', '-f', SCRIPT, '--project', entry, stdin_data: "取消\n", chdir: @tmp
+      )
+      assert result.success?, out + err
+      assert_equal '运行项目：工程 with 空格', out.lines.fetch(1).chomp
+      assert_equal demo_line, out.lines.fetch(2).chomp if demo_line
+      refute_includes out, "\e"
+      refute_includes out, '操作日志：'
+    end
+    assert_empty Dir.glob(File.join(@tmp, 'JobsFlutterRunner.*'))
+  end
+
   def test_dart_input_and_each_target_have_separate_sessions
     File.write(File.join(@tmp, 'pubspec.yaml'), "dependencies: {flutter: {sdk: flutter}}\n")
     first = File.join(@tmp, "中文 space ' $(touch NEVER).dart")

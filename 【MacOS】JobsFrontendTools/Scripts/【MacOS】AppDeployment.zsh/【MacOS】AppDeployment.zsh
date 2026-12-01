@@ -811,6 +811,8 @@ jobs_deployment_publish_app() {
   jobs_deployment_verify_signature "$staging_app" || return $?
   if [[ -e "$selected_app" || -L "$selected_app" ]]; then
     jobs_deployment_validate_app "$selected_app" "$app_id" "$extension_name" "$extension_id" || return 1
+    # LaunchServices 可能跟随已登记宿主的移动，先在原路径注销。
+    jobs_deployment_unregister_app "$selected_app" "$extension_name" || return $?
     /bin/mv -- "$selected_app" "$JOBS_DEPLOYMENT_TRANSACTION_DIR/previous.app" || return $?
   fi
   /bin/mv -- "$staging_app" "$selected_app" || return $?

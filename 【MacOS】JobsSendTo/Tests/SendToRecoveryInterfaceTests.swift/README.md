@@ -35,6 +35,7 @@ files = %w[
   JobsSendTo/AppDelegate.swift
   JobsSendTo/SendToAppMenu.swift
   JobsSendTo/SendToCancellation.swift
+  JobsSendTo/SendToDesktopAliases.swift
   JobsSendTo/SendToWindowController/SendToWindowController.swift
   JobsSendTo/SendToWindowController/SendToWindowFactories.swift
   JobsSendTo/SendToRecovery/SendToRecoveryWindowController.swift
@@ -46,7 +47,7 @@ localization = File.read(File.join(root, 'Shared/SendToLocalization/SendToLocali
 localization.sub!('com.jobs.finderextensions.managementpanel.preferences', domain)
 localization_file = File.join(temporary, 'Localization.swift')
 File.write(localization_file, localization)
-models = %w[SendToIdentity SendToVolume SendToSource SendToTaskSummary SendToResult SendToFailure SendToProgress SendToPersistentModels SendToFilesystem SendToPersistentIO SendToCoreError]
+models = %w[SendToIdentity SendToVolume SendToSource SendToTaskSummary SendToResult SendToFailure SendToProgress SendToPersistentModels SendToFilesystem SendToPersistentIO SendToCoreError SendToCopySession SendToCopyContext]
   .map { |name| File.join(root, 'Shared/SendToCore', name + '.swift') }
 shared = %w[Shared/SendToFactories/SendToFactories.swift Shared/SendToRequest/SendToRequest.swift]
   .map { |file| File.join(root, file) }

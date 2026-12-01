@@ -27,6 +27,10 @@ extension FinderSync {
     func requestIsPending(_ tag: Int) -> Bool {
         return requests[tag] != nil || reloadSelections[tag] != nil
     }
+
+    func firstSendToItem(for selected: [URL]) -> NSMenuItem? {
+        return sendToMenu(for: selected)?.items.first?.submenu?.items.first
+    }
 }
 
 @main
@@ -51,9 +55,13 @@ enum SendToTransportTests {
         let volume = SendToVolume(url: root.appendingPathComponent("可写共享卷"), name: "Time Capsule 测试", identity: SendToIdentity(dev: 1, ino: 2), isNetwork: true)
         let request = SendToRequest(sources: [source], destination: volume)!
         let choose = SendToRequest(sources: [source], destination: nil)!
+        let desktop = SendToRequest(sources: [source], destination: nil, createsDesktopAliases: true)!
         expect(SendToRequest(url: request.url!)?.sources == [source], "special paths remain literal")
         expect(SendToRequest(url: request.url!)?.destination == volume, "volume identity round trips")
         expect(SendToRequest(url: choose.url!)?.destination == nil, "choose protocol has no implicit destination")
+        expect(SendToRequest(url: choose.url!)?.createsDesktopAliases == false, "legacy choose stays preview-only")
+        expect(SendToRequest(url: desktop.url!)?.createsDesktopAliases == true, "desktop request round trips")
+        expect(SendToRequest(sources: [source], destination: volume, createsDesktopAliases: true) == nil, "desktop request cannot specify a volume")
         expect(SendToRequest(url: request.url!)?.identifier == request.identifier, "request UUID round trips")
         expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("injected").path), "paths never become shell commands")
 
@@ -113,8 +121,11 @@ enum SendToTransportTests {
         let first = principal.transportItem(request)
         let second = principal.transportItem(choose)
         let reload = principal.reloadItem([sourceURL])
-        expect(Set([first.tag, second.tag, reload.tag]).count == 3, "copy and reload share one unique tag namespace")
-        for (item, name) in [(first, "sendToVolume:"), (second, "sendToVolume:"), (reload, "reloadDestinations:")] {
+        let desktopItem = principal.firstSendToItem(for: [sourceURL])!
+        expect(desktopItem.title == SendToLocalization.text("desktopAliasMenu"), "desktop alias is the first Send to item before scans complete")
+        expect(Set([first.tag, second.tag, reload.tag, desktopItem.tag]).count == 4, "all actions share one unique tag namespace")
+        for (item, name) in [(first, "sendToVolume:"), (second, "sendToVolume:"),
+                             (reload, "reloadDestinations:"), (desktopItem, "createDesktopAliases:")] {
             expect(item.target === principal, "menu targets the real extension principal")
             let copied = item.copy() as! NSMenuItem
             copied.target = nil
@@ -125,15 +136,47 @@ enum SendToTransportTests {
             expect(!principal.requestIsPending(item.tag), "dispatch consumes the stored request")
         }
         let deadline = Date().addingTimeInterval(5)
-        while deliveries.count < 3, Date() < deadline {
+        while deliveries.count < 4, Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.01))
         }
-        expect(deliveries.count == 3, "all three copied actions reach the injected transport once")
+        expect(deliveries.count == 4, "all four copied actions reach the injected transport once")
         expect(SendToRequest(url: deliveries[0].0)?.destination == volume, "copy selector preserves chosen volume")
         expect(SendToRequest(url: deliveries[1].0)?.destination == nil, "choose selector remains nonexecuting")
-        expect(SendToRequest(url: deliveries[2].0)?.sources.map(\.url) == [source.url], "reload resnapshots the exact selected sources")
+        let asynchronous = deliveries.dropFirst(2).compactMap { SendToRequest(url: $0.0) }
+        expect(asynchronous.allSatisfy { $0.sources == [source] && $0.destination == nil }, "reload and desktop actions resnapshot the exact selected sources")
+        expect(asynchronous.filter(\.createsDesktopAliases).count == 1, "desktop selector routes exactly one alias request")
         expect(deliveries.allSatisfy { $0.1 == host.standardizedFileURL }, "all requests use the exact owned host")
         expect(principal.menu(for: .contextualMenuForContainer) == nil, "background has no copy source")
+
+        let directoryURL = root.appendingPathComponent("测试文件夹", isDirectory: true)
+        let testDesktop = root.appendingPathComponent("Desktop Fixture", isDirectory: true)
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: testDesktop, withIntermediateDirectories: false)
+        let occupied = testDesktop.appendingPathComponent(sourceURL.lastPathComponent + ".alias")
+        let originalBytes = Data("existing desktop document".utf8)
+        try originalBytes.write(to: occupied)
+        let aliasSources = try SendToCore.snapshotSources([sourceURL, directoryURL])
+        let firstFailures = try SendToDesktopAliases.create(for: aliasSources, on: testDesktop)
+        let secondFailures = try SendToDesktopAliases.create(for: aliasSources, on: testDesktop)
+        expect(firstFailures.isEmpty && secondFailures.isEmpty, "both file and folder alias batches succeed")
+        let contents = try FileManager.default.contentsOfDirectory(at: testDesktop, includingPropertiesForKeys: [.isAliasFileKey])
+        let originalOnDesktop = try Data(contentsOf: occupied)
+        expect(originalOnDesktop == originalBytes, "an existing desktop file is preserved")
+        expect(contents.count == 5, "colliding aliases are numbered and staging is removed")
+        let aliases = contents.filter { $0.lastPathComponent != occupied.lastPathComponent }
+        let resolvedAliases = try aliases.map { alias in
+            let isAlias = try alias.resourceValues(forKeys: [.isAliasFileKey]).isAliasFile
+            expect(isAlias == true, "the desktop entry is a native Finder alias")
+            let resolved = try URL(resolvingAliasFileAt: alias, options: [.withoutUI, .withoutMounting])
+            return try SendToFilesystem.realURL(resolved).path
+        }
+        expect(Set(resolvedAliases) == Set(aliasSources.map { $0.url.path }), "native resolution returns the original file and folder")
+        let oldURL = root.appendingPathComponent("moved-source")
+        try FileManager.default.moveItem(at: sourceURL, to: oldURL)
+        try Data("replacement".utf8).write(to: sourceURL)
+        let staleFailures = try SendToDesktopAliases.create(for: [aliasSources[0]], on: testDesktop)
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: testDesktop.path)
+        expect(staleFailures.count == 1 && remaining.count == 5, "a replaced source does not create another alias or leave staging")
 
         expect(Set(SendToLocalization.languages) == Set(["zh-Hans", "zh-Hant", "bo", "en", "ja", "fr", "es", "de", "ru", "ko"]), "all ten required languages exist")
         expect(SendToLocalization.languageNames.count == 10, "all language choices have visible names")

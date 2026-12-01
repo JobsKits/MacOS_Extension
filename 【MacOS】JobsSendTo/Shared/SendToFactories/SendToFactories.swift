@@ -30,6 +30,12 @@ extension NSMenu {
         addItem(item)
         return self
     }
+
+    @discardableResult
+    func byInsertItem(_ item: NSMenuItem, at index: Int) -> Self {
+        insertItem(item, at: index)
+        return self
+    }
 }
 
 extension NSMenuItem {

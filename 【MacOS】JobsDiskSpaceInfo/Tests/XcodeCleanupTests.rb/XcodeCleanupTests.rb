@@ -181,6 +181,7 @@ class XcodeCleanupTests < Minitest::Test
         assert_includes out, content, script
       end
       assert_includes out, 'Xcode 最终范围回车确认', script
+      assert_includes out, 'Android 模拟器默认临时缓存与鸿蒙模拟器独立日志', script
       assert_includes out, '不自动提权', script
       assert_includes out, '日志', script
       refute File.exist?(File.join(@work, 'intro.log')), '展示自述不得提前建立业务日志'
@@ -189,8 +190,10 @@ class XcodeCleanupTests < Minitest::Test
     assert_includes outputs.first, 'DerivedData 可在 Xcode 和 iOS 模拟器打开时清理'
     assert_includes outputs.first, '任意字符后回车跳过其它组，仍按确认范围清理 DerivedData'
     assert_includes outputs.last, 'Xcode 扫描及清理前检查 Xcode 和 xcodebuild'
-    finder_shared = outputs.first.lines.reject { |line| line.match?(/DerivedData 可在|所选其它组清理前/) }
-    terminal_shared = outputs.last.lines.reject { |line| line.include?('Xcode 扫描及清理前检查') }
+    assert_includes outputs.first.lines[1], '｜磁盘空间清理'
+    assert_equal "clean - 磁盘空间清理\n", outputs.last.lines[1]
+    finder_shared = outputs.first.lines.drop(3).reject { |line| line.match?(/DerivedData 可在|所选其它组清理前/) }
+    terminal_shared = outputs.last.lines.drop(3).reject { |line| line.include?('Xcode 扫描及清理前检查') }
     assert_equal finder_shared, terminal_shared
   end
 
@@ -850,6 +853,75 @@ class XcodeCleanupTests < Minitest::Test
     assert_equal "changed\n", File.read(File.join(target, 'data'))
   end
 
+  def test_changed_derived_data_requires_fresh_confirmation_and_reports_final_result
+    overrides = <<~'ZSH'
+      functions -c jobs_test_actual_xcode_stage jobs_clean_xcode_stage
+      functions -c jobs_clean_read_selection_review jobs_test_actual_selection_review
+      functions -c jobs_xcode_read jobs_test_actual_xcode_read
+      fzf() { return 0; }
+      jobs_xcode_interactive() { return 0; }
+      jobs_xcode_pick_group() {
+        [[ "$1" != DerivedData ]] || xselected[1]=1
+        return 0
+      }
+      jobs_xcode_read() {
+        if [[ "$1" == '是否重新扫描以上保留项？'* && "$JOBS_TEST_MODE" == replace ]]; then
+          /bin/mv "$JOBS_TEST_TARGET" "$JOBS_TEST_WORK/original" || return 1
+          /bin/mkdir "$JOBS_TEST_TARGET" || return 1
+          print -r -- 'replacement' > "$JOBS_TEST_TARGET/data" || return 1
+        fi
+        jobs_test_actual_xcode_read "$@"
+      }
+      jobs_clean_read_selection_review() {
+        case "$1" in
+          '确认仅执行以上 Xcode 范围？'*)
+            /bin/chmod 600 "$JOBS_TEST_TARGET/data" || return 1
+            /bin/chmod 644 "$JOBS_TEST_TARGET/data" || return 1
+            ;;
+          '确认仅重试以上 DerivedData？'*)
+            [[ -f "$JOBS_TEST_TARGET/data" ]] || return 99
+            if [[ "$JOBS_TEST_MODE" == change-again ]]; then
+              print -r -- 'second change' > "$JOBS_TEST_TARGET/data"
+            fi
+            ;;
+        esac
+        jobs_test_actual_selection_review "$@"
+      }
+    ZSH
+    scenarios = [
+      ['confirm', "\n\n\n\n", 0],
+      ['keep', "\n\n\nkeep\n", 1],
+      ['change-again', "\n\n\n\n", 1],
+      ['cancel', "\n\n\n", 130],
+      ['replace', "\n\n\n", 1]
+    ]
+    [[SCRIPT, 'main'], [ORIGINAL, 'main']].each do |script, entrypoint|
+      scenarios.each do |mode, input, expected|
+        FileUtils.rm_f(File.join(@work, 'calls'))
+        target = directory('Library/Developer/Xcode/DerivedData/a-picked')
+        unselected = directory('Library/Developer/Xcode/DerivedData/z-unselected')
+        out, err, status = run_entrypoint(script, entrypoint, overrides,
+                                         { 'JOBS_TEST_TARGET' => target, 'JOBS_TEST_MODE' => mode }, input)
+        assert_equal expected, status.exitstatus, "#{script}: #{mode}\n#{out}#{err}"
+        assert_includes err, '内容或元数据已变化，保留'
+        if mode == 'replace'
+          assert_includes err, '目录身份变化或无法重新核验'
+          refute_includes err, '确认仅重试以上 DerivedData'
+          assert_equal "replacement\n", File.read(File.join(target, 'data'))
+          assert_equal 'fixture', File.read(File.join(@work, 'original', 'data'))
+          FileUtils.remove_entry(File.join(@work, 'original'))
+        else
+          assert_includes err, '确认仅重试以上 DerivedData'
+        end
+        assert_equal (expected != 0), File.directory?(target)
+        assert File.file?(File.join(unselected, 'data'))
+        assert_equal (expected == 130 ? [] : %w[intro prepare clean]), flow_calls
+        assert_includes err, '再次复检时仍有变化' if mode == 'change-again'
+        FileUtils.remove_entry(target) if File.exist?(target)
+      end
+    end
+  end
+
   def test_selected_directory_is_deleted_and_archives_are_recoverable
     derived = directory('Library/Developer/Xcode/DerivedData/Project-abc')
     archive = directory('Library/Developer/Xcode/Archives/2026-01-01/App.xcarchive')
@@ -1024,13 +1096,19 @@ class XcodeCleanupTests < Minitest::Test
     assert_includes out, 'DerivedData'
   end
 
-  def test_real_fzf_tab_moves_enter_selects_and_space_confirms
+  # 真实 fzf 归还终端后，最终确认仍应读取按键并恢复终端模式。
+  def test_real_fzf_selection_and_final_review_use_the_same_terminal
     fzf = ENV.fetch('PATH').split(File::PATH_SEPARATOR).map { |dir| File.join(dir, 'fzf') }.find { |path| File.executable?(path) && File.file?(path) }
     skip 'fzf 未安装；其它测试仍验证隔离与默认行契约' unless fzf
     first = directory('Library/Developer/Xcode/DerivedData/Project-first')
     second = directory('Library/Developer/Xcode/DerivedData/Project-second')
+    source = File.read(SCRIPT)
+    raise 'missing main' unless source.sub!(/^main "\$@"\s*\z/, '')
+    definitions = File.join(@fixture, 'real-fzf-definitions.zsh')
+    File.write(definitions, source)
     harness = File.join(@fixture, 'real-fzf.zsh')
-    File.write(harness, @block + <<~'ZSH')
+    File.write(harness, <<~'ZSH')
+      source "$1"
       stty rows 25 columns 110
       xwork="$JOBS_TEST_WORK"
       xcounter=0
@@ -1041,49 +1119,68 @@ class XcodeCleanupTests < Minitest::Test
       jobs_xcode_pick_group DerivedData || exit $?
       typeset -a selected_ids=(${(on)${(k)xselected}})
       print -r -- "RESULT:${#xselected}:${(j:,:)selected_ids}"
+      terminal_mode="$(/bin/stty -g)" || exit 83
+      review_code=0
+      jobs_clean_read_selection_review 'FINAL_REVIEW > ' || review_code=$?
+      [[ "$(/bin/stty -g)" == "$terminal_mode" ]] || exit 84
+      exit "$review_code"
     ZSH
     environment = {
-      'HOME' => @home, 'TMPDIR' => @fixture, 'TERM' => 'xterm-256color',
+      'HOME' => @home, 'TMPDIR' => @fixture, 'TERM' => 'xterm-256color', 'NO_COLOR' => '1',
       'JOBS_TEST_WORK' => @work, 'JOBS_TEST_FZF' => fzf,
       'JOBS_TEST_FIRST' => first, 'JOBS_TEST_SECOND' => second,
       'FZF_DEFAULT_OPTS' => '--filter=unsafe', 'FZF_DEFAULT_OPTS_FILE' => '/does/not/exist'
     }
     {
-      ' ' => [0, 'RESULT:2:1,2'],
-      "\t " => [0, 'RESULT:1:1'],
-      "\t\r " => [0, 'RESULT:1:1'],
-      "\t\r\t " => [0, 'RESULT:1:1'],
-      "\t\r\r " => [0, 'RESULT:1:1'],
-      "\t\r\t\r " => [0, 'RESULT:2:1,2'],
-      "\t\t\t " => [0, 'RESULT:0:'],
-      "\e" => [130, nil]
-    }.each do |keys, expected|
+      [' ', "\r"] => [0, 'RESULT:2:1,2'],
+      ["\t ", "\r"] => [0, 'RESULT:1:1'],
+      ["\t\r ", "\r"] => [0, 'RESULT:1:1'],
+      ["\t\r\t ", "\r"] => [0, 'RESULT:1:1'],
+      ["\t\r\r ", "\r"] => [0, 'RESULT:1:1'],
+      ["\t\r\t\r ", "\r"] => [0, 'RESULT:2:1,2'],
+      ["\t\t\t ", "\r"] => [0, 'RESULT:0:'],
+      ["\e", nil] => [130, nil],
+      [' ', "\e[A\eOB\e[C\r"] => [0, 'RESULT:2:1,2'],
+      [' ', "\e[D"] => [20, 'RESULT:2:1,2'],
+      [' ', "\eOD"] => [20, 'RESULT:2:1,2'],
+      [' ', "\e"] => [130, 'RESULT:2:1,2', '收到 Esc'],
+      [' ', "\u0003"] => [130, 'RESULT:2:1,2', '收到 Ctrl+C'],
+      [' ', "\u0004"] => [130, 'RESULT:2:1,2', '收到 Ctrl+D'],
+      [' ', "skip\r"] => [2, 'RESULT:2:1,2']
+    }.each do |(picker_keys, review_keys), (expected_code, expected_selection, diagnostic)|
       output = +''
       result = nil
-      PTY.spawn(environment, '/bin/zsh', harness) do |reader, writer, pid|
+      PTY.spawn(environment, '/bin/zsh', harness, definitions) do |reader, writer, pid|
         begin
           Timeout.timeout(8) do
-            sent_keys = false
+            sent_picker = false
+            sent_review = false
             loop do
               output << reader.readpartial(8192)
               # 等真实候选完整绘制后发键，避免初始化期间吞掉 Tab 而误选 ALL。
-              next if sent_keys || !output.include?('Project-second') || !output.include?('4/4 (0)')
-              writer.write(keys)
-              writer.flush
-              sent_keys = true
+              if !sent_picker && output.include?('Project-second') && output.include?('4/4 (0)')
+                writer.write(picker_keys)
+                writer.flush
+                sent_picker = true
+              elsif review_keys && !sent_review && output.include?('FINAL_REVIEW > ')
+                writer.write(review_keys)
+                writer.flush
+                sent_review = true
+              end
             end
           end
         rescue Errno::EIO, EOFError
           # PTY closes when the isolated picker exits.
         rescue Timeout::Error
           Process.kill('TERM', pid) rescue nil
-          flunk 'fzf 按键验证超时'
+          flunk "fzf 或最终确认按键验证超时：#{picker_keys.inspect} / #{review_keys.inspect}"
         ensure
           _, result = Process.wait2(pid) rescue nil
         end
       end
-      assert_equal expected[0], result.exitstatus, output
-      assert_includes output, expected[1] if expected[1]
+      assert_equal expected_code, result.exitstatus, output
+      assert_includes output, expected_selection if expected_selection
+      assert_includes output, diagnostic.b if diagnostic
     end
     assert File.exist?(File.join(first, 'data'))
     assert File.exist?(File.join(second, 'data'))

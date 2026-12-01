@@ -16,6 +16,8 @@ final class AppDelegate: NSObject,
     private var launched = false
     private var recoveryController: SendToRecoveryWindowController?
     private var terminationPending = false
+    private var receivedDesktopRequest = false
+    private var desktopAliasJobs = 0
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         SendToAppMenu.install()
@@ -32,7 +34,7 @@ final class AppDelegate: NSObject,
         }
         pending.removeAll()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            guard self.controllers.isEmpty else {
+            guard self.controllers.isEmpty, !self.receivedDesktopRequest else {
                 return
             }
             self.showRecovery(nil)
@@ -64,23 +66,70 @@ final class AppDelegate: NSObject,
         application(NSApplication.shared, open: [url])
     }
 
-    private func present(_ request: SendToRequest?) {
+    private func present(_ request: SendToRequest) {
         guard !terminationPending else {
             return
         }
-        let identifier = request?.identifier ?? UUID()
+        if request.createsDesktopAliases {
+            createDesktopAliases(for: request.sources)
+            return
+        }
+        let identifier = request.identifier
         let controller = SendToWindowController(request: request)
         configure(controller, identifier: identifier)
         controllers[identifier] = controller
         controller.show()
     }
 
+    private func createDesktopAliases(for sources: [SendToSource]) {
+        receivedDesktopRequest = true
+        desktopAliasJobs += 1
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = Result { try SendToDesktopAliases.createOnDesktop(for: sources) }
+            DispatchQueue.main.async {
+                self.finishDesktopAliases(outcome)
+            }
+        }
+    }
+
+    private func finishDesktopAliases(_ outcome: Result<[String], Error>) {
+        let failures: [String]
+        switch outcome {
+        case .success(let messages):
+            failures = messages
+        case .failure(let error):
+            failures = [error.localizedDescription]
+        }
+        if !failures.isEmpty {
+            SendToLocalization.applyAppearance()
+            NSApp.activate(ignoringOtherApps: true)
+            let details = NSTextField.make(labelWithString: failures.joined(separator: "\n\n"))
+                .byWrapping(true)
+            NSAlert.make()
+                .byAlertStyle(.warning)
+                .byMessageText(SendToLocalization.text("desktopAliasFailed"))
+                .byAccessoryView(NSScrollView.make(document: details, frame: NSRect(x: 0, y: 0, width: 440, height: 140)))
+                .byAddButton(SendToLocalization.text("ok"))
+                .runModal()
+        }
+        desktopAliasJobs -= 1
+        if terminationPending {
+            finishTerminationIfReady()
+        } else {
+            terminateIfIdle()
+        }
+    }
+
+    private func terminateIfIdle() {
+        if controllers.isEmpty, recoveryController == nil, desktopAliasJobs == 0, !terminationPending {
+            NSApp.terminate(nil)
+        }
+    }
+
     private func configure(_ controller: SendToWindowController, identifier: UUID) {
         controller.onClose = { [weak self] in
             self?.controllers.removeValue(forKey: identifier)
-            if self?.controllers.isEmpty == true && self?.recoveryController == nil {
-                NSApp.terminate(nil)
-            }
+            self?.terminateIfIdle()
         }
         controller.onShowRecovery = { [weak self] in
             self?.showRecovery(nil)
@@ -119,9 +168,7 @@ final class AppDelegate: NSObject,
         }
         recovery.onClose = { [weak self] in
             self?.recoveryController = nil
-            if self?.controllers.isEmpty == true {
-                NSApp.terminate(nil)
-            }
+            self?.terminateIfIdle()
         }
         recovery.onBusyChanged = { [weak self] in
             self?.finishTerminationIfReady()
@@ -137,7 +184,7 @@ final class AppDelegate: NSObject,
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let busy = controllers.values.filter(\.isBusy)
-        guard busy.isEmpty && recoveryController?.isBusy != true else {
+        guard busy.isEmpty, recoveryController?.isBusy != true, desktopAliasJobs == 0 else {
             terminationPending = true
             for controller in busy {
                 controller.cancel()
@@ -149,6 +196,7 @@ final class AppDelegate: NSObject,
 
     private func finishTerminationIfReady() {
         guard terminationPending,
+              desktopAliasJobs == 0,
               recoveryController?.isBusy != true,
               !controllers.values.contains(where: \.isBusy) else {
             return

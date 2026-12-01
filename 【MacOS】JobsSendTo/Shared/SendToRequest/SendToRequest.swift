@@ -12,15 +12,19 @@ struct SendToRequest {
     let sources: [SendToSource]
     let destination: SendToVolume?
     let identifier: UUID
+    let createsDesktopAliases: Bool
 
-    init?(sources: [SendToSource], destination: SendToVolume?, identifier: UUID = UUID()) {
+    init?(sources: [SendToSource], destination: SendToVolume?, identifier: UUID = UUID(),
+          createsDesktopAliases: Bool = false) {
         guard Self.validSources(sources),
+              !createsDesktopAliases || destination == nil,
               destination.map({ Self.localURL($0.url) && $0.rootURL == nil && $0.rootIdentity == nil }) ?? true else {
             return nil
         }
         self.sources = sources
         self.destination = destination
         self.identifier = identifier
+        self.createsDesktopAliases = createsDesktopAliases
         guard url != nil else {
             return nil
         }
@@ -30,7 +34,7 @@ struct SendToRequest {
         guard url.absoluteString.utf8.count <= 65536,
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme == "jobssendto",
-              parts.host == "copy" || parts.host == "choose",
+              parts.host == "copy" || parts.host == "choose" || parts.host == "desktop",
               parts.path.isEmpty,
               parts.user == nil, parts.password == nil,
               parts.port == nil, parts.fragment == nil,
@@ -62,6 +66,7 @@ struct SendToRequest {
         self.sources = sources
         self.destination = destination
         self.identifier = identifier
+        self.createsDesktopAliases = parts.host == "desktop"
     }
 
     var url: URL? {
@@ -78,7 +83,11 @@ struct SendToRequest {
         }
         var parts = URLComponents()
         parts.scheme = "jobssendto"
-        parts.host = destination == nil ? "choose" : "copy"
+        if createsDesktopAliases {
+            parts.host = "desktop"
+        } else {
+            parts.host = destination == nil ? "choose" : "copy"
+        }
         parts.queryItems = items
         guard let result = parts.url, result.absoluteString.utf8.count <= 65536 else {
             return nil

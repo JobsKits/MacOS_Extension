@@ -24,6 +24,8 @@ ruby ./DiskCleanupTests.rb
 
 用户缓存的最终确认用真实 PTY 发送左方向键。重新选择后须再次回车，模拟清理只收到第二次选中的目标。
 
+Android／鸿蒙绝对路径均指向夹具。Android 覆盖缓存原像与覆盖层成对删除、默认及自定义根、运行锁、保留内外部快照和其他 AVD、自定义缓存覆盖、链接与运行状态变化后的原位归还。鸿蒙使用替身 DevEco CLI 与真实 JSON 解析，覆盖单项日志、共享路径、已运行或确认后启动的实例、配置与数据保留。常规缓存夹具验证可识别的自定义模拟器目录整项保留。
+
 同一日志文件同时承接 stdout／stderr 时，核对两个命令诊断入口及原生日志函数不会重复写入；彩色文本落盘去除控制码，无尾换行的命令输出保持原状。
 
 初始化夹具保留真实 `mktemp`，仅写私有临时目录；核对确认前不建日志、宽松父进程 umask 下日志仍为 `0600`、先后与并发运行不覆盖日志、旧模板同名文件／链接保持原样，以及临时目录不可用时报错并在常规清理之前停止。并发夹具只验证日志独立，不将锁在完整清理期间持续持有记为已验。
@@ -31,8 +33,10 @@ ruby ./DiskCleanupTests.rb
 只运行常规重试相关用例：
 
 ```shell
-ruby ./DiskCleanupTests.rb --name '/retry|failure|return_retries|successful_run/'
+ruby ./DiskCleanupTests.rb --name '/retry|failure|return_retries|return_reports_changed_cache|successful_run/'
 ```
+
+缓存重试使用 PTY 模拟回车。已确认的缓存目录在首次删除期间被替换或新增／修改文件时，验证保留剩余内容、只重试其它可继续的步骤，并在最终状态保留退出码 1。
 
 只运行底层诊断相关用例：
 
@@ -44,6 +48,12 @@ ruby ./DiskCleanupTests.rb --name '/logged_command|logged_external|logged_retry|
 
 ```shell
 ruby ./DiskCleanupTests.rb --name '/runtime_/'
+```
+
+只运行 Android／鸿蒙模拟器与常规缓存防绕过用例：
+
+```shell
+ruby ./DiskCleanupTests.rb --name '/android|harmony/'
 ```
 
 诊断和失败重试筛选支持以 `JOBS_CLEAN_TEST_SCRIPT` 显式指定终端 clean 源码，核对共用行为；日志初始化筛选和完整测试仍以本目录默认的右键脚本为目标，帮助参数与日志初始化保留各自入口差异，常规确认统一为仅空回车继续、非空／输入结束取消。

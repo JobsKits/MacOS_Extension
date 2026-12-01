@@ -1,0 +1,29 @@
+Earlier package-specific attempt: the local deployment helper lacked the exact-registration verifier API. The existing host and signed outer application were restored before retry; no transaction lock remained.
+✖ App 部署：桌面菜单清单或资源目录不是普通文件 / 目录。
+Retry with canonical private staging path and the shared signed deployment library.
+/private/var/folders/r6/sb0vlrj92qg__pr4zcc4nznm0000gn/T/JobsHarmonyPayloadInstall.FlwaE1pw/Jobs自定义右键菜单.app: replacing existing signature
+Staged outer app passed strict deep signature verification.
+━━━━━━━━━━ 来源｜App 部署 ━━━━━━━━━━
+📦 对象：JobsDesktopTools.app；来源：/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/【MacOS】JobsDesktopTools/work/TerminalFeedback-20261130/JobsDesktopTools.app
+📂 目标：/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsDesktopTools.app
+/Applications/Jobs自定义右键菜单.app: replacing existing signature
+/Applications/Jobs自定义右键菜单.app: replacing existing signature
+remove: no plugin at /Applications/.JobsFinderDeployment.JobsDesktopTools.app.aI5QSv/previous.app/Contents/PlugIns/JobsDesktopToolsFinderSync.appex
+ℹ 精确扩展已无登记，无需重复移除：/Applications/.JobsFinderDeployment.JobsDesktopTools.app.aI5QSv/previous.app/Contents/PlugIns/JobsDesktopToolsFinderSync.appex
+ℹ 宿主精确路径已无登记（系统返回 -10814），继续清理所选副本：/Applications/.JobsFinderDeployment.JobsDesktopTools.app.aI5QSv/previous.app
+安装后登记核验：本轮共 1 个安装单元；需连续稳定 60 秒。
+安装后登记核验：已观察 10 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 20 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 30 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 40 秒，继续核对本轮精确目标。
+安装后登记核验：已观察 50 秒，继续核对本轮精确目标。
+安装后登记核验通过：本轮全部精确目标已连续稳定 60 秒。
+Unchanged sibling/manager entries: 689.
+Unchanged sibling registrations: 18.
+95dcf74cdd2f46dd7118dedce1f68485f5b92f75f3544f3b1b3105d3a7240d05  /Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/【MacOS】JobsDesktopTools/Resource/【MacOS】RepairHarmonySimulator.zsh/【MacOS】RepairHarmonySimulator.zsh
+95dcf74cdd2f46dd7118dedce1f68485f5b92f75f3544f3b1b3105d3a7240d05  /Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsDesktopTools.app/Contents/Resources/RepairHarmonySimulator.zsh
+ae026c9521427be13969c01f6e2c2223e8b5beb517a39fbfe7ebe94a1933bade  /Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh
+ae026c9521427be13969c01f6e2c2223e8b5beb517a39fbfe7ebe94a1933bade  /Applications/Jobs自定义右键菜单.app/Contents/Resources/ManagerRoot/Scripts/ManageFinderExtensions.zsh
++    com.jobs.desktoptools.findersync(1.0)	E6ADA113-0DC1-4267-B1AA-FA1ACEED5871	2026-11-30 08:45:35 +0000	/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsDesktopTools.app/Contents/PlugIns/JobsDesktopToolsFinderSync.appex
+ (1 plug-in)
+Deployment and verification completed.

@@ -17,7 +17,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> [创建脚本](./【MacOS】CreateIOSSimulator.zsh) 与[桌面创建内核](../../../../【MacOS】JobsIOSSimulatorCreator/Scripts/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh)保持逐字节一致，使用本机已安装的 [**Xcode**](https://developer.apple.com/xcode/) 和可用 [**iOS**](https://developer.apple.com/ios/) Runtime。
+> [创建脚本](./【MacOS】CreateIOSSimulator.zsh) 沿用桌面创建流程，使用本机已安装的 [**Xcode**](https://developer.apple.com/xcode/) 和可用 [**iOS**](https://developer.apple.com/ios/) Runtime，并向 Flutter 运行器回传本轮设备。
 
 ## 一、<span id="usage">运行与影响</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -34,7 +34,7 @@
 
 **终端配色保护：** 独立运行时，在支持完整保存与恢复配色的交互终端中临时使用黑底白字及统一强调色；正常结束、失败或可捕获中断后恢复进入前的配色，不修改终端全局偏好或 Shell 启动配置。不支持完整保护、无交互终端、`NO_COLOR`、既有纯文本模式和 Sourcetree 场景不切换配色，并沿用纯文本输出约定。强制终止（如 `kill -9`）无法由脚本自身保证恢复，请使用运行时显示的独立恢复入口。
 
-键盘选择使用 ↑/↓ 或 Tab 导航、回车确认；直接调用时默认停在取消行。Flutter 运行器调用时用 Esc / Ctrl+C 取消，机型与系统选定后直接创建。子层按 ← 返回真实上一层，仍有效的查询会保留；候选变化后清空失效查询。返回、取消和选择器失败均不启动所选业务。
+键盘选择使用 ↑/↓ 或 Tab 导航，回车确认，子层按 ← 返回上一层。直接调用时保留取消行。Flutter 运行器调用时按 Esc / Ctrl+C 取消。最终确认菜单上方用绿色显示实际选中的机型和系统，默认停在「返回上一层」，选中「创建并启动上述明确组合」后回车才创建。查询仍有效时会保留，候选变化后清空失效查询。返回、取消和选择器失败均不创建设备。
 
 健康 fzf 直接复用；仅调用方已经确认的交互流程在缺失或损坏时沿 Homebrew 依赖链准备并复检。临时网络失败持续重试，Ctrl+C 可结束；确定的本地、认证、许可或版本错误停止。选择器不向 Shell 启动文件写入配置。只读检查不修复；非终端不等待交互。供 source 的库仅注册能力，不在加载时安装或重复确认。
 

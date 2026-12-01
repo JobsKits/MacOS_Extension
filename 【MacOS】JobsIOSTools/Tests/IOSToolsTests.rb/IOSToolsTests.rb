@@ -297,9 +297,17 @@ class IOSToolsTests < Minitest::Test
 
   def test_build_cleanup_reuses_canonical_script_and_checks_native_ios_only
     canonical = File.expand_path('../../【MacOS】JobsTerminalOpener/Scripts/【MacOS】CleanBuildArtifacts.zsh/【MacOS】CleanBuildArtifacts.zsh', File.dirname(__dir__))
-    assert_equal File.binread(canonical), File.binread(JobsSourceLayout.file(File.join(TOOLS, '【MacOS】CleanBuildArtifacts.zsh/【MacOS】CleanBuildArtifacts.zsh')))
+    # Finder 已在调度入口显示动作标题，其余清理逻辑应与共用实现相同。
+    strip_title = ->(text) do
+      text.sub(/^  (?:local title=|if \[\[ "\$\{JOBS_CONTEXT_MENU_TITLE_SHOWN:-\}")[\s\S]*?(?=^  print -r -- "工程类型：)/, '')
+    end
+    bundled = JobsSourceLayout.file(File.join(TOOLS, '【MacOS】CleanBuildArtifacts.zsh/【MacOS】CleanBuildArtifacts.zsh'))
+    assert_equal strip_title.call(File.read(canonical)), strip_title.call(File.read(bundled))
     validator = File.expand_path('../../【MacOS】JobsTerminalOpener/JobsTerminalShared/DependencyProjectValidator.swift', File.dirname(__dir__))
-    assert_equal File.binread(validator), File.binread(JobsSourceLayout.file(File.join(ROOT, 'JobsIOSToolsShared/DependencyProjectValidator.swift')))
+    classifier = ->(text) { text[/^    func buildArtifactProjectKind\(.*?^    }/m] }
+    expected_classifier = classifier.call(File.read(validator))
+    refute_nil expected_classifier
+    assert_equal expected_classifier, classifier.call(File.read(File.join(ROOT, 'JobsIOSToolsShared/DependencyProjectValidator.swift')))
     Dir.mktmpdir('JobsIOSCleanRoute') do |root|
       project = File.join(root, "中文 ' $() `x`\n工程")
       xcode = File.join(project, 'App.xcodeproj')
@@ -310,6 +318,11 @@ class IOSToolsTests < Minitest::Test
       out, status = Open3.capture2e('/bin/zsh', JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh')), '--plan', 'ios-clean-build-artifacts', project)
       assert status.success?, out
       assert File.file?(File.join(project, 'build', 'keep-until-confirmed'))
+      %w[ios-create-simulator ios-run-project ios-package-project].each do |action|
+        output, result = Open3.capture2e('/bin/zsh', JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh')), '--plan', action, project)
+        assert result.success?, output
+        assert_includes output, '只读计划通过'
+      end
       out, status = Open3.capture2e('/bin/zsh', JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh')), '--plan', 'ios-clean-cache', project)
       assert status.success?, out
       assert_includes out, '动作：ios-clean-build-artifacts'

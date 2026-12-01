@@ -5,7 +5,7 @@
 # - 影响范围：所选工具、用户 Shell 配置、SDK 和包缓存。
 # - Android SDK：动态安装 Google 最高正式平台和 Build Tools；2026-11-28 核对为 37.2 / 37.0.0。该注解不参与选版。
 # - Flutter 边界：只升级已配置的独立全局 SDK，未安装则跳过；项目 FVM SDK 保持原绑定。
-# - 运行提示：显示内置自述后自动更新，不等待回车或逐项选择；可能要求一次系统密码，Ctrl+C 可取消。
+# - 运行提示：自动开始更新；Pub 缓存可选修复；可能要求一次系统密码，Ctrl+C 可取消。
 
 # >>> Jobs terminal style protection v1 >>>
 # 临时保护当前终端配色，业务进程自行管理原有退出清理。
@@ -1905,6 +1905,7 @@ jobs_update_show_usage() {
 默认自动执行全部适用更新项；终端与右键菜单使用同一策略。
 启动时可能要求一次管理员密码，本轮保活，后续命令使用 sudo -n。
 不等待自述确认、逐项选择或收尾重试；未完成项汇总后非零退出。
+Dart pub 缓存：回车保留缓存并继续更新，输入任意字符后回车先修复缓存再更新。
 需要重新尝试时直接再运行 update；Ctrl+C 可取消本轮。
 
 参数：
@@ -1966,7 +1967,7 @@ jobs_update_prepare_unattended_mode() {
   if sudo -n -v >/dev/null 2>&1; then
     jobs_update_start_sudo_keepalive
   elif [[ -t 0 && -t 2 ]]; then
-    note_echo '本轮将升级系统工具和不可写的全局包；请在启动阶段完成一次管理员授权，之后可离开。'
+    note_echo '本轮将升级系统工具和不可写的全局包；请在启动阶段完成一次管理员授权。'
     if sudo -v; then
       jobs_update_start_sudo_keepalive
     else
@@ -5374,6 +5375,18 @@ jobs_update_monitor_pub_cache() {
     info_echo "Dart pub 缓存修复仍在运行，已用时 $(( SECONDS - started_at )) 秒。按 Ctrl+C 可取消本轮。"
   done
 }
+# 只从前台终端读取本轮缓存选择，普通更新命令仍使用关闭的标准输入。
+jobs_update_confirm_pub_cache_repair() {
+  local answer=''
+  (( ${jobs_update_pub_prompt_allowed:-0} == 1 )) || return 1
+  if ! /bin/ps -o pgid= -o tpgid= -p "$$" |
+       LC_ALL=C /usr/bin/awk 'NF == 2 && $1 == $2 && $1 > 0 { foreground = 1 } END { exit !foreground }'; then
+    return 1
+  fi
+  print -r -- '➤ Dart pub 缓存：直接回车保留缓存并更新；输入任意字符后回车先修复缓存（可能重新下载）再更新：' | jobs_prompt_filter --question >&2
+  IFS= read -r answer 2>/dev/null </dev/tty || return 1
+  [[ -n "$answer" ]]
+}
 # 按已安装 Dart 的参数能力修复缓存，并保留原生命令输出。
 jobs_update_pub_cache() {
   if jobs_update_has dart; then
@@ -5397,6 +5410,16 @@ jobs_update_pub_cache() {
     return "$result"
   else
     jobs_update_record_skip "未检测到 dart，无法修复 Dart pub 缓存"
+  fi
+}
+# 默认保留缓存；只有本轮收到明确选择才执行原有修复。
+jobs_update_maybe_repair_pub_cache() {
+  if ! jobs_update_has dart; then
+    jobs_update_record_skip '未检测到 dart，跳过可选的 Dart pub 缓存修复' not-applicable
+  elif jobs_update_confirm_pub_cache_repair; then
+    jobs_update_pub_cache
+  else
+    jobs_update_record_skip '保留 Dart pub 缓存，继续更新' not-applicable
   fi
 }
 # ---------- 更新项：Git LFS / 手动下载页 ----------
@@ -5493,6 +5516,9 @@ update() {
     (( ran_count++ ))
   fi
 
+  jobs_update_run_selected_step "Dart pub 缓存（可选修复）" jobs_update_maybe_repair_pub_cache
+  (( ran_count++ ))
+
   if jobs_update_prompt_run "是否更新 FVM / 全局 Flutter？" "只更新已安装的 FVM 工具和独立全局 Flutter SDK；未安装则跳过，不改项目 FVM SDK。"; then
     jobs_update_run_selected_step "FVM / Flutter 更新" jobs_update_fvm_flutter
     (( ran_count++ ))
@@ -5535,11 +5561,6 @@ update() {
 
   if jobs_update_prompt_run "是否更新 Python / pip？" "覆盖 【MacOS】install.command 中的 brew formula：python / python3 / uv 的后续维护。"; then
     jobs_update_run_selected_step "Python / pip 更新" jobs_update_python_base
-    (( ran_count++ ))
-  fi
-
-  if jobs_update_prompt_run "是否修复 Dart pub 缓存？" "覆盖 Flutter / FVM / Dart 生态的缓存维护。"; then
-    jobs_update_run_selected_step "Dart pub 缓存修复" jobs_update_pub_cache
     (( ran_count++ ))
   fi
 
@@ -5607,6 +5628,10 @@ jobs_update_cleanup_runtime() {
 jobs_update_main() {
   setopt LOCAL_OPTIONS LOCAL_TRAPS TRAPS_ASYNC
   local -x NONINTERACTIVE=1 GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false GCM_INTERACTIVE=never SUDO_ASKPASS=/usr/bin/false
+  local jobs_update_pub_prompt_allowed=0
+  if [[ -t 0 && -t 2 ]]; then
+    jobs_update_pub_prompt_allowed=1
+  fi
   if [[ "${JOBS_MAC_ENV_SOURCE_MODE:-}" != 1 ]]; then
     trap 'jobs_update_cleanup_runtime' EXIT
     trap 'jobs_update_abort_run 130' INT
@@ -5641,12 +5666,12 @@ show_script_intro_and_wait() {
   unset JOBS_CONTEXT_MENU_TITLE
   print -r -- "${menu_title:-脚本名称：${${(%):-%x}:t}}" | jobs_intro_style title
   print -r -- '核心用途：自动维护 macOS 开发工具、语言运行时和已安装依赖。' | jobs_intro_style body
-  print -r -- '运行策略：终端 update 与右键 update 均默认低打扰，不需要附加参数或逐项确认。' | jobs_intro_style body
+  print -r -- '运行策略：终端 update 与右键 update 均自动开始，Pub 缓存修复由本轮选择。' | jobs_intro_style body
   print -r -- '管理员权限：启动时可能输入一次系统密码，本轮保活，后续使用 sudo -n；不保存密码。' | jobs_intro_style body
   print -r -- 'Python 环境：自动维护 Homebrew 运行时和必要依赖，不替换系统 Python。' | jobs_intro_style body
   print -r -- 'Flutter：已配置的独立全局 SDK 升至当前频道最新版本；没有则跳过且不安装，项目 FVM SDK 保持不变。' | jobs_intro_style body
   print -r -- 'Android SDK：已有 SDK 动态获取 Google 最高正式平台与 Build Tools，保留旧版本与项目绑定。' | jobs_intro_style body
-  print -r -- 'Dart pub：缓存修复可能重新下载包，运行期间定期报告用时。' | jobs_intro_style body
+  print -r -- 'Dart pub：更新前直接回车保留缓存，输入任意字符后回车先修复缓存再更新；无交互时保留缓存。修复可能重新下载包，运行期间定期报告用时。' | jobs_intro_style body
   print -r -- '未完成项：记录具体原因并继续，收尾汇总后退出；需要重试时直接再运行 update。' | jobs_intro_style body
   print -r -- '影响范围：系统更新、已安装工具、用户 Shell 配置、SDK 和包缓存；不自动打开下载页面。' | jobs_intro_style body
   print -r -- "日志位置：${LOG_FILE}（开始执行后记录）。" | jobs_intro_style body

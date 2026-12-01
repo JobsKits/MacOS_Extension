@@ -59,6 +59,8 @@
 
 创建、修复的工具链、许可证、备份和危险确认均沿用原核心；具体能力见 [iOS 新建](../【MacOS】JobsIOSSimulatorCreator/README.md)、[Android 新建](../【MacOS】JobsAndroidSimulatorCreator/README.md)、[Harmony 新建](../【MacOS】JobsHarmonySimulatorCreator/README.md)、[Android 修复](../【MacOS】JobsAndroidSimulatorRepairer/README.md)、[Harmony 修复](../【MacOS】JobsHarmonySimulatorRepairer/README.md)及[文件显示](../【MacOS】JobsHiddenFilesToggler/README.md)。Android / Harmony 的 SDK 工具、在线清单和镜像下载遇到网络失败或单次超时会自动持续重试，2～30 秒退避，直到成功或 Ctrl+C 主动结束；真实进度和逐次日志保留，明确权限、磁盘、版本及许可错误报告并停止下游。iOS 新建仅使用已经安装的 Runtime，两个修复入口不下载工具。安装、卸载和扩展登记不会执行这些业务。
 
+Harmony 启停时，官方输出实时显示并追加到纯文本日志。查询运行状态期间也会更新等待进度。支持样式的终端将帮助和日志里的 URL 显示为绿色下划线。详情见[独立业务说明](../【MacOS】JobsHarmonySimulatorRepairer/README.md)。
+
 ## 二、<span id="install">安装、卸载与兼容入口</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 菜单安装与卸载统一使用 [图形管理入口](./【MacOS】管理桌面工具Finder扩展.app)。直接打开面板，选择“安装 / 更新”或“卸载”并勾选当前范围内的功能；默认空选，点击操作按钮即确认。功能整行可切换勾选，失败日志入口保留独立动作，拖动、滚动和执行中不误选。每项显示等待、正在安装 / 卸载、成功或失败；底部日志实时滚动，可选择复制或复制全部。运行中锁定选择，关闭直接退到 Dock（程序坞）及系统状态栏，不询问、不打断任务；空闲关闭时选择后台或完全退出，默认后台。状态项可恢复原面板，完成后继续驻留供查看结果与日志。首次打开或面板源码更新后会在后台编译，失败以桌面提示和启动日志说明。

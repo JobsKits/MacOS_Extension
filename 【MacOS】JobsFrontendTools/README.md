@@ -12,7 +12,7 @@
 
 2、在 [**Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 中右键单独选中的项目根目录。例如，右键 React Native 项目文件夹，选「⚛️ RN开发相关辅助工具 → ▶️ 从终端运行项目」。
 
-3、Terminal 自述首行以红色粗体显示所点击的菜单名。RN 先选择 iOS 或 Android，再选「真机」或「模拟器」。原生 Android 和鸿蒙直接选择设备类型。两种设备详情都可以在原页选择「刷新设备」。模拟器列表也包含未启动的实例，末项是「新建模拟器…」。确认后，工具等待所选设备就绪并运行当前工程。首次由宿主控制 Terminal 时，按系统弹窗允许此次权限。
+3、Terminal 自述以红色粗体显示所点击的菜单名和本次运行的项目目录名，私有运行日志也以项目名称开头。RN 先选择 iOS 或 Android，再选「真机」或「模拟器」。原生 Android 和鸿蒙直接选择设备类型。两种设备详情都可以在原页选择「刷新设备」。模拟器列表也包含未启动的实例，末项是「新建模拟器…」。新建 iOS 模拟器时，确认菜单上方以绿色显示机型和系统，默认停在「返回上一层」。选择「创建并启动」后等待设备就绪，再运行当前工程。按 `Esc` 或 `Ctrl+C` 取消。首次由宿主控制 Terminal 时，按系统弹窗允许此次权限。
 
 | Finder 子菜单 | 操作范围 |
 | --- | --- |
@@ -23,6 +23,9 @@
 | 🧹 清理构建产物 | 先列出本项目受支持的产物和确认方式，再执行清理 |
 
 - npm 依照工程锁文件安装。当前缓存出现权限错误时，本次进程切换到用户缓存 `~/Library/Caches/JobsFrontendTools/npm`，重试一次。RN 的 Expo 工程在运行或构建前验证项目本地 CLI，缺失时先安装依赖。
+- uni-app CLI 工程选择运行或构建目标后，先检查项目能否执行本地 `uni`。缺失或不可用时按工程清单安装依赖，npm 同时安装开发依赖。复检通过后继续所选脚本。纯 HBuilderX 工程仍交给 IDE。
+- 用「从终端运行项目」直接启动 uni-app H5 开发脚本时，Vite 就绪后用默认浏览器打开实际服务地址。端口冲突时使用 Vite 重新分配的端口。终端继续运行开发服务，脚本已声明的浏览器选项仍由工程控制。
+- JavaScript、Vue 3 等 Web 工程和 uni-app H5 启动开发服务前，终端会显示「温馨提示」。开发服务在当前终端前台运行，继续使用页面时可最小化终端，关闭窗口会停止服务。需要结束时，在终端按 `Ctrl+C`。
 - Android 工程没有升级任务或依赖锁时，「升级项目依赖」会提供刷新依赖解析。看到范围提示后直接按回车执行，输入任意字符后按回车取消。终端先显示读取 Gradle 任务、再显示刷新阶段，等待期间约每 10 秒报告用时。Gradle 报错原文留在终端，本轮阶段和结果写入私有日志。[Gradle 依赖刷新](https://docs.gradle.org/current/userguide/dependency_caching.html#sec:refreshing-dependencies)
 - 鸿蒙拉取依赖使用 OHPM。配置另需 Hvigor。可以用 `JOBS_HARMONY_CLT_HOME` 指定 DevEco Studio 或 CLI 目录。未找到工具时，交由可用的 Jobs 鸿蒙工具准备入口校验镜像工具包，并在 Terminal 展示官方许可供本人确认。[命令行工具镜像目录](https://libsdl.org/harmonyos-devtools/) · [华为工具说明](https://developer.huawei.com/consumer/cn/deveco-studio/resources/)
 

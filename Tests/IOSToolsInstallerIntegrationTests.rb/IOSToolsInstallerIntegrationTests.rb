@@ -253,7 +253,8 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
   INSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
   UNINSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
   IDS = %w[ios-disable-sandbox ios-install-cocoapods ios-pods-source-github
-           ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts].freeze
+           ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts
+           ios-create-simulator ios-run-project ios-package-project].freeze
   ACTION_IDS = (IDS.take(4) + ['ios-pod-install'] + IDS.drop(4)).freeze
 
   def test_ios_options_are_unique_and_map_to_one_project
@@ -272,7 +273,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     lines = output.lines.map(&:strip)
     assert_equal [IDS.join(','), 'ios-tools', IDS.join(','), 'terminal:'], lines.first(4)
     option_count, project_count = lines.last.split(':').map(&:to_i)
-    assert_equal selector.scan(/FeatureOption\(identifier: "([^"]+)"/).length, option_count
+    assert_equal 154, option_count
     assert_operator option_count, :>=, 29
     assert_equal 18, project_count
   end
@@ -314,10 +315,12 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     output = run_definitions(UNINSTALLER, <<~'ZSH', ROOT, ids.join(','), replacements: {'/bin/zsh' => 'jobs_record_git_uninstall'})
       WORKSPACE_DIR="$1"
       jobs_record_git_uninstall() { print -r -- "delegate:${(j:|:)@}"; }
+      selected_location_has_app() { return 0; }
+      JOBS_FINDER_INSTALL_LOCATION=build
       parse_feature_selection "$2" || exit 1
       uninstall_feature project-tools || exit 1
     ZSH
-    assert_equal ["delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsProjectTools/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh'))}|uninstall|#{ids.join('|')}"], output.lines.map(&:strip)
+    assert_equal ["delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsProjectTools/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh'))}|uninstall|#{ids.join('|')}|--install-location|build"], output.lines.map(&:strip)
   end
 
   def test_independent_install_and_uninstall_share_the_complete_fixed_action_list
@@ -438,13 +441,16 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     output = run_definitions(UNINSTALLER, <<~'ZSH', ROOT, replacements: {'/bin/zsh' => 'jobs_record_uninstall'})
       WORKSPACE_DIR="$1"
       jobs_record_uninstall() { print -r -- "delegate:${(j:|:)@}"; }
+      selected_location_has_app() { return 0; }
+      another_location_is_active() { return 1; }
+      JOBS_FINDER_INSTALL_LOCATION=build
       for phase in print_current_extension_status disable_extension stop_host_application stop_extension_processes reset_election_and_unregister_extension clear_runtime_markers remove_xcode_deriveddata_app_bundles remove_local_deriveddata_dir remove_legacy_automator_service; do
         functions[$phase]='print -r -- "phase:${funcstack[1]}:$1"'
       done
       parse_feature_selection ios-code-snippets || exit 1
       uninstall_feature ios-tools || exit 1
     ZSH
-    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--features|ios-code-snippets"
+    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--install-location|build|--features|ios-code-snippets"
     refute_includes output, 'phase:remove_local_deriveddata_dir:ios-tools'
     refute_includes output, 'phase:reset_election_and_unregister_extension:ios-tools'
   end

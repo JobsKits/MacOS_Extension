@@ -6,6 +6,7 @@ require 'tmpdir'
 require 'fileutils'
 require 'pty'
 require 'timeout'
+require 'json'
 
 class DiskCleanupTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -186,7 +187,7 @@ class DiskCleanupTests < Minitest::Test
       end
       _, result = Process.wait2(pid)
     end
-    [transcript, result]
+    [transcript.force_encoding(Encoding::UTF_8), result]
   end
 
   def test_return_retries_only_failed_steps_until_the_queue_is_empty
@@ -300,6 +301,38 @@ class DiskCleanupTests < Minitest::Test
       assert_equal 1, status.exitstatus, transcript
       assert_equal 'replacement', File.read(File.join(cache, 'blocked'))
       assert_equal 'original blocked', File.read(File.join(temp, 'original-blocked'))
+      assert_equal 1, transcript.scan('是否重试上面列出的可重试步骤？').length
+      assert_includes File.read(File.join(temp, 'retry.log')), '仍有 1 项已确认的用户缓存因复检未通过而保留'
+    end
+  end
+
+  def test_return_reports_changed_cache_as_unfinished_while_other_steps_can_still_retry
+    fixture do |_directory, home, temp, definitions|
+      cache = File.join(home, 'Library/Caches/GeoServices')
+      FileUtils.mkdir_p(cache)
+      File.write(File.join(cache, 'remaining.png'), 'original')
+      File.write(definitions, File.read(definitions).sub('jobs_clean_cache_remove_snapshot "$item" "$work/snapshot"', 'jobs_test_remove_cache "$item"'))
+      transcript, status = run_retry_fixture(home, temp, definitions, "\n\n", <<~'ZSH')
+        functions -c fixture_original_clean_user_caches jobs_clean_user_caches
+        brew_attempts=0
+        jobs_clean_homebrew_cleanup() { (( ++brew_attempts >= 3 )); }
+        jobs_test_remove_cache() {
+          print -r -- "$1" >> "$TMPDIR/removal-attempts"
+          print -r -- 'changed during removal' > "$1/remaining.png"
+          return 1
+        }
+        clean
+      ZSH
+      assert_equal 1, status.exitstatus, transcript
+      assert_equal ["#{cache}\n"], File.readlines(File.join(temp, 'removal-attempts'))
+      assert_equal "changed during removal\n", File.read(File.join(cache, 'remaining.png'))
+      assert_equal 2, transcript.scan('是否重试上面列出的可重试步骤？').length
+      log = File.read(File.join(temp, 'retry.log'))
+      assert_includes log, '重试时发现确认后的新增、替换或修改，保留剩余内容'
+      assert_includes log, '本轮删除 0 项，已不存在 0 项，保护保留 1 项，可重试失败 0 项'
+      assert_includes log, '第 3 轮常规清理：1 个步骤。'
+      assert_includes log, '仍有 1 项已确认的用户缓存因复检未通过而保留'
+      assert_includes log, '清理结束。退出码：1'
     end
   end
 
@@ -666,7 +699,8 @@ class DiskCleanupTests < Minitest::Test
             end
           end
           read_until.call('阅读自述后按回车继续')
-          assert_includes transcript, 'clean - 磁盘空间清理'.b
+          assert_includes transcript, '清理磁盘空间.command｜磁盘空间清理'.b
+          assert_includes transcript, 'Android 模拟器默认临时缓存与鸿蒙模拟器独立日志'.b
           refute_includes transcript, '是否进入 Xcode 清理？'.b
           assert_empty Dir.children(temp)
 
@@ -692,6 +726,188 @@ class DiskCleanupTests < Minitest::Test
           end
         end
       end
+    end
+  end
+
+  def emulator_avd(root, name)
+    directory = File.join(root, "#{name}.avd")
+    FileUtils.mkdir_p(directory)
+    File.write(File.join(root, "#{name}.ini"), "path=#{directory}\n")
+    File.write(File.join(directory, 'config.ini'), "disk.cachePartition=yes\n")
+    File.write(File.join(directory, 'cache.img'), 'temporary cache')
+    File.binwrite(File.join(directory, 'cache.img.qcow2'), [0x514649fb, 3].pack('N2') + "\0" * 64)
+    File.write(File.join(directory, 'userdata-qemu.img'), 'guest data')
+    directory
+  end
+
+  def run_emulator_fixture(home, temp, definitions, code)
+    stub = <<~'ZSH'
+      jobs_xcode_read() { REPLY=""; }
+      jobs_emulator_android_stopped() { return 0; }
+      jobs_emulator_pick() { print -r -- 1; }
+      jobs_clean_read_selection_review() { return 0; }
+    ZSH
+    run_runtime_fixture(home, temp, definitions, stub + code)
+  end
+
+  def test_android_cleans_selected_cache_pair_only_and_preserves_opaque_avds
+    fixture do |_directory, home, temp, definitions|
+      root = File.join(home, 'custom space', 'avd')
+      eligible = emulator_avd(root, '01 selected')
+      unselected = emulator_avd(root, '02 unselected')
+      locked = emulator_avd(root, '03 locked')
+      snapshots = emulator_avd(root, '04 snapshots')
+      legacy = emulator_avd(root, '05 legacy')
+      override = emulator_avd(root, '06 custom')
+      internal = emulator_avd(root, '07 internal')
+      linked = emulator_avd(root, '08 linked')
+      File.write(File.join(eligible, 'hardware-qemu.ini'),
+                 "disk.cachePartition.path = #{root}/../avd/01 selected.avd/cache.img\n")
+      File.write(File.join(eligible, 'multiinstance.lock'), '')
+      File.write(File.join(locked, 'hardware-qemu.ini.lock'), 'locked')
+      FileUtils.mkdir_p(File.join(snapshots, 'snapshots', 'default_boot'))
+      File.write(File.join(legacy, 'snapshots.img'), 'legacy snapshots')
+      File.write(File.join(override, 'config.ini'), "disk.cachePartition.path=/external/cache.img\n")
+      File.open(File.join(internal, 'cache.img.qcow2'), 'r+b') { |file| file.seek(63); file.write("\x01") }
+      FileUtils.rm(File.join(linked, 'cache.img'))
+      File.symlink(File.join(unselected, 'cache.img'), File.join(linked, 'cache.img'))
+      out, err, status = run_emulator_fixture(home, temp, definitions, <<~'ZSH')
+        export ANDROID_AVD_HOME="$HOME/custom space/avd"
+        jobs_xcode_interactive() { return 0; }
+        jobs_clean_emulator_stage
+      ZSH
+      assert status.success?, out + err
+      assert_equal 'guest data', File.read(File.join(eligible, 'userdata-qemu.img'))
+      refute File.exist?(File.join(eligible, 'cache.img'))
+      refute File.exist?(File.join(eligible, 'cache.img.qcow2'))
+      [unselected, locked, snapshots, legacy, override, internal, linked].each do |avd|
+        assert File.exist?(File.join(avd, 'cache.img')), avd
+        assert File.exist?(File.join(avd, 'cache.img.qcow2')), avd
+      end
+      log = Dir.glob(File.join(temp, 'JobsEmulatorCleanup.*/action.log')).fetch(0)
+      assert_includes File.read(log), '01 selected.avd/cache.img.qcow2'
+      [locked, snapshots, legacy, override, internal, linked].each do |avd|
+        assert_includes File.read(log), avd
+      end
+    end
+  end
+
+  def test_android_skips_scan_and_blocks_reload_before_cache_pair_unlink
+    fixture do |_directory, home, temp, definitions|
+      root = File.join(home, '.android', 'avd')
+      target = emulator_avd(root, 'Pixel')
+      out, err, status = run_emulator_fixture(home, temp, definitions, <<~'ZSH')
+        jobs_xcode_read() { REPLY="skip"; }
+        jobs_emulator_scan_android() { print 'unexpected scan'; return 99; }
+        jobs_emulator_platform_stage android "$HOME/.android/avd"
+      ZSH
+      assert status.success?, out + err
+      assert_empty Dir.children(temp)
+      out, err, status = run_emulator_fixture(home, temp, definitions, <<~'ZSH')
+        jobs_clean_read_selection_review() {
+          print -r -- 'new lock' > "$HOME/.android/avd/Pixel.avd/hardware-qemu.ini.lock"
+          return 0
+        }
+        jobs_emulator_platform_stage android "$HOME/.android/avd"
+      ZSH
+      assert_equal 1, status.exitstatus, out + err
+      assert File.exist?(File.join(target, 'cache.img'))
+      assert File.exist?(File.join(target, 'cache.img.qcow2'))
+    end
+  end
+
+  def test_android_returns_exact_staged_files_when_emulator_restarts
+    fixture do |_directory, home, temp, definitions|
+      root = File.join(home, '.android', 'avd')
+      target = emulator_avd(root, 'Pixel')
+      out, err, status = run_emulator_fixture(home, temp, definitions, <<~'ZSH')
+        typeset -i checks=0
+        functions -c jobs_emulator_recheck original_emulator_recheck
+        jobs_emulator_recheck() {
+          (( checks += 1 ))
+          (( checks == 1 )) && original_emulator_recheck "$@"
+        }
+        jobs_emulator_platform_stage android "$HOME/.android/avd"
+      ZSH
+      assert_equal 1, status.exitstatus, out + err
+      assert_equal 'temporary cache', File.read(File.join(target, 'cache.img'))
+      assert_equal [0x514649fb, 3].pack('N2') + "\0" * 64, File.binread(File.join(target, 'cache.img.qcow2'))
+      assert_empty Dir.glob(File.join(target, '.JobsEmulatorCleanup.*'))
+    end
+  end
+
+  def test_regular_cache_preserves_custom_android_and_harmony_storage
+    fixture do |_directory, home, temp, definitions|
+      caches = File.join(home, 'Library', 'Caches')
+      android = File.join(caches, 'AndroidCustom', 'nested', 'avd')
+      harmony = File.join(caches, 'HarmonyCustom', 'instance')
+      FileUtils.mkdir_p([android, harmony])
+      File.write(File.join(harmony, 'config.ini'), "name=instance\nharmonyos.sdk.path=/example/sdk\n")
+      out, err, status = run_runtime_fixture(home, temp, definitions, <<~'ZSH')
+        export ANDROID_AVD_HOME="$HOME/Library/Caches/AndroidCustom/nested/avd"
+        jobs_clean_cache_select_candidates() { /usr/bin/awk -F '\t' '$1 ~ /^[0-9]+$/ { print $1 }' "$1"; }
+        jobs_clean_cache_confirm_selected() { return 0; }
+        JOBS_CLEAN_CONFIRMED=1
+        jobs_clean_prepare_runtime || exit $?
+        jobs_clean_user_caches
+      ZSH
+      assert status.success?, out + err
+      assert Dir.exist?(android)
+      assert File.file?(File.join(harmony, 'config.ini'))
+      assert_includes out + err, '识别到 Android 模拟器存储'
+      assert_includes out + err, '识别到模拟器配置'
+    end
+  end
+
+  def test_harmony_only_removes_single_confirmed_owned_log_and_rechecks_running_state
+    fixture do |_directory, home, temp, definitions|
+      instance = File.join(home, '鸿蒙 fixtures', 'Test phone')
+      logs = File.join(instance, 'logs')
+      shared = File.join(home, 'DevEco shared logs')
+      FileUtils.mkdir_p([logs, shared])
+      File.write(File.join(instance, 'config.ini'), "name=Test phone\nsdkPath=/example/sdk\n")
+      File.write(File.join(instance, 'userdata.img'), 'guest data')
+      File.write(File.join(logs, 'emulator.log'), 'log data')
+      File.write(File.join(logs, 'secondary.log.1.gz'), 'rotated log')
+      File.write(File.join(logs, 'user.img'), 'keep')
+      File.write(File.join(shared, 'danger.log'), 'leave shared logs')
+      File.symlink(File.join(shared, 'danger.log'), File.join(logs, 'linked.log'))
+      tool = File.join(home, 'Emulator')
+      File.write(tool, <<~'SH')
+        #!/bin/sh
+        case "$*" in
+          -help) printf '%s\n' '-list [-details]' ;;
+          '-list -details') cat "$HOME/devices.json" ;;
+          *) exit 90 ;;
+        esac
+      SH
+      File.chmod(0o700, tool)
+      rows = [{ name: 'Test phone', uuid: 'mock-uuid', instancePath: instance, logPath: logs, isRunning: false }]
+      File.write(File.join(home, 'devices.json'), JSON.generate(rows))
+      File.write(File.join(home, 'running.json'), JSON.generate(rows.map { |row| row.merge(isRunning: true) }))
+      File.write(File.join(home, 'shared.json'), JSON.generate(rows.map { |row| row.merge(logPath: shared) }))
+
+      out, err, status = run_emulator_fixture(home, temp, definitions, <<~'ZSH')
+        jobs_clean_read_selection_review() {
+          /bin/cp "$HOME/running.json" "$HOME/devices.json"
+        }
+        jobs_emulator_platform_stage harmony "$HOME/Emulator"
+      ZSH
+      assert_equal 1, status.exitstatus, out + err
+      assert File.exist?(File.join(logs, 'emulator.log'))
+      FileUtils.cp(File.join(home, 'shared.json'), File.join(home, 'devices.json'))
+      out, err, status = run_emulator_fixture(home, temp, definitions, 'jobs_emulator_platform_stage harmony "$HOME/Emulator"')
+      assert status.success?, out + err
+      assert File.exist?(File.join(shared, 'danger.log'))
+      File.write(File.join(home, 'devices.json'), JSON.generate(rows))
+      out, err, status = run_emulator_fixture(home, temp, definitions, 'jobs_emulator_platform_stage harmony "$HOME/Emulator"')
+      assert status.success?, out + err
+      refute File.exist?(File.join(logs, 'emulator.log'))
+      assert File.exist?(File.join(logs, 'secondary.log.1.gz'))
+      assert File.symlink?(File.join(logs, 'linked.log'))
+      assert_equal 'leave shared logs', File.read(File.join(shared, 'danger.log'))
+      assert_equal 'keep', File.read(File.join(logs, 'user.img'))
+      assert_equal 'guest data', File.read(File.join(instance, 'userdata.img'))
     end
   end
 

@@ -26,6 +26,7 @@ jobs_layout_file() {
   fi
   case "$name" in
     EnableFinderExtension.zsh) prefixed="【MacOS@Xcode】$name" ;;
+    JobsIOSProject.zsh|JobsIOSDevices.zsh|JobsIOSPackaging.zsh) prefixed="$name" ;;
     *.zsh|*.command|*.sh) [[ "$name" == '【MacOS'* ]] && prefixed="$name" || prefixed="【MacOS】$name" ;;
     *.jxa) prefixed="$name" ;;
     *) print -r -- "$file"; return 0 ;;
@@ -911,7 +912,7 @@ show_script_intro_and_wait() {
   if [[ -n "$menu_title" ]]; then
     export JOBS_CONTEXT_MENU_TITLE_SHOWN=1
   fi
-  intro_line title "${menu_title:-${${(%):-%x}:t}｜iOS / CocoaPods 辅助工具}"
+  intro_line title "${menu_title:-${${(%):-%x}:t}｜iOS 开发辅助工具}"
   jobs_prompt_output intro_line body '1、用途：在 Finder 选择的项目执行随包工具，原脚本的回车与危险确认均保留。'
   intro_line body '2、影响：具体动作可能清理缓存、修改 Podfile / Xcode 配置、安装工具或更新依赖。'
   intro_line body '3、策略：先校验项目与固定动作，再进入原脚本；--plan 只读检查。Ctrl+C 取消。'
@@ -931,6 +932,7 @@ resolve_request() {
   [[ "$ACTION" != ios-clean-cache ]] || ACTION=ios-clean-build-artifacts
   case "$ACTION" in
     ios-clean-build-artifacts) SCRIPT_FILE="CleanBuildArtifacts.zsh" ;;
+    ios-create-simulator|ios-run-project|ios-package-project) SCRIPT_FILE="JobsIOSProject.zsh" ;;
     ios-disable-sandbox) SCRIPT_FILE="【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command" ;;
     ios-install-cocoapods) SCRIPT_FILE="【MacOS】⚙️双击安装Cocoapods.command" ;;
     ios-pods-source-github) SCRIPT_FILE="【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command" ;;
@@ -954,11 +956,20 @@ resolve_request() {
     print -u2 -r -- '✖ 本地 Pod 自检仅支持当前目录直接存在 *.podspec。'
     exit 1
   fi
-  if [[ "$ACTION" == ios-clean-build-artifacts ]]; then
+  if [[ "$ACTION" == ios-clean-build-artifacts || "$SCRIPT_FILE" == JobsIOSProject.zsh ]]; then
     [[ "$(/bin/zsh -f "$(jobs_layout_file "$SCRIPT_DIR/CleanBuildArtifacts.zsh")" "$PROJECT_DIR" --detect)" == iOS/Xcode ]] || {
-      print -u2 -r -- '✖ 当前目录不是可识别的 iOS/Xcode 构建产物清理目标。'
+      print -u2 -r -- '✖ 当前目录不是可识别的原生 iOS/Xcode 工程。'
       exit 1
     }
+  fi
+  if [[ "$SCRIPT_FILE" == JobsIOSProject.zsh ]]; then
+    local resource
+    for resource in JobsIOSDevices.zsh JobsIOSPackaging.zsh CreateIOSSimulator.zsh; do
+      [[ -f "$(jobs_layout_file "$SCRIPT_DIR/$resource")" ]] || {
+        print -u2 -r -- "✖ 缺少随包资源 $resource，请重新安装。"
+        exit 1
+      }
+    done
   fi
   [[ -f "$(jobs_layout_file "$SCRIPT_DIR/$SCRIPT_FILE")" ]] || { print -u2 -r -- '✖ 缺少随包业务脚本，请重新安装。'; exit 1; }
 }
@@ -974,6 +985,11 @@ run_business() {
   export JOBS_IOS_PROJECT_DIR="$PROJECT_DIR"
   if [[ "$ACTION" == ios-clean-build-artifacts ]]; then
     /bin/zsh -f "$(jobs_layout_file "$SCRIPT_DIR/$SCRIPT_FILE")" "$PROJECT_DIR"
+  elif [[ "$SCRIPT_FILE" == JobsIOSProject.zsh ]]; then
+    JOBS_IOS_TOOLS_DIR="$SCRIPT_DIR" \
+    JOBS_IOS_DEVICES_SCRIPT="$(jobs_layout_file "$SCRIPT_DIR/JobsIOSDevices.zsh")" \
+    JOBS_IOS_PACKAGING_SCRIPT="$(jobs_layout_file "$SCRIPT_DIR/JobsIOSPackaging.zsh")" \
+      /bin/zsh -f "$(jobs_layout_file "$SCRIPT_DIR/$SCRIPT_FILE")" "$ACTION" "$PROJECT_DIR"
   elif [[ "$ACTION" == ios-code-snippets ]]; then
     /bin/zsh -f "$(jobs_layout_file "$SCRIPT_DIR/$SCRIPT_FILE")" --finder "$PROJECT_DIR"
   else

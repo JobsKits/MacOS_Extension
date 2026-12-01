@@ -73,7 +73,10 @@ struct FeatureOption {
         FeatureOption(identifier: "ios-pod-repo-update", title: "更新 CocoaPods 本地仓库"),
         FeatureOption(identifier: "ios-pod-build-check", title: "检查本地 Pod 能否编译（仅 .podspec 目录）"),
         FeatureOption(identifier: "ios-code-snippets", title: "安装 / 升级 JobsCodeSnippets"),
-        FeatureOption(identifier: "ios-clean-build-artifacts", title: "清理 iOS/Xcode 构建产物")
+        FeatureOption(identifier: "ios-clean-build-artifacts", title: "清理 iOS/Xcode 构建产物"),
+        FeatureOption(identifier: "ios-create-simulator", title: "新建 iOS 模拟器"),
+        FeatureOption(identifier: "ios-run-project", title: "从终端运行 iOS 项目"),
+        FeatureOption(identifier: "ios-package-project", title: "打包 iOS 项目")
     ]
 
     // 每个可执行子菜单独立选择，分组标题不参与安装计数。
@@ -154,7 +157,7 @@ struct FeatureGroup {
             "clean_build_artifacts", "codegraph_bootstrap"
         ]),
         FeatureGroup(identifier: "flutter", title: "Flutter 工具 · 子菜单功能", identifiers: FeatureOption.flutter.map { $0.identifier }),
-        FeatureGroup(identifier: "ios", title: "iOS / CocoaPods 工具", identifiers:
+        FeatureGroup(identifier: "ios", title: "iOS 开发辅助工具", identifiers:
             ["pod_install", "ios-pod-update", "ipa-resign"] + FeatureOption.ios
                 .map { $0.identifier }
                 .filter { $0 != "ios-pod-update" }
@@ -3122,7 +3125,9 @@ final class ManagerPanelPreferences {
         "Git tools": "Git ལག་ཆ།",
         "Files and general tools": "ཡིག་ཆ་དང་སྤྱི་སྤྱོད་ལག་ཆ།",
         "Flutter tools · submenu actions": "Flutter ལག་ཆ། · ཡན་ལག་འདེམས་ཐོའི་བྱ་བ།",
-        "iOS / CocoaPods tools": "iOS / CocoaPods ལག་ཆ།",
+        "Run iOS project in terminal": "ནང་ནས་ iOS ལས་གཞི་སྐྱོང་བ།",
+        "Package iOS project": "iOS ལས་གཞི་ཐུམ་སྒྲིལ།",
+        "iOS development tools": "iOS གསར་སྤེལ་ལག་ཆ།",
         "Simulator tools": "ལད་ཟློས་ཆས་ཀྱི་ལག་ཆ།",
         "Open project in Android Studio": "Android Studio ནང་ལས་གཞི་ཁ་ཕྱེ།",
         "Open project in VSCode": "VSCode ནང་ལས་གཞི་ཁ་ཕྱེ།",
@@ -3488,7 +3493,9 @@ final class ManagerPanelPreferences {
         "Git tools": "Git ツール",
         "Files and general tools": "ファイルと共通ツール",
         "Flutter tools · submenu actions": "Flutter ツール・サブメニュー操作",
-        "iOS / CocoaPods tools": "iOS / CocoaPods ツール",
+        "Run iOS project in terminal": "iOS プロジェクトをターミナルで実行",
+        "Package iOS project": "iOS プロジェクトをパッケージ化",
+        "iOS development tools": "iOS 開発ツール",
         "Simulator tools": "シミュレーターツール",
         "Open project in Android Studio": "Android Studio でプロジェクトを開く",
         "Open project in VSCode": "VSCode でプロジェクトを開く",
@@ -3854,7 +3861,9 @@ final class ManagerPanelPreferences {
         "Git tools": "Outils Git",
         "Files and general tools": "Fichiers et outils généraux",
         "Flutter tools · submenu actions": "Outils Flutter · actions du sous-menu",
-        "iOS / CocoaPods tools": "Outils iOS / CocoaPods",
+        "Run iOS project in terminal": "Exécuter le projet iOS dans le terminal",
+        "Package iOS project": "Empaqueter le projet iOS",
+        "iOS development tools": "Outils de développement iOS",
         "Simulator tools": "Outils de simulateur",
         "Open project in Android Studio": "Ouvrir le projet dans Android Studio",
         "Open project in VSCode": "Ouvrir le projet dans VSCode",
@@ -4220,7 +4229,9 @@ final class ManagerPanelPreferences {
         "Git tools": "Herramientas Git",
         "Files and general tools": "Archivos y herramientas generales",
         "Flutter tools · submenu actions": "Herramientas Flutter · acciones del submenú",
-        "iOS / CocoaPods tools": "Herramientas iOS / CocoaPods",
+        "Run iOS project in terminal": "Ejecutar el proyecto iOS en la terminal",
+        "Package iOS project": "Empaquetar el proyecto iOS",
+        "iOS development tools": "Herramientas de desarrollo iOS",
         "Simulator tools": "Herramientas de simuladores",
         "Open project in Android Studio": "Abrir proyecto en Android Studio",
         "Open project in VSCode": "Abrir proyecto en VSCode",
@@ -4586,7 +4597,9 @@ final class ManagerPanelPreferences {
         "Git tools": "Git-Werkzeuge",
         "Files and general tools": "Dateien und allgemeine Werkzeuge",
         "Flutter tools · submenu actions": "Flutter-Werkzeuge · Untermenüaktionen",
-        "iOS / CocoaPods tools": "iOS-/CocoaPods-Werkzeuge",
+        "Run iOS project in terminal": "iOS-Projekt im Terminal ausführen",
+        "Package iOS project": "iOS-Projekt paketieren",
+        "iOS development tools": "iOS-Entwicklungswerkzeuge",
         "Simulator tools": "Simulatorwerkzeuge",
         "Open project in Android Studio": "Projekt in Android Studio öffnen",
         "Open project in VSCode": "Projekt in VSCode öffnen",
@@ -4952,7 +4965,9 @@ final class ManagerPanelPreferences {
         "Git tools": "Инструменты Git",
         "Files and general tools": "Файлы и общие инструменты",
         "Flutter tools · submenu actions": "Инструменты Flutter · действия подменю",
-        "iOS / CocoaPods tools": "Инструменты iOS / CocoaPods",
+        "Run iOS project in terminal": "Запустить проект iOS в терминале",
+        "Package iOS project": "Упаковать проект iOS",
+        "iOS development tools": "Инструменты разработки iOS",
         "Simulator tools": "Инструменты эмуляторов",
         "Open project in Android Studio": "Открыть проект в Android Studio",
         "Open project in VSCode": "Открыть проект в VSCode",
@@ -5318,7 +5333,9 @@ final class ManagerPanelPreferences {
         "Git tools": "Git 도구",
         "Files and general tools": "파일 및 일반 도구",
         "Flutter tools · submenu actions": "Flutter 도구 · 하위 메뉴 작업",
-        "iOS / CocoaPods tools": "iOS / CocoaPods 도구",
+        "Run iOS project in terminal": "터미널에서 iOS 프로젝트 실행",
+        "Package iOS project": "iOS 프로젝트 패키징",
+        "iOS development tools": "iOS 개발 도구",
         "Simulator tools": "시뮬레이터 도구",
         "Open project in Android Studio": "Android Studio에서 프로젝트 열기",
         "Open project in VSCode": "VSCode에서 프로젝트 열기",
@@ -5693,7 +5710,7 @@ final class ManagerPanelPreferences {
     Git 工具|Git tools
     文件与通用工具|Files and general tools
     Flutter 工具 · 子菜单功能|Flutter tools · submenu actions
-    iOS / CocoaPods 工具|iOS / CocoaPods tools
+    iOS 开发辅助工具|iOS development tools
     模拟器工具|Simulator tools
     用 Android Studio 打开项目|Open project in Android Studio
     用 VSCode 打开项目|Open project in VSCode
@@ -5736,6 +5753,8 @@ final class ManagerPanelPreferences {
     检查本地 Pod 能否编译（仅 .podspec 目录）|Check local Pod builds (.podspec folder)
     安装 / 升级 JobsCodeSnippets|Install / update JobsCodeSnippets
     清理 iOS/Xcode 构建产物|Clean iOS / Xcode builds
+    从终端运行 iOS 项目|Run iOS project in terminal
+    打包 iOS 项目|Package iOS project
     一键配置 Flutter 项目|Set up Flutter project
     从终端运行 Flutter 项目|Run Flutter project in terminal
     拉取 Flutter Pub 依赖|Fetch Flutter Pub dependencies

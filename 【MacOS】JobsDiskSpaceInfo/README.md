@@ -19,9 +19,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-在 [**macOS Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 的文件、文件夹、多选、目录／桌面背景和侧边栏右键菜单显示一行磁盘信息，例如 `💽 磁盘剩余：123.45 GB / 1.00 TB（12.35%）`。点击这一行会打开独立 Terminal，先显示内置自述并等待回车。确认后可选择扫描或跳过 Xcode 六组，常规清理另行确认。没有快捷键或子菜单，容量读取失败时仍能点击打开清理流程。
+在 [**macOS Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 的文件、文件夹、多选、目录／桌面背景和侧边栏右键菜单显示一行磁盘信息，例如 `💽 磁盘剩余：123.45 GB / 1.00 TB（12.35%）`。点击这一行会打开独立 Terminal，先显示内置自述并等待回车。确认后可分别选择 Xcode 六组、Android 模拟器缓存和鸿蒙模拟器日志，常规清理另行确认。容量读取失败时仍能点击打开清理流程。
 
-**本轮可运行成品：** [JobsDiskSpaceInfo.app](../work/FixedDesktopMenu-20261118/JobsDiskSpaceInfo.app) 与[源码 / 产物回执](../work/FixedDesktopMenu-20261118/receipt.json)对应，包含双架构宿主、FinderSync 与业务资源；仅完成隔离构建，安装和真实菜单验收另列。
+**构建验证：** 当前源码已隔离构建双架构 Release，宿主和 FinderSync 已验签，包内清理脚本与源码逐字节一致。菜单安装和真实模拟器清理待验。固定顺序背景菜单的[既有成品](../work/FixedDesktopMenu-20261118/JobsDiskSpaceInfo.app)及[构建回执](../work/FixedDesktopMenu-20261118/receipt.json)另存为菜单基线。
 
 **固定顺序背景菜单：** 应用程序中的联合 App 通过包内 `Contents/Resources/DesktopMenu.json` 指定唯一展示扩展，依次生成“新建文件 → 新建 iOS / Android / Harmony 模拟器 → Android / Harmony 模拟器检测与修复 → 显示 / 隐藏文件 → 更新开发环境（update）→ 磁盘剩余”；只显示已安装且适用的项目。各功能独立宿主、叶开关和安装 / 卸载边界保留。普通文件夹背景按同一顺序显示新建文件、文件显示开关和磁盘剩余。跨模块固定顺序需要将这四个模块均更新到支持清单的版本；独立构建目录路线继续使用原菜单。系统手动停用当前展示扩展会暂时隐藏整组背景菜单，重新启用或从面板安装 / 更新可恢复；从管理面板卸载模块时自动重选展示扩展。损坏清单、身份变化及过期点击不会派发业务。详见[右键菜单顺序资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md)。
 
@@ -39,13 +39,15 @@
 
 清理失败会直接在终端显示具体系统原因及路径，同时保留日志；不会只提示“清理失败，请看日志”。
 
-常规清理失败后会列出未完成步骤和日志，并询问是否继续；回车仅重试失败步骤，非空输入停止，EOF／取消不继续。每轮结果追加日志，成功步骤出队；缓存保留原失败候选身份，新生成或替换项不加入重试。前置 Xcode 分组普通失败仍进入常规清理，最终分别汇总两阶段；取消信号或 EOF 中止整个运行。
+常规清理失败后列出可重试步骤和日志。按回车重试所列步骤，非空输入结束，EOF／取消中止。缓存只重试原确认范围内的剩余内容。已确认的缓存发生变化或复检未通过时，保留剩余内容并计为未完成，退出码为 1。若需再尝试，重新运行后选择并确认当前范围。每轮结果追加到同一日志。前置 Xcode 分组普通失败后仍进入常规清理，最终汇总两个阶段。
 
 启动确认前不会扫描或清理。读完自述后直接回车进入阶段选择，任意非空输入、EOF 或 `Ctrl+C` 取消本轮。Xcode 阶段提示出现后，回车开始扫描 Device Support、Simulators、SwiftUI Previews、DerivedData、Archives 和 Caches 六组，输入任意字符后回车跳过。每组使用 fzf，第一行默认聚焦“清理本组全部”，也可选择单项／多项或跳过。展示最终准确范围后，按左方向键 `←` 返回重选，回车确认，任意非空输入加回车跳过整个 Xcode 阶段。
 
 只选 DerivedData 时，可以保持 Xcode 和 iOS 模拟器打开。先结束所选工程正在运行的构建或测试。脚本在删除前复核候选目录身份和内容，发现变化时保留对应候选。若同时选择其他组，最终确认后才检查 Xcode 和 `xcodebuild`。发现运行中的进程时会列出进程路径和 PID，回车向本用户已列出的匹配进程发送 `TERM` 并复查。输入任意字符后回车跳过其他组，已选 DerivedData 继续清理。进程查询失败时也保留其他组，并记录未完成状态。EOF 或 `Ctrl+C` 中止本轮。Xcode 阶段完成、跳过或普通失败后进入常规 `clean` 的回车确认，未完成状态保留到整体退出。具体路径、设备备份与差异见[独立脚本说明](./Scripts/【MacOS】清理磁盘空间.command/README.md)。
 
 同一用户同时只运行一个 Xcode 清理任务。持锁进程正常退出或被强制结束后，系统释放锁，可以重新启动清理。遇到归属无法确认的旧版遗留锁，脚本保留该锁并在终端显示准确路径。
+
+检测到本地 AVD 目录或 DevEco Emulator 后，在 Xcode 阶段后分别询问是否扫描 Android、鸿蒙模拟器。选择器默认高亮跳过，选定项目后再次列出准确文件路径，回车仅清理已选范围。Android 清理符合条件的默认临时缓存镜像；鸿蒙清理已停止且能确认归属的实例内日志。保留模拟器实例、系统镜像、用户数据和快照，运行状态或文件身份变化时停止相应操作。实际条件及日志位置见[独立脚本说明](./Scripts/【MacOS】清理磁盘空间.command/README.md#emulator-cleanup)。
 
 常规阶段提示清理范围，并单独等待回车确认；任意非空输入、EOF 或 `Ctrl+C` 取消。能力覆盖磁盘上的 zsh 历史／会话、非 macOS 构建 App 移废纸篓、开发 App 登记注销、实体缺失 iOS 模拟器备份注销、已有 Homebrew cleanup 和用户缓存选择。缓存面板首行“全选用户缓存”（默认焦点）、第二行“跳过用户缓存清理”；Enter 勾选、Space 确认；未勾选时 Space 选定当前行，有勾选时只提交原集合。移到第二行后按 Space 跳过。全选展开本轮完整候选，选定后按内容与权限预检并确认准确范围，按左方向键 `←` 可返回缓存列表重选；开发依赖／源码标记、只读、链接、异盘或检查不完整的候选保留。规则按当前电脑实际环境解析，不依赖特定用户名、工程或环境目录名。选中缓存和历史直接删除，不能自动恢复；正常 App、完整模拟器、共享 Runtime 和源码保留。Xcode 跳过／未选不会被后续清理绕过，不自动安装依赖、改变 tap 信任或提权。
 
@@ -70,7 +72,7 @@
 | [DiskSpaceSummary.swift](./Shared/DiskSpaceSummary.swift) | 每次实时采样、文件镜像识别、共享空间去重、格式化与可点击菜单工厂 |
 | [FinderSync.swift](./JobsDiskSpaceInfoFinderSync/FinderSync.swift) | 接入三种 Finder 右键上下文，不依赖选中路径 |
 | [AppDelegate.swift](./JobsDiskSpaceInfo/AppDelegate.swift) | 校验 UUID 请求并去重，安全转交 Terminal 后退出；安装初始化不清理 |
-| [清理脚本](./Scripts/【MacOS】清理磁盘空间.command/README.md) | 完整独立的 Xcode 先行阶段与终端 clean 六类业务，确认后才写入 |
+| [清理脚本](./Scripts/【MacOS】清理磁盘空间.command/README.md) | 独立打包的 Xcode、Android 和鸿蒙先行阶段及原常规 clean；按阶段确认后执行 |
 | [ManageExtension.zsh](./Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh) | 限定功能范围的安装、卸载和清理 worker |
 
 Bundle ID 为 `com.jobs.diskspaceinfo`，扩展 ID 为 `com.jobs.diskspaceinfo.findersync`。只读检查与隔离验证不执行真实安装／卸载、扩展注册或 Finder 重启；实际菜单显示仍需在管理面板安装／更新后验收。Windows 平行实现见 [Windows 功能目录](../../WindowsOS@Extension/【WindowsOS】JobsDiskSpaceInfo/README.md)。

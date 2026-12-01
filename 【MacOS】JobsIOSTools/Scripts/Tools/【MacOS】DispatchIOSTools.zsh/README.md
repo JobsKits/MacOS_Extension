@@ -26,6 +26,8 @@
 
 解释器为系统 `/bin/zsh`。独立交互入口保留原自述、确认和日志；后台 worker、转发器和 source 库遵守其原调用协议。需要 SDK、Xcode、Dart 或其它工具的能力继续按原入口检查，目录包装不新增 Python / Node / Ruby 业务依赖。
 
+原生 iOS 入口包括 `ios-create-simulator`、`ios-run-project` 及 `ios-package-project`。运行与打包共用同包工程及设备选择，移动工具时需保留 Scripts/Tools 下的相对布局。试查项目可给固定动作前加 `--plan`。
+
 仅检查语法：
 
 ```shell

@@ -131,6 +131,10 @@ final class FinderSync: FIFinderSync {
         default:
             return nil
         }
+        return sendToMenu(for: selected)
+    }
+
+    private func sendToMenu(for selected: [URL]) -> NSMenu? {
         guard !selected.isEmpty, selected.count <= 128,
               selected.allSatisfy({ $0.isFileURL }) else {
             return nil
@@ -167,6 +171,13 @@ final class FinderSync: FIFinderSync {
         }
         if let tag = reserveTag() {
             reloadSelections[tag] = selected
+            let desktop = NSMenuItem.make(title: SendToLocalization.text("desktopAliasMenu"),
+                                          action: #selector(createDesktopAliases(_:)), target: self)
+                .byTag(tag)
+            submenu.byInsertItem(desktop, at: 0)
+        }
+        if let tag = reserveTag() {
+            reloadSelections[tag] = selected
             submenu.byAddItem(NSMenuItem.make(title: SendToLocalization.text("reloadMenu"),
                                                 action: #selector(reloadDestinations(_:)), target: self)
                 .byTag(tag))
@@ -185,11 +196,21 @@ final class FinderSync: FIFinderSync {
     }
 
     @objc func reloadDestinations(_ sender: NSMenuItem) {
+        openSelection(sender, createsDesktopAliases: false)
+    }
+
+    @objc func createDesktopAliases(_ sender: NSMenuItem) {
+        openSelection(sender, createsDesktopAliases: true)
+    }
+
+    private func openSelection(_ sender: NSMenuItem, createsDesktopAliases: Bool) {
         guard let selected = reloadSelections.removeValue(forKey: sender.tag) else {
             showFailure(SendToLocalization.text("expired"))
             return
         }
-        scanVolumes()
+        if !createsDesktopAliases {
+            scanVolumes()
+        }
         // Even a slow mounted share is queried off Finder's menu callback.
         DispatchQueue.global(qos: .userInitiated).async {
             do {
@@ -202,7 +223,8 @@ final class FinderSync: FIFinderSync {
                     self.sources = sources
                     self.selectionScanning = false
                 }
-                guard let request = SendToRequest(sources: sources, destination: nil) else {
+                guard let request = SendToRequest(sources: sources, destination: nil,
+                                                  createsDesktopAliases: createsDesktopAliases) else {
                     throw NSError(domain: "JobsSendTo", code: 1)
                 }
                 DispatchQueue.main.async {

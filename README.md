@@ -57,7 +57,7 @@
 
 **固定菜单顺序：** 从源码根的总管理面板选择安装到「应用程序」，更新已安装的 Jobs 模块后，联合 App 通过同一个 Finder 扩展输出选中项、侧边栏和背景菜单。发送到、所选项目显示／隐藏、文件指纹、复制路径、执行权限、项目工具、终端、磁盘和永久删除按固定相对顺序显示，只保留当时适用的操作。权限的两个动作共用一个位置。各业务仍由对应独立宿主执行。独立构建目录继续使用各自的 Finder 扩展。安装和实测范围见[顺序资产盘点](../项目相关报告/右键菜单顺序资产盘点.md)。
 
-**桌面 update：** [JobsEnvironmentUpdater](./【MacOS】JobsEnvironmentUpdater/README.md) 提供独立的“🔄 更新开发环境（update）”，仅在系统桌面空白处显示。在总管理面板“文件与通用工具”勾选“更新开发环境（update）”，或打开[单项管理入口](./【MacOS】JobsEnvironmentUpdater/【MacOS】管理开发环境更新Finder扩展.command)安装／更新或卸载。点击在新 Terminal 会话执行随 App 打包的完整更新脚本与私有依赖，与终端直接输入 `update` 一样默认低打扰；不再使用 `-t`，显示自述后自动执行，启动时可能需要一次管理员密码，本轮保活、后续使用 `sudo -n`。没有逐项确认、收尾重试询问和手动下载页弹出；未完成项汇总并返回非零，需重试时重新执行 `update`。安装、初始化与卸载不执行升级。菜单无需终端 `update` alias，也不依赖配置源码仓；两份实现各自独立，遵循同一默认交互约定。源码与成品、来源副本、验证及已安装状态见[资产盘点](../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
+**桌面 update：** [JobsEnvironmentUpdater](./【MacOS】JobsEnvironmentUpdater/README.md) 提供独立的“🔄 更新开发环境（update）”，仅在系统桌面空白处显示。在总管理面板“文件与通用工具”勾选“更新开发环境（update）”，或打开[单项管理入口](./【MacOS】JobsEnvironmentUpdater/【MacOS】管理开发环境更新Finder扩展.command)安装／更新或卸载。点击在新 Terminal 会话执行随 App 打包的完整更新脚本与私有依赖，与终端直接输入 `update` 一样默认低打扰；不再使用 `-t`，显示自述后自动执行，启动时可能需要一次管理员密码，本轮保活、后续使用 `sudo -n`。FVM／全局 Flutter 更新前可选修复 Dart Pub 缓存，直接回车保留缓存并更新，输入任意字符后回车先修复再更新。其余项目自动执行，不弹出手动下载页，未完成项汇总并返回非零，需重试时重新执行 `update`。安装、初始化与卸载不执行升级。菜单无需终端 `update` alias，也不依赖配置源码仓；两份实现各自独立，遵循同一默认交互约定。源码与成品、来源副本、验证及已安装状态见[资产盘点](../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
 <span id="sidebar-folder-menu">**侧边栏文件夹菜单：**</span> 支持对 Finder 侧边栏收藏的真实本地文件夹右键，显示与选中文件夹相同的适用菜单，包括终端、复制路径及符合条件的 IDE、Git、Flutter、iOS 工具。通过 [Apple 侧边栏菜单接口](https://developer.apple.com/documentation/findersync/fimenukind/contextualmenuforsidebar)读取实际右键目标，主区域选中其它项目不影响操作对象。功能开关与工程类型过滤继续生效；目标不可用、失效收藏及最近使用、标签、隔空投送等虚拟位置隐藏路径菜单。新建文件、文件显示开关和桌面模拟器工具保留原背景入口；文件专用动作不出现在文件夹菜单。更新安装后生效，隔离菜单测试与真实 Finder 交互分别验收。
 
@@ -72,6 +72,8 @@
 “🗑️ 永久删除（不经过回收站）”由独立 [JobsPermanentDeleter](./【MacOS】JobsPermanentDeleter/README.md) 提供，功能 ID 为 `permanent-delete`。文件／文件夹可多选。确认框列出完整路径并读取管理面板语言与主题偏好，隐藏两个下拉框和左上角三个系统按钮。左侧红底白字“确认”，右侧蓝底白字“取消”，默认取消，回车或 Esc 可取消。确认后直接删除，文件夹递归删除、符号链接只删自身，不能从回收站恢复。总面板“文件与通用工具”和包内管理入口均可独立安装／卸载。源码、构建和真实菜单验证见[资产盘点](../../项目相关报告/永久删除资产盘点.md)。
 
 “📨 发送到”由独立 [JobsSendTo](./【MacOS】JobsSendTo/README.md) 提供，功能 ID 为 `send-to`。选中文件或文件夹（支持多选）后，子菜单列出当前已挂载的外部磁盘、U 盘、移动硬盘及网络卷，包括已挂载的 Time Capsule 共享；点击目标卷后复制源项目，保留原件。同名默认自动增加序号，保留两份，不直接覆盖已有内容；未挂载的设备不会被自动连接。具体资格、失败与取消边界见包内说明。本功能仅覆盖 MacOS，可在总管理面板“文件与通用工具”或包内管理入口独立安装／卸载。
+
+子菜单首项「发送到系统桌面快捷方式」在当前用户的系统桌面为所选文件或文件夹创建 Finder 替身，同名自动编号，原件保留。通过总管理面板的「发送到外部磁盘或网络卷」或功能包管理入口更新 `send-to` 即可使用。[桌面快捷方式资产盘点](../项目相关报告/发送到系统桌面快捷方式资产盘点.md)
 
 IDE 菜单共同排除空目录与仅含 `.DS_Store`、`Thumbs.db`、`desktop.ini` 的目录，其余隐藏项（含 `.git`）算内容；普通文件、链接、多选不显示三个 IDE 入口。具体工程标记与工作区引用规则见 [IDE 说明](./【MacOS】JobsProjectTools/README.md)。
 
@@ -102,7 +104,7 @@ IDE 菜单共同排除空目录与仅含 `.DS_Store`、`Thumbs.db`、`desktop.in
 
 两平台须拥有父仓 gitlink 引用的提交；`branch = main` 不能代替固定提交，父仓关联提交并推送后才会随远端克隆分发。
 
-> **总面板有 151 个 Finder 管理选项，按用途分为 11 组。组名左侧的复选框只控制本组，底部的「全选」复选框控制当前范围内的全部功能。** 依据选择器和根管理映射去重，共 18 个现行安装单元（依据当前清单，2026-11-28）。Flutter 的五十七项子功能、iOS 的十一项辅助工具和前端的五个项目类型可逐项安装，同包只构建一次。
+> **总面板有 154 个 Finder 管理选项，按用途分为 11 组。组名左侧的复选框只控制本组，底部的「全选」复选框控制当前范围内的全部功能。** 依据选择器和根管理映射去重，共 18 个现行安装单元（依据当前清单）。Flutter 的五十七项子功能、iOS 的十四项辅助工具和前端的五个项目类型可逐项安装，同包只构建一次。
 
 | 功能分组 | 选项数 | 可逐项勾选的功能 |
 | --- | --- | --- |
@@ -111,20 +113,23 @@ IDE 菜单共同排除空目录与仅含 `.DS_Store`、`Thumbs.db`、`desktop.in
 | 通用 | 18 | 更新开发环境（update）、磁盘空间总览（附：磁盘清理）、复制绝对路径、创建脚本快捷入口、新建文件、查看文件指纹 Hash、隐藏 / 显示所选项目、永久删除所选项目、发送到外部磁盘或网络卷、授予执行权限、移除执行权限、显示 / 隐藏文件、用终端打开、用终端查看文件内容、合并分卷、拆分文件、清理 Android / OpenHarmony 构建产物、更新代码地图 |
 | Flutter | 57 | Flutter开发相关辅助工具；一键配置、一键提取 / 导入、Gradle 分发 / 构建插件、Pub、私库迁移、Android 原生、Pods、SPM、OpenHarmony、原生库构建、平台资源、Web 依赖，以及运行、SDK、打包、体检、生成、修复和清理 |
 | 前端开发（5 组） | 50 | RN、Android、鸿蒙、Web、uni-app 各有 10 项开发辅助工具 |
-| iOS / CocoaPods | 12 | `Pod Install`、`Pod Update` 相邻，iOS 构建产物清理、其它 iOS 辅助工具及 IPA 免编译重签分别勾选 |
+| iOS 开发辅助工具 | 15 | `Pod Install`、`Pod Update` 相邻，可逐项管理清理构建产物、新建模拟器、终端运行、打包及 IPA 免编译重签 |
 | 模拟器 | 5 | 新建 iOS / Android / Harmony 模拟器、Android / Harmony 模拟器检测与修复 |
 
 “🧳 一键提取 Flutter 依赖”和“📥 一键导入 Flutter 依赖”位于提取 / 导入组首项，默认私库，支持 ZIP 及按内容识别改名的原始 Pub / Gradle 缓存。专用 Pub 私库叶子继续支持 Git、path、自建 hosted 包及间接依赖。完整预检后精确输入 `YES` 才导入，冲突不覆盖；不迁移机器凭据、不自动 `pub get`。底稿清单与范围见 [Flutter 私库迁移](./【MacOS】JobsFlutterTools/README.md#private-dependency-migration)。
 
 `MacOS@Extension` 用来收纳 Jobs 本机自用的 <u>[**Swift**](https://www.swift.org/)</u> macOS App + Finder Sync Extension 工程。按根层 `.xcodeproj/project.pbxproj` 核对，共 40 个源码工程；其中 22 个兼容 / 单项工程保留源码与兼容入口，不计入上面的 18 个现行安装单元。主要能力包括打开 Git 远程地址、复制 Git 远程地址、复制文件或文件夹绝对路径、在桌面或普通文件夹空白处新建空文件、分别用 [**Xcode**](https://developer.apple.com/xcode/)、[**Visual Studio Code**](https://code.visualstudio.com/) 和 [**Android Studio**](https://developer.android.com/studio) 打开项目、用终端打开文件或文件夹所在目录、在合法 iOS 工程直接执行 `pod install`、在合法 [**Flutter**](https://flutter.dev/) 工程体检工具链、按声明与配置生成代码、查看当前 SDK 版本、通过子菜单选择 iOS / Android / OpenHarmony打包、通过 [**FVM**](https://fvm.app/) 安装或切换 SDK、提取与导入已解析的 Pub 第三方依赖、执行 `flutter pub get`、清理项目产物与维护缓存、更新普通文件夹中的 [**CodeGraph**](https://github.com/colbymchenry/codegraph) 代码地图、拉取 Git 到最新、在终端选择 soft / hard 提交回退，在桌面右键新建并启动 iOS / Android / Harmony 模拟器，以及在 Git 管理的当前文件夹创建无文件变更的空白 Commit 并 Push。
 
-[JobsIOSTools](./【MacOS】JobsIOSTools/README.md) 在“iOS / CocoaPods 辅助工具”子菜单提供以下十一项功能，全部业务资源随 App 打包；安装菜单本身不执行清理、依赖安装或工程改写。`Pod Install` 和 iOS 构建产物清理也在此子菜单内。
+[JobsIOSTools](./【MacOS】JobsIOSTools/README.md) 在「iOS 开发辅助工具」子菜单提供以下十四项功能，全部业务资源随 App 打包；安装菜单本身不执行清理、依赖安装或工程改写。`Pod Install` 和 iOS 构建产物清理也在此子菜单内。
 
 | iOS 辅助菜单 | 对应脚本 / 作用 |
 | --- | --- |
 | `Pod Install` | 在现有交互 Shell 直接执行 `cd -- <安全引用的目标路径> && pod install`，保留 Podfile 原生交互 |
 | `Pod Update` | `【MacOS】⬆️Pod_Update.command`；在目标工程执行依赖更新，与 `Pod Install` 相邻 |
 | 清理 iOS/Xcode 构建产物 | 当前工程白名单产物预览后输入 `CLEAN` 删除；保留依赖、锁文件及其它工程产物 |
+| 新建 iOS 模拟器 | 在 Terminal 选系统版本和兼容机型，确认后新建模拟器 |
+| 从终端运行 iOS 项目 | 选择 Scheme、真机或模拟器，在所选设备上构建、安装并启动 |
+| 打包 iOS 项目 | 用 `fzf` 选择具体设备，导出真机 `.ipa` 或模拟器 `.app.zip`；可输入、拖入目录或回车使用系统桌面 |
 | 禁用 CocoaPods 构建沙盒 | `【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command`；修改目标工程的构建沙盒配置 |
 | 安装 CocoaPods | `【MacOS】⚙️双击安装Cocoapods.command`；按原脚本检查并安装工具链 |
 | CocoaPods 源从 CDN 切换到 GitHub | `【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command`；执行原源切换流程 |
@@ -134,7 +139,7 @@ IDE 菜单共同排除空目录与仅含 `.DS_Store`、`Thumbs.db`、`desktop.in
 | 自检当前本地 Pod 编译 | `【MacOS】自检具体的某个本地pod是否能编译通过.command`；仅在目标文件夹直接包含普通 `*.podspec` 文件时展示 |
 | 安装 / 升级 JobsCodeSnippets | `【MacOS】⚙️双击安装JobsCodeSnippets.command`；对齐当前用户 Xcode `UserData/CodeSnippets`，首次安装或保护本地改动后升级，不操作所选 iOS 工程的 Git |
 
-iOS 识别与专项门禁见[独立包说明](./【MacOS】JobsIOSTools/README.md)。`Pod Install` 要求同层普通 `Podfile` 和 `*.xcodeproj`；构建清理要求识别为 iOS 工程并排除 Flutter 根目录。本地 Pod 入口只认同层普通 `*.podspec`，子目录中的定义和 `.podspec.json` 不满足。其余八项按一般 iOS 工程条件展示；多选、普通文件和不匹配目录不加入这些菜单。
+iOS 识别与专项门禁见[独立包说明](./【MacOS】JobsIOSTools/README.md)。`Pod Install` 要求同层普通 `Podfile` 和 `*.xcodeproj`；构建清理、新建模拟器、终端运行与打包要求识别为原生 iOS 工程。本地 Pod 入口只认同层普通 `*.podspec`，子目录中的定义和 `.podspec.json` 不满足。其余八项按一般 iOS 工程条件展示。Finder 显示范围和实际工程请查[原生 iOS 资产盘点](../项目相关报告/iOS开发辅助工具资产盘点.md)。
 
 JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcode 的代码片段目录。已有安装时在完整副本保护暂存、未暂存及未跟踪内容，再取得并合并远端，全程不创建 commit 或推送；若有分叉，合并结果保留暂存供本人审阅提交。仍有冲突或更新失败时原安装目录保持更新前原状，终端给出手动合并指引并保留备份。菜单安装 / 卸载不安装、升级或移除代码片段；详见[功能边界](./【MacOS】JobsIOSTools/README.md#code-snippets)。
 
@@ -147,7 +152,7 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 | [🔎 查看文件指纹 Hash（SHA-256）](./【MacOS】JobsFileHasher/README.md) | 任意单个普通文件；新 Terminal 显示路径与 SHA-256，成功后复制纯 64 位摘要。只读源文件，失败保留剪贴板；目录、符号链接、多选和空白隐藏。独立安装 / 卸载。 |
 | [🙈 隐藏／👁️ 显示所选项目](./【MacOS】JobsFileVisibility/README.md) | 一个或多个普通文件／文件夹；明确设置或取消隐藏标记，保留其它标记，不递归、不改名、不改 Finder 全局显示偏好。独立安装／卸载。 |
 | [🗑️ 永久删除所选项目](./【MacOS】JobsPermanentDeleter/README.md) | 文件／文件夹多选，左红白确认／右蓝白取消，默认取消，确认后直接递归删除。Finder 替身按确认框列出的真实目标处理，POSIX 符号链接只删除链接自身。独立安装／卸载。 |
-| [📨 发送到](./【MacOS】JobsSendTo/README.md) | 文件／文件夹多选复制至当前已挂载的外部磁盘或网络卷；保留源件，同名自动序号保留两份。仅 MacOS，独立安装／卸载。 |
+| [📨 发送到](./【MacOS】JobsSendTo/README.md) | 支持文件／文件夹多选，在系统桌面创建 Finder 替身，或复制至当前已挂载的外部磁盘或网络卷。保留源件，同名自动编号。仅 MacOS，独立安装／卸载。 |
 | [📄 用终端查看文件内容](./【MacOS】JobsTerminalOpener/README.md) | 仅单个普通文件；Terminal 只读显示，默认超过 1 MiB 先输入 `YES` 确认，回车取消；二进制 / 未知编码另行确认，`Ctrl+C` 中止。 |
 | [显示 / 隐藏文件](./【MacOS】JobsHiddenFilesToggler/README.md) | 系统桌面或任意文件夹空白处按状态显示“👁️ 显示文件”或“🙈 隐藏文件”，点击应用标题对应的目标并刷新 Finder，不弹终端。文件、文件夹及多选的选中项菜单均不显示。刷新时 Finder 窗口可能短暂消失，避免在 Finder 复制、移动文件时切换。 |
 | [新建 iOS 模拟器](./【MacOS】JobsIOSSimulatorCreator/README.md) | 仅桌面空白处右键打开 Terminal，读取本机可用 iOS Runtime，选择兼容 iPhone / iPad 并创建、启动；不关闭已有设备，不自动下载运行时。 |
@@ -179,7 +184,7 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 | 更新代码地图（.codegraph） | 更新所选文件夹的代码地图；每次检查完整工具链并显示健康 / 异常。缺失工具时在 Terminal 等待回车确认，通过 [**Homebrew**](https://brew.sh/) 补齐 [**Node.js**](https://nodejs.org/) / [**npm**](https://docs.npmjs.com/)，再安装官方 CodeGraph 包。已有健康工具直接复用。 |
 | 安装/切换 Flutter SDK（FVM） | 仅对根 `pubspec.yaml` 声明 Flutter SDK 依赖的文件夹显示；右键后直接进入 Terminal，后台宿主不显示管理窗口。在终端体检 Homebrew、FVM、[**fzf**](https://formulae.brew.sh/formula/fzf) 及实际依赖链，查询官方历史和最新发行版，用 fzf 单选精确版本，最终回车执行安装或切换、非空输入取消。详见[独立工程说明](./【MacOS】JobsFlutterVersionMgr/README.md)。 |
 
-工程产物清理先识别再显示：iOS 入口位于 `iOS / CocoaPods 辅助工具 → 清理 iOS/Xcode 构建产物`；[JobsTerminalOpener](./【MacOS】JobsTerminalOpener/README.md#build-artifacts) 的 `清理 Android / OpenHarmony 构建产物` 仅在 Flutter、Android、OpenHarmony 工程文件夹及其内部空白菜单显示。Flutter 根目录中的该入口只清 Android / OpenHarmony 平台产物，保留 iOS 产物及 `.dart_tool/`。Flutter 的完整白名单清理归入 `Flutter开发相关辅助工具 → Flutter清理维护工具 → 清理当前 Flutter 项目构建产物`，无需 Flutter/FVM，包含已识别的平台产物；同组的 `依赖与缓存维护` 保留原维护工具。各类产物清理均先预览、输入 `CLEAN` 才删除；支持范围与保护边界见该工程 README。Windows 的[对应独立包](../WindowsOS@Extension/【WindowsOS】JobsBuildArtifactCleaner/README.md)仅支持 Flutter / Android，保留 iOS 目录。
+工程产物清理先识别再显示：iOS 入口位于 `iOS 开发辅助工具 → 清理 iOS/Xcode 构建产物`；[JobsTerminalOpener](./【MacOS】JobsTerminalOpener/README.md#build-artifacts) 的 `清理 Android / OpenHarmony 构建产物` 仅在 Flutter、Android、OpenHarmony 工程文件夹及其内部空白菜单显示。Flutter 根目录中的该入口只清 Android / OpenHarmony 平台产物，保留 iOS 产物及 `.dart_tool/`。Flutter 的完整白名单清理归入 `Flutter开发相关辅助工具 → Flutter清理维护工具 → 清理当前 Flutter 项目构建产物`，无需 Flutter/FVM，包含已识别的平台产物；同组的 `依赖与缓存维护` 保留原维护工具。各类产物清理均先预览、输入 `CLEAN` 才删除；支持范围与保护边界见该工程 README。Windows 的[对应独立包](../WindowsOS@Extension/【WindowsOS】JobsBuildArtifactCleaner/README.md)仅支持 Flutter / Android，保留 iOS 目录。
 
 <strong id="desktop-menu-scope">桌面与文件夹菜单范围</strong>
 
@@ -204,7 +209,7 @@ ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
 
 38 个 Finder 扩展工程均为本仓中的普通源码目录，源码、文档和版本由 `MacOS@Extension` 统一管理。各功能工程使用普通目录，不使用工程内 `.gitmodules`、gitlink 或 `.git` 关联；克隆或更新本仓即可一并取得全部工程源码，无需递归下载子模块。
 
-安装面板按叶功能独立选择，并按现行安装单元去重构建。桌面、IDE／Git、Flutter、iOS 分别由聚合包维持菜单顺序；旧工程保留兼容源码，每个功能目录只保留一个管理入口，六个桌面功能入口只启停各自叶子。Terminal 当前三项、iOS 辅助十一项均可逐项选择。文档目录转换统一使用工程外的工具，见 [单仓管理与外置目录工具](#single-repository-management)。
+安装面板按叶功能独立选择，并按现行安装单元去重构建。桌面、IDE／Git、Flutter、iOS 分别由聚合包维持菜单顺序；旧工程保留兼容源码，每个功能目录只保留一个管理入口，六个桌面功能入口只启停各自叶子。Terminal 当前三项、iOS 辅助十四项均可逐项选择。文档目录转换统一使用工程外的工具，见 [单仓管理与外置目录工具](#single-repository-management)。
 
 
 **面板与状态**　主标题为“自定义Finder右键菜单”（繁体：自定義Finder右鍵菜單，英文：Customize Finder Context Menu）。总面板逐项状态靠分组卡片右侧，文字右对齐，状态图标与活动指示器共用固定列。默认按整组卡片高度分配两列，RN、Android、鸿蒙、uni-app 在左列，Flutter、IDE、Web 在右列。按住组标题或右侧两排六点手柄可拖动排序和跨列移动，滚动置顶后的标题也可拖动。手动排列保存在当前用户偏好中。旧默认分栏在下次打开时采用新版布局，并保留相关组的组内排序。拖动和切换主题、语言或操作模式保留功能勾选、执行状态和日志。窄屏仍按现有排列显示为单列。[默认布局与原生验证](../项目相关报告/大前端右键工具资产盘点.md#leaf-selection)
@@ -277,14 +282,14 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 | --- | --- | --- | --- |
 | [JobsFlutterTools](./【MacOS】JobsFlutterTools/README.md) | `Flutter开发相关辅助工具` | 统一 Flutter 开发、体检、修复与清理维护；下列七个旧 Flutter 工程保留兼容源码，安装均转交本包。 | `./【MacOS】JobsFlutterTools/JobsFlutterTools.xcodeproj` |
 | [JobsProjectTools](./【MacOS】JobsProjectTools/README.md) | IDE 三项、Git操作六项 | 三个 IDE 一级入口，六项 Git 子菜单仅有效工作树普通文件夹显示。 | `./【MacOS】JobsProjectTools/JobsProjectTools.xcodeproj` |
-| [JobsIOSTools](./【MacOS】JobsIOSTools/README.md) | iOS / CocoaPods 十一项 | 统一 Pod Install、构建产物清理及九项工程工具；本地 Pod 编译自检仅同层 `*.podspec` 显示。 | `./【MacOS】JobsIOSTools/JobsIOSTools.xcodeproj` |
+| [JobsIOSTools](./【MacOS】JobsIOSTools/README.md) | iOS 开发辅助工具十四项 | 含 Pod Install、构建清理、新建模拟器、终端运行及真机／模拟器打包。 | `./【MacOS】JobsIOSTools/JobsIOSTools.xcodeproj` |
 | `./【MacOS】JobsGitRemoteOpener` | `打开 Git 远程地址` | 单 remote 直接打开；多个 remote 在 Terminal 用 [**fzf**](https://formulae.brew.sh/formula/fzf) 选择，取消不打开。 | `./【MacOS】JobsGitRemoteOpener/JobsGitRemoteOpener.xcodeproj` |
 | `./【MacOS】JobsGitRemoteCopier` | `复制 Git 远程地址` | 常规入口转交 Git 子菜单；旧源码保留远程地址解析与复制实现。 | `./【MacOS】JobsGitRemoteCopier/JobsGitRemoteCopier.xcodeproj` |
 | `./【MacOS】JobsPathCopier` | `复制绝对路径` | 右键任意一个本地文件或文件夹，把绝对路径写入剪贴板。 | `./【MacOS】JobsPathCopier/JobsPathCopier.xcodeproj` |
 | [JobsFileHasher](./【MacOS】JobsFileHasher/README.md) | `🔎 查看文件指纹 Hash（SHA-256）` | 新终端计算 SHA-256 并复制纯摘要；任意单个普通文件，独立安装 / 卸载。 | `./【MacOS】JobsFileHasher/JobsFileHasher.xcodeproj` |
 | [JobsFileVisibility](./【MacOS】JobsFileVisibility/README.md) | `🙈 隐藏所选项目`／`👁️ 显示所选项目` | 文件／文件夹单选、多选隐藏属性，独立安装／卸载。 | `./【MacOS】JobsFileVisibility/JobsFileVisibility.xcodeproj` |
 | [JobsPermanentDeleter](./【MacOS】JobsPermanentDeleter/README.md) | `🗑️ 永久删除（不经过回收站）` | 文件／文件夹多选，二次确认后直接删除；独立安装／卸载。 | `./【MacOS】JobsPermanentDeleter/JobsPermanentDeleter.xcodeproj` |
-| [JobsSendTo](./【MacOS】JobsSendTo/README.md) | `📨 发送到` | 多选复制至已挂载外部磁盘或网络卷，同名保留两份。 | `./【MacOS】JobsSendTo/JobsSendTo.xcodeproj` |
+| [JobsSendTo](./【MacOS】JobsSendTo/README.md) | `📨 发送到` | 为所选项目创建桌面替身，或多选复制至已挂载外部磁盘或网络卷，同名自动编号。 | `./【MacOS】JobsSendTo/JobsSendTo.xcodeproj` |
 | [JobsCommandShortcutCreator](./【MacOS】JobsCommandShortcutCreator/README.md) | `创建脚本快捷入口` | 为同名 `.command` 脚本包生成同级转发脚本，独立安装 / 卸载。 | `./【MacOS】JobsCommandShortcutCreator/JobsCommandShortcutCreator.xcodeproj` |
 | [JobsFileCreator](./【MacOS】JobsFileCreator/README.md) | `📃 新建文件…` | 桌面和普通文件夹背景输入文件名，排他创建空文件并由 Finder 定位；可独立安装 / 卸载。 | `./【MacOS】JobsFileCreator/JobsFileCreator.xcodeproj` |
 | [JobsDesktopTools](./【MacOS】JobsDesktopTools/README.md) | 六项桌面功能聚合 | 三项新建连续、再两项修复及动态隐藏开关，逐叶选装；普通目录背景仅保留隐藏开关。 | `./【MacOS】JobsDesktopTools/JobsDesktopTools.xcodeproj` |
@@ -432,7 +437,7 @@ node "$(git config --local --get jobs.markdown-toc-tool)" verify
 ├── 【MacOS】JobsFileHasher/  # 单文件 SHA-256 显示与复制
 ├── 【MacOS】JobsFileVisibility/  # 所选文件／文件夹隐藏属性
 ├── 【MacOS】JobsPermanentDeleter/  # 二次确认后永久删除
-├── 【MacOS】JobsSendTo/  # 多选复制至外部磁盘或网络卷
+├── 【MacOS】JobsSendTo/  # 创建桌面替身或复制至外部磁盘或网络卷
 ├── 【MacOS】JobsCommandShortcutCreator/  # 同级相对路径脚本快捷入口
 ├── 【MacOS】JobsFileCreator/  # 桌面 / 普通文件夹背景新建空文件
 ├── 【MacOS】JobsDiskSpaceInfo/     # 磁盘容量汇总与点击清理
@@ -462,7 +467,7 @@ node "$(git config --local --get jobs.markdown-toc-tool)" verify
 ├── 【MacOS】JobsHarmonySimulatorCreator/  # 桌面右键新建 Harmony 模拟器
 ├── 【MacOS】JobsHarmonySimulatorRepairer/ # 桌面右键检测与修复 Harmony 模拟器
 ├── 【MacOS】JobsGitProxyConfigurator/  # 用户级 Git 动态代理
-├── 【MacOS】JobsIOSTools/  # iOS / CocoaPods 十一项辅助菜单及专项门禁
+├── 【MacOS】JobsIOSTools/  # iOS 开发辅助工具十四项及专项门禁
 ├── 【MacOS】JobsTerminalOpener/  # 本仓普通源码目录
 ├── README.md
 ├── Scripts/
@@ -496,7 +501,7 @@ node "$(git config --local --get jobs.markdown-toc-tool)" verify
 * [JobsHarmonySimulatorCreator](./【MacOS】JobsHarmonySimulatorCreator/README.md)：独立的系统桌面空白入口，以官方 `Emulator -create` 新建并复查实例；要求 Mac ARM / DevEco 6.1.0 Beta1+，缺工具从 SDL 免登录镜像补齐；缺系统镜像时读取官方清单并下载所选 Release 镜像，展示许可后由本人回车同意，不覆盖既有设备。
 * [JobsHarmonySimulatorRepairer](./【MacOS】JobsHarmonySimulatorRepairer/README.md)：独立桌面空白诊断修复，使用官方 CLI 核对实例并按选择启动、冷启动或完整备份后修复失效 SDK 路径；保留应用与用户数据，不清锁或重置实例。
 * [JobsGitProxyConfigurator](./【MacOS】JobsGitProxyConfigurator/README.md)：保留完整动态代理脚本与旧独立工程，管理入口转交项目工具包对应单项。仅安装菜单不会执行 Git 配置；卸载菜单保留已安装的 Git 运行态，需从配置脚本选择恢复。
-* [JobsIOSTools](./【MacOS】JobsIOSTools/README.md)：独立 iOS 辅助菜单包；十一项可分别安装，资源内含完整业务，本地 Pod 编译只对直接含 `*.podspec` 的目录显示。独立管理入口与 README 平级。
+* [JobsIOSTools](./【MacOS】JobsIOSTools/README.md)：独立 iOS 辅助菜单包，十四项可分别安装，资源内含完整业务，本地 Pod 编译只对直接含 `*.podspec` 的目录显示。独立管理入口与 README 平级。
 * [Scripts 目录说明](./Scripts/README.md)：安装器使用的原生功能选择界面及调用约定。
 - [外置目录工具](#external-markdown-toc)：工具与精确文档清单保存在工程外，本机 Git 属性指向外置转换器；本地保留 `[toc]`，整文件暂存时自动生成折叠目录。新增文档按精确清单登记。
 * [work 目录说明](./work/README.md)：本地 DerivedData、生成 App 与扩展的保存位置及 Git 忽略边界。未勾选“使用「应用程序」文件夹安装 / 卸载”时，安装器直接注册其中的 App / appex，正在使用时不能当作纯缓存删除；勾选后登记 `/Applications` 中的副本，构建输出可清理；复制 Git 地址可在总面板或单功能管理入口逐项卸载。
@@ -541,7 +546,7 @@ node "$(git config --local --get jobs.markdown-toc-tool)" verify
 | 独立安装面板 | 不并入页面数 | — | — | `Scripts/SelectFinderExtensionFeatures.swift` 使用 `NSWindow` / `NSObject`，是安装工具界面；按控制器单位排除。 |
 | iOS / Android / Web | 不适用 | 不适用 | 不适用 | 本仓未交付这些平台的前端。Finder 菜单、`NSAlert`、文件选择对话框、终端及外部 IDE 窗口不计页面；无 H5 / 跨端页面容器。 |
 
-2026-10-22 的 14 个宿主 `Info.plist` URL Scheme 基线（Terminal、VSCode、FVM、SDK 查看、Flutter 打包 / 体检 / 代码生成 / 运行、Git 拉取 / 动态代理、依赖提取、运行授权、iOS / Android 模拟器创建）用于 Finder 到宿主的进程间请求，**不算 Web 页面路由或后端 RPC 接口**。按 `Scripts/SelectFinderExtensionFeatures.swift` 和根管理器映射核对，现行选择标识为 `85` 项、安装单元为 `11` 个 App + 各自 Finder Extension；其余源码工程保留兼容，二者不与页面数混算。
+2026-10-22 的 14 个宿主 `Info.plist` URL Scheme 基线（Terminal、VSCode、FVM、SDK 查看、Flutter 打包 / 体检 / 代码生成 / 运行、Git 拉取 / 动态代理、依赖提取、运行授权、iOS / Android 模拟器创建）用于 Finder 到宿主的进程间请求，**不算 Web 页面路由或后端 RPC 接口**。当前选择标识与安装单元以本 README 前言中的总面板清单为准。
 
 | 后端统计项 | 结果与依据（部署单元于 2026-10-29 复核，其余为 2026-10-26） |
 | --- | --- |
@@ -571,7 +576,7 @@ flowchart TD
     D --> N["原生文件创建 · JobsFileCreator 宿主<br/>FileCreationController.swift / FileCreationService.swift"]
     N -.-> O["本地文件系统 / Finder 定位"]
     D --> G["终端业务桥<br/>TerminalOpener.swift / 各 TerminalLauncher.swift"]
-    G --> H["业务脚本<br/>ManageFlutterVersion.zsh / PullGitRepository.zsh / RollbackGitRepository.zsh / ExtractFlutterDependencies.zsh<br/>CreateIOSSimulator.zsh / CreateAndroidSimulator.zsh / AuthorizeRun.zsh / RevokeRun.zsh / RepairHarmonySimulator.zsh / ConfigureGitDynamicProxy.command<br/>JobsIOSTools 十一项 iOS 动作与随包资源"]
+    G --> H["业务脚本<br/>ManageFlutterVersion.zsh / PullGitRepository.zsh / RollbackGitRepository.zsh / ExtractFlutterDependencies.zsh<br/>CreateIOSSimulator.zsh / CreateAndroidSimulator.zsh / AuthorizeRun.zsh / RevokeRun.zsh / RepairHarmonySimulator.zsh / ConfigureGitDynamicProxy.command<br/>JobsIOSTools 十四项 iOS 动作与随包资源"]
     F -.-> I["外部 macOS / 剪贴板 / IDE / 浏览器"]
     H -.-> J["外部 Git / FVM / Pub / CocoaPods / CodeGraph / simctl<br/>Android SDK / Java / emulator / chmod"]
     A -.-> K["外部 xcodebuild / PlugInKit / Finder"]

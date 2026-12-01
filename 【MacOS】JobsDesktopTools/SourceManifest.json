@@ -47,7 +47,7 @@
   {
     "source": "../【MacOS】JobsHarmonySimulatorRepairer/Scripts/【MacOS】RepairHarmonySimulator.zsh/【MacOS】RepairHarmonySimulator.zsh",
     "target": "Resource/【MacOS】RepairHarmonySimulator.zsh/【MacOS】RepairHarmonySimulator.zsh",
-    "sha256": "271adface228dbda8e75597c5078ac866b6890dae6ab8cf37ba65eee61caeee0"
+    "sha256": "95dcf74cdd2f46dd7118dedce1f68485f5b92f75f3544f3b1b3105d3a7240d05"
   },
   {
     "source": "../【MacOS】JobsHiddenFilesToggler/JobsHiddenFilesToggler/FinderHiddenFilesPreferences/FinderHiddenFilesPreferences.swift",

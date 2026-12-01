@@ -970,7 +970,7 @@ FEATURE_APP_NAME[terminal_opener]="JobsTerminalOpener"
 FEATURE_EXTENSION_NAME[terminal_opener]="JobsTerminalFinderSync.appex"
 FEATURE_EXTENSION_ID[terminal_opener]="com.jobs.JobsTerminalOpener.FinderSyncExtension"
 
-FEATURE_TITLE[ios-tools]="iOS / CocoaPods 辅助工具"
+FEATURE_TITLE[ios-tools]="iOS 开发辅助工具"
 FEATURE_PROJECT_DIR[ios-tools]="JobsIOSTools"
 FEATURE_SCHEME[ios-tools]="JobsIOSTools"
 FEATURE_APP_NAME[ios-tools]="JobsIOSTools"
@@ -978,8 +978,8 @@ FEATURE_APP_ID[ios-tools]="com.jobs.JobsIOSTools"
 FEATURE_EXTENSION_NAME[ios-tools]="JobsIOSToolsFinderSync.appex"
 FEATURE_EXTENSION_ID[ios-tools]="com.jobs.JobsIOSTools.FinderSyncExtension"
 
-IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts)
-SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance)
+IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project)
+SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance)
 SELECTABLE_FUNCTION_TITLE[git_remote]="打开 Git 远程地址"
 SELECTABLE_FUNCTION_PROJECT_KEY[git_remote]="project-tools"
 SELECTABLE_FUNCTION_TITLE[git_remote_copier]="复制 Git 远程地址"
@@ -1095,6 +1095,12 @@ SELECTABLE_FUNCTION_TITLE[ios-code-snippets]="安装 / 升级 JobsCodeSnippets"
 SELECTABLE_FUNCTION_PROJECT_KEY[ios-code-snippets]="ios-tools"
 SELECTABLE_FUNCTION_TITLE[ios-clean-build-artifacts]="清理 iOS/Xcode 构建产物"
 SELECTABLE_FUNCTION_PROJECT_KEY[ios-clean-build-artifacts]="ios-tools"
+SELECTABLE_FUNCTION_TITLE[ios-create-simulator]="新建 iOS 模拟器"
+SELECTABLE_FUNCTION_PROJECT_KEY[ios-create-simulator]="ios-tools"
+SELECTABLE_FUNCTION_TITLE[ios-run-project]="从终端运行 iOS 项目"
+SELECTABLE_FUNCTION_PROJECT_KEY[ios-run-project]="ios-tools"
+SELECTABLE_FUNCTION_TITLE[ios-package-project]="打包 iOS 项目"
+SELECTABLE_FUNCTION_PROJECT_KEY[ios-package-project]="ios-tools"
 
 FLUTTER_ACTION_IDS=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download codegen package-ios package-android package-ohos native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance)
 SELECTABLE_FUNCTION_TITLE[flutter-project-setup]="一键配置 Flutter 项目"
@@ -1243,13 +1249,35 @@ SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter_sdk_version]="sdk-version"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter_pub_get]="pub-get"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-dependency-extract]="extract"
 
-# 判断当前终端是否适合输出 ANSI 彩色文本。
+# 仅支持样式的终端允许 ANSI；空值 NO_COLOR 也表示禁用。
 supports_color() {
-  [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != "dumb" && -z "${NO_COLOR:-}" ]]
+  [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+     "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] &&
+    ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE '^(SOURCETREE|SOURCE_TREE)' >/dev/null
+}
+# 日志只保存纯文本，交互终端可继续显示子进程的样式。
+jobs_manager_log_stream() {
+  local color=0
+  supports_color && color=1
+  JOBS_MANAGER_STREAM_LOG="$LOG_FILE" LC_ALL=C /usr/bin/awk -v color="$color" '
+    BEGIN {
+      esc = sprintf("%c", 27); bel = sprintf("%c", 7)
+      logFile = ENVIRON["JOBS_MANAGER_STREAM_LOG"]
+    }
+    {
+      plain = $0
+      gsub(esc "\\][^" esc bel "]*(" bel "|" esc "\\\\)", "", plain)
+      gsub(esc "\\[[0-?]*[ -/]*[@-~]", "", plain)
+      print plain >> logFile
+      fflush(logFile)
+      print (color ? $0 : plain)
+      fflush()
+    }
+  '
 }
 # 输出文本并同步追加到日志文件。
 log() {
-  print -r -- "$1" | tee -a "$LOG_FILE"
+  print -r -- "$1" | jobs_manager_log_stream
 }
 # 按需给日志文本套色，非 TTY 环境自动降级为纯文本。
 color_log() {
@@ -1545,7 +1573,7 @@ build_feature_selector_if_needed() {
 
   note_echo "正在编译功能选择窗口（首次或源码更新后会多几秒）..."
   /bin/mkdir -p "${WORKSPACE_DIR}/work"
-  /usr/bin/xcrun swiftc -O "$FEATURE_SELECTOR_SOURCE_PATH" -o "$FEATURE_SELECTOR_BINARY_PATH" 2>&1 | tee -a "$LOG_FILE"
+  /usr/bin/xcrun swiftc -O "$FEATURE_SELECTOR_SOURCE_PATH" -o "$FEATURE_SELECTOR_BINARY_PATH" 2>&1 | jobs_manager_log_stream
   if (( ${pipestatus[1]} != 0 )); then
     error_echo "功能选择窗口编译失败，无法继续安装。"
     return 1
@@ -1724,7 +1752,7 @@ build_feature() {
     -destination "$destination" \
     -derivedDataPath "$derived_data_dir" \
     "${extra_build_settings[@]}" \
-    build 2>&1 | tee -a "$LOG_FILE"
+    build 2>&1 | jobs_manager_log_stream
   build_status=${pipestatus[1]}
 
   if (( build_status != 0 )); then
@@ -1769,7 +1797,7 @@ wait_until_extension_enabled() {
       return 0
     fi
     if [[ -n "$line" ]]; then
-      /usr/bin/pluginkit -e use -i "$extension_id" 2>&1 | tee -a "$LOG_FILE"
+      /usr/bin/pluginkit -e use -i "$extension_id" 2>&1 | jobs_manager_log_stream
       query_code=${pipestatus[1]}
       case "$query_code" in 129|130|143) return "$query_code" ;; esac
     fi
@@ -1874,10 +1902,10 @@ cleanup_stale_registration_records() {
     fi
 
     gray_echo "移除旧 LaunchServices 记录：${registered_path}"
-    "$lsregister" -u "$registered_path" 2>&1 | tee -a "$LOG_FILE" || true
+    "$lsregister" -u "$registered_path" 2>&1 | jobs_manager_log_stream || true
 
     if [[ -e "$registered_path" ]]; then
-      /usr/bin/pluginkit -r "$registered_path" 2>&1 | tee -a "$LOG_FILE" || true
+      /usr/bin/pluginkit -r "$registered_path" 2>&1 | jobs_manager_log_stream || true
     fi
   done
 }
@@ -1898,7 +1926,7 @@ register_app_with_launchservices() {
 
   lsregister="$(lsregister_path)"
   note_echo "注册宿主 App 到 LaunchServices：${app_path}"
-  "$lsregister" -f "$app_path" 2>&1 | tee -a "$LOG_FILE"
+  "$lsregister" -f "$app_path" 2>&1 | jobs_manager_log_stream
   register_status=${pipestatus[1]}
   if (( register_status != 0 )); then
     error_echo "LaunchServices 注册失败：${app_path}"
@@ -1950,12 +1978,12 @@ register_and_enable_feature() {
   register_app_with_launchservices "$app_path" || return $?
 
   note_echo "清除当前扩展旧登记：${extension_path}"
-  /usr/bin/pluginkit -r "$extension_path" 2>&1 | tee -a "$LOG_FILE"
+  /usr/bin/pluginkit -r "$extension_path" 2>&1 | jobs_manager_log_stream
   registration_status=${pipestatus[1]}
   case "$registration_status" in 129|130|143) return "$registration_status" ;; esac
 
   note_echo "注册扩展：${extension_id}"
-  /usr/bin/pluginkit -a "$extension_path" 2>&1 | tee -a "$LOG_FILE"
+  /usr/bin/pluginkit -a "$extension_path" 2>&1 | jobs_manager_log_stream
   registration_status=${pipestatus[1]}
   if (( registration_status != 0 )); then
     error_echo "pluginkit 注册失败：${extension_path}"
@@ -1963,7 +1991,7 @@ register_and_enable_feature() {
   fi
 
   note_echo "启用扩展：${extension_id}"
-  /usr/bin/pluginkit -e use -i "$extension_id" 2>&1 | tee -a "$LOG_FILE"
+  /usr/bin/pluginkit -e use -i "$extension_id" 2>&1 | jobs_manager_log_stream
   registration_status=${pipestatus[1]}
   if (( registration_status != 0 )); then
     error_echo "pluginkit 启用失败：${extension_id}"
@@ -1982,21 +2010,21 @@ register_and_enable_feature() {
   fi
 
   warn_echo "扩展尚未进入启用状态，尝试后台启动宿主 App 完成自注册。"
-  open_host_for_extension_registration "$key" "$app_path" 2>&1 | tee -a "$LOG_FILE"
+  open_host_for_extension_registration "$key" "$app_path" 2>&1 | jobs_manager_log_stream
   registration_status=${pipestatus[1]}
   case "$registration_status" in 129|130|143) return "$registration_status" ;; esac
   /bin/sleep 2 || return $?
   if [[ "$key" == file-create ]]; then
     # 首次发现可能未落入 PlugInKit；仅重发启用不会补回缺失的登记。
     note_echo "重新登记新建文件扩展，再核验当前精确路径：${extension_path}"
-    /usr/bin/pluginkit -a "$extension_path" 2>&1 | tee -a "$LOG_FILE"
+    /usr/bin/pluginkit -a "$extension_path" 2>&1 | jobs_manager_log_stream
     registration_status=${pipestatus[1]}
     if (( registration_status != 0 )); then
       error_echo '新建文件扩展重新登记失败，已停止。'
       return "$registration_status"
     fi
   fi
-  /usr/bin/pluginkit -e use -i "$extension_id" 2>&1 | tee -a "$LOG_FILE"
+  /usr/bin/pluginkit -e use -i "$extension_id" 2>&1 | jobs_manager_log_stream
   registration_status=${pipestatus[1]}
   case "$registration_status" in 129|130|143) return "$registration_status" ;; esac
 
@@ -2220,7 +2248,7 @@ run_independent_uninstall() {
   (( ${#entries} == 1 )) || { error_echo "无法确定唯一的功能管理入口：$key"; return 1; }
   local arguments=(--action uninstall --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION")
   [[ "$key" != ios-tools ]] || arguments+=(--features "$IOS_TOOLS_ENABLED_FEATURES")
-  JOBS_FINDER_BUILT_APP_PATH="$(built_app_path_for_key "$key")" JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "${entries[1]}" "${arguments[@]}" 2>&1 | tee -a "$LOG_FILE"
+  JOBS_FINDER_BUILT_APP_PATH="$(built_app_path_for_key "$key")" JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "${entries[1]}" "${arguments[@]}" 2>&1 | jobs_manager_log_stream
   return ${pipestatus[1]}
 }
 # 与安装共用叶 ID 和安装单元映射；共享扩展只关闭勾选动作。
@@ -2253,10 +2281,10 @@ uninstall_feature() {
       features+=("$identifier")
     done
     if [[ "$key" == project-tools ]]; then
-      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")" uninstall "${features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")" uninstall "${features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | jobs_manager_log_stream
       return ${pipestatus[1]}
     else
-      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")" uninstall "${features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+      JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")" uninstall "${features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | jobs_manager_log_stream
       return ${pipestatus[1]}
     fi
   fi
@@ -2465,7 +2493,7 @@ install_feature() {
     for selected_id in "${SELECTED_FUNCTION_IDS[@]}"; do
       [[ "${SELECTABLE_FUNCTION_PROJECT_KEY[$selected_id]}" == desktop-tools ]] && desktop_features+=("$selected_id")
     done
-    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")" install "${desktop_features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsDesktopTools)/Scripts/ManageDesktopTools.zsh")" install "${desktop_features[@]}" --non-interactive --skip-finder-restart --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | jobs_manager_log_stream
     return ${pipestatus[1]}
   fi
 
@@ -2474,7 +2502,7 @@ install_feature() {
     for selected_id in "${SELECTED_FUNCTION_IDS[@]}"; do
       [[ "${SELECTABLE_FUNCTION_PROJECT_KEY[$selected_id]}" == project-tools ]] && project_features+=("$selected_id")
     done
-    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")" install "${project_features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | tee -a "$LOG_FILE"
+    JOBS_SKIP_FINDER_RESTART=1 /bin/zsh "$(jobs_layout_file "$(feature_package_directory JobsProjectTools)/Scripts/ManageProjectTools.zsh")" install "${project_features[@]}" --install-location "$JOBS_FINDER_INSTALL_LOCATION" 2>&1 | jobs_manager_log_stream
     return ${pipestatus[1]}
   fi
 
@@ -2761,7 +2789,7 @@ prepare_ordered_menu_install() {
   note_echo '构建并登记联合 App 的固定菜单排序扩展。'
   ORDERED_MENU_STAGE="$(/usr/bin/mktemp -d "$MANAGER_CONTROL_DIRECTORY/OrderedMenu.XXXXXXXX")" || return $?
   ORDERED_MENU_STAGE_IDENTITY="$(/usr/bin/stat -f '%d:%i' "$ORDERED_MENU_STAGE")" || return $?
-  /bin/zsh "$package" "$ORDERED_MENU_STAGE" 2>&1 | tee -a "$LOG_FILE"
+  /bin/zsh "$package" "$ORDERED_MENU_STAGE" 2>&1 | jobs_manager_log_stream
   result=${pipestatus[1]}
   if (( result == 0 )); then
     jobs_deployment_install "$ORDERED_MENU_STAGE/$ORDERED_MENU_APP_NAME" "$ORDERED_MENU_APP_ID" "$ORDERED_MENU_EXTENSION_NAME" "$ORDERED_MENU_EXTENSION_ID" || result=$?
@@ -2892,7 +2920,7 @@ restart_finder_after_install() {
       return "$refresh_result"
       ;;
   esac
-  /usr/bin/killall Finder 2>&1 | tee -a "$LOG_FILE"
+  /usr/bin/killall Finder 2>&1 | jobs_manager_log_stream
   refresh_result=${pipestatus[1]}
   case "$refresh_result" in
     129|130|143)

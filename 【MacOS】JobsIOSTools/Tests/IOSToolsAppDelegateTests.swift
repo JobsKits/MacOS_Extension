@@ -23,7 +23,7 @@ final class IOSToolsModel {
         messages.append(message)
     }
 
-    func diagnose(_ projectURL: URL, action: IOSToolsAction, completion: @escaping () -> Void) {
+    func diagnose(_ projectURL: URL, action: IOSToolsAction, menuTitle: String?, completion: @escaping () -> Void) {
         dispatchCount += 1
         completions.append(completion)
         onDispatch?()

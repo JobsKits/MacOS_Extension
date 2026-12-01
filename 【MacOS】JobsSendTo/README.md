@@ -1,4 +1,4 @@
-# JobsSendTo 发送到外部磁盘或网络卷
+# JobsSendTo 发送到桌面、外部磁盘或网络卷
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
@@ -22,6 +22,8 @@
 ## 🔥 <span id="前言">前言</span>
 
 在 [**MacOS Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 选中文件或文件夹，右键打开 **“📨 发送到”**，再点已挂载的 U 盘、移动硬盘或时间胶囊共享卷，即开始复制。支持单选及多选；保留源件，同名自动编号为另一份，不覆盖目的地已有项目。Windows 使用系统自带“发送到”，本功能仅提供 MacOS 工程。
+
+点子菜单首项「发送到系统桌面快捷方式」，为所选文件或文件夹直接在当前用户的系统桌面创建 Finder 替身。每个目标生成一个替身，同名自动编号，原件保留。无需挂载外部设备；系统可能在首次访问桌面时请求授权。请通过下文的管理入口更新 `send-to`。[桌面快捷方式资产盘点](../../项目相关报告/发送到系统桌面快捷方式资产盘点.md)
 
 没有设备时，子菜单提供明确空态和“重新扫描并选择…”入口。先插入外部磁盘，或在 Finder 手动连接共享卷，再重新扫描；不自动寻找局域网设备、不代填账号、不自动挂载。首次后台扫描期间需关闭再重开子菜单；也可直接打开选择窗口等待扫描结果。
 
@@ -70,10 +72,10 @@
 | 位置 | 职责 |
 | --- | --- |
 | [JobsSendTo.xcodeproj](./JobsSendTo.xcodeproj/) | 可编辑／编译／运行的宿主与 FinderSync targets，共享 Scheme `JobsSendTo` |
-| `JobsSendTo/` | URL 队列、十语言进度／暂停窗口、恢复任务中心、真实结果与当前用户偏好 |
+| `JobsSendTo/` | URL 队列、桌面替身创建、十语言进度／暂停窗口、恢复任务中心、真实结果与当前用户偏好 |
 | `JobsSendToFinderSync/` | 实际 principal 提供全部子菜单 selector，tag 绑定原请求与异步缓存 |
 | `Shared/SendToCore/` | 卷候选、持久账本、源块基线、检查点、跨进程锁、恢复、显式放弃及排他发布 |
-| `Shared/SendToRequest/` | URL 字段白名单、数量／长度边界、源／卷身份运输 |
+| `Shared/SendToRequest/` | URL 字段白名单、桌面替身请求、数量／长度边界、源／卷身份运输 |
 | [Scripts](./Scripts/README.md) | 完整可修改管理界面源码、构建、安装／卸载与联合事务 |
 | [Tests](./Tests/README.md) | 临时夹具核心验证及真实 principal selector／运输回归 |
 | [当前宿主 App 成品](./work/ReconnectDestination-20261118/DerivedData/Build/Products/Debug/JobsSendTo.app/) | 当前已验双架构 Debug App，内嵌 FinderSync；已安装版本与实际菜单状态见[中央资产盘点](../../项目相关报告/发送到设备资产盘点.md#current-destination-reconnect) |

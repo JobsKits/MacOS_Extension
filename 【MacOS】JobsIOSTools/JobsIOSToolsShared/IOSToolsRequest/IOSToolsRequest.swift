@@ -8,17 +8,20 @@
 import Foundation
 
 enum IOSToolsAction: String, CaseIterable {
+    case podInstall = "ios-pod-install"
+    case podUpdate = "ios-pod-update"
+    case cleanBuildArtifacts = "ios-clean-build-artifacts"
+    case createSimulator = "ios-create-simulator"
+    case runProject = "ios-run-project"
+    case packageProject = "ios-package-project"
     case disableSandbox = "ios-disable-sandbox"
     case installCocoapods = "ios-install-cocoapods"
     case sourceGithub = "ios-pods-source-github"
     case extractPods = "ios-extract-pods"
-    case podInstall = "ios-pod-install"
-    case podUpdate = "ios-pod-update"
     case dependencies = "ios-xcode-dependencies"
     case repoUpdate = "ios-pod-repo-update"
     case podBuildCheck = "ios-pod-build-check"
     case codeSnippets = "ios-code-snippets"
-    case cleanBuildArtifacts = "ios-clean-build-artifacts"
 
     var title: String {
         switch self {
@@ -45,6 +48,12 @@ enum IOSToolsAction: String, CaseIterable {
             return "✂️ 安装 / 升级 JobsCodeSnippets"
         case .cleanBuildArtifacts:
             return "🧽 清理 iOS/Xcode 构建产物"
+        case .createSimulator:
+            return "🍎 新建 iOS 模拟器"
+        case .runProject:
+            return "▶️ 从终端运行 iOS 项目"
+        case .packageProject:
+            return "📦 打包 iOS 项目"
         }
     }
 

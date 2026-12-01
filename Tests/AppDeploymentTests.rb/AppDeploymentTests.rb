@@ -1161,6 +1161,56 @@ class AppDeploymentTests < Minitest::Test
     ZSH
   end
 
+  def test_update_unregisters_the_original_host_before_launchservices_can_track_its_move
+    make_app(@deployed, 'old')
+    make_app("#{@deployed}.backup.app", 'sibling')
+    set_active(@deployed)
+    shell(<<~'ZSH')
+      : > "$CALLS"
+      functions[jobs_deployment_unregister_app]="$functions[jobs_deployment_unregister_app_original]"
+      jobs_deployment_remove_extension_path() { return 0; }
+      jobs_deployment_unregister_host_command() {
+        if [[ "$1" == "$DEPLOYED" && "$(<"$1/Contents/Resources/业务.zsh")" == old ]]; then
+          print -r -- "unregistered:$1" >> "$CALLS"
+          return 0
+        fi
+        [[ "$1" == "$previous" ]] || return 98
+        print -u2 -r -- "failed to scan $1: -10814"
+        print -u2 -r -- " from spotlight"
+        return 7
+      }
+      jobs_deployment_registered_host_paths() {
+        if [[ "$(<"$CALLS")" != "unregistered:$DEPLOYED" ]]; then
+          print -r -- "$previous"
+        fi
+        print -r -- "$DEPLOYED" "$DEPLOYED.backup.app"
+      }
+      jobs_deployment_install "$BUILT" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" || exit 1
+      previous="$JOBS_DEPLOYMENT_TRANSACTION_DIR/previous.app"
+      [[ "$(<"$previous/Contents/Resources/业务.zsh")" == old ]] || exit 2
+      jobs_deployment_commit || exit 3
+      [[ "$(<"$CALLS")" == "unregistered:$DEPLOYED" && ! -e "$previous" ]] || exit 4
+      [[ "$(<"$DEPLOYED/Contents/Resources/业务.zsh")" == new && -d "$DEPLOYED.backup.app" ]] || exit 5
+    ZSH
+  end
+
+  def test_failed_original_host_unregister_keeps_old_app_and_restores_active_registration
+    make_app(@deployed, 'old')
+    set_active(@deployed)
+    shell(<<~'ZSH')
+      jobs_deployment_unregister_app() {
+        [[ "$1" == "$DEPLOYED" && "$(<"$DEPLOYED/Contents/Resources/业务.zsh")" == old ]] || return 98
+        print -r -- "unregister:$1" >> "$CALLS"
+        return 31
+      }
+      result=0
+      jobs_deployment_install "$BUILT" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" || result=$?
+      [[ "$result" == 31 && -z "$JOBS_DEPLOYMENT_TRANSACTION_DIR" ]] || exit 1
+      [[ "$(<"$CALLS")" == $'unregister:'"$DEPLOYED"$'\nregister:'"$DEPLOYED" ]] || exit 2
+      [[ "$(<"$DEPLOYED/Contents/Resources/业务.zsh")" == old ]] || exit 3
+    ZSH
+  end
+
   def test_commit_retires_only_the_exact_previous_transaction_host_before_deleting_it
     make_app(@deployed, 'old')
     set_active(@deployed)
@@ -1173,7 +1223,7 @@ class AppDeploymentTests < Minitest::Test
         print -r -- "unregister:$1" >> "$CALLS"
       }
       jobs_deployment_commit || exit 3
-      [[ "$(<"$CALLS")" == "unregister:$previous" && ! -e "$previous" ]] || exit 4
+      [[ "$(<"$CALLS")" == $'unregister:'"$DEPLOYED"$'\nunregister:'"$previous" && ! -e "$previous" ]] || exit 4
       [[ "$(<"$DEPLOYED/Contents/Resources/业务.zsh")" == new ]] || exit 5
     ZSH
   end
@@ -1288,7 +1338,7 @@ class AppDeploymentTests < Minitest::Test
       result=0
       jobs_deployment_commit || result=$?
       [[ "$result" == 130 && -d "$previous" && -d "$JOBS_DEPLOYMENT_TRANSACTION_LOCK" ]] || exit 2
-      [[ "$(<"$CALLS")" == "remove-extension:$previous/Contents/PlugIns/$EXTENSION" ]] || exit 3
+      [[ "$(<"$CALLS")" == $'unregister:'"$DEPLOYED"$'\nremove-extension:'"$previous/Contents/PlugIns/$EXTENSION" ]] || exit 3
       [[ "$(<"$previous/Contents/Resources/业务.zsh")" == old && "$(<"$DEPLOYED/Contents/Resources/业务.zsh")" == new ]] || exit 4
     ZSH
   end
@@ -1306,7 +1356,7 @@ class AppDeploymentTests < Minitest::Test
       result=0
       jobs_deployment_commit || result=$?
       [[ "$result" == 130 && -d "$previous" && -d "$JOBS_DEPLOYMENT_TRANSACTION_LOCK" ]] || exit 2
-      [[ "$(<"$CALLS")" == $'remove-extension:'"$previous/Contents/PlugIns/$EXTENSION"$'\nrecheck:'"$previous/Contents/PlugIns/$EXTENSION" ]] || exit 3
+      [[ "$(<"$CALLS")" == $'unregister:'"$DEPLOYED"$'\nremove-extension:'"$previous/Contents/PlugIns/$EXTENSION"$'\nrecheck:'"$previous/Contents/PlugIns/$EXTENSION" ]] || exit 3
       [[ "$(<"$previous/Contents/Resources/业务.zsh")" == old && "$(<"$DEPLOYED/Contents/Resources/业务.zsh")" == new ]] || exit 4
     ZSH
   end

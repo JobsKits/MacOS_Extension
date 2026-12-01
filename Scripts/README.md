@@ -34,7 +34,7 @@
 
 管理入口、原生面板和已安装联合 App 复用仓库现有 `icon.png`。多尺寸图标位于 [JobsFinderManager.icns](./【MacOS】AppDeployment.zsh/Resources/JobsFinderManager.icns)，随部署库交付并在 App 中配置 `CFBundleIconFile`；面板单独校验图标内容，图标变化时更新缓存 App，签名失败保留旧版本。运行无需图片外链，也不依赖源码目录中的原 PNG。资源从管理脚本和部署库的实际位置定位，兼容中文、空格、目录搬迁及非 UTF-8 语言环境；不修改现有语言环境。图标缺失或含链接时，日志同时列出准确的源图标与目标资源路径并停止部署。
 
-**总面板有 151 个可选功能，按用途分为 11 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
+**总面板有 154 个可选功能，按用途分为 11 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
 
 导航：[目录与调用关系](#directory-and-caller) · [功能标识](#feature-identifiers) · [运行方式](#run-and-check) · [返回结果](#return-contract) · [日志与排查](#logs-and-troubleshooting)
 
@@ -82,7 +82,7 @@
 
 ## 二、<span id="feature-identifiers">功能标识与工程映射</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-窗口按用途分六组；`JobsProjectTools` 的九项、`JobsTerminalOpener` 的六项与 `JobsIOSTools` 的十一项均可分别勾选，安装器各归并为一次工程构建。Git 六项在实际 Finder 中归入“Git操作”，只对有效 Git 普通文件夹显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，旧配置也不会显示，旧 ID 仅兼容卸载。“Git 提交回退”在 Terminal 选择远端快照 soft、历史 soft 或历史 hard；hard 必须精确输入 `YES`，安装器不执行回退。iOS 组前两项相邻显示 `Pod Install`、`Pod Update`，实际命令仍为小写 `pod install` / `pod update`；构建清理也在 iOS 子菜单，该组另含 IPA 重签。Flutter 的二十二个可执行叶子菜单均单独勾选，统一映射到 `JobsFlutterTools`，只构建注册一次。旧 `flutter-tools` 标识兼容全部动作；旧打包与体检标识分别展开三平台、两种体检。
+总面板按用途分组，`JobsIOSTools` 的十四项均可分别勾选，安装器将同包选项归并为一次工程构建。Git 六项在实际 Finder 中归入“Git操作”，只对有效 Git 普通文件夹显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，旧配置也不会显示，旧 ID 仅兼容卸载。“Git 提交回退”在 Terminal 选择远端快照 soft、历史 soft 或历史 hard；hard 必须精确输入 `YES`，安装器不执行回退。iOS 开发辅助工具组将以下两项相邻显示 `Pod Install`、`Pod Update`，实际命令仍为小写 `pod install` / `pod update`；构建清理、新建模拟器、终端运行与打包可分别勾选，该组另含 IPA 重签。Flutter 的二十二个可执行叶子菜单均单独勾选，统一映射到 `JobsFlutterTools`，只构建注册一次。旧 `flutter-tools` 标识兼容全部动作；旧打包与体检标识分别展开三平台、两种体检。
 
 | 用途分组 | 选项数 |
 | --- | --- |
@@ -90,7 +90,7 @@
 | Git 工具 | 6 |
 | 文件与通用工具 | 17 |
 | Flutter 工具 | 47 |
-| iOS / CocoaPods 工具 | 12 |
+| iOS 开发辅助工具 | 15 |
 | 模拟器工具 | 5 |
 
 | 分组 | 窗口文案 | 返回标识 | 安装工程 |
@@ -131,22 +131,25 @@
 | Terminal 内含 | 📄 用终端查看文件内容；仅单个普通文件，超过阈值须在终端输入 `YES` | `file_content` | `JobsTerminalOpener`；内部动作 `file-content` |
 | Terminal 内含 | 🧩 合并分卷；完整选择同目录同组分卷 | `file_merge` | `JobsTerminalOpener`；内部动作 `file-merge` |
 | Terminal 内含 | ✂️ 拆分文件；单个普通文件 | `file_split` | `JobsTerminalOpener`；内部动作 `file-split` |
-| iOS / CocoaPods | Pod Install，在 Terminal 直接执行 `pod install` 安装项目 [**CocoaPods**](https://cocoapods.org/) 依赖 | `pod_install` | `JobsIOSTools`；内部动作 `ios-pod-install` |
-| iOS / CocoaPods | IPA 免编译重签 | `ipa-resign` | `JobsIPAResigner` |
+| iOS 开发辅助工具 | Pod Install，在 Terminal 直接执行 `pod install` 安装项目 [**CocoaPods**](https://cocoapods.org/) 依赖 | `pod_install` | `JobsIOSTools`；内部动作 `ios-pod-install` |
+| iOS 开发辅助工具 | IPA 免编译重签 | `ipa-resign` | `JobsIPAResigner` |
 | Flutter 子功能 | SDK、依赖、打包、体检、修复、清理维护，逐项见下表 | `flutter-<动作>` | `JobsFlutterTools` |
 | Terminal 内含 | 清理 Android / OpenHarmony 构建产物；仅 Flutter、Android、OpenHarmony 工程文件夹及内部空白菜单 | `clean_build_artifacts` | `JobsTerminalOpener` |
 | Terminal 内含 | 更新代码地图（`.codegraph`），使用 [**CodeGraph**](https://github.com/colbymchenry/codegraph) | `codegraph_bootstrap` | `JobsTerminalOpener` |
 | 项目工具 | 在终端创建空白 Commit 并 Push | `git_empty_commit_push` | `JobsProjectTools` |
-| iOS 辅助工具 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | `JobsIOSTools` |
-| iOS 辅助工具 | 禁用 CocoaPods 构建沙盒 | `ios-disable-sandbox` | `JobsIOSTools` |
-| iOS 辅助工具 | 安装 CocoaPods | `ios-install-cocoapods` | `JobsIOSTools` |
-| iOS 辅助工具 | CocoaPods 源：CDN → GitHub | `ios-pods-source-github` | `JobsIOSTools` |
-| iOS 辅助工具 | 提取项目所有 Pod 相关文件 | `ios-extract-pods` | `JobsIOSTools` |
-| iOS 辅助工具 | Pod Update | `ios-pod-update` | `JobsIOSTools` |
-| iOS 辅助工具 | 查询 Xcode 工程依赖关系 | `ios-xcode-dependencies` | `JobsIOSTools` |
-| iOS 辅助工具 | 更新 CocoaPods 本地仓库 | `ios-pod-repo-update` | `JobsIOSTools` |
-| iOS 辅助工具 | 检查本地 Pod 能否编译（仅同层 `.podspec`） | `ios-pod-build-check` | `JobsIOSTools` |
-| iOS 辅助工具 | 安装 / 升级 JobsCodeSnippets | `ios-code-snippets` | `JobsIOSTools`；固定处理当前用户 Xcode 代码片段目录，所选工程只用于菜单资格校验 |
+| iOS 开发辅助工具 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 新建 iOS 模拟器 | `ios-create-simulator` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 从终端运行 iOS 项目 | `ios-run-project` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 打包 iOS 项目 | `ios-package-project` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 禁用 CocoaPods 构建沙盒 | `ios-disable-sandbox` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 安装 CocoaPods | `ios-install-cocoapods` | `JobsIOSTools` |
+| iOS 开发辅助工具 | CocoaPods 源：CDN → GitHub | `ios-pods-source-github` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 提取项目所有 Pod 相关文件 | `ios-extract-pods` | `JobsIOSTools` |
+| iOS 开发辅助工具 | Pod Update | `ios-pod-update` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 查询 Xcode 工程依赖关系 | `ios-xcode-dependencies` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 更新 CocoaPods 本地仓库 | `ios-pod-repo-update` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 检查本地 Pod 能否编译（仅同层 `.podspec`） | `ios-pod-build-check` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 安装 / 升级 JobsCodeSnippets | `ios-code-snippets` | `JobsIOSTools`；固定处理当前用户 Xcode 代码片段目录，所选工程只用于菜单资格校验 |
 
 Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去所选动作；配置保存在当前用户应用支持目录 `JobsFinderExtensions/flutter-tools-features.conf`，每次新建右键菜单及点击都会校验；没有选中 Flutter 时保留现有安装。独立 Flutter 管理入口同样打开受限范围的原生面板，可逐项勾选，不再使用终端 fzf 选择操作。管理窗口默认空选，不从旧配置自动勾选。
 
@@ -325,6 +328,8 @@ flowchart TD
 | 安装器提示未知标识 | 对照两侧功能映射和本页上表，排除选择器与安装器版本不一致。 |
 
 “实时日志”“自动滚动”“日志文件”和“复制日志”在同一工具栏垂直居中。每次面板任务在系统临时目录创建独立的 `JobsFinderManager-<UUID>/manager.log`，权限仅当前用户读写，窗口“日志文件”可定位完整文本。显示区超过约六十万 UTF-16 字符时裁为最近五十万，完整输出仍保存在磁盘；“复制日志”复制当前显示区，历史全文从日志文件取得。Shell 另有 `【MacOS】🧩管理Finder扩展.log`，初始化会覆盖，不替代面板会话日志。首次编译失败查看弹窗给出的 `JobsFinderManagerLaunch.*`；兼容纯选择预览不创建任务日志。
+
+从交互终端调用后台管理器时，支持样式的终端显示彩色反馈。空值 `NO_COLOR`、纯文本配置、非交互重定向和 Sourcetree 调用输出纯文本，落盘日志统一去除 ANSI。
 
 日志区使用两套完整配色：白天浅底深字，黑夜深底浅字；正文、提示、成功、警告、错误及阶段标题各有对应颜色。主题切换会立即重新着色已有日志，“跟随系统”也在这两套配色间自动切换，保留日志内容、文字选区和当前浏览位置。日志文件和复制结果仍为纯文本，不携带终端颜色控制符。
 

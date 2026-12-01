@@ -1,4 +1,4 @@
-# JobsIOSTools：iOS / CocoaPods 辅助工具
+# JobsIOSTools · iOS 开发辅助工具
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
@@ -9,10 +9,11 @@
 
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
 - [一、菜单显示范围](#project-scope)
-- [二、JobsCodeSnippets 的目标与更新](#code-snippets)
-- [三、安装、选择与卸载](#installation)
-- [四、资源、日志与只读验证](#resources-and-checks)
-- [五、模块与业务流程](#flow)
+- [二、模拟器、运行与打包](#native-workflow)
+- [三、JobsCodeSnippets 的目标与更新](#code-snippets)
+- [四、安装、选择与卸载](#installation)
+- [五、资源、日志与只读验证](#resources-and-checks)
+- [六、模块与业务流程](#flow)
 
 </details>
 <!-- jobs-toc:end -->
@@ -23,7 +24,7 @@
 
 **侧边栏：** 右键收藏的真实本地 iOS 工程文件夹也提供本组工具，沿用各动作的工程与功能开关条件。菜单和点击均操作该侧边栏目标，主区域选中项不参与解析；无有效目录时隐藏。
 
-在 [**Finder**](https://support.apple.com/zh-cn/102339) 中右键一个 iOS 项目文件夹，打开“iOS / CocoaPods 辅助工具”子菜单，在 [**Terminal**](https://support.apple.com/guide/terminal/welcome/mac) 执行下表十一项工具。十一项可在[总管理面板](../【MacOS】🧩管理Finder扩展.command)分别勾选，共用一个 App 与 Finder Sync Extension；安装菜单不会执行工具业务。
+在 [**Finder**](https://support.apple.com/zh-cn/102339) 中右键一个 iOS 项目文件夹，打开「iOS 开发辅助工具」子菜单，在 [**Terminal**](https://support.apple.com/guide/terminal/welcome/mac) 执行下表十四项工具。十四项可在[总管理面板](../【MacOS】🧩管理Finder扩展.command)分别勾选，共用一个 App 与 Finder Sync Extension；安装菜单不会执行工具业务。
 
 | 菜单 | 功能标识 | 当前功能 |
 | --- | --- | --- |
@@ -38,6 +39,9 @@
 | 自检当前本地 Pod 能否编译 | `ios-pod-build-check` | 只对同层普通 `*.podspec` 文件显示；多个时选择一个，从父目录发现兄弟依赖，保留智能依赖 / 兼容重试及源码编译与 lint 结果区分。 |
 | 安装 / 升级 JobsCodeSnippets | `ios-code-snippets` | 对齐当前用户 Xcode 代码片段目录，首次安装或保护本地内容后升级。 |
 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | 只对识别为 iOS 的工程显示；预览白名单产物，精确输入 `CLEAN` 后清理当前工程 `build/`、`DerivedData/` 与归属明确的默认 DerivedData `Build/`。保留 Pods、锁文件、源码及其它工程产物。 |
+| 新建 iOS 模拟器 | `ios-create-simulator` | 选择本机已装的 iOS 运行时和兼容机型，确认后创建模拟器。 |
+| 从终端运行 iOS 项目 | `ios-run-project` | 选择 Scheme 和具体真机，或选择已有、新建的模拟器，构建、安装并启动应用。 |
+| 打包 iOS 项目 | `ios-package-project` | 按具体真机导出签名 `.ipa`，或构建所选模拟器的 `.app.zip`。产物目录可输入、拖入或回车使用系统桌面。 |
 
 清理入口仅保留“清理 iOS/Xcode 构建产物”：先预览当前工程白名单，输入 `CLEAN` 才删除。旧 `ios-clean-cache` 功能配置、安装 / 卸载参数与 URL 自动映射到此动作，不再提供单独缓存清理菜单或调用依赖重置脚本；不删除 Pods、锁文件或其它工程的 DerivedData。
 
@@ -63,11 +67,23 @@
 
 只接受一个普通本地项目文件夹，或该文件夹内部空白处；当前层须直接存在 `*.xcodeproj`、`*.xcworkspace`、`Podfile`、`Package.swift` 或普通 `*.podspec` 文件之一。系统桌面空白、普通文件、目录包、符号链接、多选和不匹配目录不显示本包菜单。目录识别不递归查找父子工程。
 
-本地 Pod 编译自检另要求同层普通 `*.podspec` 文件；子目录中的 `.podspec` 与 `.podspec.json` 不满足该项条件。`Pod Install` 要求同层普通 `Podfile` 和至少一个 `*.xcodeproj` 目录包，不要求已有 workspace；构建产物清理额外识别 Xcode 工程内的 iOS 平台配置，并排除 Flutter 根目录。其余八项按一般 iOS 工程条件显示。Finder 菜单、宿主和 Terminal 分发器分别复核目标，菜单打开后项目变化时停止。
+本地 Pod 编译自检另要求同层普通 `*.podspec` 文件；子目录中的 `.podspec` 与 `.podspec.json` 不满足该项条件。`Pod Install` 要求同层普通 `Podfile` 和至少一个 `*.xcodeproj` 目录包，不要求已有 workspace；构建清理、新建模拟器、终端运行与打包要求同层 `.xcodeproj` 声明 iPhone SDK。若同时存在对应 `.xcworkspace`，运行和打包优先使用工作区。Flutter 根目录由 Flutter 工具处理。其余八项按一般 iOS 工程条件显示。Finder 菜单、宿主和 Terminal 分发器分别复核目标，菜单打开后项目变化时停止。
 
 工程标记扩展按表中大小写精确匹配；隐藏的 `.Current.podspec` 普通文件同样有效，名称以 `.podspec` 结尾的目录不算 Pod 定义。菜单出现后，每个原脚本继续核验自身所需的 Podfile、工具链及配置。本地 Pod 自检从 Finder 启动时不修补其它仓库的 `x.command` 文案。
 
-## 二、<span id="code-snippets">JobsCodeSnippets 的目标与更新</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## 二、<span id="native-workflow">模拟器、运行与打包</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+适用于 MacOS 上使用 <u>[**Swift**](https://www.swift.org/)</u>、[**Objective-C**](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/ProgrammingWithObjectiveC/Introduction/Introduction.html) 或 [**SwiftUI**](https://developer.apple.com/xcode/swiftui/) 的原生 iOS 工程。真机需由 [**Xcode**](https://developer.apple.com/xcode/) 识别和配对，启用开发者模式并满足工程签名配置。终端运行到真机要求 iOS 17 或更新版本及可用的 `devicectl`。模拟器要求安装与项目匹配的运行时。
+
+- 「新建 iOS 模拟器」在终端选运行时和机型，显示所选组合，确认后创建并启动模拟器。
+- 「从终端运行 iOS 项目」选择工程 Scheme、设备类型及具体设备。模拟器列表支持使用已有设备或创建新设备。终端构建 Debug 应用，将它安装到所选设备并启动。
+- 「打包 iOS 项目」默认选真机。无可用真机时，设备类型只提供模拟器。用 [**fzf**](https://github.com/junegunn/fzf) 选定具体设备，即使只有一台也需确认。终端会检查 fzf 能否识别本工具的选择参数并返回正确候选；缺少健康选择器时会提示，通过 [**Homebrew**](https://brew.sh/) 修复，再复检。
+- 打包目录可手动输入，也可将 Finder 文件夹拖入 Terminal。直接回车使用系统桌面。每次在该目录下创建独立的结果目录。真机沿用所选 Scheme 的 Archive 配置和现有签名，导出供开发测试的 `.ipa`，核对描述文件是否包含所选真机。模拟器按所选 Scheme 的配置构建并压缩为 `.app.zip`。打包失败会显示保留的临时现场。
+- 设备列表支持刷新。选择期间可按左方向键返回上一层，按 Esc 或 Ctrl+C 取消。设备、Scheme 和输出目录只用于本轮终端任务。
+
+Finder 安装、项目操作与验证状态见[资产盘点](../../项目相关报告/iOS开发辅助工具资产盘点.md)。
+
+## 三、<span id="code-snippets">JobsCodeSnippets 的目标与更新</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 右键项目只决定菜单能否出现，实际安装 / 升级目标始终是**当前用户资源库中的 `Developer/Xcode/UserData/CodeSnippets`**。不在所选 iOS 工程执行提交或拉取，不把片段复制到工程内。
 
@@ -75,13 +91,13 @@
 
 拉取、合并或恢复本地内容仍有冲突时，实际安装目录保持更新前原状，终端显示手动合并指引，失败候选与备份保留在代码片段目标的同级私有目录。发布前再次比较原目录，发现并发改动即停止，不覆盖用户的新修改。成功后保留原始备份，Xcode 由本人重新打开。
 
-菜单分发器要求随 App 携带 `./Scripts/Tools/【MacOS】⚙️双击安装JobsCodeSnippets.command/【MacOS】⚙️双击安装JobsCodeSnippets.command`，并传入 `--finder <项目绝对路径>` 做资格校验。规范源为 [JobsCommand@iOS 中的独立脚本](../../../JobsCommand@iOS/配置相关/【MacOS】⚙️双击安装JobsCodeSnippets.command/【MacOS】⚙️双击安装JobsCodeSnippets.command)；完整参数、Git 边界与日志见[独立脚本说明](../../../JobsCommand@iOS/配置相关/【MacOS】⚙️双击安装JobsCodeSnippets.command/README.md)。安装后的 App 只读取自身资源，不读取另一仓库。
+菜单分发器要求随 App 携带 `./Scripts/Tools/【MacOS】⚙️双击安装JobsCodeSnippets.command/【MacOS】⚙️双击安装JobsCodeSnippets.command`，并传入 `--finder <项目绝对路径>` 做资格校验。规范源为 [JobsCommand@iOS 中的独立脚本](../../../JobsCommand@iOS/【MacOS】配置相关/【MacOS】⚙️双击安装JobsCodeSnippets.command/【MacOS】⚙️双击安装JobsCodeSnippets.command)；完整参数、Git 边界与日志见[独立脚本说明](../../../JobsCommand@iOS/【MacOS】配置相关/【MacOS】⚙️双击安装JobsCodeSnippets.command/README.md)。安装后的 App 只读取自身资源，不读取另一仓库。
 
 随包代码片段脚本与规范源逐字节一致，摘要登记在 `SourceManifest.json`；维护规范源后须同步该副本并重新安装菜单，以更新 App 资源。
 
 安装 / 卸载 Finder 菜单只管理本包与功能选择，不安装、升级或移除已经存在的代码片段。
 
-## 三、<span id="installation">安装、选择与卸载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## 四、<span id="installation">安装、选择与卸载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 菜单安装与卸载统一使用 [图形管理入口](./【MacOS】管理iOS辅助工具Finder扩展.app)。直接打开面板，选择“安装 / 更新”或“卸载”并勾选当前范围内的功能；默认空选，点击操作按钮即确认。功能整行可切换勾选，失败日志入口保留独立动作，拖动、滚动和执行中不误选。每项显示等待、正在安装 / 卸载、成功或失败；底部日志实时滚动，可选择复制或复制全部。运行中锁定选择，关闭直接退到 Dock（程序坞）及系统状态栏，不询问、不打断任务；空闲关闭时选择后台或完全退出，默认后台。状态项可恢复原面板，完成后继续驻留供查看结果与日志。首次打开或面板源码更新后会在后台编译，失败以桌面提示和启动日志说明。
 
@@ -91,7 +107,7 @@
 
 每项失败后，点击红色带下划线的“失败，见日志”，会新建 Terminal 会话并用 `cat` 显示本次完整会话日志；现有任务继续，已有终端保留。“日志文件”按钮仍用于在 Finder 中定位原始日志。
 
-需要完整 Xcode、macOS SDK、当前用户图形桌面与本工程源码。优先使用 [总管理面板](../【MacOS】🧩管理Finder扩展.command) 在 iOS 分组勾选一项或多项，切换安装 / 更新或卸载；本目录管理入口也支持按 `--features` 指定范围。省略范围时处理全部十一项，未知标识停止。
+需要完整 Xcode、macOS SDK、当前用户图形桌面与本工程源码。优先使用 [总管理面板](../【MacOS】🧩管理Finder扩展.command) 在「iOS 开发辅助工具」分组勾选一项或多项，切换安装 / 更新或卸载；本目录管理入口也支持按 `--features` 指定范围。省略范围时处理全部十四项，未知标识停止。
 
 在本 README 所在目录执行，只安装代码片段菜单，或仅卸载该菜单：
 
@@ -111,7 +127,7 @@
 
 项目源码、iOS 工程、片段仓库和其它业务产物保留；安装 / 卸载菜单不安装、升级或删除代码片段，也不执行 Pod、清理或项目改写。两种操作会刷新 Finder，请先结束文件搬移。内部 `Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh` 的 `--skip-finder-restart` 将刷新交给外层；`--action ... --non-interactive` 仅供面板或已确认的总管理器调用，会实际执行，不能用于只读检查；公开启动器只唤起 GUI。
 
-## 四、<span id="resources-and-checks">资源、日志与只读验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## 五、<span id="resources-and-checks">资源、日志与只读验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 | 路径 | 职责 |
 | --- | --- |
@@ -120,6 +136,7 @@
 | [FinderSync.swift](./JobsIOSToolsFinderSync/FinderSync.swift) | 菜单生成与点击时重新读取目标。 |
 | [IOSToolsLauncher.swift](./JobsIOSTools/IOSToolsLauncher/IOSToolsLauncher.swift) | 私有 Terminal 载体与按参数传递路径。 |
 | [DispatchIOSTools.zsh](./Scripts/Tools/【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh) | 固定映射、目标复核与随包脚本执行。 |
+| [原生工程随包工具](./Scripts/Tools/README.md) | 工程和 Scheme 选择、设备体检、模拟器创建、运行及打包。 |
 | [SourceManifest.json](./Scripts/Tools/SourceManifest.json) | 规范源路径、源与打包资源摘要。 |
 
 安装器在本目录 `work/DerivedData` 保存产物；根管理器使用上级 `work/JobsIOSToolsDerivedData`。系统从已注册路径启动扩展，不能把注册产物当作普通缓存删除。宿主 ID 为 `com.jobs.JobsIOSTools`，扩展 ID 为 `com.jobs.JobsIOSTools.FinderSyncExtension`。
@@ -129,7 +146,7 @@
 业务开始前用 `--plan` 只检查固定动作、项目资格与资源存在，不运行脚本：
 
 ```shell
-/bin/zsh ./Scripts/Tools/DispatchIOSTools.zsh \
+/bin/zsh ./Scripts/Tools/【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh \
   --plan \
   ios-code-snippets \
   "$PWD/示例iOS工程"
@@ -149,7 +166,7 @@ ruby ../Tests/IOSToolsCodeSnippetsTests.rb/IOSToolsCodeSnippetsTests.rb
 
 本目录隔离回归覆盖各随包动作、旧清理标识迁移、隐藏 / 普通 Pod 定义门禁、配置合并 / 逐项移除、严格 URL 解析、两种系统 URL 回调去重和中文 / 引号 / 换行路径传递；Debug 构建与签名验证独立完成。验证不会执行清理、CocoaPods 安装、依赖更新或 Pod 编译。
 
-## 五、<span id="flow">模块与业务流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## 六、<span id="flow">模块与业务流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 ```mermaid
 flowchart LR

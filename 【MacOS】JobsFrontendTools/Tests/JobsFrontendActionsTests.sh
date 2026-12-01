@@ -9,6 +9,7 @@ main() {
   local directory="${${(%):-%x}:A:h:h}"
   local worker="$directory/Support/JobsFrontendTools.sh"
   local root result
+  local browser_notice=$'温馨提示\n浏览器中的页面由此终端运行的开发服务提供。使用页面时请保持终端开启，可以最小化窗口。\n关闭终端会停止开发服务。需要结束运行时，请在终端按 Ctrl+C。'
   root="$(mktemp -d "${TMPDIR:-/tmp}/jobs-frontend-tests.XXXXXXXX")"
   trap "/bin/rm -r -- ${(q)root}" EXIT
   export TMPDIR="$root"
@@ -97,7 +98,11 @@ SH
   chmod +x "$root/tools/"*
   export PATH="$root/tools:$PATH"
   result="$(printf '\n' | "$worker" rn run "$rn" ios 2>&1)"
+  [[ "${${(f)result}[2]}" == '运行项目：RN with 空格' ]] || fail '运行项目名称没有置于自述开头'
+  local run_log="${result##*运行日志 }"
+  [[ "$(/usr/bin/head -n 1 "$run_log")" == '运行项目：RN with 空格' ]] || fail '运行日志首行缺少项目名称'
   [[ "$result" == *'npm 缓存权限错误'* && "$result" == *'expo invoked <run:ios> <--device> <00000000-0000-4000-8000-000000000001>'* ]] || fail "$result"
+  [[ "$result" != *温馨提示* ]] || fail 'RN 原生运行误显示浏览器提示'
   [[ "$(<"$FIXTURE_CALLS")" == $'ci:default\n'"ci:$HOME/Library/Caches/JobsFrontendTools/npm" ]] || fail 'npm 应在权限错误后只重试一次'
   result="$(printf '\n' | "$worker" rn run "$rn" ios 2>&1)"
   [[ "$result" == *'expo invoked <run:ios> <--device> <00000000-0000-4000-8000-000000000001>'* && "$result" != *'正在按工程锁文件安装依赖'* ]] || fail "$result"
@@ -122,6 +127,66 @@ SH
   exit_code=0
   result="$(printf '\n' | FIXTURE_BROKEN_EXPO=1 "$worker" rn run "$rn" ios 2>&1)" || exit_code=$?
   [[ "$exit_code" == 1 && "$result" == *'Expo CLI 不可用'* && "$result" != *'expo invoked'* ]] || fail "$result"
+
+  local uni="$root/uni-app 工程" uni_tools="$root/uni-tools"
+  mkdir -p "$uni/node_modules/@jobs-uni" "$uni_tools"
+  printf '%s\n' '{"devDependencies":{"@dcloudio/vite-plugin-uni":"1"},"scripts":{"dev":"uni","dev:h5":"uni -p h5","dev:custom":"uni dev --platform=h5 --port 5100","dev:web":"uni -p web","dev:open":"uni -p h5 --open /preview","dev:no-open":"uni -p h5 --no-open","dev:wrapper":"echo hello && uni -p h5","dev:mp-weixin":"uni -p mp-weixin","dev:app":"uni -p app","dev:ssr":"uni -p h5 --ssr","build:h5":"uni build -p h5"}}' > "$uni/package.json"
+  touch "$uni/package-lock.json" "$uni/manifest.json" "$uni/pages.json"
+  cat > "$uni_tools/npm" <<'SH'
+#!/bin/sh
+case "$1" in
+  --version) echo '12.0.0' ;;
+  config) echo "$FIXTURE_CACHE" ;;
+  ci)
+    printf '%s\n' "$*" >> "$FIXTURE_CALLS"
+    if [ -n "${FIXTURE_UNI_INSTALL_ERROR:-}" ]; then exit 42; fi
+    if [ -n "${FIXTURE_UNI_BROKEN:-}" ]; then exit 0; fi
+    [ "$2" = --include=dev ] || exit 43
+    mkdir -p node_modules/.bin
+    printf '%s\n' '#!/bin/sh' 'echo "uni working: $*"' > node_modules/.bin/uni
+    chmod +x node_modules/.bin/uni
+    ;;
+  run)
+    printf '%s\n' "$*" >> "$FIXTURE_CALLS"
+    node_modules/.bin/uni "$2"
+    ;;
+  *) exit 1 ;;
+esac
+SH
+  chmod +x "$uni_tools/npm"
+  : > "$FIXTURE_CALLS"
+  exit_code=0
+  result="$(printf '\n' | PATH="$uni_tools:$PATH" "$worker" uniapp run "$uni" invalid 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && ! -s "$FIXTURE_CALLS" && "$result" != *温馨提示* ]] || fail "$result"
+  result="$(printf '\n' | PATH="$uni_tools:$PATH" "$worker" uniapp run "$uni" dev:h5 2>&1)"
+  [[ "$result" == *"$browser_notice"*'正在按工程清单安装依赖'*'uni working: dev:h5'* && "$(<"$FIXTURE_CALLS")" == $'ci --include=dev\nrun dev:h5 -- --open' ]] || fail "$result"
+  local target
+  for target in dev dev:custom dev:web; do
+    : > "$FIXTURE_CALLS"
+    result="$(printf '\n' | PATH="$uni_tools:$PATH" "$worker" uniapp run "$uni" "$target" 2>&1)"
+    [[ "$result" == *"$browser_notice"*"uni working: $target"* && "$(<"$FIXTURE_CALLS")" == "run $target -- --open" ]] || fail "$result"
+  done
+  for target in dev:open dev:no-open; do
+    : > "$FIXTURE_CALLS"
+    result="$(printf '\n' | PATH="$uni_tools:$PATH" "$worker" uniapp run "$uni" "$target" 2>&1)"
+    [[ "$result" == *"$browser_notice"*"uni working: $target"* && "$(<"$FIXTURE_CALLS")" == "run $target" ]] || fail "$result"
+  done
+  for target in dev:wrapper dev:mp-weixin dev:app dev:ssr; do
+    : > "$FIXTURE_CALLS"
+    result="$(printf '\n' | PATH="$uni_tools:$PATH" "$worker" uniapp run "$uni" "$target" 2>&1)"
+    [[ "$result" != *温馨提示* && "$(<"$FIXTURE_CALLS")" == "run $target" ]] || fail "$result"
+  done
+  : > "$FIXTURE_CALLS"
+  result="$(printf '\n' | PATH="$uni_tools:$PATH" "$worker" uniapp build "$uni" build:h5 2>&1)"
+  [[ "$result" != *温馨提示* && "$(<"$FIXTURE_CALLS")" == 'run build:h5' ]] || fail "$result"
+  printf '%s\n' '#!/bin/sh' 'exit 2' > "$uni/node_modules/.bin/uni"
+  : > "$FIXTURE_CALLS"
+  exit_code=0
+  result="$(printf '\n' | PATH="$uni_tools:$PATH" FIXTURE_UNI_BROKEN=1 "$worker" uniapp build "$uni" build:h5 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'CLI 仍不可用'* && "$(<"$FIXTURE_CALLS")" == 'ci --include=dev' ]] || fail "$result"
+  : > "$FIXTURE_CALLS"
+  result="$(printf '\n' | PATH="$uni_tools:$PATH" FIXTURE_UNI_INSTALL_ERROR=1 "$worker" uniapp build "$uni" build:h5 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 42 && "$(<"$FIXTURE_CALLS")" == 'ci --include=dev' ]] || fail "$result"
 
   local android="$root/android" sdk="$root/sdk"
   export FIXTURE_GRADLE_REFRESH_CALLS="$root/gradle-refresh-calls"
@@ -283,11 +348,23 @@ SH
 
   printf '%s\n' '{"name":"fixture-api","scripts":{"start":"node api.js"}}' > "$root/backend/package.json"
   if printf '\n' | "$worker" web doctor "$root/backend" >/dev/null 2>&1; then fail '误识别了纯后端'; fi
-  printf '%s\n' '{"name":"fixture-web","devDependencies":{"vite":"1"},"scripts":{"build":"echo VITE_FIXTURE"}}' > "$root/site/package.json"
+  printf '%s\n' '{"name":"fixture-web","devDependencies":{"vite":"1"},"scripts":{"dev":"vite --open","build":"echo VITE_FIXTURE"}}' > "$root/site/package.json"
   printf '%s\n' '{"lockfileVersion":3}' > "$root/site/package-lock.json"
   mkdir "$root/site/node_modules"
+  result="$(printf '\n' | JOBS_CONTEXT_MENU_TITLE='从终端运行项目' "$worker" web run "$root/site" 2>&1)"
+  [[ "$result" == *"$browser_notice"*VITE_FIXTURE* ]] || fail "$result"
+  run_log="${result##*运行日志 }"
+  [[ "$(<"$run_log")" == *"$browser_notice"*$'\n开始 npm'* ]] || fail '运行日志未在启动前记录温馨提示'
   result="$(printf '\n' | "$worker" web build "$root/site" build 2>&1)"
-  [[ "$result" == *VITE_FIXTURE* ]] || fail "$result"
+  [[ "$result" == *VITE_FIXTURE* && "$result" != *温馨提示* ]] || fail "$result"
+  mkdir "$root/static-site" "$root/hbuilder-project"
+  touch "$root/static-site/index.html" "$root/hbuilder-project/manifest.json" "$root/hbuilder-project/pages.json"
+  printf '%s\n' '#!/bin/sh' 'printf "open fixture: %s\n" "$*"' > "$root/tools/open"
+  chmod +x "$root/tools/open"
+  result="$(printf '\n' | "$worker" web run "$root/static-site" 2>&1)"
+  [[ "$result" == *'open fixture:'*'/static-site/index.html'* && "$result" != *温馨提示* ]] || fail "$result"
+  result="$(printf '\n' | "$worker" uniapp run "$root/hbuilder-project" 2>&1)"
+  [[ "$result" == *'open fixture: -a HBuilderX'* && "$result" != *温馨提示* ]] || fail "$result"
   cp "$root/site/package.json" "$root/restore/package.json"
   printf '\n' | "$worker" web export "$root/site" '' "$root/snapshots" >/dev/null 2>&1
   local -a outputs=( "$root/snapshots/"* )

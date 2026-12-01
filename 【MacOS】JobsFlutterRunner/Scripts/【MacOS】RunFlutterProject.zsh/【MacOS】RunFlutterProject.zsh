@@ -1742,13 +1742,18 @@ intro_line() {
   fi
 }
 
+show_run_project() {
+  intro_line title "运行项目：${(V)PROJECT_PATH:t}"
+  [[ -z "$TARGET_PATH" ]] || intro_line body "Demo 入口：${(V)TARGET_PATH:t}"
+}
+
 show_script_intro_and_wait() {
-  [[ "${1:-}" != --worker ]] || return 0
   intro_line title '从终端运行 Flutter 项目'
+  [[ -z "$PROJECT_PATH" ]] || show_run_project
   intro_line body '1、先展示 iOS / Android / 鸿蒙环境体检，所选运行平台全部通过后才构建、运行；沿用项目 FVM SDK 或终端 Flutter。'
   intro_line body '入口支持 Flutter 根目录或单个 .dart；文件作为 -t 目标运行，按项目 / 设备 / 入口分别记录会话。'
   intro_line body '2、Flutter 由当前登录会话的 launchd 托管，关闭 Terminal 不影响运行。'
-  intro_line body '3、设备分“目前已有的真实移动端设备 / 移动端虚拟设备 / 其他运行目标”；虚拟设备按 iOS / Android / Harmony 分组，先列已有设备，最后提供新建入口；选定型号和系统后直接创建、等待设备就绪并运行当前工程。'
+  intro_line body '3、设备分“目前已有的真实移动端设备 / 移动端虚拟设备 / 其他运行目标”；虚拟设备按 iOS / Android / Harmony 分组，先列已有设备，最后提供新建入口。iOS 选定机型和系统后需确认创建；设备就绪后继续运行当前工程。'
   intro_line body '4、可能下载项目依赖、生成构建文件；项目声明的 FVM SDK 缺失时自动下载，失败持续重试直至成功或 Ctrl+C，不升级全局 Flutter；模拟器启动准备使用本轮选定的 Xcode / Android / 鸿蒙工具，保留工程约束与已有镜像。'
   intro_line body '5、选中鸿蒙连接项后，本轮直接准备 SDK、工具、平台与依赖；先备份配置，复检通过后只运行原设备，失败或取消则停止。'
   intro_line body '日志与会话保存在用户资源库 Application Support/JobsFlutterRunner/sessions。'
@@ -1766,9 +1771,7 @@ initialize_runtime() {
   SCRIPT_DIR="$(jobs_layout_directory "$SCRIPT_PATH")"
   HELPER="$(jobs_layout_file "$SCRIPT_DIR/FlutterRunner.jxa")"
   STATE_ROOT="$HOME/Library/Application Support/JobsFlutterRunner/sessions"
-  LOG_FILE="$(/usr/bin/mktemp "${TMPDIR:-/tmp/}JobsFlutterRunner.XXXXXX")" || exit 1
   [[ -f "$HELPER" ]] || die '缺少 FlutterRunner.jxa，请保留完整脚本包。'
-  log "操作日志：$LOG_FILE"
 }
 
 # 阶段标题仅在终端标红，操作日志保留可检索的纯文本。
@@ -1784,7 +1787,7 @@ log() {
     if [[ -t 1 ]] && jobs_prompt_color_ready; then prompt_color=1; fi
     print -r -- "$message" | jobs_prompt_format "$prompt_color" 1 1 | jobs_url_stream
   fi
-  print -r -- "$message" | jobs_url_format 0 >> "$LOG_FILE"
+  [[ -z "$LOG_FILE" ]] || print -r -- "$message" | jobs_url_format 0 >> "$LOG_FILE"
 }
 
 die() {
@@ -1914,9 +1917,6 @@ read_project() {
   [[ "$valid" == true ]] || die '所选目录同层没有真实的 dependencies.flutter.sdk: flutter。'
   PROJECT_PATH="${PROJECT_PATH:A}"
   [[ -z "$TARGET_PATH" ]] || TARGET_PATH="${TARGET_PATH:A}"
-  cd "$PROJECT_PATH" || die '不能进入项目目录。'
-  log "项目：$PROJECT_PATH"
-  [[ -z "$TARGET_PATH" ]] || log "Demo 入口：$TARGET_PATH"
 }
 
 project_fvm_config() {
@@ -3718,6 +3718,7 @@ run_worker() {
   setopt NO_NOMATCH PIPE_FAIL
   umask 077
   [[ -d "$session" && ! -L "$session" ]] || return 64
+  print -r -- "运行项目：${(V)project:t}"
   [[ -p "$session/control.fifo" && -x "$flutter" ]] || { print 64 > "$session/exitcode"; return 64; }
   SCRIPT_DIR="${session:A}"
   HELPER="$SCRIPT_DIR/FlutterRunner.jxa"
@@ -3771,17 +3772,29 @@ run_worker() {
   return "$result"
 }
 
-# 在同一函数生命周期内分派后台 worker 或交互会话并保留退出清理。
-run_requested_flutter_session() {
+main() {
   if [[ "${1:-}" == --worker ]]; then
     (( $# == 5 || $# == 6 )) || return 64
     run_worker "$2" "$3" "$4" "$5" "${6:-}"
     return $?
   fi
   initialize_runtime
+  if (( $# == 0 )); then
+    show_script_intro_and_wait
+    read_project
+    show_run_project
+  else
+    read_project "$@"
+    show_script_intro_and_wait
+  fi
+  LOG_FILE="$(/usr/bin/mktemp "${TMPDIR:-/tmp/}JobsFlutterRunner.XXXXXX")" || exit 1
+  print -r -- "运行项目：${(V)PROJECT_PATH:t}" >> "$LOG_FILE"
+  log "操作日志：$LOG_FILE"
   trap 'leave_terminal' EXIT
   trap 'exit 0' HUP INT TERM
-  read_project "$@"
+  cd "$PROJECT_PATH" || die '不能进入项目目录。'
+  log "项目：$PROJECT_PATH"
+  [[ -z "$TARGET_PATH" ]] || log "Demo 入口：$TARGET_PATH"
   find_flutter || return $?
   load_run_preflight || return $?
   jobs_run_prepare_project_dependencies || return $?
@@ -3792,10 +3805,4 @@ run_requested_flutter_session() {
   prepare_session
   watch_session
 }
-# 先展示交互自述，已授权 worker 保持无阻塞协议。
-main() {
-  show_script_intro_and_wait "$@" # 普通入口先确认用途，worker 不重复询问。
-  run_requested_flutter_session "$@" # 按原模式运行会话，保留 trap 生命周期与退出码。
-}
-
 main "$@"

@@ -896,7 +896,7 @@ MANAGER_REQUESTED_FEATURES=""
 MANAGER_ENTRY_DIR=""
 MANAGER_GUI_SESSION=0
 MANAGER_GUI_LEAF_FEATURES=""
-MANAGER_UI_SCOPE="pod_install,ios-disable-sandbox,ios-install-cocoapods,ios-pods-source-github,ios-extract-pods,ios-pod-update,ios-xcode-dependencies,ios-pod-repo-update,ios-pod-build-check,ios-code-snippets,ios-clean-build-artifacts"
+MANAGER_UI_SCOPE="pod_install,ios-disable-sandbox,ios-install-cocoapods,ios-pods-source-github,ios-extract-pods,ios-pod-update,ios-xcode-dependencies,ios-pod-repo-update,ios-pod-build-check,ios-code-snippets,ios-clean-build-artifacts,ios-create-simulator,ios-run-project,ios-package-project"
 # 支持上级面板在完成确认后调用；显式参数不会改变本目录的功能边界。
 manager_parse_options() {
   local install_location="${JOBS_FINDER_INSTALL_LOCATION:-}" cleanup_build_products="${JOBS_FINDER_CLEANUP_BUILD_PRODUCTS:-}"
@@ -1210,7 +1210,7 @@ manager_execute_operation() {
 # 保留旧缓存动作迁移；损坏配置不能被当作“没有其它已安装项”。
 manager_validate_existing_configuration() {
   local config="${HOME}/Library/Application Support/JobsIOSTools/EnabledFeatures.txt" configured="" feature=""
-  local allowed=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-clean-cache)
+  local allowed=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-clean-cache)
   [[ -e "$config" || -L "$config" ]] || return 0
   [[ -f "$config" && -r "$config" && ! -L "$config" && ! -L "${config:h}" ]] || { print -u2 '✖ 已有 iOS 功能配置类型或权限异常，停止。'; return 1; }
   configured="$(<"$config")" || return 1
@@ -1429,7 +1429,7 @@ TRAPEXIT() {
 
 NON_INTERACTIVE=0
 SKIP_ENABLE=0
-ALL_FEATURES=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts)
+ALL_FEATURES=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project)
 REQUESTED_FEATURES=()
 FEATURE_CONFIG="${HOME}/Library/Application Support/JobsIOSTools/EnabledFeatures.txt"
 SCRIPT_DIR=""
@@ -1571,7 +1571,7 @@ register_extension() {
   /usr/bin/pluginkit -e use -i "${EXTENSION_ID}" 2>&1 | /usr/bin/tee -a "${LOG_FILE}" || exit 1
   /usr/bin/open -n "${APP_PATH}" --args --initialize-finder-extension || { log '✖ 无法初始化宿主。'; exit 1; }
   manager_restart_finder 2>&1 | /usr/bin/tee -a "${LOG_FILE}" || log 'ℹ Finder 当前未运行。'
-  log '✔ 已请求启用扩展。在 iOS 项目文件夹右键，打开“iOS / CocoaPods 辅助工具”子菜单。'
+  log '✔ 已请求启用扩展。在 iOS 项目文件夹右键，打开“iOS 开发辅助工具”子菜单。'
   log 'ℹ 菜单未出现时，在系统设置的 Finder 扩展中启用 JobsIOSTools；首次操作允许控制 Terminal。'
 }
 # 读取固定功能参数，不触碰磁盘；总面板明确选择后可使用非交互模式。
@@ -1670,7 +1670,7 @@ run_uninstall_operation() {
 
 NON_INTERACTIVE=0
 SKIP_ENABLE=0
-ALL_FEATURES=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts)
+ALL_FEATURES=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project)
 REQUESTED_FEATURES=()
 REMAINING_FEATURES=()
 FEATURE_CONFIG="${HOME}/Library/Application Support/JobsIOSTools/EnabledFeatures.txt"

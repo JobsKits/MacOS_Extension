@@ -34,7 +34,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>将你选择的文件或文件夹复制到已挂载的外部磁盘或网络卷。</string>
+	<string>为你选择的项目在桌面创建 Finder 替身，或将桌面中的所选项目复制到已挂载的外部磁盘或网络卷。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>将你选择的文件或文件夹复制到已挂载的外部磁盘或网络卷。</string>
 	<key>NSDownloadsFolderUsageDescription</key>

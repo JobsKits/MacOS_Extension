@@ -29,15 +29,22 @@ usage() {
   if [[ -z "$title" || "$title" == *[[:cntrl:]]* ]]; then
     title="${${(%):-%x}:t}"
   fi
+  local -a headings=("$title")
+  if [[ "$ACTION" == run && -n "$PROJECT" && -d "$PROJECT" ]]; then
+    headings+=("运行项目：${(V)PROJECT:t}")
+  fi
   if [[ -t 1 && -n ${TERM:-} && $TERM != dumb && ! -v NO_COLOR && ${PLAIN_OUTPUT:-0} != 1 ]]; then
-    printf '\033[1;31m%s\033[0m\n' "$title"
+    printf '\033[1;31m%s\033[0m\n' "${headings[@]}"
   else
-    print -r -- "$title"
+    print -rl -- "${headings[@]}"
   fi
   print -r -- 'Jobs 大前端开发辅助工具'
   print -r -- '用法 JobsFrontendTools.sh <rn|android|harmony|web|uniapp> <run|configure|build|pull|export|import|upgrade|automation|doctor|clean> <工程目录> [目标] [快照路径]'
   print -r -- '按回车继续，Ctrl+C 或输入结束取消。清理、导入及升级单独展示范围并确认。'
   print -r -- '运行、构建及依赖安装会执行当前工程的脚本。请只用于信任的工程。'
+  if [[ "$KIND" == uniapp && ( "$ACTION" == run || "$ACTION" == build ) ]]; then
+    print -r -- '选择目标后检查项目的 uni-app CLI，缺失时按项目清单补齐依赖。'
+  fi
   print -r -- '将本轮操作状态记录到系统临时目录的私有日志。原生工具的交互输出保留在当前终端。'
 }
 
@@ -336,7 +343,7 @@ install_js_dependencies() {
     npm)
       args=(install)
       if [[ -f "$PROJECT/package-lock.json" || -f "$PROJECT/npm-shrinkwrap.json" ]]; then args=(ci); fi
-      npm_config_engine_strict=true run_npm_dependency_command "${args[@]}"
+      npm_config_engine_strict=true run_npm_dependency_command "${args[@]}" "$@"
       return
       ;;
     pnpm)
@@ -399,6 +406,33 @@ ensure_js_dependencies() {
   install_js_dependencies
 }
 
+# 按项目脚本的本地 bin 路径检查 uni，支持工作区提升和 Yarn Plug'n'Play。
+check_project_uni() {
+  local directory="$PROJECT" cli
+  while true; do
+    if [[ "${JS_MANAGER:t}" == yarn && -f "$directory/.pnp.cjs" ]]; then
+      "$JS_MANAGER" run -B uni --version >/dev/null 2>&1
+      return
+    fi
+    cli="$directory/node_modules/.bin/uni"
+    if [[ -f "$cli" && -x "$cli" ]]; then
+      "$cli" --version >/dev/null 2>&1
+      return
+    fi
+    [[ "$directory" != / ]] || return 1
+    directory="${directory:h}"
+  done
+}
+
+ensure_uni_dependencies() {
+  if check_project_uni; then return 0; fi
+  print -r -- '当前工程的 uni-app CLI 缺失或不可用，正在按工程清单安装依赖。'
+  local -a options=()
+  if [[ "${JS_MANAGER:t}" == npm ]]; then options=(--include=dev); fi
+  install_js_dependencies "${options[@]}" || return
+  check_project_uni || fail '依赖安装后，当前工程的 uni-app CLI 仍不可用。请检查 DCloud 插件声明、锁文件及包管理器输出。'
+}
+
 scripts_for() {
   local prefix="$1"
   node -e '
@@ -413,9 +447,50 @@ scripts_for() {
 project_script() {
   step "$JS_MANAGER" run "$@"
 }
+# 在启动浏览器开发服务前说明终端与服务的关系。
+show_browser_run_notice() {
+  local title='温馨提示'
+  local -a messages=(
+    '浏览器中的页面由此终端运行的开发服务提供。使用页面时请保持终端开启，可以最小化窗口。'
+    '关闭终端会停止开发服务。需要结束运行时，请在终端按 Ctrl+C。'
+  )
+  if [[ -t 1 && -n ${TERM:-} && $TERM != dumb && ! -v NO_COLOR && ${PLAIN_OUTPUT:-0} != 1 ]]; then
+    printf '\033[1;33m%s\033[0m\n' "$title"
+  else
+    print -r -- "$title"
+  fi
+  print -rl -- "${messages[@]}"
+  print -rl -- "$title" "${messages[@]}" >> "$LOG"
+}
+# 识别直接运行的 uni H5 开发脚本，并保留脚本声明的浏览器选项。
+uni_h5_browser_mode() {
+  local script_body argument mode=open
+  script_body="$(pjson "scripts.$1")" || return 1
+  local pattern='^[[:blank:]]*uni([[:blank:]]+dev)?([[:blank:]]+-[-[:alnum:]_./:=@,+]+([[:blank:]]+[-[:alnum:]_./:=@,+]+)*)?[[:blank:]]*$'
+  [[ "$script_body" =~ "$pattern" ]] || return 1
+
+  local -a words=( ${(z)script_body} )
+  shift words
+  [[ "${words[1]}" != dev ]] || shift words
+  while (( ${#words} )); do
+    argument="${words[1]}"
+    shift words
+    case "$argument" in
+      --|-ssr|-ssr=*|--ssr|--ssr=*) return 1 ;;
+      --open|--open=*|--no-open|--no-open=*) mode=configured ;;
+      -p|--platform)
+        [[ "${words[1]}" == h5 || "${words[1]}" == web ]] || return 1
+        shift words
+        ;;
+      -p=*|--platform=*) [[ "${argument#*=}" == h5 || "${argument#*=}" == web ]] || return 1 ;;
+      -p?*) return 1 ;;
+    esac
+  done
+  print -r -- "$mode"
+}
 
 run_js_project() {
-  local prefix="$1" selected discovered
+  local prefix="$1" selected discovered browser_mode=""
   shift
   local -a options=("$@")
   if [[ "$KIND" == uniapp ]]; then
@@ -430,6 +505,25 @@ run_js_project() {
     done
   fi
   selected="$(select_target '工程脚本' "${options[@]}")" || return
+  if [[ "$prefix" == dev ]]; then
+    if [[ "$KIND" == uniapp ]]; then
+      browser_mode="$(uni_h5_browser_mode "$selected")" || browser_mode=""
+    fi
+    if [[ "$KIND" == web || -n "$browser_mode" ]]; then
+      show_browser_run_notice
+    fi
+  fi
+  if [[ "$KIND" == uniapp ]] && has_package_dependency '@dcloudio/vite-plugin-uni'; then
+    ensure_uni_dependencies || return
+    if [[ "$browser_mode" == open ]]; then
+      local -a browser_args=(--open)
+      if [[ "${JS_MANAGER:t}" == npm ]]; then browser_args=(-- --open); fi
+      project_script "$selected" "${browser_args[@]}"
+      return
+    fi
+  else
+    ensure_js_dependencies || return
+  fi
   project_script "$selected"
 }
 
@@ -1659,8 +1753,11 @@ js_action() {
       fi
       ;;
     run|build)
-      ensure_js_dependencies || return
-      if [[ "$KIND" == rn ]]; then rn_native "$ACTION"; return; fi
+      if [[ "$KIND" == rn ]]; then
+        ensure_js_dependencies || return
+        rn_native "$ACTION"
+        return
+      fi
       if [[ "$ACTION" == run ]]; then run_js_project dev dev start; else run_js_project build build; fi
       ;;
     automation)
@@ -1730,15 +1827,15 @@ run_action() {
 }
 
 main() {
-  usage
-  if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then return; fi
   KIND="${1:-}"
   ACTION="${2:-}"
   PROJECT="${3:-}"
   TARGET="${4:-}"
   SNAPSHOT="${5:-}"
+  if [[ -n "$PROJECT" && -d "$PROJECT" ]]; then PROJECT="${PROJECT:A}"; fi
+  usage
+  if [[ "$KIND" == --help || "$KIND" == -h ]]; then return; fi
   [[ -n "$PROJECT" && -d "$PROJECT" ]] || { fail '请对可用的项目文件夹执行本工具。'; return 2; }
-  PROJECT="${PROJECT:A}"
   local detected
   detected="$(find_project_kind)"
   [[ "$detected" == "$KIND" && -n "$KIND" ]] || { fail "目录与菜单项目类型不匹配（检测结果 ${detected:-未知}）。"; return 2; }
@@ -1755,6 +1852,7 @@ main() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   cd "$PROJECT" || return 1
+  if [[ "$ACTION" == run ]]; then print -r -- "运行项目：${(V)PROJECT:t}" >> "$LOG"; fi
   print -r -- "$KIND/$ACTION $PROJECT" >> "$LOG"
   run_action
   local result=$?
