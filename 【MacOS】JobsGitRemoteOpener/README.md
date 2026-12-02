@@ -52,7 +52,7 @@
 
 - 在 Finder 中右键一个 Git 仓库文件夹或仓库子目录。
 - 只有一个 `remote` 时直接用系统默认浏览器打开；多个 `remote` 时打开 Terminal，用 [**fzf**](https://formulae.brew.sh/formula/fzf) 显示远程名称和网页地址，选择本次要打开的仓库。
-- 方向键或 Tab 移动、回车确认；选择“取消本轮”、按 `←` / Esc / Ctrl+C 或空选都不打开网页。不会因配置了 upstream 或 `origin` 就跳过选择。
+- 方向键或 Tab 移动、回车打开选中的 remote。按 `←`、Esc 或 Ctrl+C 取消，空选也会直接退出。配置 upstream 或 `origin` 时仍需选择。
 - 支持常见地址：
 
   | remote 形式 | 打开结果 |

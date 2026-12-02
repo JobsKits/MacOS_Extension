@@ -43,5 +43,7 @@
 	</array>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>将所选项目的前端开发工具操作交给 Terminal，供你检查目标与操作影响。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>鸿蒙模拟器可使用本机摄像头来测试模拟设备的拍照和视频功能。</string>
 </dict>
 </plist>

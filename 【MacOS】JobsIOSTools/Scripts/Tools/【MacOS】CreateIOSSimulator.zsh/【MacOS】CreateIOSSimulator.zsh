@@ -1701,20 +1701,24 @@ jobs_fzf_pick() {
   local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
   local -a choices=("$@") menu=()
-  [[ "${JOBS_FZF_HIDE_CANCEL:-0}" == 1 ]] || menu+=($'C\t× 取消本轮')
   JOBS_FZF_SELECTED=""
   JOBS_FZF_QUERY="${JOBS_FZF_INITIAL_QUERY:-}"
   (( ${#choices[@]} )) || return 1
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0
+  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
+  [[ "$level" != confirm-root ]] || confirm_root=1
   if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
   jobs_fzf_ensure >&2 || return $?
   if [[ "$level" == root ]]; then
     header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
+    if (( confirm_root )); then
+      header='先按 ↑/↓ 或 Tab 选择，再按回车确认；← / Esc / Ctrl+C 取消'
+      bindings='start:unbind(enter),up:up+rebind(enter),down:down+rebind(enter),tab:down+rebind(enter),shift-tab:up+rebind(enter)'
+    fi
   else
     menu+=($'B\t← 返回上一层')
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
@@ -1726,7 +1730,7 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -1738,7 +1742,7 @@ jobs_fzf_pick() {
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
-  [[ -n "$record" && "$key" != C ]] || return 130
+  [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"
@@ -1877,10 +1881,7 @@ sim_prepare_unique_name() {
 }
 # 在最终确认面板前显示实际选中的组合。
 sim_confirm_creation() {
-    local result=0 title='确认创建并启动（默认取消；← 返回型号/系统）'
-    if [[ "${JOBS_FZF_HIDE_CANCEL:-0}" == 1 ]]; then
-        title='确认创建并启动（默认返回；↓ 选择创建）'
-    fi
+    local result=0 title='确认创建并启动（默认返回；↓ 选择创建）'
     sim_log "➤ 新名称：${SIM_NAME}"
     if [[ "$SIM_RUNTIME_NAME" == *未确认支持* ]]; then
         sim_log '⚠ 所选系统未被 Xcode 明确列为支持该型号，创建可能失败；失败时可以明确返回重选。'
@@ -1959,10 +1960,7 @@ sim_create_and_boot() {
 }
 # 只在确认重选后重新打开型号和系统列表。
 sim_confirm_reselection() {
-    local result=0 title='是否重新选择型号和系统（默认取消）'
-    if [[ "${JOBS_FZF_HIDE_CANCEL:-0}" == 1 ]]; then
-        title='是否重新选择型号和系统'
-    fi
+    local result=0 title='是否重新选择型号和系统'
     jobs_fzf_pick "$title" confirm-root '重新选择型号和系统' || result=$?
     if (( result == 0 )); then return 0; fi
     sim_log '➤ 已停止，未重复选择或再次创建模拟器。'

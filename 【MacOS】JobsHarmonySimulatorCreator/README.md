@@ -86,6 +86,7 @@ Emulator -start JobsHarmony_phone
 - macOS Apple Silicon：[CLT 6.1.1.280 / Mac ARM64](https://libsdl.org/harmonyos-devtools/commandline-tools-mac-arm64-6.1.1.280.zip)，2,025,336,267 字节（约 2.03 GB）。
 - Windows x64 桌面右键入口使用对应 [Windows 包](https://libsdl.org/harmonyos-devtools/commandline-tools-windows-x64-6.1.1.280.zip)，实现与安装方法见[Windows 平行工程](../../WindowsOS@Extension/【WindowsOS】JobsHarmonySimulatorCreator/README.md)。
 - 首屏回车授权后，缺少兼容工具时自动补齐；已有健康工具直接复用。工具安装到 `~/Library/Application Support/JobsHarmonySimulator/clt-<实际版本>-<唯一后缀>/`，下次自动发现，不覆盖 DevEco 或旧版本。
+- SDL 归档下载前，以限时小流量 Range 请求测实际速度。默认比较当前链路和已启用的手工系统代理，显式 curl 代理环境（含空值）优先。终端显示所选链路、速率和剩余时间。低速或断流后重新测速，同一归档的断点可在本轮接着传输。代理只作用于本次下载命令。
 - 安装前校验固定大小、SHA-256 和 ZIP 路径，解压后检查 `Emulator -help`，通过才发布独立目录。摘要固定于本次验证的 **SDL 镜像快照**，不是华为官方公布的摘要。失败清理本次暂存，保留原有工具、设备和镜像。 镜像若轮换到尚无可信摘要的新制品，则保留现有工具并停止自动安装。
 - 工具包包含 Emulator 和 SDK，**不包含可启动的 Release 系统镜像**。脚本在缺镜像时通过官方 `-imageList -downloaded false` 读取清单，再用 `-install` 下载选中的稳定版镜像；工具镜像免登录不代表官方服务的所有地区或账号限制都不存在。
 
@@ -114,7 +115,7 @@ Emulator -start JobsHarmony_phone
 
 显式工具路径有误或需改选时仍可进入工具准备向导：1 从 SDL 安装，2 指定已安装路径，3 打开华为官方备选入口。选择器健康 fzf 优先，否则编号选择；回车采用首项，手机优先、系统版本按数字降序。`q`、Esc 或 `Ctrl+C` 取消。默认名称采用 `JobsHarmony_phone_YYYYMMDD_HHMMSS`，设备类型与重名后缀均使用下划线。官方 Emulator 不接受连字符 `-`；本入口将自定义名称限制为英文字母开头、最多 64 字符，只含英文字母、数字、空格、下划线或加号，且不能以空格结尾。显式名称与已有实例按大小写不敏感规则检测冲突，确认创建前再查询一次，不覆盖或删除现有设备。
 
-工具定位支持：
+本次运行的环境选项如下。
 
 | 环境变量 | 范围 |
 | --- | --- |
@@ -122,6 +123,8 @@ Emulator -start JobsHarmony_phone
 | `DEVECO_STUDIO_HOME` | DevEco `.app` / `Contents` 或 CLT 根目录。 |
 | `TOOL_HOME` | 未指定上一项时采用的 DevEco / CLT 根目录。 |
 | `HARMONY_CLT_ARCHIVE` | 已下载的同版本 SDL ZIP；安装时校验固定大小与 SHA-256。 |
+| `HARMONY_CLT_NETWORK` | SDL 下载链路。默认 `auto`，`current` 只用当前调用环境，`system` 只用已启用的手工系统代理。 |
+| `HARMONY_IMAGE_HTTP_PROXY` | 华为在线镜像清单和下载的独立代理。接受带端口且不含凭据的 HTTP(S) 地址。未指定时使用 Emulator 当前链路。 |
 
 显式路径缺失、不可执行或能力不兼容时不自动换用其它 SDK；`--check` 直接失败，交互模式可在准备向导中明确改选路径。无显式路径才检查标准 DevEco 安装位置、脚本安装的 CLT 目录及所有 PATH 候选，逐个执行带 15 秒上限的 `-help`，过滤 Android 同名工具和不支持新建的旧版本；仅有一个兼容候选时自动选定，多个兼容候选才要求明确指定。macOS 不区分大小写时，PATH 中的 `emulator` 也可能匹配 `Emulator`，因此不能只按文件名或候选数量判断。环境只影响本次进程，不写 Shell 配置或代理。查询字段严格按官方 `SoftWareVersion`、`deviceType`、`downloaded`、`osVersion`、`releaseType` 处理，Beta 与未下载镜像不进入创建列表。
 

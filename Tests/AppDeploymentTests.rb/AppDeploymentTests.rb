@@ -655,6 +655,26 @@ class AppDeploymentTests < Minitest::Test
     assert_equal before, after
   end
 
+  def test_frontend_camera_usage_follows_the_installed_host
+    frontend = File.join(File.dirname(@built), 'JobsFrontendTools.app')
+    make_app(frontend, 'frontend', app_id: 'com.jobs.JobsFrontendTools')
+    shell(<<~'ZSH')
+      functions[jobs_deployment_sign_container]="$functions[jobs_deployment_sign_container_original]"
+      jobs_deployment_codesign_container() { return 0; }
+      jobs_deployment_install "$BUILT" "$APP_ID" "$EXTENSION" "$EXTENSION_ID" && jobs_deployment_commit || exit 1
+      frontend="${BUILT:h}/JobsFrontendTools.app"
+      container_plist="$CONTAINER/Contents/Info.plist"
+      usage='测试模拟器拍照。'
+      /usr/bin/plutil -replace NSCameraUsageDescription -string "$usage" "$frontend/Contents/Info.plist" || exit 2
+      jobs_deployment_install "$frontend" com.jobs.JobsFrontendTools "$EXTENSION" "$EXTENSION_ID" && jobs_deployment_commit || exit 3
+      [[ "$(/usr/bin/plutil -extract NSCameraUsageDescription raw -o - "$container_plist")" == "$usage" ]] || exit 4
+      jobs_deployment_unregister_host_command() { return 0; }
+      jobs_deployment_uninstall "$CONTAINER/Contents/Applications/JobsFrontendTools.app" com.jobs.JobsFrontendTools "$EXTENSION" "$EXTENSION_ID" || exit 5
+      [[ -d "$DEPLOYED" && -f "$container_plist" ]] || exit 6
+      ! /usr/bin/plutil -extract NSCameraUsageDescription raw -o /dev/null "$container_plist" 2>/dev/null || exit 7
+    ZSH
+  end
+
   def test_cleanup_removes_only_committed_derived_root_and_deployed_host_still_runs
     sibling = File.join(File.dirname(@derived), 'JobsOtherDerivedData')
     FileUtils.mkdir_p(sibling)

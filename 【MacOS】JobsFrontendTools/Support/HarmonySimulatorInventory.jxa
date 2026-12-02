@@ -22,7 +22,9 @@ function run(argv) {
 
     const rawPort = getField(instance['hw.hdc.port'], instance.hw?.hdc?.port);
     let target = '';
-    if (running && rawPort !== undefined) {
+    if (running && (rawPort === undefined || rawPort === 'notset')) {
+      target = 'auto\t' + path;
+    } else if (running) {
       const port = Number(rawPort);
       if (!/^\d+$/.test(String(rawPort)) || port < 1 || port > 65535 || ports.has(port)) {
         throw Error('鸿蒙模拟器的 HDC 端口无效或重复。');

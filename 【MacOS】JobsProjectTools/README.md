@@ -62,7 +62,7 @@ iOS 资格要求本层 `.xcodeproj/project.pbxproj` 明确配置 `SDKROOT = ipho
 
 读取 Xcode 元数据时单文件上限为 1 MiB；已存在但不可读、编码 / XML 损坏、超过上限或明确的工程引用无法解析时，按未知类型处理，隐藏 VSCode / Android Studio 项目入口，不把读取失败当作非 iOS。可正常读取的 macOS 工程、SDK 宏以及纯 Swift Package 不因此禁用 VSCode。
 
-打开 Git 远程地址时，唯一 remote 直接打开默认浏览器；多个 remote 才进入 Terminal 的 [**fzf**](https://formulae.brew.sh/formula/fzf) 列表，显示远程名称与网页地址。↑/↓ 或 Tab 选择、回车打开；取消行、← / Esc / Ctrl+C、空选和选择器失败均不打开默认项。多远程需要健康的 fzf（`brew install fzf`）和 Terminal 自动化授权，缺失时停止并提示；复制远程地址保留原有优先规则。
+打开 Git 远程地址时，唯一 remote 直接打开默认浏览器；多个 remote 才进入 Terminal 的 [**fzf**](https://formulae.brew.sh/formula/fzf) 列表，显示远程名称与网页地址。↑/↓ 或 Tab 选择，回车打开。←、Esc 或 Ctrl+C 取消，空选和选择器失败也会直接结束。多远程需要健康的 fzf（`brew install fzf`）和 Terminal 自动化授权，缺失时停止并提示；复制远程地址保留原有优先规则。
 
 Git 子菜单只接受有效 Git 工作树内的普通文件夹及其内部空白处，支持仓库根、子目录、子模块和 worktree；原 Git 身份校验与操作确认保持不变。旧 `git-sourcetree` 配置保留为兼容标识，但菜单和宿主派发均拒绝此动作；不影响其它六项 Git 功能。
 

@@ -2629,12 +2629,11 @@ jobs_fzf_ensure() {
     (( delay < 30 )) && delay=$(( delay * 2 > 30 ? 30 : delay * 2 ))
   done
 }
-# 单选默认取消，操作行与业务数据分开；返回、取消和失败分别传播。
+# 返回、取消和选择器失败分别传播。
 jobs_fzf_pick() {
   local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
   local -a choices=("$@") menu=()
-  [[ "${JOBS_FZF_HIDE_CANCEL:-0}" == 1 ]] || menu+=($'C\t× 取消本轮')
   JOBS_FZF_SELECTED=""
   JOBS_FZF_SELECTED_INDEX=0
   JOBS_FZF_QUERY="${JOBS_FZF_INITIAL_QUERY:-}"
@@ -2642,13 +2641,18 @@ jobs_fzf_pick() {
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0
+  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
+  [[ "$level" != confirm-root ]] || confirm_root=1
   if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}" JOBS_FZF_SELECTED_INDEX=1; return 0; fi
   jobs_fzf_ensure >&2 || return $?
   if [[ "$level" == root ]]; then
     header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
+    if (( confirm_root )); then
+      header='先按 ↑/↓ 或 Tab 选择，再按回车确认；← / Esc / Ctrl+C 取消'
+      bindings='start:unbind(enter),up:up+rebind(enter),down:down+rebind(enter),tab:down+rebind(enter),shift-tab:up+rebind(enter)'
+    fi
   else
     menu+=($'B\t← 返回上一层')
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
@@ -2660,7 +2664,7 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -2672,7 +2676,7 @@ jobs_fzf_pick() {
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
-  [[ -n "$record" && "$key" != C ]] || return 130
+  [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"
@@ -2729,7 +2733,7 @@ fzf_ready() {
 # 只把展示名交给选择器；以原序号映回ID，重复名称也不会误选。
 fzf_pick_row() {
   local heading="$1" parent="${2:-0}" result=0 level=root row="" index=0
-  local JOBS_FZF_HIDE_CANCEL=1
+
   local -a lines=() identifiers=()
   for row in "${ROWS[@]}"; do
     if [[ "$row" == *$'\t'* ]]; then
@@ -3439,9 +3443,9 @@ run_simulator_creator() {
   receipt="$(/usr/bin/mktemp "$LOG_FILE.created.XXXXXX")" || return 1
   log "▶ 复用桌面模拟器创建入口：$creator"
   if [[ "$platform" == ios ]]; then
-    JOBS_FLUTTER_CREATE_AND_RUN=1 JOBS_FZF_HIDE_CANCEL=1 JOBS_FLUTTER_CREATED_DEVICE_FILE="$receipt" /bin/zsh "$creator" || result=$?
+    JOBS_FLUTTER_CREATE_AND_RUN=1 JOBS_FLUTTER_CREATED_DEVICE_FILE="$receipt" /bin/zsh "$creator" || result=$?
   else
-    JOBS_FLUTTER_CREATE_AND_RUN=1 JOBS_FZF_HIDE_CANCEL=1 JOBS_FLUTTER_CREATED_DEVICE_FILE="$receipt" /bin/zsh "$creator" --create || result=$?
+    JOBS_FLUTTER_CREATE_AND_RUN=1 JOBS_FLUTTER_CREATED_DEVICE_FILE="$receipt" /bin/zsh "$creator" --create || result=$?
   fi
   if [[ -f "$receipt" && ! -L "$receipt" ]]; then
     row="$(< "$receipt")"
@@ -3543,7 +3547,7 @@ choose_virtual_device() {
 # 根层区分真机、虚拟设备与其它目标；不将操作行作为设备ID。
 choose_device() {
   local result=0
-  local -x JOBS_FZF_HIDE_CANCEL=1
+
   HARMONY_PREPARATION_FAILED=0
   RUN_CREATED_DEVICE=0
   while true; do

@@ -252,7 +252,6 @@ class FinderManagerPreflightTests < Minitest::Test
   SOURCE = File.read(MANAGER)
   KEYS = SOURCE[/^FEATURE_KEYS=\(([^)]+)\)/, 1].split.freeze
   PROJECTS = SOURCE.scan(/^FEATURE_PROJECT_DIR\[([^\]]+)\]="([^"]+)"/).to_h.freeze
-  PANEL_FEATURES = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')).scan(/FeatureOption\(identifier: "([^"]+)"/).flatten.freeze
 
   def test_missing_unselected_project_does_not_block_selected_project
     output, errors, result = run_fixture('path_copier', available: ['path_copier'])
@@ -264,15 +263,24 @@ class FinderManagerPreflightTests < Minitest::Test
   end
 
   def test_selecting_every_leaf_with_one_missing_project_only_fails_that_unit
-    output, errors, result = run_fixture(PANEL_FEATURES.join(','), available: KEYS - ['file-create'])
+    available = KEYS - ['file-create']
+    declared, errors, result = run_fixture(
+      'all', available: available, checks: "print -rl -- \"\${SELECTABLE_FUNCTION_IDS[@]}\"\n"
+    )
+    assert result.success?, declared + errors
+    leaves = declared.lines.map(&:chomp)
+    assert_includes leaves, 'file-create'
+    assert_equal leaves.uniq, leaves
+
+    output, errors, result = run_fixture('all', available: available)
     assert_equal 1, result.exitstatus, output + errors
     installs = output.lines.grep(/^INSTALL=/).map { |line| line.chomp.delete_prefix('INSTALL=') }
-    assert_equal (KEYS - ['file-create']).sort, installs.sort
-    assert_includes output, "SUMMARY=1|#{PANEL_FEATURES.length - 1}|1"
+    assert_equal available.sort, installs.sort
+    assert_includes output, "SUMMARY=1|#{leaves.length - 1}|1"
     assert_includes output, 'JobsFileCreator/JobsFileCreator.xcodeproj/project.pbxproj'
     events = output.lines.grep(/^JOBS_MANAGER_EVENT\t/).map { |line| line.split("\t")[1, 2] }
     assert_equal [['file-create', 'failed']], events.select { |_, state| state == 'failed' }
-    assert_equal PANEL_FEATURES.length - 1, events.count { |_, state| state == 'succeeded' }
+    assert_equal (leaves - ['file-create']).sort, events.select { |_, state| state == 'succeeded' }.map(&:first).sort
     assert_includes output, "JOBS_MANAGER_EVENT\tflutter-maintenance\tsucceeded"
     refute_includes errors, 'blocked unexpected system operation'
   end

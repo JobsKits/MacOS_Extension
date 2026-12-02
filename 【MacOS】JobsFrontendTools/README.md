@@ -27,7 +27,21 @@
 - 用「从终端运行项目」直接启动 uni-app H5 开发脚本时，Vite 就绪后用默认浏览器打开实际服务地址。端口冲突时使用 Vite 重新分配的端口。终端继续运行开发服务，脚本已声明的浏览器选项仍由工程控制。
 - JavaScript、Vue 3 等 Web 工程和 uni-app H5 启动开发服务前，终端会显示「温馨提示」。开发服务在当前终端前台运行，继续使用页面时可最小化终端，关闭窗口会停止服务。需要结束时，在终端按 `Ctrl+C`。
 - Android 工程没有升级任务或依赖锁时，「升级项目依赖」会提供刷新依赖解析。看到范围提示后直接按回车执行，输入任意字符后按回车取消。终端先显示读取 Gradle 任务、再显示刷新阶段，等待期间约每 10 秒报告用时。Gradle 报错原文留在终端，本轮阶段和结果写入私有日志。[Gradle 依赖刷新](https://docs.gradle.org/current/userguide/dependency_caching.html#sec:refreshing-dependencies)
-- 鸿蒙拉取依赖使用 OHPM。配置另需 Hvigor。可以用 `JOBS_HARMONY_CLT_HOME` 指定 DevEco Studio 或 CLI 目录。未找到工具时，交由可用的 Jobs 鸿蒙工具准备入口校验镜像工具包，并在 Terminal 展示官方许可供本人确认。[命令行工具镜像目录](https://libsdl.org/harmonyos-devtools/) · [华为工具说明](https://developer.huawei.com/consumer/cn/deveco-studio/resources/)
+- 鸿蒙拉取依赖使用 OHPM。配置另需 Hvigor。可以用 `JOBS_HARMONY_CLT_HOME` 指定 DevEco Studio 或 CLI 目录。未找到工具时优先使用当前包内的工具准备入口。真机只补齐所需工具并由本人确认官方许可，系统镜像在模拟器流程中按需获取。[命令行工具镜像目录](https://libsdl.org/harmonyos-devtools/) · [华为工具说明](https://developer.huawei.com/consumer/cn/deveco-studio/resources/)
+- 鸿蒙模拟器启动时可能请求本机摄像头权限，用于模拟设备的拍照和视频测试。macOS 显示权限提示，由用户决定是否允许。独立前端宿主声明用途，联合 App 在安装或更新前端宿主时同步该说明。[Apple 摄像头权限说明](https://developer.apple.com/documentation/bundleresources/requesting-authorization-for-media-capture-on-macos)
+
+### 1.1、<span id="harmony-download-network">鸿蒙工具包与系统镜像的下载链路</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+- 「从终端运行项目」选择「模拟器 → 新建模拟器…」后，缺少工具时会从 SDL 下载约 2.03 GB 的 ARM64 DevEco 命令行工具包。下载前对实际归档使用限时小范围请求测速。默认比较当前链路和本机已启用的代理，显式设置的 curl HTTPS 代理、通用代理或绕过变量（含空值）优先。工具包继续按已审阅的大小和 SHA-256 校验。[SDL 镜像目录](https://libsdl.org/harmonyos-devtools/)
+- 可用 `HARMONY_CLT_NETWORK` 选择 `auto`（默认）、`current`（只用当前调用环境）或 `system`（只用已启用的手工系统代理）。终端显示测速结果、实际下载链路、速率和剩余时间。长时间低速或断流后重新测速，对标识一致的归档续传。代理仅传给本次下载命令，可按 `Ctrl+C` 结束。已有同版本 ZIP 时可通过 `HARMONY_CLT_ARCHIVE` 使用本地文件，大小及 SHA-256 照常检查。
+- 可启动的系统镜像由官方 DevEco Emulator 查询和下载，默认使用 Emulator 当前链路。需要指定代理时，设置 `HARMONY_IMAGE_HTTP_PROXY` 为带端口且不含凭据的 HTTP(S) 地址。该选项仅传给本次官方在线查询和下载命令。[华为模拟器命令行说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-emulator-command-line)
+
+### 1.2、<span id="harmony-run-from-terminal">从终端运行鸿蒙工程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+- 在实际工程根目录选择「鸿蒙 → 从终端运行项目」。选择模拟器后，已停止的实例由 DevEco 后台启动。Terminal 显示等待状态，确认同一实例的 HDC 目标已连接后开始编译，并在安装前复核目标。
+- DevEco 快照启动超时并自行冷启动时，终端继续等候同一实例的 HDC 连接。如果恢复后仍未就绪，终端保留原启动退出码和日志。
+- 工程有自己的 `Tools/build.zsh` 时，运行入口优先调用它，使用工程配置的依赖及构建参数。其余工程使用已发现的 Hvigor。
+- 模拟器接受当前构建产出的未签名调试 HAP。需要签名的 Kit 仍按各自要求配置。真机需要与目标设备匹配的已签名 HAP。[华为模拟器调试说明](https://developer.huawei.com/consumer/cn/doc/harmonyOS-faqs/faqs-simulator-4/)
 
 ## 二、<span id="install">安装和卸载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

@@ -14,6 +14,8 @@ ADB=""
 OHPM=""
 HDC=""
 HARMONY_SDK=""
+HARMONY_TOOL_ROOT=""
+WORKER_FILE=""
 typeset -a EXPO GRADLE HVIGOR
 
 fail() {
@@ -165,7 +167,7 @@ select_option() {
 
 # 在同一个终端复用现有模拟器创建器，仅回传本轮创建的设备身份。
 frontend_create_simulator() {
-  local platform="$1" worker="${${(%):-%x}:A}" creator script receipt row identity result=0
+  local platform="$1" worker="$WORKER_FILE" creator script receipt row identity result=0
   local -a arguments=(--create)
   case "$platform" in
     IOS) arguments=() ;;
@@ -182,7 +184,7 @@ frontend_create_simulator() {
     { fail "找不到 $platform 模拟器创建脚本，请更新完整的前端开发辅助工具。"; return 1; }
   receipt="$(/usr/bin/mktemp "${LOG}.created.XXXXXXXX")" || return
   print -u2 -r -- "正在新建 $platform 模拟器。"
-  JOBS_FLUTTER_CREATE_AND_RUN=1 JOBS_FZF_HIDE_CANCEL=1 JOBS_FLUTTER_CREATED_DEVICE_FILE="$receipt" \
+  JOBS_FLUTTER_CREATE_AND_RUN=1 JOBS_FLUTTER_CREATED_DEVICE_FILE="$receipt" \
     step /bin/zsh "$creator" "${arguments[@]}" >&2 || result=$?
   if [[ -f "$receipt" && ! -L "$receipt" && -O "$receipt" ]]; then row="$(<"$receipt")"; fi
   /bin/rm -f -- "$receipt"
@@ -748,7 +750,12 @@ android_device() {
 
 artifact_paths() {
   local type="$1"
-  /usr/bin/find . \( -name .git -o -name node_modules -o -name oh_modules -o -name .gradle -o -name Pods \) -prune     -o -type f -path '*/build/outputs/*' -name "*.$type" -print
+  local -a output_paths=(-path '*/build/outputs/*')
+  case "$type" in
+    hap|app) output_paths+=(-o -path '*/build/*/outputs/*') ;;
+  esac
+  /usr/bin/find . \( -name .git -o -name node_modules -o -name oh_modules -o -name .gradle -o -name Pods \) -prune \
+    -o -type f \( "${output_paths[@]}" \) -name "*.$type" -print
 }
 
 # 从所选设备解析当前用户可用的启动入口，并等待 Activity Manager 返回结果。
@@ -1099,6 +1106,7 @@ activate_harmony_root() {
   fi
   harmony_requirements_met || return 1
   HARMONY_SDK="$DEVECO_SDK_HOME"
+  HARMONY_TOOL_ROOT="$dir"
 }
 
 # 仅依赖操作不要求编译器；其余动作按用途检查对应工具。
@@ -1114,6 +1122,7 @@ harmony_requirements_met() {
 discover_harmony_tools() {
   local dir explicit="${JOBS_HARMONY_CLT_HOME:-${DEVECO_STUDIO_HOME:-${DEVECO_HOME:-}}}"
   local original_path="$PATH" original_node="${DEVECO_NODE_HOME:-}"
+  HARMONY_TOOL_ROOT=''
   local -a roots=( /Applications/DevEco*.app/Contents(N/) "$HOME"/Applications/DevEco*.app/Contents(N/)
     "${JOBS_HARMONY_TOOLS_HOME:-$HOME/Library/Application Support/JobsHarmonySimulator}"/clt-*(N/)
     "$HOME/Library/Caches/JobsSoftwareEnvironments/HarmonyOS"/*/command-line-tools(N/)
@@ -1139,8 +1148,9 @@ discover_harmony_tools() {
 
 # 交给已部署的工具准备入口校验归档及处理官方许可，再重新探测。
 prepare_harmony_tools() {
-  local worker="${${(%):-%x}:A}" creator receipt result=0
-  for creator in "${worker:h:h:h:h:h}/JobsDesktopTools.app/Contents/Resources/CreateHarmonySimulator.zsh" \
+  local worker="$WORKER_FILE" creator receipt result=0
+  for creator in "${worker:h}/SimulatorCreators/CreateHarmonySimulator.zsh" \
+    "${worker:h:h:h:h:h}/JobsDesktopTools.app/Contents/Resources/CreateHarmonySimulator.zsh" \
     "${worker:h:h:h}/【MacOS】JobsHarmonySimulatorCreator/Scripts/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh"; do
     [[ -f "$creator" && ! -L "$creator" ]] && break
   done
@@ -1221,13 +1231,30 @@ harmony_emulator_tool() {
 
 # 查询所有官方实例，保留名称、路径与 UUID 供启动前后核对。
 harmony_emulator_inventory() {
-  local emulator="$1" mode="$2" identity="${3:-}" details parser
-  parser="${${(%):-%x}:A:h}/HarmonySimulatorInventory.jxa"
+  local emulator="$1" mode="$2" identity="${3:-}" details parser entry instance port
+  parser="${WORKER_FILE:h}/HarmonySimulatorInventory.jxa"
   [[ -f "$parser" ]] || { fail '鸿蒙模拟器清单组件缺失，请更新当前右键工具。'; return 1; }
   details="$(harmony_device_query 20 "$emulator" -list -details)" ||
     { fail 'DevEco 无法列出现有鸿蒙模拟器。'; return 1; }
   (( ${#details} <= 100000 )) || { fail '鸿蒙模拟器清单超过可解析范围。'; return 1; }
-  /usr/bin/osascript -l JavaScript "$parser" "$mode" "$details" "$identity"
+  entry="$(/usr/bin/osascript -l JavaScript "$parser" "$mode" "$details" "$identity")" || return
+  if [[ "$mode" == target && "$entry" == auto$'\t'* ]]; then
+    # CLT 可能只在该实例 QEMU 日志中公开自动分配的端口。
+    instance="${entry#*$'\t'}"
+    port="$(/usr/bin/awk '/listen bridge socket port [0-9]+$/ { port=$NF } END { print port }' "$instance/Log/qemu.log" 2>/dev/null)" || return 0
+    [[ "$port" == <-> && ${#port} -le 5 && "$port" -ge 1 && "$port" -le 65535 ]] || return 0
+    /usr/sbin/lsof -nP -a -c /'^Emulator$'/ -iTCP:"$port" -sTCP:LISTEN -Fn 2>/dev/null |
+      /usr/bin/grep -Fx "n127.0.0.1:$port" >/dev/null || return 0
+    entry="127.0.0.1:$port"
+  fi
+  print -r -- "$entry"
+}
+
+harmony_simulator_name_matches() {
+  local target="$1" expected="$2" actual
+  actual="$(harmony_device_query 6 "$HDC" -t "$target" shell param get ohos.qemu.hvd.name)" || return
+  actual="$(print -r -- "$actual" | /usr/bin/sed -E 's/[[:space:]]+$//')"
+  [[ "$actual" == "$expected" ]]
 }
 
 # HDC 仅返回设备标识。排除诊断行和控制字符，供两个设备分支复核。
@@ -1259,25 +1286,65 @@ harmony_physical_device() {
   done
 }
 
-# 只启动明确选中的模拟器，并等待官方实例详情对应的 HDC 目标。
+# 官方启动命令可以一直占用前台到关窗。隔离启动输出，再按所选实例接续。
 harmony_wait_simulator() {
-  local emulator="$1" identity="$2" state target targets started=$SECONDS
+  local emulator="$1" identity="$2" state target targets started=$SECONDS launch_log='' launcher='' result=0
+  local next_connect=0 restart_deadline=0 restart_state
   state="$(harmony_emulator_inventory "$emulator" state "$identity")" || return
   if [[ "${state%%$'\t'*}" == stopped ]]; then
-    step "$emulator" -start "${state#*$'\t'}" >&2 || return
+    launch_log="$(umask 077; /usr/bin/mktemp "${LOG}.emulator.XXXXXXXX")" || return
+    print -u2 -r -- "正在启动鸿蒙模拟器：${state#*$'\t'}。启动日志 $launch_log"
+    (
+      cd -- "${launch_log:h}" || exit 1
+      exec /usr/bin/nohup "$emulator" -start "${state#*$'\t'}"
+    ) </dev/null > "$launch_log" 2>&1 &
+    launcher=$!
   fi
+  print -u2 -r -- "正在等候鸿蒙模拟器的 HDC 连接：${state#*$'\t'}。"
   while (( SECONDS - started < 240 )); do
     target="$(harmony_emulator_inventory "$emulator" target "$identity")" || return
     if [[ -n "$target" ]]; then
       targets="$(harmony_hdc_targets)" || return
-      if [[ $'\n'"$targets"$'\n' == *$'\n'"$target"$'\n'* ]]; then
+      if [[ $'\n'"$targets"$'\n' == *$'\n'"$target"$'\n'* ]] &&
+        harmony_simulator_name_matches "$target" "${state#*$'\t'}"; then
         print -r -- "$target"
         return 0
+      fi
+      if (( SECONDS >= next_connect )); then
+        harmony_device_query 6 "$HDC" tconn "$target" >> "${launch_log:-$LOG}" 2>&1 || true
+        next_connect=$((SECONDS + 5))
+      fi
+    fi
+    if [[ -n "$launcher" ]] && ! /bin/kill -0 "$launcher" 2>/dev/null; then
+      wait "$launcher" || result=$?
+      launcher=''
+      if (( result == 137 )); then
+        # DevEco 快照启动失败时可能结束原进程并自行冷启动同一实例。
+        restart_deadline=$((SECONDS + 15))
+        print -u2 -r -- '鸿蒙模拟器启动进程退出（137），正在复核 DevEco 是否接续启动所选实例。'
+        print -r -- "鸿蒙模拟器启动进程退出（137）。启动日志 $launch_log" >> "$LOG"
+      elif (( result != 0 )); then
+        fail "鸿蒙模拟器启动失败（退出码 $result）。启动日志 $launch_log"
+        return "$result"
+      fi
+    fi
+    if (( restart_deadline > 0 )); then
+      restart_state="$(harmony_emulator_inventory "$emulator" state "$identity")" || break
+      if [[ "${restart_state%%$'\t'*}" == running ]]; then
+        restart_deadline=0
+        print -u2 -r -- 'DevEco 已报告所选实例运行，继续等候 HDC 核对设备。'
+      elif (( SECONDS >= restart_deadline )); then
+        break
       fi
     fi
     /bin/sleep 2 || return 130
   done
-  fail '所选鸿蒙模拟器尚未在时限内连接，请检查模拟器窗口和 HDC 授权。'
+  if (( result == 137 )); then
+    fail "鸿蒙模拟器启动进程退出（137），所选实例未通过 HDC 就绪检查。启动日志 $launch_log"
+    return "$result"
+  fi
+  fail "所选鸿蒙模拟器未在时限内连接 HDC。日志 ${launch_log:-$LOG}"
+  return 1
 }
 
 # 现有实例与新建共用同一中文菜单，新建放在最后并复用系统创建器。
@@ -1320,7 +1387,7 @@ harmony_simulator_device() {
 
 # 先选择真机或模拟器，再编译、复核目标并安装。
 run_harmony_project() {
-  local mode device selected emulator identity current targets hap bundle ability
+  local mode device selected emulator identity current targets hap bundle ability module module_root output java_home candidate state result=0
   local -a files
   mode="$(select_option '选择鸿蒙运行设备类型' 真机 模拟器)" || return
   harmony_tools || return
@@ -1332,24 +1399,52 @@ run_harmony_project() {
     IFS=$'\t' read -r device identity emulator <<< "$selected"
     [[ "$device" == 127.0.0.1:<-> ]] || { fail '鸿蒙模拟器未返回有效的 HDC 运行目标。'; return 1; }
   fi
-  step "${HVIGOR[@]}" assembleHap --mode module -p buildMode=debug --no-daemon || return
-  files=( "${(@f)$(artifact_paths hap | /usr/bin/grep -vi unsigned)}" )
-  files=( "${(@)files:#}" )
-  hap="$(select_target '已签名的 HAP' "${files[@]}")" || { fail '如仅生成 unsigned HAP，请在 DevEco Studio 配置设备签名。'; return 1; }
+  if [[ -n "$HARMONY_TOOL_ROOT" ]] && has_file ./Tools/build.zsh && ! has_file ./hvigorw; then
+    java_home="${JAVA_HOME:-$(/usr/libexec/java_home -v 17 2>/dev/null)}"
+    JAVA_HOME="$java_home" JOBS_HARMONY_CLT_HOME="$HARMONY_TOOL_ROOT" step /bin/zsh ./Tools/build.zsh || return
+  else
+    step "${HVIGOR[@]}" assembleHap --mode module -p buildMode=debug --no-daemon || return
+  fi
+  for candidate in "${(@f)$(artifact_paths hap)}"; do
+    [[ -n "$candidate" ]] || continue
+    [[ "$mode" != 真机 || "${candidate:t:l}" != *unsigned* ]] || continue
+    files+=("$candidate")
+  done
+  if (( ! ${#files} )); then
+    if [[ "$mode" == 真机 ]]; then fail '真机调试需要签名 HAP，请配置目标设备的调试签名。'
+    else fail '编译完成，但未找到可安装的 HAP。'; fi
+    return 1
+  fi
+  hap="$(select_target '选择调试 HAP' "${files[@]}")" || return
+  module_root="${hap%%/build/*}"
   bundle="$(harmony_json_field AppScope/app.json5 bundleName)"
-  ability="$(harmony_json_field "${hap%%/build/*}/src/main/module.json5" mainElement)"
-  [[ -n "$bundle" && -n "$ability" ]] || { fail '无法解析 bundleName 或启动 Ability。'; return 1; }
+  ability="$(harmony_json_field "$module_root/src/main/module.json5" mainElement)"
+  module="$(harmony_json_field "$module_root/src/main/module.json5" name)"
+  [[ -n "$bundle" && -n "$ability" && -n "$module" ]] || { fail '无法解析 bundleName、模块名或启动 Ability。'; return 1; }
   if [[ -n "$identity" ]]; then
     current="$(harmony_emulator_inventory "$emulator" target "$identity")" || return
     [[ "$current" == "$device" ]] || { fail '所选鸿蒙模拟器的连接已变化，请重新选择。'; return 1; }
+    state="$(harmony_emulator_inventory "$emulator" state "$identity")" || return
+    harmony_simulator_name_matches "$device" "${state#*$'\t'}" ||
+      { fail '安装前复核失败，HDC 目标已不属于所选鸿蒙模拟器。'; return 1; }
   fi
   targets="$(harmony_hdc_targets)" || return
   if [[ $'\n'"$targets"$'\n' != *$'\n'"$device"$'\n'* ]]; then
     fail "所选鸿蒙设备已断开（$device）。"
     return 1
   fi
-  step "$HDC" -t "$device" install -r "$hap" &&
-    step "$HDC" -t "$device" shell aa start -b "$bundle" -a "$ability"
+  output="$(step "$HDC" -t "$device" install -r "$hap" 2>&1)" || result=$?
+  print -r -- "$output"
+  if (( result != 0 )) || [[ "${output:l}" != *'install bundle successfully'* ]]; then
+    fail 'HDC 未成功安装 HAP，已停止启动应用。'
+    return "$((result > 0 ? result : 1))"
+  fi
+  output="$(step "$HDC" -t "$device" shell aa start -b "$bundle" -m "$module" -a "$ability" 2>&1)" || result=$?
+  print -r -- "$output"
+  if (( result != 0 )) || [[ "${output:l}" != *'start ability successfully'* ]]; then
+    fail 'HDC 未成功启动 Ability。'
+    return "$((result > 0 ? result : 1))"
+  fi
 }
 
 # Gradle 源码和可能含本机值的属性只记摘要，供导入核对工程版本。
@@ -1827,6 +1922,7 @@ run_action() {
 }
 
 main() {
+  WORKER_FILE="${${(%):-%x}:A}"
   KIND="${1:-}"
   ACTION="${2:-}"
   PROJECT="${3:-}"

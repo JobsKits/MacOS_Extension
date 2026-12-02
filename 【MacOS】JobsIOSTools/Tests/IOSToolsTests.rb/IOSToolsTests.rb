@@ -463,6 +463,103 @@ class IOSToolsTests < Minitest::Test
     end
   end
 
+  def test_running_project_offers_only_workspace_ios_app_schemes
+    Dir.mktmpdir('JobsIOSSchemes') do |root|
+      project = File.join(root, '中文 工程')
+      workspace = File.join(project, 'Main.xcworkspace')
+      schemes = File.join(workspace, 'xcshareddata/xcschemes')
+      main_project = File.join(project, 'Main.xcodeproj')
+      pods_project = File.join(project, 'Pods/Pods.xcodeproj')
+      FileUtils.mkdir_p([schemes, main_project, pods_project])
+      File.write(File.join(workspace, 'contents.xcworkspacedata'), <<~XML)
+        <Workspace version="1.0">
+          <FileRef location="group:Main.xcodeproj"/>
+          <FileRef location="group:Pods/Pods.xcodeproj"/>
+        </Workspace>
+      XML
+      File.write(File.join(main_project, 'project.pbxproj'), <<~PBX)
+        {
+          rootObject = Main;
+          objects = {
+            Main = { isa = PBXProject; buildConfigurationList = Configs; targets = (App, Tests, Widget); };
+            Configs = { isa = XCConfigurationList; buildConfigurations = (Debug); };
+            Debug = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; }; };
+            App = { isa = PBXNativeTarget; name = Main; productType = com.apple.product-type.application; buildConfigurationList = Configs; };
+            Tests = { isa = PBXNativeTarget; name = MainTests; productType = com.apple.product-type.bundle.unit-test; };
+            Widget = { isa = PBXNativeTarget; name = Widget; productType = com.apple.product-type.app-extension; };
+          };
+        }
+      PBX
+      File.write(File.join(pods_project, 'project.pbxproj'), <<~PBX)
+        {
+          rootObject = Pods;
+          objects = {
+            Pods = { isa = PBXProject; buildConfigurationList = Configs; targets = (App); };
+            Configs = { isa = XCConfigurationList; buildConfigurations = (Debug); };
+            Debug = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; }; };
+            App = { isa = PBXNativeTarget; name = PodExample; productType = com.apple.product-type.application; buildConfigurationList = Configs; };
+          };
+        }
+      PBX
+      File.write(File.join(schemes, '内部 App.xcscheme'), <<~XML)
+        <Scheme>
+          <LaunchAction>
+            <BuildableProductRunnable>
+              <BuildableReference BlueprintIdentifier="App" ReferencedContainer="container:Main.xcodeproj"/>
+            </BuildableProductRunnable>
+          </LaunchAction>
+        </Scheme>
+      XML
+
+      menu = File.join(root, 'menu')
+      fzf = File.join(root, 'fzf')
+      File.write(fzf, <<~'ZSH')
+        #!/bin/zsh
+        /bin/cat > "$JOBS_TEST_MENU"
+        [[ "${JOBS_TEST_CANCEL:-0}" == 0 ]] || exit 130
+        printf '\n\n'
+        /usr/bin/head -n 1 "$JOBS_TEST_MENU"
+      ZSH
+      File.chmod(0o755, fzf)
+
+      runner = <<~'ZSH'
+        source "$1" || exit $?
+        source "$2" || exit $?
+        ios_xcodebuild() {
+          [[ "$1" == -workspace && "$2" == "$JOBS_TEST_WORKSPACE" && "$3" == -list && "$4" == -json ]] || return 2
+          print -r -- "$JOBS_TEST_XCODE_LIST"
+        }
+        IOS_FZF_BIN="$3"
+        ios_prepare_project "${JOBS_TEST_WORKSPACE:h}" || exit $?
+        print -rl -- "${IOS_PROJECT_ARGS[@]}" "$IOS_SCHEME"
+      ZSH
+      source_paths = %w[JobsIOSProject.zsh JobsIOSDevices.zsh].map do |name|
+        JobsSourceLayout.file(File.join(TOOLS, name, name))
+      end
+      args = ['/bin/zsh', '-fc', runner, 'scheme-test', *source_paths, fzf]
+      env = { 'JOBS_TEST_WORKSPACE' => workspace, 'JOBS_TEST_MENU' => menu }
+      list = ->(names) { JSON.generate('workspace' => { 'schemes' => names }) }
+      excluded = %w[Alamofire PodExample MainTests Widget]
+      env['JOBS_TEST_XCODE_LIST'] = list.call([*excluded, '内部 App', 'Main', '内部 App'])
+
+      output, diagnostics, status = Open3.capture3(env, *args)
+      assert status.success?, diagnostics
+      assert_equal ["1\t内部 App", "2\tMain"], File.readlines(menu, chomp: true)
+      assert_equal ['-workspace', workspace, '内部 App'], output.lines(chomp: true)
+
+      output, diagnostics, status = Open3.capture3(env.merge('JOBS_TEST_CANCEL' => '1'), *args)
+      assert_equal 130, status.exitstatus, diagnostics
+      assert_empty output
+
+      File.delete(menu)
+      output, diagnostics, status = Open3.capture3(env.merge('JOBS_TEST_XCODE_LIST' => list.call(excluded)), *args)
+      assert_equal 1, status.exitstatus, diagnostics
+      assert_includes diagnostics, '没有可运行的 iOS App Scheme'
+      assert_empty output
+      refute File.exist?(menu)
+    end
+  end
+
   def test_swift_validator_request_and_shell_transport
     Dir.mktmpdir('JobsIOSSwift') do |root|
       binary = File.join(root, 'IOSToolsBehaviorTests')

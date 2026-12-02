@@ -164,16 +164,16 @@ struct GitRemoteBrowserOpener {
             record_result '✖ 当前没有可交互终端，已停止打开。'
             return 1
           fi
-          chosen="$(print -rl -- $'cancel\t取消本轮\t' "${rows[@]}" |
+          chosen="$(print -rl -- "${rows[@]}" |
             FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE=/dev/null "$fzf_bin" --no-multi --no-sort --layout=reverse --border \
               --delimiter=$'\t' --with-nth=2.. --prompt='远程仓库 > ' \
-              --header='↑/↓ 或 Tab 选择、回车打开；← / Esc 取消' \
+              --header='↑/↓ 或 Tab 选择、回车打开；← / Esc / Ctrl+C 取消' \
               --bind='up:up,down:down,tab:down,shift-tab:up,left:abort')" || selection_result=$?
           if (( selection_result != 0 && selection_result != 1 && selection_result != 130 )); then
             record_result "✖ fzf 选择失败（退出码 $selection_result），没有打开任何地址。"
             return "$selection_result"
           fi
-          if (( selection_result == 130 || selection_result == 1 )) || [[ -z "$chosen" || "$chosen" == cancel$'\t'* ]]; then
+          if (( selection_result == 130 || selection_result == 1 )) || [[ -z "$chosen" ]]; then
             record_result '已取消，没有打开任何远程地址。'
             return 0
           fi

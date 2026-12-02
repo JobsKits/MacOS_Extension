@@ -153,13 +153,15 @@ class GitRemoteBrowserOpenerTests < Minitest::Test
     refute_nil REAL_FZF, 'Install fzf before running interactive selector tests'
     two_remotes
     cases = [
-      ["\e[B\e[B\r", ['https://example.test/jobs/second']],
-      ["\e[B\e[B\e[A\r", ['https://example.test/jobs/first']],
-      ["\r", []], ["\e", []], ["\e[D", []]
+      ["\e[B\r", ['https://example.test/jobs/second']],
+      ["\e[B\e[A\r", ['https://example.test/jobs/first']],
+      ["\r", ['https://example.test/jobs/first']],
+      ["\e", []], ["\e[D", []], ["\x03", []]
     ]
     cases.each do |keys, expected|
       output, status, opened = run_selector(fzf: :real, keys: keys)
       assert status.success?, output
+      refute_includes output, '取消本轮'
       assert_equal expected, opened, "unexpected browser result for #{keys.inspect}"
     end
   end
@@ -311,7 +313,7 @@ class GitRemoteBrowserOpenerTests < Minitest::Test
         empty1) exit 1 ;;
         abort) exit 130 ;;
         invalid) print -r -- $'2\twrong\thttps://wrong.example'; exit 0 ;;
-        second) /usr/bin/sed -n '3p'; exit 0 ;;
+        second) /usr/bin/sed -n '2p'; exit 0 ;;
       esac
       exit 3
     SHELL

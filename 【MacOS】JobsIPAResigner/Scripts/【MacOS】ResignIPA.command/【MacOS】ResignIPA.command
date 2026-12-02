@@ -1675,11 +1675,11 @@ jobs_fzf_ensure() {
     (( delay < 30 )) && delay=$(( delay * 2 > 30 ? 30 : delay * 2 ))
   done
 }
-# 单选默认取消，操作行与业务数据分开；返回、取消和失败分别传播。
+# 返回操作与业务数据分开，键盘取消和失败分别传播。
 jobs_fzf_pick() {
   local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
-  local -a choices=("$@") menu=($'C\t× 取消本轮')
+  local -a choices=("$@") menu=()
   JOBS_FZF_SELECTED=""
   JOBS_FZF_QUERY="${JOBS_FZF_INITIAL_QUERY:-}"
   (( ${#choices[@]} )) || return 1
@@ -1716,7 +1716,7 @@ jobs_fzf_pick() {
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
-  [[ -n "$record" && "$key" != C ]] || return 130
+  [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"

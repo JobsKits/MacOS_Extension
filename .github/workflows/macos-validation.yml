@@ -1,0 +1,50 @@
+name: macOS Finder Extension validation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  finder-tests:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - name: Check out the triggering revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify the runner toolchain
+        run: |
+          xcodebuild -version
+          xcrun swift --version
+          /usr/bin/ruby --version
+          /usr/bin/ruby -rminitest -e 'puts Minitest::VERSION'
+          /bin/zsh --version
+      - name: Test Finder extension launch and frontend actions
+        run: |
+          /bin/zsh -n '【MacOS】JobsFrontendTools/Support/JobsFrontendTools.sh'
+          /bin/zsh '【MacOS】JobsFrontendTools/Tests/JobsFrontendActionsTests.sh'
+      - name: Test combined management resources and Finder preflight
+        run: |
+          /usr/bin/ruby Tests/CombinedManagerResourcesTests.rb/CombinedManagerResourcesTests.rb
+          /usr/bin/ruby Tests/FinderManagerPreflightTests.rb/FinderManagerPreflightTests.rb
+      - name: Compile and test Finder menu ordering
+        run: |
+          xcrun swiftc -swift-version 5 -parse-as-library \
+            Tests/OrderedFinderMenuTests.swift \
+            Scripts/OrderedFinderMenu/OrderedFinderMenu.swift \
+            -o "$RUNNER_TEMP/OrderedFinderMenuTests"
+          "$RUNNER_TEMP/OrderedFinderMenuTests"
+      - name: Build and verify the frontend Finder extension
+        run: |
+          xcodebuild -project '【MacOS】JobsFrontendTools/JobsFrontendTools.xcodeproj' \
+            -scheme JobsFrontendTools -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/FrontendDerivedData" build
+          app="$RUNNER_TEMP/FrontendDerivedData/Build/Products/Debug/JobsFrontendTools.app"
+          cmp '【MacOS】JobsFrontendTools/Support/JobsFrontendTools.sh' "$app/Contents/Resources/Support/JobsFrontendTools.sh"
+          codesign --verify --deep --strict "$app"

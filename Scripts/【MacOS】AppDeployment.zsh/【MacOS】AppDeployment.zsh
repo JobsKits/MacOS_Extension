@@ -234,11 +234,29 @@ jobs_deployment_refresh_desktop_menu() {
   [[ ! -e "$temporary" ]] || /bin/rm -- "$temporary" || result=$?
   return "$result"
 }
+# macOS 可把鸿蒙模拟器的摄像头请求归到联合 App，沿用已安装前端宿主的用途说明。
+jobs_deployment_refresh_camera_usage() {
+  local container_plist="$1/Contents/Info.plist"
+  local frontend_app="$1/Contents/Applications/JobsFrontendTools.app"
+  local frontend_plist="$frontend_app/Contents/Info.plist" usage=""
+  local key=NSCameraUsageDescription
+  if [[ -d "$frontend_app" && ! -L "$frontend_app" && ! -L "$frontend_app/Contents" &&
+        -f "$frontend_plist" && ! -L "$frontend_plist" &&
+        "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$frontend_plist" 2>/dev/null)" == com.jobs.JobsFrontendTools ]]; then
+    usage="$(/usr/bin/plutil -extract "$key" raw -expect string -o - "$frontend_plist" 2>/dev/null)" || usage=""
+  fi
+  if [[ -n "$usage" ]]; then
+    /usr/bin/plutil -replace "$key" -string "$usage" "$container_plist"
+  elif /usr/bin/plutil -extract "$key" raw -o - "$container_plist" >/dev/null 2>&1; then
+    /usr/bin/plutil -remove "$key" "$container_plist"
+  fi
+}
 # 每次宿主集合变化仅重签外层，验证可递归检查，但绝不深度重签子宿主。
 jobs_deployment_sign_container() {
   local container_app="$1" signing_output="" result=0 error_result=0
   jobs_deployment_validate_container "$container_app" || return 1
   jobs_deployment_refresh_desktop_menu "$container_app" || return $?
+  jobs_deployment_refresh_camera_usage "$container_app" || return $?
   signing_output="$(jobs_deployment_codesign_container "$container_app" 2>&1)" || result=$?
   [[ -z "$signing_output" ]] || print -u2 -r -- "$signing_output"
   if (( result )); then

@@ -988,6 +988,8 @@ HS_LICENSES_CONFIRMED=0
 HS_PREFERRED_ROW=""
 typeset -a HS_NAMES=()
 typeset -a HS_ROWS=()
+typeset -a HS_CLT_ROUTE_NAMES=()
+typeset -a HS_CLT_ROUTE_PROXIES=()
 
 hs_intro_line() {
   local role="$1" message="$2"
@@ -1008,9 +1010,10 @@ hs_show_intro() {
   hs_intro_line title "$context_title"
   hs_intro_line body '1、仅支持 Apple Silicon macOS 与具备 -create / -imageList 的官方 DevEco Emulator（6.1.0 Beta1+）。'
   jobs_prompt_output hs_intro_line body '2、缺系统镜像时自动读取官方清单，用 fzf 选择稳定版镜像；下载失败持续重试；随后创建唯一实例并启动。'
-  jobs_prompt_output hs_intro_line body '3、下载或启动前展示工具随附的许可原文，回车表示本人同意；任意非空输入取消。不改代理或 Shell 配置。'
+  jobs_prompt_output hs_intro_line body '3、下载或启动前展示工具随附的许可原文，回车表示本人同意；任意非空输入取消。'
   jobs_prompt_output hs_intro_line body '4、回车授权缺工具时从 SDL 第三方镜像免登录下载 Mac ARM64 CLT（约 2.03 GB），校验后新增独立目录；健康工具不升级。'
   hs_intro_line body '   华为官网下载工具需登录；SDL 替代工具包下载，系统镜像由官方 Emulator 下载（可能数 GB），保留已有设备与镜像。'
+  hs_clt_network_intro
   hs_intro_line body '➤ SDK 工具包、在线清单和系统镜像获取失败持续自动重试，无次数或总时长上限；Ctrl+C 结束。'
   jobs_prompt_output hs_intro_line body '5、交互入口回车继续，q / Ctrl+C 取消；--prepare 仅准备，--check 只读查询，日志在系统临时目录 JobsHarmonySimulator.* 中。'
 }
@@ -1020,10 +1023,17 @@ hs_help() {
   print -r -- '--tools-only 只准备 CLT / SDK 工具并由本人阅读许可，不下载系统镜像、不创建或启动设备。'
   print -r -- '环境：HARMONY_EMULATOR_BIN 指定官方 Emulator；DEVECO_STUDIO_HOME / TOOL_HOME 指定 DevEco 或 CLT 根目录。'
   print -r -- 'HARMONY_CLT_ARCHIVE 可指定已下载的 SDL 同版本 ZIP；仍检查固定大小与 SHA-256，不接受任意工具包。'
+  print -r -- 'HARMONY_CLT_NETWORK=auto（默认）/ current（当前链路）/ system（已有系统代理）控制 SDL 下载。'
+  print -r -- 'HARMONY_IMAGE_HTTP_PROXY 可为官方在线镜像查询与下载指定独立 HTTP(S) 代理，不接受含凭据的地址。'
   print -r -- '--check 仅查询 -help、-imageList -downloaded true、-list -details，不创建、启动或下载。'
   print -r -- '--prepare 补齐缺失工具和选中的 Release 系统镜像，复检完成即退出，不创建设备。'
   hs_log "SDL 替代下载目录：$HS_CLT_CATALOG"
   hs_log "官方说明：$HS_OFFICIAL_URL"
+}
+
+hs_clt_network_intro() {
+  hs_intro_line body '   SDL 下载默认小流量测速，可能经本机已有代理传输。代理只传给本次下载命令，进程结束即撤回。'
+  hs_intro_line body '   HARMONY_CLT_NETWORK=auto/current/system 可重选；华为镜像使用独立链路。Ctrl+C 可中断，诊断记入本次日志。'
 }
 
 hs_error() {
@@ -1167,9 +1177,87 @@ hs_validate_clt_archive() {
   ' || { hs_error 'SDL 工具包包含不安全路径，未解压。'; return 1; }
 }
 
+# 只读取当前已启用的代理，不绑定客户端或端口。
+hs_clt_network_candidates() {
+  local mode="${HARMONY_CLT_NETWORK:-auto}" key settings kind host port scheme proxy
+  HS_CLT_ROUTE_NAMES=()
+  HS_CLT_ROUTE_PROXIES=()
+  case "$mode" in
+    auto|current|system) ;;
+    *) hs_error 'invalid argument：HARMONY_CLT_NETWORK 只接受 auto、current 或 system。'; return 2 ;;
+  esac
+  if [[ "$mode" != system ]]; then
+    HS_CLT_ROUTE_NAMES=('当前链路')
+    HS_CLT_ROUTE_PROXIES=('')
+    [[ "$mode" != current ]] || return 0
+    for key in https_proxy HTTPS_PROXY all_proxy ALL_PROXY no_proxy NO_PROXY; do
+      if (( ${+parameters[$key]} )); then
+        HS_CLT_ROUTE_NAMES=('当前链路（保留显式代理环境）')
+        return 0
+      fi
+    done
+  fi
+  settings="$(/usr/sbin/scutil --proxy 2>/dev/null)" || settings=''
+  for kind in HTTPS HTTP SOCKS; do
+    IFS=$'\t' read -r host port < <(print -r -- "$settings" | /usr/bin/awk -v kind="$kind" '
+      $2==":" && $1==kind"Enable" { enabled=$3 }
+      $2==":" && $1==kind"Proxy" { host=$3 }
+      $2==":" && $1==kind"Port" { port=$3 }
+      END { if (enabled==1) printf "%s\t%s\n", host, port }
+    ')
+    [[ "$host" =~ '^[A-Za-z0-9_.:-]+$' && "$port" == <-> && ${#port} -le 5 && "$port" -ge 1 && "$port" -le 65535 ]] || continue
+    [[ "$host" != *:* ]] || host="[$host]"
+    scheme=http
+    [[ "$kind" != SOCKS ]] || scheme=socks5h
+    proxy="$scheme://$host:$port"
+    (( ${HS_CLT_ROUTE_PROXIES[(Ie)$proxy]} == 0 )) || continue
+    HS_CLT_ROUTE_NAMES+=("系统 $kind 代理")
+    HS_CLT_ROUTE_PROXIES+=("$proxy")
+  done
+  if (( ${#HS_CLT_ROUTE_NAMES} == 0 )); then
+    hs_error 'invalid argument：当前没有启用可用的 HTTP(S) 或 SOCKS 系统代理，请检查设置或选择 current。'
+    return 2
+  fi
+}
+
+hs_clt_curl() {
+  local proxy="$1"
+  shift
+  local -a options=()
+  [[ -z "$proxy" ]] || options=(--proxy "$proxy" --noproxy '')
+  /usr/bin/curl -q --fail --location --max-redirs 4 --proto '=https' --proto-redir '=https' "${options[@]}" "$@"
+}
+
+hs_clt_resolve_online() {
+  local resolved="$1" index catalog filename headers actual_size url result=1
+  hs_clt_network_candidates || return $?
+  for (( index=1; index<=${#HS_CLT_ROUTE_NAMES}; index++ )); do
+    catalog="$(hs_clt_curl "${HS_CLT_ROUTE_PROXIES[index]}" --silent --connect-timeout 5 --max-time 12 --max-filesize 65536 -- "$HS_CLT_CATALOG")" || continue
+    filename="$(printf '%s\n' "$catalog" | /usr/bin/grep -Eo 'href="commandline-tools-mac-arm64-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.zip"' |
+      /usr/bin/sed -E 's/^href="commandline-tools-mac-arm64-([0-9.]+)\.zip"$/\1/' |
+      LC_ALL=C /usr/bin/sort -t. -k1,1nr -k2,2nr -k3,3nr -k4,4nr | /usr/bin/head -n 1)"
+    [[ "$filename" =~ '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' ]] || continue
+    url="${HS_CLT_CATALOG}commandline-tools-mac-arm64-${filename}.zip"
+    headers="$(hs_clt_curl "${HS_CLT_ROUTE_PROXIES[index]}" --silent --head --connect-timeout 5 --max-time 12 -- "$url")" || continue
+    actual_size="$(printf '%s\n' "$headers" | /usr/bin/awk 'tolower($1) == "content-length:" {gsub(/\r/,"",$2); size=$2} END {print size}')"
+    if [[ "$actual_size" != "$HS_CLT_SIZE" ]]; then
+      result=2
+      continue
+    fi
+    print -r -- "$filename" > "$resolved" || { hs_error 'Permission denied 或无法写入 SDL 制品目录记录。'; return 2; }
+    hs_log "ℹ SDL 目录及制品头已取得（${HS_CLT_ROUTE_NAMES[index]}）。"
+    return 0
+  done
+  if (( result == 2 )); then
+    hs_error 'invalid argument：SDL 目录的 CLT 未匹配已审阅制品的字节数，缺可验证摘要。'
+    return 2
+  fi
+  hs_error '暂未通过可用链路读取 SDL 目录及制品头。'
+}
+
 # 从 SDL 目录解析平台归档；只接受通过现有摘要校验的制品。
 hs_resolve_clt_artifact() {
-  local archive="$1" catalog filename headers actual_size leaf
+  local archive="$1" resolved="$HS_INSTALL_STAGE/clt.version" leaf
   if [[ -n "$archive" ]]; then
     leaf="${archive:t}"
     if [[ "$leaf" =~ '^commandline-tools-mac-arm64-([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\.zip$' ]]; then
@@ -1180,36 +1268,111 @@ hs_resolve_clt_artifact() {
     HS_CLT_URL="$HS_CLT_CATALOG"
     return 0
   fi
-  catalog="$(/usr/bin/curl -q --fail --silent --show-error --proto '=https' --connect-timeout 8 --max-time 20 --max-filesize 65536 -- "$HS_CLT_CATALOG")" || {
-    hs_error '无法读取 SDL 已授权目录，请核对网络后重试，或提供经过验证的 HARMONY_CLT_ARCHIVE。'; return 1;
-  }
-  filename="$(printf '%s\n' "$catalog" | /usr/bin/grep -Eo 'href="commandline-tools-mac-arm64-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.zip"' |
-    /usr/bin/sed -E 's/^href="commandline-tools-mac-arm64-([0-9.]+)\.zip"$/\1/' |
-    LC_ALL=C /usr/bin/sort -t. -k1,1nr -k2,2nr -k3,3nr -k4,4nr | /usr/bin/head -n 1)"
-  [[ "$filename" =~ '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' ]] || {
-    hs_error 'SDL 目录没有列出可识别的 Mac ARM64 CLT 稳定制品。'; return 1;
-  }
-  HS_CLT_VERSION="$filename"
+  hs_log 'ℹ SDL 目录与下载可按本次模式使用已有系统代理。仅作用于请求进程，Ctrl+C 结束。'
+  jobs_sdk_retry 'SDL CLT 制品目录' "$HS_LOG" hs_clt_resolve_online "$resolved" || return $?
+  IFS= read -r HS_CLT_VERSION < "$resolved" || return 2
   HS_CLT_URL="${HS_CLT_CATALOG}commandline-tools-mac-arm64-${HS_CLT_VERSION}.zip"
-  headers="$(/usr/bin/curl -q --fail --silent --show-error --head --proto '=https' --connect-timeout 8 --max-time 20 -- "$HS_CLT_URL")" || {
-    hs_error "SDL 制品头不可用：$HS_CLT_URL"; return 1;
-  }
-  actual_size="$(printf '%s\n' "$headers" | /usr/bin/awk 'tolower($1) == "content-length:" {gsub(/\r/,"",$2); size=$2} END {print size}')"
-  [[ "$actual_size" == "$HS_CLT_SIZE" ]] || {
-    hs_error "SDL 目录的 CLT ${HS_CLT_VERSION} 未匹配已审阅制品的字节数，缺可验证摘要；保留已有工具。"; return 1;
-  }
+}
+
+hs_probe_clt_route() {
+  local proxy="$1" prefix="$2" sample="$3" rc=0 code bytes speed etag
+  LC_ALL=C hs_clt_curl "$proxy" --silent --connect-timeout 4 --max-time 9 \
+    --range "0-$(( sample - 1 ))" --max-filesize "$sample" --header 'Accept-Encoding: identity' \
+    --output /dev/null --dump-header "$prefix.headers" --write-out '%{http_code}\t%{size_download}\t%{speed_download}\n' \
+    -- "$HS_CLT_URL" > "$prefix.metrics" || rc=$?
+  (( rc == 0 || rc == 28 )) || return 1
+  IFS=$'\t' read -r code bytes speed < "$prefix.metrics" || return 1
+  [[ "$code" == 206 && "$bytes" == <-> && "$speed" == <-> ]] || return 1
+  (( bytes >= (sample < 16384 ? sample : 16384) && bytes <= sample && speed > 0 )) || return 1
+  etag="$(/usr/bin/awk -v expected="bytes 0-$(( sample - 1 ))/$HS_CLT_SIZE" '
+    /^HTTP\// { range=""; etag="" }
+    { sub(/\r$/, "") }
+    tolower($0) ~ /^content-range:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); range=$0 }
+    tolower($0) ~ /^etag:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); etag=$0 }
+    END { if (range==expected && etag ~ /^"[A-Za-z0-9._:-]+"$/) print etag; else exit 1 }
+  ' "$prefix.headers")" || return 1
+  printf '%s\t%s\n' "$speed" "$etag"
 }
 
 hs_download_clt_archive_once() {
-  local destination="$1"
-  /usr/bin/curl -q --fail --show-error --location --progress-bar --retry 3 --connect-timeout 20 \
-    --continue-at - --max-time 3600 --speed-limit 1024 --speed-time 90 --max-filesize "$HS_CLT_SIZE" \
-    --proto '=https' --proto-redir '=https' --output "$destination" "$HS_CLT_URL" 2>&1 | /usr/bin/tee -a "$HS_LOG"
-  local result=${pipestatus[1]}
-  (( result == 0 )) || {
-      hs_error "SDL 下载失败；可手动下载同一 ZIP 并用 HARMONY_CLT_ARCHIVE 指定：$HS_CLT_URL"
-      return "$result"
-    }
+  local destination="$1" etag_file="$1.etag" failure_file="$1.route-failed"
+  local index task speed etag current_etag='' selected_etag='' failed='' route_id selected_id='' rank best_rank=0
+  local bytes=0 fastest=0 best=0 selected=0 floor result=0 sample=$(( HS_CLT_SIZE < 262144 ? HS_CLT_SIZE : 262144 ))
+  local -a tasks=() route_ids=()
+  hs_clt_network_candidates || return $?
+  if [[ -f "$destination" ]]; then
+    bytes="$(/usr/bin/stat -f %z "$destination")" || return 2
+  fi
+  if (( bytes == HS_CLT_SIZE )); then
+    return 0
+  fi
+  if (( bytes > HS_CLT_SIZE )); then
+    hs_error 'invalid argument：断点文件大于 SDL 制品长度。'
+    return 2
+  fi
+  if (( bytes > 0 )); then
+    if [[ ! -r "$etag_file" ]] || ! IFS= read -r current_etag < "$etag_file"; then
+      hs_error 'invalid argument：续传缺少已验证的制品 ETag。'
+      return 2
+    fi
+  fi
+  [[ ! -r "$failure_file" ]] || IFS= read -r failed < "$failure_file"
+  hs_log 'ℹ 正在对 SDL 工具包做小流量链路测速。'
+  for (( index=1; index<=${#HS_CLT_ROUTE_NAMES}; index++ )); do
+    route_id="$(printf '%s\n' "${HS_CLT_ROUTE_PROXIES[index]}" | /usr/bin/shasum -a 256)"
+    route_ids[index]="${route_id%% *}"
+    hs_probe_clt_route "${HS_CLT_ROUTE_PROXIES[index]}" "$destination.probe-$index" "$sample" > "$destination.probe-$index.result" &
+    tasks+=($!)
+  done
+  for task in "${tasks[@]}"; do wait "$task" || true; done
+  for (( index=1; index<=${#HS_CLT_ROUTE_NAMES}; index++ )); do
+    if ! IFS=$'\t' read -r speed etag < "$destination.probe-$index.result"; then
+      hs_log "  ${HS_CLT_ROUTE_NAMES[index]}：未取得有效范围响应。"
+      continue
+    fi
+    if [[ -n "$current_etag" && "$etag" != "$current_etag" ]]; then
+      hs_log "  ${HS_CLT_ROUTE_NAMES[index]}：ETag 与已有断点不一致，跳过。"
+      continue
+    fi
+    hs_log "  ${HS_CLT_ROUTE_NAMES[index]}：约 $(( speed / 1024 )) KiB/s。"
+    (( speed > fastest )) && fastest=$speed
+    # 另一条可用链路优先于上一轮失败的路线；只有一条可用时继续退避重试。
+    rank=2
+    [[ "${route_ids[index]}" != "$failed" ]] || rank=1
+    if (( rank > best_rank || (rank == best_rank && speed > best) )); then
+      selected=$index
+      best_rank=$rank
+      best=$speed
+      selected_etag=$etag
+      selected_id="${route_ids[index]}"
+    fi
+  done
+  if (( selected == 0 )); then
+    hs_error 'SDL 暂无通过制品身份验证的下载链路，保留已下载字节。'
+    return 1
+  fi
+  floor=$(( fastest / 2 < 32768 ? fastest / 2 : 32768 ))
+  # 当所有链路都慢时，允许已验证的慢链路向前推进。
+  (( best >= floor )) || floor=$(( best / 2 ))
+  (( floor >= 1024 )) || floor=1024
+  print -r -- "$selected_etag" > "$etag_file" || { hs_error 'Permission denied 或无法保存 SDL 断点标识。'; return 2; }
+  hs_log "▶ SDL 下载链路：${HS_CLT_ROUTE_NAMES[selected]}，已取得 $bytes / $HS_CLT_SIZE 字节，接续下方速率与剩余时间。"
+  hs_clt_curl "${HS_CLT_ROUTE_PROXIES[selected]}" --connect-timeout 20 \
+    --continue-at - --speed-limit "$floor" --speed-time 45 --max-filesize "$HS_CLT_SIZE" \
+    --header 'Accept-Encoding: identity' --header "If-Match: $selected_etag" \
+    --output "$destination" -- "$HS_CLT_URL" 2>&1 | /usr/bin/tee -a "$HS_LOG"
+  result=${pipestatus[1]}
+  if (( result == 0 )) && [[ -f "$destination" ]] && [[ "$(/usr/bin/stat -f %z "$destination")" == "$HS_CLT_SIZE" ]]; then
+    return 0
+  fi
+  case "$result" in
+    23|26) hs_error 'Permission denied 或本地文件读写失败，请检查下载目录和可用磁盘。'; return "$result" ;;
+    129|130|131|137|143) return "$result" ;;
+  esac
+  print -r -- "$selected_id" > "$failure_file" || { hs_error 'Permission denied 或无法保存下载链路状态。'; return 2; }
+  hs_log "⚠ SDL 下载未完成（curl 退出码 $result）；保留断点，下一次重新测速选路。"
+  (( result != 0 )) || result=1
+  return "$result"
 }
 
 hs_download_clt_archive() {
@@ -1427,7 +1590,20 @@ hs_review_licenses() {
 
 hs_install_image() {
   local catalog="" parsed="" selected="" type="" version="" answer="" row="" found=0 result=0
-  local -a available=()
+  local proxy="${HARMONY_IMAGE_HTTP_PROXY:-}" port
+  local -a available=() image_proxy_args=()
+  if [[ -n "$proxy" ]]; then
+    port="${proxy##*:}"
+    if [[ ! "$proxy" =~ '^https?://([A-Za-z0-9_.-]+|\[[0-9A-Fa-f:]+\]):[0-9]{1,5}$' ||
+      "$port" -lt 1 || "$port" -gt 65535 ]]; then
+      hs_error 'HARMONY_IMAGE_HTTP_PROXY 须为带端口且不含凭据的 HTTP(S) 代理地址。'
+      return 2
+    fi
+    image_proxy_args=(-http_proxy "$proxy")
+    hs_log 'ℹ 华为在线镜像查询与下载使用本次显式代理。'
+  else
+    hs_log 'ℹ 华为在线镜像使用 Emulator 当前链路。'
+  fi
   hs_log 'ℹ 没有本地 Release 镜像，正在读取官方可下载清单（最长 60 秒）…'
   catalog="$(jobs_sdk_retry 'Harmony 官方系统镜像清单' "$HS_LOG" hs_remote_catalog_once)" || return $?
   parsed="$(hs_json available "$catalog")" || { hs_error '官方可下载镜像清单解析失败，未下载或创建。'; return 1; }
@@ -1462,7 +1638,7 @@ hs_install_image() {
 # 官方安装 exit 0 仍须看到精确镜像；缺失时继续获取，绝不创建未就绪设备。
 hs_install_image_once() {
   local type="$1" version="$2" output="" parsed="" row=""
-  hs_run_command -install -deviceType "$type" -osVersion "$version" -force || return $?
+  hs_run_command -install -deviceType "$type" -osVersion "$version" -force "${image_proxy_args[@]}" || return $?
   output="$(hs_query_output -imageList -downloaded true)" || return $?
   parsed="$(hs_json images "$output")" || { hs_error 'invalid argument：本地镜像清单 JSON 无效。'; return 2; }
   for row in "${(@f)parsed}"; do
@@ -1477,7 +1653,7 @@ hs_install_image_once() {
 # 远程清单输出供 JSON 解析；重试提示只走标准错误。
 hs_remote_catalog_once() {
   local output="" result=0
-  output="$(hs_query_output -imageList -downloaded false 2>&1)" || result=$?
+  output="$(hs_query_output -imageList -downloaded false "${image_proxy_args[@]}" 2>&1)" || result=$?
   print -r -- "$output" >> "${HS_LOG:-/dev/null}"
   if (( result != 0 )); then
     print -u2 -r -- "$output"
@@ -1551,17 +1727,21 @@ function run(argv) {
       var flatPort = item['hw.hdc.port'], nestedPort = item.hw && item.hw.hdc && item.hw.hdc.port;
       if (flatPort !== undefined && nestedPort !== undefined && String(flatPort) !== String(nestedPort)) throw new Error('Conflicting hw.hdc.port representations');
       var port = flatPort !== undefined ? flatPort : nestedPort;
-      if (String(item.isRunning) !== 'true' || port === undefined) {
+      if (String(item.isRunning) !== 'true') {
         line = 'waiting';
       } else {
-        if (!/^[0-9]+$/.test(String(port)) || Number(port) < 1 || Number(port) > 65535) throw new Error('Invalid hw.hdc.port');
-        records.forEach(function(other) {
-          if (other === item || String(other.isRunning) !== 'true') return;
-          var otherPort = other['hw.hdc.port'] !== undefined ? other['hw.hdc.port'] : other.hw && other.hw.hdc && other.hw.hdc.port;
-          if (Number(otherPort) === Number(port)) throw new Error('HDC port shared by multiple instances');
-        });
+        var target = 'auto';
+        if (port !== undefined && port !== 'notset') {
+          if (!/^[0-9]+$/.test(String(port)) || Number(port) < 1 || Number(port) > 65535) throw new Error('Invalid hw.hdc.port');
+          records.forEach(function(other) {
+            if (other === item || String(other.isRunning) !== 'true') return;
+            var otherPort = other['hw.hdc.port'] !== undefined ? other['hw.hdc.port'] : other.hw && other.hw.hdc && other.hw.hdc.port;
+            if (Number(otherPort) === Number(port)) throw new Error('HDC port shared by multiple instances');
+          });
+          target = '127.0.0.1:' + Number(port);
+        }
         var sdk = item.sdkPath === undefined || item.sdkPath === '' ? '' : text(item.sdkPath, 'sdkPath');
-        line = '127.0.0.1:' + Number(port) + '\t' + sdk + '\t' + text(item.instancePath, 'instancePath');
+        line = target + '\t' + sdk + '\t' + text(item.instancePath, 'instancePath');
       }
     } else if (mode === 'verify') {
       var name = text(item.name, 'name');
@@ -2095,24 +2275,29 @@ jobs_fzf_ensure() {
     (( delay < 30 )) && delay=$(( delay * 2 > 30 ? 30 : delay * 2 ))
   done
 }
-# 单选默认取消，操作行与业务数据分开；返回、取消和失败分别传播。
+# 返回、取消和选择器失败分别传播。
 jobs_fzf_pick() {
   local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
-  local -a choices=("$@") menu=($'C\t× 取消本轮')
+  local -a choices=("$@") menu=()
   JOBS_FZF_SELECTED=""
   JOBS_FZF_QUERY="${JOBS_FZF_INITIAL_QUERY:-}"
   (( ${#choices[@]} )) || return 1
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0
+  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
+  [[ "$level" != confirm-root ]] || confirm_root=1
   if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
   jobs_fzf_ensure >&2 || return $?
   if [[ "$level" == root ]]; then
     header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
+    if (( confirm_root )); then
+      header='先按 ↑/↓ 或 Tab 选择，再按回车确认；← / Esc / Ctrl+C 取消'
+      bindings='start:unbind(enter),up:up+rebind(enter),down:down+rebind(enter),tab:down+rebind(enter),shift-tab:up+rebind(enter)'
+    fi
   else
     menu+=($'B\t← 返回上一层')
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
@@ -2124,7 +2309,7 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -2136,7 +2321,7 @@ jobs_fzf_pick() {
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
-  [[ -n "$record" && "$key" != C ]] || return 130
+  [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"
@@ -2324,10 +2509,10 @@ hs_created_instance_hdc() {
   done
   return 1
 }
-# HDC 查询设短超时，未确认目标时不会写入自动运行回执。
-hs_created_hdc_targets() {
+# HDC 调用设短超时，未确认目标时不会写入自动运行回执。
+hs_created_hdc_query() {
   local child_pid="" watchdog_pid="" result=0 started=$SECONDS
-  "$1" list targets &
+  "$@" &
   child_pid=$!
   ( /bin/sleep 10; kill -TERM "$child_pid" 2>/dev/null; /bin/sleep 1; kill -KILL "$child_pid" 2>/dev/null ) >/dev/null 2>&1 &
   watchdog_pid=$!
@@ -2339,13 +2524,38 @@ hs_created_hdc_targets() {
   fi
   return "$result"
 }
+
+# CLT 的自动分配端口可能只写在新实例自己的 QEMU 日志里。
+hs_created_auto_target() {
+  local directory="$1" launch_pid="$2" port="" qemu_log="$1/Log/qemu.log"
+  local -a owner_filter=(-c /'^Emulator$'/)
+  [[ "$directory" == /* && "${directory:t}" == "$HS_NAME" && ! -L "$directory" &&
+     ! -L "$directory/Log" && -f "$qemu_log" && ! -L "$qemu_log" && -O "$qemu_log" ]] || return 1
+  port="$(/usr/bin/tail -c 65536 -- "$qemu_log" |
+    /usr/bin/awk '/listen bridge socket port [0-9]+$/ { port=$NF } END { print port }')" || return
+  [[ "$port" == <-> && ${#port} -le 5 && "$port" -ge 1 && "$port" -le 65535 ]] || return 1
+  [[ -z "$launch_pid" ]] || owner_filter=(-p "$launch_pid")
+  /usr/sbin/lsof -nP -a "${owner_filter[@]}" -iTCP:"$port" -sTCP:LISTEN -Fn 2>/dev/null |
+    /usr/bin/grep -Fxq "n127.0.0.1:$port" || return 1
+  print -r -- "127.0.0.1:$port"
+}
+
 # 只等待本次新实例：官方端口、同实例 SDK 的 HDC 和父运行器的 Flutter 识别逐层核验。
 hs_wait_and_publish_created_device() {
   [[ -n "${JOBS_FLUTTER_CREATED_DEVICE_FILE:-}" ]] || return 0
-  local limit="${JOBS_HARMONY_CREATED_DEVICE_WAIT_SECONDS:-240}" started=$SECONDS current="" connection="" identity="" remainder="" sdk="" directory="" hdc="" targets="" result=0
+  local launch_pid="${1:-}" launch_log="${2:-${HS_LOG:-/dev/null}}"
+  local limit="${JOBS_HARMONY_CREATED_DEVICE_WAIT_SECONDS:-240}" started=$SECONDS current="" connection="" identity="" remainder="" sdk="" directory="" hdc="" targets="" actual="" result=0 launch_status=0 next_connect=0
   [[ "$limit" == <-> ]] && (( limit <= 3600 )) || { hs_error '新设备等待时限无效。'; return 2; }
-  hs_log "ℹ 等待新实例 $HS_NAME 的精确 HDC 目标（最多 ${limit} 秒），随后交给 Flutter 识别。"
+  hs_log "ℹ 等待新实例 $HS_NAME 的精确 HDC 目标（最多 ${limit} 秒）。"
   while true; do
+    if [[ -n "$launch_pid" ]] && ! kill -0 "$launch_pid" 2>/dev/null; then
+      wait "$launch_pid" || launch_status=$?
+      launch_pid=""
+      if (( launch_status != 0 )); then
+        hs_error "Emulator -start 失败，退出码 $launch_status；保留已创建的实例。启动日志：$launch_log"
+        return "$launch_status"
+      fi
+    fi
     result=0
     current="$(hs_query_output -list -details)" || result=$?
     case "$result" in 129|130|143) return "$result" ;; esac
@@ -2356,31 +2566,46 @@ hs_wait_and_publish_created_device() {
         remainder="${connection#*$'\t'}"
         sdk="${remainder%%$'\t'*}"
         directory="${remainder#*$'\t'}"
+        if [[ "$identity" == auto ]]; then
+          identity="$(hs_created_auto_target "$directory" "$launch_pid")" || identity=""
+        fi
         hdc="$(hs_created_instance_hdc "$sdk" "$directory")" || hdc=""
-        if [[ -n "$hdc" ]]; then
-          result=0
-          targets="$(hs_created_hdc_targets "$hdc")" || result=$?
-          case "$result" in 129|130|143) return "$result" ;; esac
-          if (( result == 0 )) && print -r -- "$targets" | /usr/bin/tr -d '\r' | /usr/bin/grep -Fxq -- "$identity"; then
-            hs_log "✔ 已确认新实例 HDC 目标：$identity"
-            hs_publish_created_device "$identity"
-            return $?
-          fi
-        else
+        if [[ -z "$hdc" ]]; then
           hs_log '⚠ 新实例已保留；未找到该实例 SDK 对应的 HDC 或 SDK 配置冲突，不自动选择其它设备。'
           return 0
+        fi
+        if [[ -n "$identity" ]]; then
+          result=0
+          targets="$(hs_created_hdc_query "$hdc" list targets 2>> "$launch_log")" || result=$?
+          case "$result" in 129|130|143) return "$result" ;; esac
+          if (( result == 0 )) && print -r -- "$targets" | /usr/bin/tr -d '\r' | /usr/bin/grep -Fxq -- "$identity"; then
+            result=0
+            actual="$(hs_created_hdc_query "$hdc" -t "$identity" shell param get ohos.qemu.hvd.name 2>> "$launch_log")" || result=$?
+            case "$result" in 129|130|143) return "$result" ;; esac
+            actual="$(print -r -- "$actual" | /usr/bin/sed -E 's/[[:space:]]+$//')"
+            if (( result == 0 )) && [[ "$actual" == "$HS_NAME" ]]; then
+              hs_log "✔ 已确认新实例 HDC 目标：$identity"
+              hs_publish_created_device "$identity"
+              return $?
+            fi
+          elif (( SECONDS >= next_connect )); then
+            next_connect=$((SECONDS + 5))
+            result=0
+            hs_created_hdc_query "$hdc" tconn "$identity" >> "$launch_log" 2>&1 || result=$?
+            case "$result" in 129|130|143) return "$result" ;; esac
+          fi
         fi
       fi
     fi
     (( SECONDS - started < limit )) || break
     /bin/sleep 3
   done
-  hs_log '⚠ 新实例已保留；尚未确认实例对应的 HDC 目标，不自动选择其它设备。请在 Flutter 识别后从已有设备中选择。'
+  hs_log "⚠ 新实例已保留；尚未确认对应的 HDC 目标，不自动选择其它设备。启动日志：$launch_log"
   return 0
 }
 
 hs_create_and_verify() {
-  local answer="" result=0 current="" parsed=""
+  local answer="" result=0 current="" parsed="" launch_log="" launch_pid=""
   hs_log "来源：Huawei DevEco Emulator；工具：$HS_BIN"
   hs_log "目标：DevEco 当前默认实例目录；名称：$HS_NAME；设备：$HS_TYPE；镜像：$HS_VERSION"
   IFS= read -r "answer?$(jobs_prompt_render '回车确认新建；输入任意字符取消：')" || return 130
@@ -2405,11 +2630,21 @@ hs_create_and_verify() {
   if (( HS_START )); then
     hs_review_licenses || return $?
     hs_log 'ℹ 即将交给官方启动流程；如官方额外要求账号授权，请按官方提示完成。'
+    if [[ -n "${JOBS_FLUTTER_CREATED_DEVICE_FILE:-}" ]]; then
+      launch_log="$(/usr/bin/mktemp "${HS_LOG:h}/Emulator-start.XXXXXX")" || return
+      hs_log "ℹ 模拟器启动日志：$launch_log"
+      # 官方进程会运行到模拟器窗口关闭，集成入口通过 HDC 就绪继续。
+      (
+        cd -- "${launch_log:h}" || exit 1
+        exec /usr/bin/nohup "$HS_BIN" -start "$HS_NAME"
+      ) </dev/null > "$launch_log" 2>&1 &
+      launch_pid=$!
+      hs_wait_and_publish_created_device "$launch_pid" "$launch_log" || result=$?
+      disown "$launch_pid" 2>/dev/null || true
+      return "$result"
+    fi
     hs_run_command -start "$HS_NAME" || return $?
     hs_log '✔ 官方启动命令已返回；最终启动状态请查看模拟器窗口与官方输出。'
-  fi
-  if (( HS_START )); then
-    hs_wait_and_publish_created_device || return $?
   elif [[ -n "${JOBS_FLUTTER_CREATED_DEVICE_FILE:-}" ]]; then
     hs_log 'ℹ 新实例未请求启动，不回传 Flutter 自动运行目标。'
   fi
@@ -2457,6 +2692,7 @@ show_script_intro_and_wait() {
     unset JOBS_CONTEXT_MENU_TITLE
     hs_log "$context_title"
     hs_log '复用已有 CLT / SDK；缺少时下载固定摘要工具包，本人阅读官方许可后继续；不下载系统镜像或创建设备。'
+    hs_clt_network_intro
   else
     hs_show_intro # 先说明用途、影响、平台要求和取消方式。
   fi

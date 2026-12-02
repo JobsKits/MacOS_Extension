@@ -332,7 +332,7 @@ class GitRollbackCommandTests < Minitest::Test
         begin
           loop do
             output << reader.readpartial(4096)
-            if !sent && output.b.include?('输入 YES 执行'.b)
+            if !sent && output.b.include?('输入全大写 YES'.b)
               writer.write("#{answer}\n")
               writer.flush
               sent = true
@@ -373,10 +373,10 @@ class GitRollbackCommandTests < Minitest::Test
     bin = File.join(@root, 'bin')
     Dir.mkdir(bin)
     fzf = File.join(bin, 'fzf')
-    File.write(fzf, "#!/bin/zsh\n[[ \"$1\" == --version ]] && { print 0.60; exit 0; }\nprint -r -- left\nexit 1\n")
+    File.write(fzf, "#!/bin/zsh\nprint -rl -- unmatched left\nexit 1\n")
     File.chmod(0o700, fzf)
     # A real TTY is necessary; the fake selector reports explicit Left even with no match.
-    command = 'source "$1"; PATH="$2:$PATH"; choose_entry target 1 one two; result=$?; [[ $result == 10 ]]'
+    command = 'source "$1"; probe="$2/fzf"; jobs_fzf_ensure() { JOBS_FZF_BIN="$probe"; }; choose_entry target 1 one two; result=$?; [[ $result == 10 ]]'
     output = +''
     status = nil
     PTY.spawn('/bin/zsh', '-c', JobsSourceLayout.shell(command), 'test', @library, bin) do |reader, _writer, pid|

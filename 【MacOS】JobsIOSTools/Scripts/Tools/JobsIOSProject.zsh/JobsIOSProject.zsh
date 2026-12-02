@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 用途：从 Finder 选定的 iOS 工程选择 Xcode 容器和 Scheme，定位构建后的 iOS App。
+# 用途：从 Finder 选定的工程选择主工程 iOS App Scheme，定位构建后的 App。
 # 影响：运行或打包前查询构建设置，允许 Xcode 正常解析工程依赖。Esc / Ctrl+C 取消。
 
 ios_xcodebuild() {
@@ -15,16 +15,122 @@ ios_check_xcode() {
     print -r -- "✔ ${version%%$'\n'*}"
 }
 
-ios_list_schemes() {
-    ios_xcodebuild "$@" -list -json | /usr/bin/ruby -rjson -e '
-      data = JSON.parse(STDIN.read)
-      rows = (data["workspace"] || data["project"] || {}).fetch("schemes", [])
-      rows.grep(String).reject { |name| name.empty? || name.match?(/[[:cntrl:]]/) }.uniq.each { |name| puts name }
-    '
+ios_list_app_schemes() {
+    setopt LOCAL_OPTIONS PIPE_FAIL
+    local kind="$1" container="$2"
+    ios_xcodebuild "$kind" "$container" -list -json | /usr/bin/ruby --disable-gems -E UTF-8 -retc -rjson -rrexml/document -e '
+      kind, container = ARGV
+      root = File.dirname(File.realpath(container))
+      workspace = kind == "-workspace"
+      names = JSON.parse(STDIN.read).fetch(workspace ? "workspace" : "project").fetch("schemes", [])
+
+      def xml(path)
+        REXML::Document.new(File.read(path)).root
+      end
+
+      def workspace_projects(element, root, group = root)
+        element.elements.flat_map do |child|
+          kind, relative = child.attributes["location"].to_s.split(":", 2)
+          base = { "group" => group, "container" => root, "absolute" => "/" }[kind]
+          next [] unless base && relative
+          path = File.expand_path(relative, base)
+          case child.name
+          when "Group"
+            workspace_projects(child, root, path)
+          when "FileRef"
+            path.end_with?(".xcodeproj") && File.directory?(path) ? [File.realpath(path)] : []
+          else
+            []
+          end
+        end
+      end
+
+      def platform_settings(objects, owner)
+        list = objects.fetch(owner.fetch("buildConfigurationList"))
+        list.fetch("buildConfigurations").to_h do |id|
+          configuration = objects.fetch(id)
+          settings = configuration.fetch("buildSettings", {})
+          [configuration.fetch("name"), settings]
+        end
+      end
+
+      def ios_application?(configurations, project_configurations)
+        platforms = configurations.flat_map do |name, settings|
+          merged = project_configurations.fetch(name, {}).merge(settings)
+          supported = known_platforms(merged["SUPPORTED_PLATFORMS"])
+          supported.empty? ? known_platforms(merged["SDKROOT"]) : supported
+        end
+        # 未在工程内声明的平台可由 xcconfig 提供，保留给 Xcode 解析。
+        platforms.empty? || platforms.any? { |platform| platform.start_with?("iphoneos", "iphonesimulator") }
+      end
+
+      def known_platforms(value)
+        Array(value).flat_map(&:split).grep(
+          /\A(?:iphoneos|iphonesimulator|macosx|watchos|watchsimulator|appletvos|appletvsimulator|xros|xrsimulator|driverkit)(?:\d+(?:\.\d+)*)?\z/
+        )
+      end
+
+      if workspace
+        projects = workspace_projects(xml(File.join(container, "contents.xcworkspacedata")), root).uniq
+        projects.select! do |path|
+          path.start_with?(root + "/") && !path.delete_prefix(root + "/").split("/").any? do |part|
+            part.casecmp("Pods").zero? || part.casecmp("Pods.xcodeproj").zero?
+          end
+        end
+      else
+        projects = [File.realpath(container)]
+      end
+      apps = {}
+      targets = Hash.new { |table, name| table[name] = [] }
+      projects.each do |project|
+        pbx = File.join(project, "project.pbxproj")
+        raw = IO.popen(["/usr/bin/plutil", "-convert", "json", "-o", "-", pbx], &:read)
+        abort "✖ 无法读取 Xcode 工程：#{pbx}" unless $?.success?
+        data = JSON.parse(raw)
+        objects = data.fetch("objects")
+        owner = objects.fetch(data.fetch("rootObject"))
+        project_configurations = platform_settings(objects, owner)
+        owner.fetch("targets", []).each do |id|
+          target = objects.fetch(id)
+          key = [project, id]
+          targets[target.fetch("name")] << key
+          next unless target["productType"] == "com.apple.product-type.application"
+          apps[key] = ios_application?(platform_settings(objects, target), project_configurations)
+        end
+      end
+
+      # 显式 Scheme 以启动对象为准，避免测试宿主及依赖项冒充 App。
+      definitions = Hash.new { |table, name| table[name] = [] }
+      user_schemes = "xcuserdata/#{Etc.getpwuid.name}.xcuserdatad/xcschemes"
+      containers = workspace ? [container, *projects] : projects
+      containers.each do |owner|
+        ["xcshareddata/xcschemes", user_schemes].each do |folder|
+          Dir.children(File.join(owner, folder)).sort.each do |file|
+            next unless file.end_with?(".xcscheme")
+            name = File.basename(file, ".xcscheme")
+            next unless names.include?(name)
+            ref = xml(File.join(owner, folder, file)).elements["LaunchAction/BuildableProductRunnable/BuildableReference"]
+            location = ref && ref.attributes["ReferencedContainer"].to_s.delete_prefix("container:")
+            project = location && File.expand_path(location, File.dirname(owner))
+            project = File.realpath(project) if project && File.directory?(project)
+            definitions[name] << (ref && [project, ref.attributes["BlueprintIdentifier"]])
+          end
+        rescue Errno::ENOENT
+          next
+        end
+      end
+
+      names.grep(String).uniq.each do |name|
+        next if name.empty? || name.match?(/[[:cntrl:]]/)
+        # 没有显式定义时，自动 Scheme 使用同名 Target。
+        entries = definitions.fetch(name) { targets[name] }.uniq
+        puts name if entries.one? && apps[entries.first]
+      end
+    ' -- "$kind" "$container"
 }
 
 ios_prepare_project() {
-    local root="$1" item choice scheme_list scheme level index result
+    local root="$1" item choice scheme_list level index result
     local -a candidates=() menu=() schemes=()
     for item in "$root"/*.xcworkspace(N/) "$root"/*.xcodeproj(N/); do
         [[ -L "$item" || "${item:t}" == Pods.* ]] && continue
@@ -59,21 +165,17 @@ ios_prepare_project() {
             typeset -ga IOS_PROJECT_ARGS=(-project "$item")
         fi
         print -r -- "正在读取 Xcode Scheme：${item:t}" >&2
-        scheme_list="$(ios_list_schemes "${IOS_PROJECT_ARGS[@]}")" || return $?
+        scheme_list="$(ios_list_app_schemes "${IOS_PROJECT_ARGS[@]}")" || return $?
         if [[ -z "$scheme_list" ]]; then
-            print -u2 -r -- '✖ Xcode 未报告可用 Scheme。请先在 Xcode 中检查工程与 Scheme 设置。'
+            print -u2 -r -- '✖ 当前 Xcode 工程没有可运行的 iOS App Scheme。请在 Xcode 中检查 Scheme 的 Run 目标。'
             return 1
         fi
         schemes=("${(@f)scheme_list}")
-        local -a scheme_rows=()
-        for scheme in "${schemes[@]}"; do
-            scheme_rows+=("$scheme"$'\t'"$scheme")
-        done
         result=0
-        choice="$(ios_choose '选择运行或打包的 App Scheme' "$level" "${scheme_rows[@]}")" || result=$?
+        choice="$(ios_choose '选择运行或打包的 App Scheme' "$level" "${schemes[@]}")" || result=$?
         (( result != 20 && result != 21 )) || continue
         (( result == 0 )) || return "$result"
-        typeset -g IOS_SCHEME="${choice%%$'\t'*}"
+        typeset -g IOS_SCHEME="$choice"
         return 0
     done
 }

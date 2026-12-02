@@ -40,7 +40,7 @@
 | 安装 / 升级 JobsCodeSnippets | `ios-code-snippets` | 对齐当前用户 Xcode 代码片段目录，首次安装或保护本地内容后升级。 |
 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | 只对识别为 iOS 的工程显示；预览白名单产物，精确输入 `CLEAN` 后清理当前工程 `build/`、`DerivedData/` 与归属明确的默认 DerivedData `Build/`。保留 Pods、锁文件、源码及其它工程产物。 |
 | 新建 iOS 模拟器 | `ios-create-simulator` | 选择本机已装的 iOS 运行时和兼容机型，确认后创建模拟器。 |
-| 从终端运行 iOS 项目 | `ios-run-project` | 选择 Scheme 和具体真机，或选择已有、新建的模拟器，构建、安装并启动应用。 |
+| 从终端运行 iOS 项目 | `ios-run-project` | 从主工程选择 App Scheme，再选具体真机、已有模拟器或新建模拟器，构建、安装并启动应用。 |
 | 打包 iOS 项目 | `ios-package-project` | 按具体真机导出签名 `.ipa`，或构建所选模拟器的 `.app.zip`。产物目录可输入、拖入或回车使用系统桌面。 |
 
 清理入口仅保留“清理 iOS/Xcode 构建产物”：先预览当前工程白名单，输入 `CLEAN` 才删除。旧 `ios-clean-cache` 功能配置、安装 / 卸载参数与 URL 自动映射到此动作，不再提供单独缓存清理菜单或调用依赖重置脚本；不删除 Pods、锁文件或其它工程的 DerivedData。
@@ -76,10 +76,10 @@
 适用于 MacOS 上使用 <u>[**Swift**](https://www.swift.org/)</u>、[**Objective-C**](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/ProgrammingWithObjectiveC/Introduction/Introduction.html) 或 [**SwiftUI**](https://developer.apple.com/xcode/swiftui/) 的原生 iOS 工程。真机需由 [**Xcode**](https://developer.apple.com/xcode/) 识别和配对，启用开发者模式并满足工程签名配置。终端运行到真机要求 iOS 17 或更新版本及可用的 `devicectl`。模拟器要求安装与项目匹配的运行时。
 
 - 「新建 iOS 模拟器」在终端选运行时和机型，显示所选组合，确认后创建并启动模拟器。
-- 「从终端运行 iOS 项目」选择工程 Scheme、设备类型及具体设备。模拟器列表支持使用已有设备或创建新设备。终端构建 Debug 应用，将它安装到所选设备并启动。
+- 「从终端运行 iOS 项目」和「打包 iOS 项目」只列出主工程可运行的 iOS App Scheme，过滤 Pods、测试和扩展 Scheme，后续沿用原 Workspace 构建。运行时继续选择设备类型及具体设备，支持使用已有模拟器或创建新模拟器。终端构建 Debug 应用，将它安装到所选设备并启动。
 - 「打包 iOS 项目」默认选真机。无可用真机时，设备类型只提供模拟器。用 [**fzf**](https://github.com/junegunn/fzf) 选定具体设备，即使只有一台也需确认。终端会检查 fzf 能否识别本工具的选择参数并返回正确候选；缺少健康选择器时会提示，通过 [**Homebrew**](https://brew.sh/) 修复，再复检。
 - 打包目录可手动输入，也可将 Finder 文件夹拖入 Terminal。直接回车使用系统桌面。每次在该目录下创建独立的结果目录。真机沿用所选 Scheme 的 Archive 配置和现有签名，导出供开发测试的 `.ipa`，核对描述文件是否包含所选真机。模拟器按所选 Scheme 的配置构建并压缩为 `.app.zip`。打包失败会显示保留的临时现场。
-- 设备列表支持刷新。选择期间可按左方向键返回上一层，按 Esc 或 Ctrl+C 取消。设备、Scheme 和输出目录只用于本轮终端任务。
+- 设备列表支持刷新。新建模拟器的 fzf 候选中省去「取消本轮」，按 Esc 或 Ctrl+C 取消，子层可按左方向键返回上一层。设备、Scheme 和输出目录只用于本轮终端任务。
 
 Finder 安装、项目操作与验证状态见[资产盘点](../../项目相关报告/iOS开发辅助工具资产盘点.md)。
 

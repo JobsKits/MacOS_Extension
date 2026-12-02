@@ -14,6 +14,8 @@
 
 由 [Terminal 分发器](../【MacOS】DispatchIOSTools.zsh/README.md)加载。通过本机 [**Xcode**](https://developer.apple.com/xcode/) 工具读取连接真机和可用模拟器，以设备标识绑定构建、安装与启动。选择前对 [**fzf**](https://github.com/junegunn/fzf) 做实际运行检查。
 
+新建模拟器时，候选中省去「取消本轮」。按 `Esc` 或 `Ctrl+C` 取消，子层可按 `←` 返回。
+
 在本目录只检查 Shell 语法时，执行以下命令。
 
 ```shell

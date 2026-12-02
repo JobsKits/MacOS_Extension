@@ -416,10 +416,10 @@ pt_install_node_exact() {
     /bin/rmdir "$stage" || return $?
     pt_probe_node "$cache/$folder/bin/node"
 }
-# 普通工具安装先明确选择；默认停止，取消不落盘。
+# 普通工具安装先明确选择；默认返回，取消不落盘。
 pt_confirm_install() {
     pe_log "➤ $1"
-    pe_select '准备依赖工具' $'stop\t取消，保留现有环境\ninstall\t安装上述工具并在当前流程重新验证' || return $?
+    pe_select '准备依赖工具' $'install\t安装上述工具并在当前流程重新验证' || return $?
     [[ "$PE_SELECTION" == install ]] || return 130
 }
 # 只读取数据；Node 版本文件与 packageManager 不作为 Shell 语句执行。
@@ -480,10 +480,9 @@ pt_prepare_node() {
     done
     while true; do
         pe_log "➤ 需要 Node ${PT_NODE_PIN:-${PT_NODE_RANGE:-工程支持版本}} 与同套 npm；仅对本次进程生效。"
-        pe_select 'Node.js 工具链' $'stop\t取消本次依赖准备\nmanual\t选择已有 Node 可执行文件\ninstall\t通过 Homebrew 安装兼容版本并复检' || return $?
+        pe_select 'Node.js 工具链' $'manual\t选择已有 Node 可执行文件\ninstall\t通过 Homebrew 安装兼容版本并复检' || return $?
         choice="$PE_SELECTION"
         case "$choice" in
-            stop) return 3 ;;
             manual)
                 IFS= read -r "candidate?$(jobs_prompt_render 'Node 可执行文件绝对路径（空输入取消）：')" || return 130
                 [[ -n "$candidate" ]] || return 130
@@ -622,10 +621,9 @@ pt_prepare_ohos_toolchain() {
     PT_OHOS_ROOT=""
     pt_find_ohos_root && pt_try_ohos_root && return 0
     while true; do
-        pe_select '鸿蒙工具链准备' $'stop\t取消本次准备\nmanual\t选择已有 DevEco / 官方 CLT 完整目录并复检\nofficial\t打开华为官方下载 / SDK Manager，完成安装后复检' || return $?
+        pe_select '鸿蒙工具链准备' $'manual\t选择已有 DevEco / 官方 CLT 完整目录并复检\nofficial\t打开华为官方下载 / SDK Manager，完成安装后复检' || return $?
         choice="$PE_SELECTION"
         case "$choice" in
-            stop) return 3 ;;
             official)
                 pe_log '📥 来源：https://developer.huawei.com/consumer/cn/download/；请本人安装 DevEco / CLT 并在 SDK Manager 完成工程要求组件与许可。'
                 /usr/bin/open 'https://developer.huawei.com/consumer/cn/download/' || return $?

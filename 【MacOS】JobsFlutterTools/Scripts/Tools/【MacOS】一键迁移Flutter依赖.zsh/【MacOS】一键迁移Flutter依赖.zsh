@@ -1105,24 +1105,29 @@ jobs_fzf_ensure() {
     (( delay < 30 )) && delay=$(( delay * 2 > 30 ? 30 : delay * 2 ))
   done
 }
-# 单选默认取消，操作行与业务数据分开；返回、取消和失败分别传播。
+# 返回、取消和选择器失败分别传播。
 jobs_fzf_pick() {
   local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
-  local -a choices=("$@") menu=($'C\t× 取消本轮')
+  local -a choices=("$@") menu=()
   JOBS_FZF_SELECTED=""
   JOBS_FZF_QUERY="${JOBS_FZF_INITIAL_QUERY:-}"
   (( ${#choices[@]} )) || return 1
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0
+  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
+  [[ "$level" != confirm-root ]] || confirm_root=1
   if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
   jobs_fzf_ensure >&2 || return $?
   if [[ "$level" == root ]]; then
     header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
+    if (( confirm_root )); then
+      header='先按 ↑/↓ 或 Tab 选择，再按回车确认；← / Esc / Ctrl+C 取消'
+      bindings='start:unbind(enter),up:up+rebind(enter),down:down+rebind(enter),tab:down+rebind(enter),shift-tab:up+rebind(enter)'
+    fi
   else
     menu+=($'B\t← 返回上一层')
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
@@ -1134,7 +1139,7 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -1146,7 +1151,7 @@ jobs_fzf_pick() {
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
-  [[ -n "$record" && "$key" != C ]] || return 130
+  [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"
@@ -1185,7 +1190,7 @@ fm_choose_conflict_policy() {
     FM_CONFLICT_POLICY=""
     [[ "${JOBS_FLUTTER_MIGRATION_FZF:-}" != 0 ]] || { fm_log '✖ 本次禁用了交互选择，未导入文件。'; return 1; }
     [[ -z "${FM_FZF_BIN:-}" ]] || JOBS_FZF_BIN="$FM_FZF_BIN"
-    jobs_fzf_menu '冲突处理（仅影响已列出的文件）' root \
+    jobs_fzf_pick '冲突处理（仅影响已列出的文件）' confirm-root \
         $'source\t使用导入源的数据（推荐，覆盖冲突文件）' $'existing\t保留当前环境的数据（跳过冲突文件）' || result=$?
     (( result == 0 )) || return "$result"
     FM_CONFLICT_POLICY="${JOBS_FZF_SELECTED%%$'\t'*}"

@@ -1240,7 +1240,17 @@ jfs_route_probe() (
             /bin/sleep 0.1
         done
         wait "$pid" || return $?
-        /usr/bin/awk -v ref="$ref" '$2==ref && $1 ~ /^[0-9a-f]+$/ && length($1)==40 {found=1} END {exit !found}' "$prefix.body" || return 1
+        # Git 会把标签通配符解析为实际引用名。
+        /usr/bin/awk -v ref="$ref" '
+            NF == 2 && $1 ~ /^[0-9a-f]+$/ && length($1) == 40 {
+                if (ref == "refs/tags/*") {
+                    if ($2 ~ /^refs\/tags\/[^*^]+$/) found = 1
+                } else if ($2 == ref) {
+                    found = 1
+                }
+            }
+            END {exit !found}
+        ' "$prefix.body" || return 1
         elapsed=$(( EPOCHREALTIME-started ))
         printf '1\t%.4f\t%s\n' "$elapsed" "$(/usr/bin/wc -c < "$prefix.body")" > "$prefix.valid"
         return 0
@@ -1925,6 +1935,10 @@ function run(args) {
         });
         return rows.map(function(r) { return [r.tag,r.sha,r.mode].join('\t'); }).join('\n');
     }
+    if (args[0] === 'unknown-version') {
+        var metadata = object(args[1]);
+        return metadata.frameworkVersion === '0.0.0-unknown' && metadata.frameworkRevision === args[2] ? 'yes' : 'no';
+    }
     if (args[0] === 'manifest') return JSON.stringify({tag:safe(args[1]),commit:safe(args[2]),repo:safe(args[3])},null,2);
     throw Error('未知数据操作');
 }
@@ -1970,6 +1984,7 @@ fh_present_intro() {
         fh_intro_line title '━━━━━━━━━━ 当前运行流程：准备 Flutter@OpenHarmony SDK ━━━━━━━━━━'
         fh_intro_line body "目标项目：$FH_PROJECT；缓存：$FH_CACHE"
         fh_intro_line body '按当前鸿蒙运行选择自动准备正式适配版本；原项目绑定先备份，失败或中断恢复，不切全局 Flutter。'
+        fh_intro_line body '先验证仓库实际返回的标签，再读取版本清单。临时网络失败会自动重试，Ctrl+C 可结束。'
         return 0
     fi
     fh_intro_line title '━━━━━━━━━━ 安装/切换 Flutter@OpenHarmony SDK ━━━━━━━━━━'
@@ -2496,25 +2511,29 @@ jobs_fzf_ensure() {
     (( delay < 30 )) && delay=$(( delay * 2 > 30 ? 30 : delay * 2 ))
   done
 }
-# 单选默认取消，操作行与业务数据分开；返回、取消和失败分别传播。
+# 返回、取消和选择器失败分别传播。
 jobs_fzf_pick() {
   local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
   local -a choices=("$@") menu=()
-  [[ "${JOBS_FZF_HIDE_CANCEL:-0}" == 1 ]] || menu+=($'C\t× 取消本轮')
   JOBS_FZF_SELECTED=""
   JOBS_FZF_QUERY="${JOBS_FZF_INITIAL_QUERY:-}"
   (( ${#choices[@]} )) || return 1
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0
+  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
+  [[ "$level" != confirm-root ]] || confirm_root=1
   if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
   jobs_fzf_ensure >&2 || return $?
   if [[ "$level" == root ]]; then
     header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
+    if (( confirm_root )); then
+      header='先按 ↑/↓ 或 Tab 选择，再按回车确认；← / Esc / Ctrl+C 取消'
+      bindings='start:unbind(enter),up:up+rebind(enter),down:down+rebind(enter),tab:down+rebind(enter),shift-tab:up+rebind(enter)'
+    fi
   else
     menu+=($'B\t← 返回上一层')
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
@@ -2526,7 +2545,7 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -2538,7 +2557,7 @@ jobs_fzf_pick() {
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
-  [[ -n "$record" && "$key" != C ]] || return 130
+  [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"
@@ -2642,6 +2661,37 @@ fh_cache_boundaries() {
         [[ ! -L "$current" && ( ! -e "$current" || -d "$current" ) ]] || { fh_error "缓存路径不是普通目录：$current"; return 1; }
     done
 }
+# 剥离附注标签确认提交，再原子落盘原始对象。上游标签变化或本地冲突时停止。
+fh_ensure_release_tag() {
+    local target="$1" ref="refs/tags/$FH_TAG" tagged='' fetched='' advertised=''
+    if ! "$FH_GIT" -C "$target" show-ref --verify --quiet "$ref"; then
+        [[ "$FH_MODE" == remote ]] || { fh_error "本机鸿蒙 SDK 缺少发布标签 $FH_TAG，需要从原仓库补齐。"; return 1; }
+        # 已有原始标签对象时直接复用，避免浅克隆再次下载相同数据。
+        advertised="$(/usr/bin/awk -v ref="$ref" '$2 == ref && length($1) == 40 && $1 ~ /^[0-9a-f]+$/ {print $1; exit}' "$FH_RUN/tags")" || return 1
+        fetched="$advertised"
+        if [[ -z "$fetched" ]] || ! tagged="$("$FH_GIT" -C "$target" rev-parse --verify "$fetched^{commit}" 2>/dev/null)"; then
+            JOBS_FLUTTER_ROUTE_MODE=git JOBS_FLUTTER_ROUTE_SOURCE_URL="$FH_REPO" JOBS_FLUTTER_ROUTE_GIT_REF="$ref" jobs_flutter_sdk_retry "鸿蒙Flutter $FH_TAG" "$FH_LOG" "$target" "$FH_TAG" \
+                fh_run_bounded 1800 fh_run env GIT_TERMINAL_PROMPT=0 "$FH_GIT" -C "$target" -c http.lowSpeedLimit=1 -c http.lowSpeedTime=120 \
+                fetch --progress --depth 1 --no-tags origin "$ref" || return $?
+            tagged="$("$FH_GIT" -C "$target" rev-parse --verify 'FETCH_HEAD^{commit}')" || return 1
+            fetched="$("$FH_GIT" -C "$target" rev-parse --verify FETCH_HEAD)" || return 1
+        fi
+        [[ "$tagged" == "$FH_COMMIT" && ( -z "$advertised" || "$fetched" == "$advertised" ) ]] || { fh_error "远端标签 $FH_TAG 与所选提交不符，未写入本地标签。"; return 1; }
+        fh_run "$FH_GIT" -C "$target" update-ref "$ref" "$fetched" '' || return $?
+    fi
+    tagged="$("$FH_GIT" -C "$target" rev-parse --verify "$ref^{commit}")" || return 1
+    [[ "$tagged" == "$FH_COMMIT" ]] || { fh_error "本地标签 $FH_TAG 与所选提交不符，保留并停止。"; return 1; }
+}
+# 仅移开此提交的旧未知版本缓存，由 Flutter 读取标签后重新生成。
+fh_refresh_unknown_version() {
+    local cache="$1/bin/cache" metadata="$1/bin/cache/flutter.version.json" unknown=''
+    [[ ! -L "$cache" && ! -L "$metadata" && ( ! -e "$metadata" || -f "$metadata" ) ]] || { fh_error 'SDK 版本缓存不是普通文件，保留并停止。'; return 1; }
+    [[ -f "$metadata" ]] || return 0
+    unknown="$(fh_data unknown-version "$metadata" "$FH_COMMIT")" || return 1
+    [[ "$unknown" == yes ]] || return 0
+    fh_data move "$metadata" "$FH_RUN/flutter.version.before.json" >/dev/null || return 1
+    fh_log "已保存旧版本记录：$FH_RUN/flutter.version.before.json；由 Flutter 重新生成。"
+}
 # 独立缓存沿用已有鸿蒙配置脚本的 custom_<name> 注册方式，不写全局 fork 别名。
 fh_sdk() {
     local target="$FH_CACHE/versions/$FH_VERSION" stage='' actual='' origin='' dirty='' help_text=''
@@ -2658,7 +2708,7 @@ fh_sdk() {
         fh_log "临时下载目录：$stage；中断时保留供诊断。"
         fh_run "$FH_GIT" init "$stage/sdk" || return $?
         fh_run "$FH_GIT" -C "$stage/sdk" remote add origin "$FH_REPO" || return $?
-        JOBS_FLUTTER_ROUTE_MODE=git JOBS_FLUTTER_ROUTE_SOURCE_URL="$FH_REPO" JOBS_FLUTTER_ROUTE_GIT_REF="refs/tags/$FH_TAG" jobs_flutter_sdk_retry "鸿蒙Flutter $FH_TAG" "$FH_LOG" "$target" "$FH_TAG" fh_run_bounded 1800 fh_run env GIT_TERMINAL_PROMPT=0 "$FH_GIT" -C "$stage/sdk" -c http.lowSpeedLimit=1 -c http.lowSpeedTime=120 fetch --progress --depth 1 origin "refs/tags/$FH_TAG" || return $?
+        fh_ensure_release_tag "$stage/sdk" || return $?
         fh_run "$FH_GIT" -C "$stage/sdk" checkout --detach "$FH_COMMIT" || return $?
         [[ -x "$stage/sdk/bin/flutter" && ! -e "$target" && ! -L "$target" ]] || { fh_error 'SDK 不完整或缓存目标已被其它进程创建。'; return 1; }
         fh_data move "$stage/sdk" "$target" >/dev/null || return 1
@@ -2669,6 +2719,8 @@ fh_sdk() {
     origin="$("$FH_GIT" -C "$target" remote get-url origin)" || return 1
     dirty="$("$FH_GIT" -C "$target" status --porcelain --untracked-files=no)" || return 1
     [[ "$actual" == "$FH_COMMIT" && "$origin" == "$FH_REPO" && -z "$dirty" && -x "$target/bin/flutter" && ! -L "$target/bin" && ! -L "$target/bin/flutter" ]] || { fh_error '缓存来源 / commit / 源码状态不符，保留并停止。'; return 1; }
+    fh_ensure_release_tag "$target" || return $?
+    fh_refresh_unknown_version "$target" || return $?
     jobs_flutter_sdk_retry '鸿蒙Flutter / Dart首次补齐' "$FH_LOG" "$target" "$FH_TAG" fh_run_bounded 1800 fh_run "$target/bin/flutter" --version || return $?
     help_text="$("$target/bin/flutter" build -h)" || return 1
     [[ "$help_text" == *hap* ]] || { fh_error 'SDK 未提供 build hap，未切换项目。'; return 1; }

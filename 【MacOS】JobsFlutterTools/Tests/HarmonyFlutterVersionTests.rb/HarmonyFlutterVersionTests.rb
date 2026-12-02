@@ -320,7 +320,15 @@ class HarmonyFlutterVersionTests < Minitest::Test
             /bin/chmod +x "$target/bin/flutter"
             exit 0 ;;
           checkout) exit 0 ;;
-          rev-parse) /bin/cat "$target/.commit" ;;
+          show-ref) [[ -s "$target/.release-tag" ]] || exit 1 ;;
+          rev-parse)
+            case "${@[-1]}" in
+              refs/tags/*) /bin/cat "$target/.release-tag" || exit 1 ;;
+              *) /bin/cat "$target/.commit" || exit 1 ;;
+            esac ;;
+          update-ref)
+            [[ $# == 4 && -z "$4" && ! -e "$target/.release-tag" ]] || exit 1
+            print -r -- "$3" > "$target/.release-tag" ;;
           remote) print -r -- "${FAKE_WRONG_SOURCE:-$FAKE_REPO}" ;;
           status) [[ "${FAKE_DIRTY:-0}" != 1 ]] || print -r -- ' M packages/flutter/lib/widget.dart' ;;
           *) exit 3 ;;
@@ -444,6 +452,37 @@ class HarmonyFlutterVersionTests < Minitest::Test
     refute_match(/fvm\|global|pub get/, trace)
   end
 
+  def test_git_route_accepts_concrete_tag_listing_and_keeps_exact_ref_validation
+    write_mock('git-probe', <<~'ZSH')
+      print -r -- "${@[-1]}" >> "$FAKE_TRACE"
+      printf '%s\n' "$FAKE_GIT_RESPONSE"
+    ZSH
+    source = File.read(SCRIPT).sub(/^main "\$@"\s*\z/, '')
+    source += <<~'ZSH'
+      JFS_MODE=git
+      JFS_SOURCE_URL="$FAKE_REPO"
+      JFS_PROBE_DIR="$TMPDIR"
+      jfs_route_probe 1 '' direct ''
+    ZSH
+    environment = @environment.merge('JOBS_FLUTTER_ROUTE_GIT' => File.join(@bin, 'git-probe'))
+    cases = [
+      ['refs/tags/*', "#{SHA}\trefs/tags/#{TAG}", true],
+      ['refs/tags/*', "#{SHA}\trefs/heads/#{TAG}", false],
+      ['refs/tags/*', "#{SHA}\trefs/tags/#{TAG}^{}", false],
+      ['refs/tags/*', "invalid\trefs/tags/#{TAG}", false],
+      ["refs/tags/#{TAG}", "#{SHA}\trefs/tags/#{TAG}", true],
+      ["refs/tags/#{TAG}", "#{SHA}\trefs/tags/3.44.9+ohos-1.0.0", false]
+    ]
+    cases.each do |ref, response, expected|
+      output, status = Open3.capture2e(
+        environment.merge('JOBS_FLUTTER_ROUTE_GIT_REF' => ref, 'FAKE_GIT_RESPONSE' => response),
+        '/bin/zsh', '-f', '-c', JobsSourceLayout.shell(source)
+      )
+      assert_equal expected, status.success?, "#{ref} / #{response} / #{output}"
+    end
+    assert_equal cases.map(&:first), trace.lines.map(&:chomp)
+  end
+
   def test_chained_run_failed_download_preserves_original_binding
     write_original_binding
     before = tree(@project)
@@ -461,6 +500,87 @@ class HarmonyFlutterVersionTests < Minitest::Test
     assert_equal before, tree(@project)
     assert_includes trace, 'VERIFIED_CONSTRAINTS'
     refute_match(/^fvm\|use custom_jobs_ohos_/, trace)
+  end
+
+  def test_legacy_cache_reuses_objects_and_refreshes_only_its_unknown_version
+    create_cached_sdk
+    FileUtils.rm(File.join(sdk_path, '.release-tag'))
+    metadata = File.join(sdk_path, 'bin/cache/flutter.version.json')
+    FileUtils.mkdir_p(File.dirname(metadata))
+    File.write(metadata, JSON.generate({ frameworkVersion: '0.0.0-unknown', frameworkRevision: SHA }))
+    output, status = invoke('--prepare-for-run', input: '')
+    assert status.success?, output
+    assert_equal SHA, File.read(File.join(sdk_path, '.release-tag')).strip
+    refute_match(/ fetch /, trace)
+    assert_includes output, '已保存旧版本记录'
+    refute File.exist?(metadata)
+
+    File.write(metadata, JSON.generate({ frameworkVersion: '0.0.0-unknown', frameworkRevision: 'c' * 40 }))
+    snapshot = File.binread(metadata)
+    output, status = invoke('--prepare-for-run', input: '')
+    assert status.success?, output
+    assert_equal snapshot, File.binread(metadata)
+  end
+
+  def test_conflicting_local_release_tag_is_preserved_and_stops_before_bootstrap
+    create_cached_sdk
+    ref = File.join(sdk_path, '.release-tag')
+    other_commit = 'c' * 40
+    File.write(ref, other_commit)
+    before = tree(@project)
+    output, status = invoke('--prepare-for-run', input: '')
+    refute status.success?, output
+    assert_includes output, '本地标签'
+    assert_equal other_commit, File.read(ref)
+    assert_equal before, tree(@project)
+    refute_includes trace, 'sdk|--version'
+  end
+
+  def test_real_git_preserves_annotated_tag_for_new_and_legacy_sdk
+    upstream = File.join(@root, 'upstream')
+    target = File.join(@root, 'shallow')
+    git = lambda do |directory, *args|
+      output, status = Open3.capture2e(@environment, '/usr/bin/git', '-C', directory, *args)
+      assert status.success?, output
+      output.strip
+    end
+
+    FileUtils.mkdir_p([upstream, target])
+    git.call(upstream, 'init', '--quiet')
+    identity = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false']
+    git.call(upstream, *identity, 'commit', '--quiet', '--allow-empty', '-m', 'Fixture commit')
+    git.call(upstream, *identity, 'tag', '-a', TAG, '-m', 'Fixture release')
+    commit = git.call(upstream, 'rev-parse', 'HEAD')
+    ref = "refs/tags/#{TAG}"
+    tagged_object = git.call(upstream, 'rev-parse', ref)
+    git.call(target, 'init', '--quiet')
+    repository = "file://#{upstream}"
+    git.call(target, 'remote', 'add', 'origin', repository)
+    File.write(File.join(@run, 'tags'), git.call(target, 'ls-remote', '--tags', 'origin') + "\n")
+
+    source = File.read(SCRIPT).sub(/^main "\$@"\s*\z/, '')
+    source += <<~'ZSH'
+      jobs_flutter_sdk_retry() { shift 4; "$@"; }
+      FH_GIT=/usr/bin/git
+      FH_RUN="$TMPDIR"
+      FH_LOG="$FH_RUN/action.log"
+      FH_TAG="$FAKE_TAG"
+      FH_COMMIT="$FAKE_SHA"
+      FH_MODE=remote
+      fh_ensure_release_tag "$FAKE_TARGET"
+    ZSH
+    environment = @environment.merge('FAKE_TAG' => TAG, 'FAKE_SHA' => commit, 'FAKE_TARGET' => target)
+    run = lambda { Open3.capture2e(environment, '/bin/zsh', '-f', '-c', JobsSourceLayout.shell(source)) }
+
+    output, status = run.call
+    assert status.success?, output
+    assert_equal tagged_object, git.call(target, 'rev-parse', ref)
+    assert_equal commit, git.call(target, 'rev-parse', "#{ref}^{commit}")
+    git.call(target, 'update-ref', '-d', ref)
+    git.call(target, 'remote', 'remove', 'origin')
+    output, status = run.call
+    assert status.success?, output
+    assert_equal tagged_object, git.call(target, 'rev-parse', ref)
   end
 
   def test_real_dart_constraint_parser_rejects_low_versions_and_unparseable_data
@@ -731,6 +851,7 @@ class HarmonyFlutterVersionTests < Minitest::Test
   def create_cached_sdk
     FileUtils.mkdir_p([File.join(sdk_path, '.git'), File.join(sdk_path, 'bin')])
     File.write(File.join(sdk_path, '.commit'), SHA)
+    File.write(File.join(sdk_path, '.release-tag'), SHA)
     JobsSourceLayout.copy(File.join(@bin, '.flutter-template'), File.join(sdk_path, 'bin/flutter'))
     File.write(File.join(sdk_path, '.jobs-harmony-source.json'), JSON.generate({ tag: TAG, commit: SHA, repo: REPO }))
   end

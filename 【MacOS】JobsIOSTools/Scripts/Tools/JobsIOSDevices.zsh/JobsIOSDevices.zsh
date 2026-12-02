@@ -142,7 +142,8 @@ ios_device_rows() {
 ios_create_simulator() {
   local creator
   creator="$(ios_simulator_creator_path)" || return $?
-  /usr/bin/env -u JOBS_FLUTTER_CREATE_AND_RUN -u JOBS_FLUTTER_CREATED_DEVICE_FILE /bin/zsh -f "$creator"
+  /usr/bin/env -u JOBS_FLUTTER_CREATE_AND_RUN -u JOBS_FLUTTER_CREATED_DEVICE_FILE \
+    /bin/zsh -f "$creator"
 }
 
 # 创建器写入准确 UDID。回到菜单后重新读取实际注册的设备。

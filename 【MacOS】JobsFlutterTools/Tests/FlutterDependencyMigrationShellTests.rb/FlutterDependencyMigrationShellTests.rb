@@ -599,11 +599,11 @@ class FlutterDependencyMigrationShellTests < Minitest::Test
 
   def test_fzf_uses_hidden_policy_and_escape_is_cancellation
     fake = File.join(@base, 'fake-fzf')
-    File.write(fake, "#!/bin/zsh\ncat > \"$TEST_FZF_ROWS\"\n[[ \"$TEST_FZF_CANCEL\" != 1 ]] || exit 130\nprint -r -- $'existing\\t保留本机'\n")
+    File.write(fake, "#!/bin/zsh\ncat > \"$TEST_FZF_ROWS\"\n[[ \"$TEST_FZF_CANCEL\" != 1 ]] || exit 130\nprint -r -- $'\\n\\n'\"$(/usr/bin/grep -F $'D2\\texisting\\t' \"$TEST_FZF_ROWS\")\"\n")
     File.chmod(0o755, fake)
     rows = File.join(@base, 'fzf-rows')
     ['0', '1'].each do |cancel|
-      output, status = run_functions('FM_FZF_BIN="$1"; fm_choose_conflict_policy || exit $?; print -r -- "PICK=$FM_CONFLICT_POLICY"', fake,
+      output, status = run_functions('FM_FZF_BIN="$1"; jobs_fzf_ensure() { JOBS_FZF_BIN="$FM_FZF_BIN"; }; fm_choose_conflict_policy || exit $?; print -r -- "PICK=$FM_CONFLICT_POLICY"', fake,
         env: { 'JOBS_FLUTTER_MIGRATION_FZF' => 'always', 'TEST_FZF_ROWS' => rows, 'TEST_FZF_CANCEL' => cancel })
       if cancel == '1'
         assert_equal 130, status.exitstatus, output
@@ -612,7 +612,8 @@ class FlutterDependencyMigrationShellTests < Minitest::Test
         assert status.success?, output
         assert_includes output, 'PICK=existing'
       end
-      assert File.read(rows).start_with?("source\t")
+      assert File.read(rows).start_with?("D1\tsource\t")
+      refute_includes File.read(rows), "取消本轮"
     end
   end
 
@@ -629,7 +630,7 @@ class FlutterDependencyMigrationShellTests < Minitest::Test
       print -r -- "PICK=$FM_CONFLICT_POLICY"
       exit $result
     ZSH
-    [["\r", 'source'], ["\e[B\r", 'existing'], ["\e", '']].each do |keys, expected|
+    [["\r\e[A\r", 'source'], ["\e[B\r", 'existing'], ["\r\e", '']].each do |keys, expected|
       output = +''.b
       child_status = nil
       PTY.spawn({ 'TERM' => 'xterm-256color', 'NO_COLOR' => '1' }, '/bin/zsh', '-f', fixture) do |reader, writer, pid|

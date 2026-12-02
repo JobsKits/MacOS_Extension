@@ -285,14 +285,15 @@ class CreateHarmonySimulatorTests < Minitest::Test
           warn 'No images matching the criteria were found.'
           exit ENV.fetch('HS_TEST_IMAGES_EXIT', '0').to_i
         end
-        if ARGV.last == 'false'
-          count = File.readlines(ENV.fetch('HS_TEST_CALLS')).count { |line| args = JSON.parse(line); args.first == '-imageList' && args.last == 'false' }
+        remote_catalog = ARGV[1, 2] == ['-downloaded', 'false']
+        if remote_catalog
+          count = File.readlines(ENV.fetch('HS_TEST_CALLS')).count { |line| JSON.parse(line)[0, 3] == ['-imageList', '-downloaded', 'false'] }
           if count <= ENV.fetch('HS_TEST_CATALOG_RETRY', '0').to_i
             warn 'Network error while downloading source lists'
             exit 0
           end
         end
-        puts File.read(ENV.fetch(ARGV.last == 'false' ? 'HS_TEST_AVAILABLE' : 'HS_TEST_IMAGES'))
+        puts File.read(ENV.fetch(remote_catalog ? 'HS_TEST_AVAILABLE' : 'HS_TEST_IMAGES'))
         exit ENV.fetch('HS_TEST_IMAGES_EXIT', '0').to_i
       when '-list'
         if ENV['HS_TEST_NATIVE_EMPTY'] == '1'
@@ -351,8 +352,17 @@ class CreateHarmonySimulatorTests < Minitest::Test
             record['isRunning'] = true
             record['hw.hdc.port'] = ENV.fetch('HS_TEST_HDC_PORT')
             record['sdkPath'] = ENV.fetch('HS_TEST_INSTANCE_SDK')
+            if ENV['HS_TEST_BRIDGE_PORT']
+              directory = File.join(record.fetch('instancePath'), 'Log')
+              FileUtils.mkdir_p(directory)
+              File.write(File.join(directory, 'qemu.log'), "fixture listen bridge socket port #{ENV.fetch('HS_TEST_BRIDGE_PORT')}\n")
+            end
           end
           File.write(ENV.fetch('HS_TEST_INSTANCES'), JSON.generate(records))
+        end
+        if ENV['HS_TEST_START_HOLD']
+          File.write(ENV.fetch('HS_TEST_START_PID'), "#{Process.pid}\n")
+          sleep ENV.fetch('HS_TEST_START_HOLD').to_i
         end
         exit ENV.fetch('HS_TEST_START_EXIT', '0').to_i
       else
@@ -375,9 +385,9 @@ class CreateHarmonySimulatorTests < Minitest::Test
       File.open(ENV.fetch('HS_TEST_OPEN_CALLS'), 'a') { |file| file.puts(JSON.generate(ARGV)) }
       if ENV['HS_TEST_INSTALL_TO']
         FileUtils.mkdir_p(File.dirname(ENV['HS_TEST_INSTALL_TO']))
-        JobsSourceLayout.copy(ENV.fetch('HS_TEST_INSTALL_FROM'), ENV['HS_TEST_INSTALL_TO'])
+        FileUtils.cp(ENV.fetch('HS_TEST_INSTALL_FROM'), ENV['HS_TEST_INSTALL_TO'])
       end
-      JobsSourceLayout.copy(ENV['HS_TEST_READY_IMAGES'], ENV.fetch('HS_TEST_IMAGES')) if ENV['HS_TEST_READY_IMAGES']
+      FileUtils.cp(ENV['HS_TEST_READY_IMAGES'], ENV.fetch('HS_TEST_IMAGES')) if ENV['HS_TEST_READY_IMAGES']
       exit ENV.fetch('HS_TEST_OPEN_EXIT', '0').to_i
     RUBY
     File.chmod(0o700, opener)
@@ -391,11 +401,19 @@ class CreateHarmonySimulatorTests < Minitest::Test
     _out, err, status = Open3.capture3('/usr/bin/zip', '-qr', @archive, 'command-line-tools', chdir: package_root)
     raise err unless status.success?
     @curl_calls = File.join(@root, 'curl.jsonl')
+    @curl_probes = File.join(@root, 'curl-probes.jsonl')
+    @curl_offsets = File.join(@root, 'curl-offsets.log')
+    scutil = File.join(@root, 'scutil-fixture')
+    File.write(scutil, <<~'SHELL')
+      #!/bin/zsh
+      [[ "$1" == --proxy ]] || exit 2
+      print -r -- "${HS_TEST_SYSTEM_PROXY:-}"
+    SHELL
+    File.chmod(0o700, scutil)
     downloader = File.join(@root, 'curl-fixture')
     File.write(downloader, <<~'RUBY')
       #!/usr/bin/ruby
       require 'json'
-      require 'fileutils'
       if ARGV.last.end_with?('/harmonyos-devtools/')
         puts '<a href="commandline-tools-mac-arm64-6.1.1.279.zip">older</a>'
         puts '<a href="commandline-tools-mac-arm64-6.1.1.280.zip">stable</a>'
@@ -406,21 +424,74 @@ class CreateHarmonySimulatorTests < Minitest::Test
         puts "Content-Length: #{File.size(ENV.fetch('HS_TEST_ARCHIVE'))}"
         exit 0
       end
+      payload = File.binread(ENV.fetch('HS_TEST_ARCHIVE'))
+      proxy = ARGV.include?('--proxy') ? ARGV.fetch(ARGV.index('--proxy') + 1) : ENV['https_proxy']
+      if ARGV.include?('--range')
+        File.open(ENV.fetch('HS_TEST_CURL_PROBES'), 'a') { |file| file.puts(JSON.generate(ARGV)) }
+        range = ARGV.fetch(ARGV.index('--range') + 1)
+        endpoint = Integer(range.split('-').last)
+        etag = proxy && ENV['HS_TEST_PROXY_ETAG'] ? ENV.fetch('HS_TEST_PROXY_ETAG') : 'fixture-etag'
+        headers = ARGV.fetch(ARGV.index('--dump-header') + 1)
+        File.write(headers, "HTTP/2 206\r\nContent-Range: bytes 0-#{endpoint}/#{payload.bytesize}\r\nETag: \"#{etag}\"\r\n")
+        rate = proxy ? ENV.fetch('HS_TEST_PROXY_RATE', '65536') : '131072'
+        puts ["206", endpoint + 1, rate].join("\t")
+        exit 0
+      end
       File.open(ENV.fetch('HS_TEST_CURL_CALLS'), 'a') { |file| file.puts(JSON.generate(ARGV)) }
       if ENV['HS_TEST_CURL_EXIT']
         warn 'Permission denied: fixture SDK archive'
         exit ENV['HS_TEST_CURL_EXIT'].to_i
       end
+      destination = ARGV.fetch(ARGV.index('--output') + 1)
+      offset = File.file?(destination) ? File.size(destination) : 0
+      File.open(ENV.fetch('HS_TEST_CURL_OFFSETS'), 'a') { |file| file.puts(offset) }
+      if ENV['HS_TEST_CURL_STALL'] == '1' && !proxy
+        File.open(destination, 'ab') { |file| file.write(payload.byteslice(offset, 1024)) }
+        warn 'Operation too slow: fixture CLT download stalled'
+        exit 28
+      end
       if File.readlines(ENV.fetch('HS_TEST_CURL_CALLS')).length <= ENV.fetch('HS_TEST_CURL_RETRY', '0').to_i
         warn 'Connection reset by peer: archive fixture failed'
         exit 28
       end
-      FileUtils.cp(ENV.fetch('HS_TEST_ARCHIVE'), ARGV.fetch(ARGV.index('--output') + 1))
+      File.open(destination, 'ab') { |file| file.write(payload.byteslice(offset, payload.bytesize - offset)) }
     RUBY
     File.chmod(0o700, downloader)
+    selector = File.join(@root, 'fzf-fixture')
+    File.write(selector, <<~'ZSH')
+      #!/bin/zsh
+      [[ "$1" != --version ]] || { print -r -- 'fixture fzf'; exit 0; }
+      [[ "$1" != --filter=* ]] || { /bin/cat; exit 0; }
+      for argument in "$@"; do
+        [[ "$argument" != --prompt=* ]] || print -u2 -r -- "${argument#--prompt=}"
+      done
+      menu=("${(@f)$(/bin/cat)}")
+      IFS= read -r choice </dev/tty || exit 130
+      index="${choice:-1}"
+      [[ "$index" == <-> ]] || exit 130
+      for item in "${menu[@]}"; do
+        if [[ "$item" == "D$index"$'\t'* ]]; then
+          printf '\n\n%s\n' "$item"
+          exit 0
+        fi
+      done
+      exit 130
+    ZSH
+    File.chmod(0o700, selector)
+    lsof = File.join(@root, 'lsof-fixture')
+    File.write(lsof, <<~'ZSH')
+      #!/bin/zsh
+      [[ "$*" == *"-iTCP:${HS_TEST_BRIDGE_PORT:-missing} -sTCP:LISTEN -Fn" ]] || exit 1
+      IFS= read -r expected_pid < "$HS_TEST_START_PID" || exit 1
+      [[ "$*" == *" -p $expected_pid "* ]] && kill -0 "$expected_pid" 2>/dev/null || exit 1
+      print -r -- "n127.0.0.1:$HS_TEST_BRIDGE_PORT"
+    ZSH
+    File.chmod(0o700, lsof)
     @script = File.join(@root, 'CreateHarmonySimulator.zsh')
     source = File.read(SCRIPT).gsub('/usr/bin/uname', uname).gsub('/usr/sbin/sysctl', sysctl).gsub('/usr/bin/open', opener).gsub('in /Applications/DevEco', 'in ' + File.join(@root, 'SystemApps/DevEco'))
-    source = source.gsub('/usr/bin/curl', downloader).sub(/^HS_CLT_SIZE=\d+$/, "HS_CLT_SIZE=#{File.size(@archive)}")
+    source = source.gsub('/usr/bin/curl', downloader).gsub('/usr/sbin/scutil', scutil).gsub('/usr/sbin/lsof', lsof)
+                   .gsub(%r{/(?:opt/homebrew|usr/local)/bin/fzf}, selector)
+                   .sub(/^HS_CLT_SIZE=\d+$/, "HS_CLT_SIZE=#{File.size(@archive)}")
                    .sub(/^HS_CLT_SHA256="[^"]+"$/, "HS_CLT_SHA256=\"#{Digest::SHA256.file(@archive).hexdigest}\"")
     File.write(@script, source)
     @library = File.join(@root, 'Library.zsh')
@@ -430,13 +501,26 @@ class CreateHarmonySimulatorTests < Minitest::Test
       'HOME' => @root, 'TMPDIR' => @run, 'PATH' => '/usr/bin:/bin', 'NO_COLOR' => '1', 'TERM' => 'dumb',
       'HARMONY_EMULATOR_BIN' => @bin, 'DEVECO_STUDIO_HOME' => nil, 'TOOL_HOME' => nil,
       'HARMONY_CLT_ARCHIVE' => nil, 'HS_TEST_ARCHIVE' => @archive, 'HS_TEST_CURL_CALLS' => @curl_calls,
+      'HARMONY_CLT_NETWORK' => nil, 'HARMONY_IMAGE_HTTP_PROXY' => nil, 'HS_TEST_CURL_PROBES' => @curl_probes,
+      'HS_TEST_CURL_OFFSETS' => @curl_offsets,
+      'JOBS_FZF_BIN' => nil,
       'HS_TEST_IMAGES' => @images, 'HS_TEST_AVAILABLE' => @available, 'HS_TEST_INSTANCES' => @instances, 'HS_TEST_CALLS' => @calls,
-      'HS_TEST_LICENSE' => File.join(@root, 'license-response')
+      'HS_TEST_LICENSE' => File.join(@root, 'license-response'),
+      'HS_TEST_START_PID' => File.join(@root, 'launch.pid')
     }
+    %w[http_proxy HTTP_PROXY https_proxy HTTPS_PROXY all_proxy ALL_PROXY no_proxy NO_PROXY].each { |key| @env[key] = nil }
     @env['HS_TEST_OPEN_CALLS'] = @open_calls
   end
 
   def teardown
+    pid_file = @env['HS_TEST_START_PID']
+    if File.file?(pid_file)
+      begin
+        Process.kill('TERM', Integer(File.read(pid_file)))
+      rescue Errno::ESRCH
+        nil
+      end
+    end
     FileUtils.remove_entry(@root)
   end
 
@@ -453,8 +537,8 @@ class CreateHarmonySimulatorTests < Minitest::Test
     Open3.capture3(@env.merge(env), '/bin/zsh', '-f', @script, *args, stdin_data: input, chdir: @root)
   end
 
-  def shell(body, env: {})
-    Open3.capture3(@env.merge(env), '/bin/zsh', '-f', '-c', "source #{@library.shellescape}\nsetopt NO_NOMATCH PIPE_FAIL\n" + body, chdir: @root)
+  def shell(body, env: {}, input: '')
+    Open3.capture3(@env.merge(env), '/bin/zsh', '-f', '-c', "source #{@library.shellescape}\nsetopt NO_NOMATCH PIPE_FAIL\n" + body, stdin_data: input, chdir: @root)
   end
 
   def interactive(*args, env: {}, input: "\n\n\n\n")
@@ -477,7 +561,7 @@ class CreateHarmonySimulatorTests < Minitest::Test
     [output.force_encoding('UTF-8').scrub, result]
   rescue Timeout::Error
     Process.kill('TERM', child_pid) if child_pid
-    raise "Fixture timed out: #{output}"
+    raise "Fixture timed out: #{output.force_encoding('UTF-8').scrub}"
   end
 
   def test_help_is_readonly_and_names_do_not_execute_shell
@@ -747,11 +831,12 @@ class CreateHarmonySimulatorTests < Minitest::Test
   def test_download_handoff_keeps_terminal_and_rechecks_newly_installed_app
     installed = File.join(@root, 'SystemApps/DevEco Studio.app/Contents/tools/emulator/Emulator')
     out, result = interactive('--prepare', env: { 'HARMONY_EMULATOR_BIN' => nil, 'DEVECO_STUDIO_HOME' => installed.split('/Contents/').first,
-                                                'HS_TEST_INSTALL_FROM' => @bin, 'HS_TEST_INSTALL_TO' => installed }, input: "\n3\n\n")
+                                                'HS_TEST_INSTALL_FROM' => @bin, 'HS_TEST_INSTALL_TO' => installed }, input: "\n3\n4\n")
     assert result.success?, out
-    assert_includes out, '终端保留在此'
+    assert_includes out, "已确认官方兼容工具能力：#{installed}"
     assert_includes out, '--prepare 已完成'
     assert_equal [["https://developer.huawei.com/consumer/cn/download/"]], File.readlines(@open_calls).map { |line| JSON.parse(line) }
+    refute File.exist?(@curl_calls)
     assert_empty calls.select { |call| %w[-create -start -install].include?(call.first) }
   end
 
@@ -789,12 +874,109 @@ class CreateHarmonySimulatorTests < Minitest::Test
     assert_empty calls.select { |call| %w[-create -start].include?(call.first) }
   end
 
+  def test_explicit_emulator_proxy_applies_only_to_official_online_image_commands
+    File.write(@images, '[]')
+    proxy = 'http://127.0.0.1:7890'
+    out, err, result = shell(<<~SHELL, env: { 'HARMONY_IMAGE_HTTP_PROXY' => proxy }, input: "\n\n")
+      HS_BIN=#{@bin.shellescape}
+      HS_LOG=#{File.join(@root, 'image.log').shellescape}
+      hs_choose() { print -r -- "$2"; }
+      hs_install_image
+    SHELL
+    assert result.success?, out + err
+    assert_equal [
+      ['-imageList', '-downloaded', 'false', '-http_proxy', proxy],
+      ['-install', '-deviceType', 'phone', '-osVersion', 'HarmonyOS 6.0.1(21)', '-force', '-http_proxy', proxy]
+    ], calls.select { |args| args.include?('-http_proxy') }
+    refute File.exist?(@curl_calls)
+  end
+
+  def test_invalid_emulator_proxy_is_rejected_before_online_image_commands
+    File.write(@images, '[]')
+    out, result = interactive('--prepare', env: { 'HARMONY_IMAGE_HTTP_PROXY' => 'http://user:secret@127.0.0.1:7890' }, input: "\n")
+    refute result.success?, out
+    assert_includes out, '不含凭据'
+    refute_includes out, 'user:secret'
+    assert_empty calls.select { |args| args.first == '-install' || args[0, 3] == ['-imageList', '-downloaded', 'false'] }
+  end
+
   def test_sdl_download_retries_then_installs_without_reasking
     out, result = interactive('--prepare', env: { 'HARMONY_EMULATOR_BIN' => nil, 'HS_TEST_CURL_RETRY' => '2' }, input: "\n")
     assert result.success?, out
     assert_equal 3, File.readlines(@curl_calls).length
     assert_equal 1, installed_tools.length
     refute File.exist?(@open_calls)
+  end
+
+  def sdl_system_proxy
+    <<~PROXY
+      <dictionary> {
+        HTTPSEnable : 1
+        HTTPSPort : 7890
+        HTTPSProxy : 127.0.0.1
+      }
+    PROXY
+  end
+
+  def test_sdl_low_speed_switches_route_and_resumes_the_same_archive
+    env = { 'HARMONY_EMULATOR_BIN' => nil, 'HS_TEST_SYSTEM_PROXY' => sdl_system_proxy, 'HS_TEST_CURL_STALL' => '1' }
+    out, result = interactive('--prepare', env: env, input: "\n")
+    assert result.success?, out
+    first, replacement = File.readlines(@curl_calls).map { |line| JSON.parse(line) }
+    assert_equal 2, File.readlines(@curl_calls).length
+    refute_includes first, '--proxy'
+    assert_equal 'http://127.0.0.1:7890', replacement.fetch(replacement.index('--proxy') + 1)
+    assert_equal first.last, replacement.last
+    assert_includes replacement, '--continue-at'
+    assert_includes replacement, 'If-Match: "fixture-etag"'
+    assert_equal %w[0 1024], File.readlines(@curl_offsets, chomp: true)
+    assert_includes out, '速率与剩余时间'
+    assert_equal 1, installed_tools.length
+  end
+
+  def test_sdl_never_resumes_with_a_different_etag
+    partial = File.join(@root, 'resume.zip')
+    original = File.binread(@archive, 1024)
+    File.binwrite(partial, original)
+    File.write("#{partial}.etag", "\"fixture-etag\"\n")
+    env = { 'HARMONY_CLT_NETWORK' => 'system', 'HS_TEST_SYSTEM_PROXY' => sdl_system_proxy, 'HS_TEST_PROXY_ETAG' => 'different' }
+    out, err, result = shell(<<~SHELL, env: env)
+      HS_CLT_URL=https://libsdl.org/harmonyos-devtools/commandline-tools-mac-arm64-6.1.1.280.zip
+      hs_download_clt_archive_once #{partial.shellescape}
+    SHELL
+    refute result.success?, out + err
+    assert_includes out + err, 'ETag 与已有断点不一致'
+    assert_equal original, File.binread(partial)
+    refute File.exist?(@curl_calls)
+  end
+
+  def test_sdl_auto_honors_an_explicit_empty_proxy_override
+    env = { 'HARMONY_EMULATOR_BIN' => nil, 'HS_TEST_SYSTEM_PROXY' => sdl_system_proxy, 'https_proxy' => '' }
+    out, result = interactive('--prepare', env: env, input: "\n")
+    assert result.success?, out
+    assert_equal 1, File.readlines(@curl_probes).length
+    download = JSON.parse(File.readlines(@curl_calls).fetch(0))
+    refute_includes download, '--proxy'
+    assert_includes out, '保留显式代理环境'
+  end
+
+  def test_sdl_auto_uses_the_faster_verified_system_proxy
+    env = { 'HARMONY_EMULATOR_BIN' => nil, 'HS_TEST_SYSTEM_PROXY' => sdl_system_proxy, 'HS_TEST_PROXY_RATE' => '262144' }
+    out, result = interactive('--prepare', env: env, input: "\n")
+    assert result.success?, out
+    assert_equal 2, File.readlines(@curl_probes).length
+    download = JSON.parse(File.readlines(@curl_calls).fetch(0))
+    assert_equal 'http://127.0.0.1:7890', download.fetch(download.index('--proxy') + 1)
+  end
+
+  def test_sdl_system_mode_explicitly_uses_an_enabled_system_proxy
+    env = { 'HARMONY_EMULATOR_BIN' => nil, 'HS_TEST_SYSTEM_PROXY' => sdl_system_proxy,
+            'HARMONY_CLT_NETWORK' => 'system', 'https_proxy' => '' }
+    out, result = interactive('--prepare', env: env, input: "\n")
+    assert result.success?, out
+    assert_equal 1, File.readlines(@curl_probes).length
+    download = JSON.parse(File.readlines(@curl_calls).fetch(0))
+    assert_equal 'http://127.0.0.1:7890', download.fetch(download.index('--proxy') + 1)
   end
 
   def test_catalog_zero_exit_with_network_text_retries_without_polluting_json
@@ -912,9 +1094,10 @@ class CreateHarmonySimulatorTests < Minitest::Test
   end
 
   def test_sdl_download_failure_stops_and_does_not_open_login_page
-    out, result = interactive('--prepare', env: { 'HARMONY_EMULATOR_BIN' => nil, 'HS_TEST_CURL_EXIT' => '28' }, input: "\n")
+    out, result = interactive('--prepare', env: { 'HARMONY_EMULATOR_BIN' => nil, 'HS_TEST_CURL_EXIT' => '23' }, input: "\n")
     refute result.success?, out
-    assert_includes out, 'SDL 下载失败'
+    assert_includes out, '本地文件读写失败'
+    assert_equal 1, File.readlines(@curl_calls).length
     assert_empty installed_tools
     assert_empty calls
     refute File.exist?(@open_calls)
@@ -1095,11 +1278,18 @@ class CreateHarmonySimulatorTests < Minitest::Test
     assert_equal 1, calls.count { |call| call.first == '-create' }
   end
 
-  def prepare_hdc(targets)
+  def prepare_hdc(targets, name = 'JobsPhone')
     sdk = File.join(@root, 'SDK 中文')
     hdc = File.join(sdk, 'default/openharmony/toolchains/hdc')
     FileUtils.mkdir_p(File.dirname(hdc))
-    File.write(hdc, "#!/bin/zsh\n[[ \"$*\" == 'list targets' ]] || exit 42\nprint -r -- #{targets.shellescape}\n")
+    File.write(hdc, <<~ZSH)
+      #!/bin/zsh
+      case "$*" in
+        ('list targets') print -r -- #{targets.shellescape} ;;
+        (-t*" shell param get ohos.qemu.hvd.name") print -r -- #{(name + " \r").shellescape} ;;
+        (*) exit 42 ;;
+      esac
+    ZSH
     File.chmod(0o700, hdc)
     sdk
   end
@@ -1110,13 +1300,55 @@ class CreateHarmonySimulatorTests < Minitest::Test
     File.write(receipt, '')
     out, result = interactive('--create', '--name', 'JobsPhone', input: "\n\n\n\n\ny\n", env: {
       'JOBS_FLUTTER_CREATED_DEVICE_FILE' => receipt, 'HS_TEST_HDC_PORT' => '10444',
-      'HS_TEST_INSTANCE_SDK' => sdk, 'JOBS_HARMONY_CREATED_DEVICE_WAIT_SECONDS' => '0'
+      'HS_TEST_INSTANCE_SDK' => sdk, 'JOBS_HARMONY_CREATED_DEVICE_WAIT_SECONDS' => '5'
     })
     assert result.success?, out
-    assert_equal "harmony\t127.0.0.1:10444\n", File.read(receipt)
+    assert_equal "harmony\t127.0.0.1:10444\n", File.read(receipt), out
     assert_includes out, '已确认新实例 HDC 目标'
     assert_equal 1, calls.count { |call| call.first == '-create' }
     assert_equal 1, calls.count { |call| call.first == '-start' }
+  end
+
+  def test_created_device_uses_bridge_only_after_confirming_the_live_instance
+    sdk = prepare_hdc("other\n127.0.0.1:10444")
+    receipt = File.join(@root, 'created-device')
+    File.write(receipt, '')
+    out, result = interactive('--create', '--name', 'JobsPhone', input: "\n\n\n\n\n", env: {
+      'JOBS_FLUTTER_CREATED_DEVICE_FILE' => receipt, 'HS_TEST_HDC_PORT' => 'notset',
+      'HS_TEST_BRIDGE_PORT' => '10444', 'HS_TEST_INSTANCE_SDK' => sdk,
+      'HS_TEST_START_HOLD' => '12', 'JOBS_HARMONY_CREATED_DEVICE_WAIT_SECONDS' => '6'
+    })
+    assert result.success?, out
+    assert_equal "harmony\t127.0.0.1:10444\n", File.read(receipt)
+    assert_equal 1, Process.kill(0, Integer(File.read(@env.fetch('HS_TEST_START_PID'))))
+    assert_includes out, '模拟器启动日志：'
+    assert_includes out, '已确认新实例 HDC 目标'
+  end
+
+  def test_created_device_preserves_the_async_start_failure
+    receipt = File.join(@root, 'created-device')
+    File.write(receipt, '')
+    out, result = interactive('--create', '--name', 'JobsPhone', input: "\n\n\n\n\n", env: {
+      'JOBS_FLUTTER_CREATED_DEVICE_FILE' => receipt,
+      'HS_TEST_START_EXIT' => '17', 'JOBS_HARMONY_CREATED_DEVICE_WAIT_SECONDS' => '5'
+    })
+    assert_equal 17, result.exitstatus, out
+    assert_empty File.read(receipt)
+    assert_includes out, 'Emulator -start 失败，退出码 17'
+  end
+
+  def test_created_device_refuses_a_different_hdc_reported_instance
+    sdk = prepare_hdc('127.0.0.1:10444', 'AnotherPhone')
+    receipt = File.join(@root, 'created-device')
+    File.write(receipt, '')
+    File.write(@instances, JSON.generate([{name: 'JobsPhone', isRunning: true, sdkPath: sdk,
+      instancePath: File.join(@root, 'JobsPhone'), 'hw.hdc.port' => 10444}]))
+    out, err, result = shell('HS_BIN="$HARMONY_EMULATOR_BIN"; HS_NAME=JobsPhone; hs_wait_and_publish_created_device', env: {
+      'JOBS_FLUTTER_CREATED_DEVICE_FILE' => receipt, 'JOBS_HARMONY_CREATED_DEVICE_WAIT_SECONDS' => '0'
+    })
+    assert result.success?, out + err
+    assert_empty File.read(receipt)
+    assert_includes out, '不自动选择其它设备'
   end
 
   def test_receipt_never_uses_another_hdc_target_or_unconfirmed_metadata
@@ -1209,7 +1441,13 @@ class CreateHarmonySimulatorTests < Minitest::Test
     assert_match(/\AJobsHarmony_2in1_Foldable_\d{8}_\d{6}\z/, name)
     source = File.read(@library).gsub('$(/bin/date +%Y%m%d_%H%M%S)', '20261023_123456')
     File.write(@library, source)
-    out, err, result = shell("HS_ROWS=($'phone\\tHarmonyOS 6.0.1(21)\\t6.0.0.112'); HS_NAMES=(JobsHarmony_phone_20261023_123456); hs_choose() { print -r -- \"$2\"; }; hs_select_image <<< ''; print -r -- \"$HS_NAME\"")
+    out, err, result = shell(<<~'ZSH')
+      HS_PREFERRED_ROW=$'phone\tHarmonyOS 6.0.1(21)\t6.0.0.112'
+      HS_ROWS=("$HS_PREFERRED_ROW")
+      HS_NAMES=(JobsHarmony_phone_20261023_123456)
+      hs_select_image <<< '' || exit $?
+      print -r -- "$HS_NAME"
+    ZSH
     assert result.success?, out + err
     assert_includes out, 'JobsHarmony_phone_20261023_123456_1'
   end
@@ -1220,8 +1458,14 @@ class CreateHarmonySimulatorTests < Minitest::Test
       #!/bin/zsh
       [[ "$1" != --version ]] || { print -r -- 'fixture fzf'; exit 0; }
       [[ -z "${FZF_DEFAULT_OPTS+x}${FZF_DEFAULT_COMMAND+x}${FZF_DEFAULT_OPTS_FILE+x}" ]] || exit 45
-      IFS= read -r first
-      print -r -- "$first"
+      [[ "$1" != --filter=* ]] || { /bin/cat; exit 0; }
+      while IFS= read -r row; do
+        if [[ "$row" == D1$'\t'* ]]; then
+          printf '\n\n%s\n' "$row"
+          exit 0
+        fi
+      done
+      exit 130
     ZSH
     File.chmod(0o700, fzf)
     out, result = interactive('--name', 'Fzf', '--no-start', input: "\n\n",
@@ -1306,9 +1550,15 @@ class CreateHarmonySimulatorTests < Minitest::Test
   end
 
   def test_selected_rows_are_exact_members_even_with_a_hostile_fzf
-    out, err, result = shell("hs_choose() { print -r -- evil; }; HS_ROWS=($'phone\\tHarmonyOS 6.0.1(21)\\t6.0.0.112'); hs_select_image")
-    assert_equal 2, result.exitstatus, out + err
-    assert_includes err, '无效设备类型'
+    fzf = File.join(@root, 'hostile-fzf')
+    File.write(fzf, "#!/bin/zsh\n/bin/cat >/dev/null\nprintf '\\n\\nD1\\tevil\\n'\n")
+    File.chmod(0o700, fzf)
+    out, err, result = shell(<<~'ZSH', env: { 'JOBS_FZF_BIN' => fzf })
+      jobs_fzf_ensure() { return 0; }
+      jobs_fzf_pick '设备类型' root phone tablet
+    ZSH
+    assert_equal 1, result.exitstatus, out + err
+    assert_includes err, '不属于当前清单'
     assert_empty calls
   end
 end

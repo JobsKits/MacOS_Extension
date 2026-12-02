@@ -428,8 +428,8 @@ sr_prepare_xcode() {
     while ! /usr/bin/xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; do
         sr_event "platforms.$SR_TARGET.xcode" "platforms.$SR_TARGET" 'Xcode与CLT' attention '首次组件/许可需本人在Xcode完成'
         pe_log '⚠ Xcode首次组件或许可尚未完成；请本人阅读同意许可并安装组件，脚本不会代签接受。'
-        pe_select Xcode $'open\t打开所选Xcode完成首次配置\nretry\t已完成，重新检查\nstop\t保留已完成环境，稍后继续' || return $?
-        case "$PE_SELECTION" in open) /usr/bin/open -a "$SR_XCODE" ;; retry) ;; stop) return 3 ;; esac
+        pe_select Xcode $'open\t打开所选Xcode完成首次配置\nretry\t已完成，重新检查' || return $?
+        case "$PE_SELECTION" in open) /usr/bin/open -a "$SR_XCODE" ;; retry) ;; esac
     done
     sf_run_diagnostic clang /usr/bin/xcrun clang --version || return $?
     local xcode_version="$(/usr/bin/perl -ne 's/\r?\n$//; push @v,$_ if /^(?:Xcode|Build version)\s+/; END {print join(" · ",@v)}' "$PE_RUN_DIR/xcode.log")"
@@ -564,7 +564,7 @@ sr_prepare_web() {
     done
     while true; do
         sr_event platforms.web.browser platforms.web 'Chrome或Edge浏览器' attention '未发现可用Chromium浏览器，可安装或选择本机路径'
-        pe_select 浏览器 $'install\t通过Homebrew官方cask安装Google Chrome\nmanual\t选择已有Chrome/Edge可执行文件\nstop\t保留准备结果，稍后配置浏览器' || return $?
+        pe_select 浏览器 $'install\t通过Homebrew官方cask安装Google Chrome\nmanual\t选择已有Chrome/Edge可执行文件' || return $?
         case "$PE_SELECTION" in
             install)
                 pj_find_brew || return $?
@@ -575,7 +575,6 @@ sr_prepare_web() {
                 candidate='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
                 [[ -x "$candidate" ]] || candidate="$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ;;
             manual) IFS= read -r "candidate?$(jobs_prompt_render '浏览器可执行文件绝对路径（空输入取消）：')" || return 130; [[ -n "$candidate" ]] || return 130 ;;
-            stop) return 3 ;;
         esac
         if [[ "$candidate" == /* && -x "$candidate" ]] && SF_COMMAND_TIMEOUT=30 sf_run_diagnostic browser "$candidate" --version; then
             export CHROME_EXECUTABLE="${candidate:A}"
@@ -624,7 +623,7 @@ sr_choose_device() {
             pe_log '⚠ 暂无目标平台可运行设备；连接并授权真机，或通过下面入口创建/启动模拟器后重新加载。'
         fi
         [[ -z "$rows" ]] || rows+=$'\n'
-        rows+=$'refresh\t刷新设备\nstop\t保留环境准备结果，稍后连接设备'
+        rows+=$'refresh\t刷新设备'
         [[ "$SR_TARGET" != ios ]] || rows+=$'\ncreate\t新建并启动iOS模拟器（完整型号/Runtime选择）'
         [[ "$SR_TARGET" != android ]] || rows+=$'\ncreate\t启动已有/创建Android模拟器（完整工具入口）'
         result=0; pe_select 设备 "$rows" || result=$?
@@ -632,7 +631,6 @@ sr_choose_device() {
         (( result == 0 )) || return "$result"
         case "$PE_SELECTION" in
             refresh) continue ;;
-            stop) return 3 ;;
             create)
                 if [[ "$SR_TARGET" == ios ]]; then /bin/zsh "$(jobs_layout_file "$PE_TOOLS_DIR/SetupCreateIOSSimulator.zsh")" || return $?;
                 else /bin/zsh "$(jobs_layout_file "$PE_TOOLS_DIR/SetupCreateAndroidSimulator.zsh")" || return $?; fi

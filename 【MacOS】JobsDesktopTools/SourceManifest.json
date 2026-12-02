@@ -7,7 +7,7 @@
   {
     "source": "../【MacOS】JobsIOSSimulatorCreator/Scripts/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh",
     "target": "Resource/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh",
-    "sha256": "70a932e3cf5db567ee2d8ca418a30c306af22fd08b6df68f0407ca73eef25853"
+    "sha256": "137e3cecbe05cb885c62e6315c9d4413b6c5f92390acf913c5d3939d2c529e16"
   },
   {
     "source": "../【MacOS】JobsAndroidSimulatorCreator/JobsAndroidSimulatorCreator/AndroidSimulatorTerminalLauncher/AndroidSimulatorTerminalLauncher.swift",
@@ -17,7 +17,7 @@
   {
     "source": "../【MacOS】JobsAndroidSimulatorCreator/Scripts/【MacOS】CreateAndroidSimulator.zsh/【MacOS】CreateAndroidSimulator.zsh",
     "target": "Resource/【MacOS】CreateAndroidSimulator.zsh/【MacOS】CreateAndroidSimulator.zsh",
-    "sha256": "29bcf1d44e652d3b54c558f67d42583f22e4477403531e502deb031a71c9168f"
+    "sha256": "c10252eb248fbf68d56c878fd280677518416e352baf29242e313680dc849faf"
   },
   {
     "source": "../【MacOS】JobsHarmonySimulatorCreator/JobsHarmonySimulatorCreator/HarmonySimulatorTerminalLauncher/HarmonySimulatorTerminalLauncher.swift",
@@ -27,7 +27,7 @@
   {
     "source": "../【MacOS】JobsHarmonySimulatorCreator/Scripts/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh",
     "target": "Resource/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh",
-    "sha256": "9bc6f236e0a85dc6aa5dd657b79176c1537f00c41042aae123308a7fdb263076"
+    "sha256": "6a21b11af39b4d763bd6820209c5c131697ce5a6ca1cafb1478ea9001568972c"
   },
   {
     "source": "../【MacOS】JobsAndroidSimulatorRepairer/JobsAndroidSimulatorRepairer/AndroidSimulatorRepairTerminalLauncher/AndroidSimulatorRepairTerminalLauncher.swift",

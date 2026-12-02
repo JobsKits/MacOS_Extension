@@ -252,6 +252,7 @@ require_relative '../../../Tests/SourceLayoutHelper.rb/SourceLayoutHelper'
 
 class ProjectToolchainTests < Minitest::Test
   TOOLS = File.expand_path('../Scripts/Tools', File.dirname(__dir__))
+  ENVIRONMENT = JobsSourceLayout.file(File.join(TOOLS, 'ProjectEnvironment.zsh'))
   HELPER = JobsSourceLayout.file(File.join(TOOLS, '【MacOS】工程依赖工具链.zsh/【MacOS】工程依赖工具链.zsh'))
 
   def setup
@@ -267,7 +268,7 @@ class ProjectToolchainTests < Minitest::Test
     @node = ['/opt/homebrew/bin/node', '/usr/local/bin/node'].find { |p| File.executable?(p) }
     @npm = @node && JobsSourceLayout.file(File.join(File.dirname(@node), 'npm'))
     @env = { 'HOME' => @home, 'PATH' => "#{@bin}:/usr/bin:/bin:/usr/sbin:/sbin", 'PT_TEST_PROJECT' => @project,
-             'PT_TEST_RUN' => @run, 'PT_TEST_TOOLS' => TOOLS, 'PT_TEST_HELPER' => HELPER, 'PT_TEST_TRACE' => @trace,
+             'PT_TEST_RUN' => @run, 'PT_TEST_TOOLS' => TOOLS, 'PT_TEST_ENVIRONMENT' => ENVIRONMENT, 'PT_TEST_HELPER' => HELPER, 'PT_TEST_TRACE' => @trace,
              'PT_TEST_NODE' => @node.to_s, 'PT_TEST_NPM' => @npm.to_s, 'PT_TEST_ROOT' => @root,
              'DEVECO_STUDIO_HOME' => '', 'TOOL_HOME' => '', 'DEVECO_SDK_HOME' => '', 'HOS_SDK_HOME' => '',
              'OHOS_SDK_HOME' => '', 'NODE_HOME' => '', 'JAVA_HOME' => '' }
@@ -285,11 +286,11 @@ class ProjectToolchainTests < Minitest::Test
 
   def shell(body, env: {}, input: '')
     bootstrap = <<~'ZSH'
-      source "$PT_TEST_TOOLS/ProjectEnvironment.zsh" || exit $?
+      source "$PT_TEST_ENVIRONMENT" || exit $?
       source "$PT_TEST_HELPER" || exit $?
       SF_PROJECT="$PT_TEST_PROJECT" PE_RUN_DIR="$PT_TEST_RUN" PE_TOOLS_DIR="$PT_TEST_TOOLS"
       PE_LOG_FILE="$PE_RUN_DIR/environment.log"
-      pe_select() { PE_SELECTION="${PT_TEST_CHOICE:-stop}"; }
+      pe_select() { [[ -n "${PT_TEST_CHOICE:-}" ]] || return 130; PE_SELECTION="$PT_TEST_CHOICE"; }
       jobs_sdk_retry() { shift 2; "$@"; }
       sf_run_diagnostic() {
         local name="$1" result=0; shift
@@ -395,7 +396,7 @@ class ProjectToolchainTests < Minitest::Test
     native_node
     File.write(File.join(@project, '.nvmrc'), '1.0.0')
     _, _, status = shell('pt_prepare_web_toolchain "$SF_PROJECT" pnpm-lock.yaml && touch "$PT_TEST_ROOT/BUSINESS"')
-    assert_equal 3, status.exitstatus
+    assert_equal 130, status.exitstatus
     refute File.exist?(File.join(@root, 'BUSINESS'))
     refute File.exist?(File.join(@home, 'Library'))
   end

@@ -88,6 +88,7 @@ fi
 case "$prompt" in
   *iOS*设备类型*) printf '%s\n' "$rows" | awk '/模拟器/{print; exit}' ;;
   *Android*设备类型*) printf '%s\n' "${FIXTURE_ANDROID_TYPE:-真机}" ;;
+  *鸿蒙*设备类型*) printf '%s\n' "${FIXTURE_HARMONY_TYPE:-真机}" ;;
   *Android*模拟器*)
     if [ -n "${FIXTURE_ANDROID_AVD:-}" ]; then printf '%s\n' "${FIXTURE_ANDROID_AVD}"; else printf '%s\n' "$rows" | head -n 1; fi
     ;;
@@ -327,16 +328,35 @@ SH
   [[ "$result" == *'Hvigor --version'* && "$result" == *'OHPM install --all'* ]] || fail "$result"
   mkdir -p "$harmony/AppScope" "$harmony/entry/src/main" "$harmony/entry/build/outputs/hap"
   printf '%s\n' '{bundleName:"com.jobs.fixture"}' > "$harmony/AppScope/app.json5"
-  printf '%s\n' '{mainElement:"EntryAbility"}' > "$harmony/entry/src/main/module.json5"
+  printf '%s\n' '{' '  name:"entry",' '  mainElement:"EntryAbility"' '}' > "$harmony/entry/src/main/module.json5"
   : > "$harmony/entry/build/outputs/hap/demo.hap"
   cat > "$root/tools/hdc" <<'SH'
 #!/bin/sh
 case "$1" in
   list)
     if [ -e "$FIXTURE_REFRESH_RECEIPT" ]; then echo 'fresh-phone'; else echo 'old-phone'; fi
-    echo '127.0.0.1:9000'
+    if [ "${FIXTURE_HARMONY_BOOT:-}" != restart ] || [ -e "$FIXTURE_HARMONY_CONNECTED" ]; then
+      echo '127.0.0.1:9000'
+    fi
     ;;
-  -t) printf 'HDC target=%s action=%s\n' "$2" "$3" ;;
+  tconn)
+    [ "$2" = '127.0.0.1:9000' ] || exit 1
+    : > "$FIXTURE_HARMONY_CONNECTED"
+    ;;
+  -t)
+    case "$3/$4" in
+      install/-r)
+        printf 'HDC target=%s action=%s HAP=%s\n' "$2" "$3" "$5"
+        if [ -n "${FIXTURE_HARMONY_INSTALL_ERROR:-}" ]; then printf 'install failed\n'; else printf 'install bundle successfully.\n'; fi
+        ;;
+      shell/param) printf '模拟测试机 \n' ;;
+      shell/aa)
+        printf 'HDC target=%s launch=%s\n' "$2" "$*"
+        printf 'start ability successfully.\n'
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
   *) exit 1 ;;
 esac
 SH
@@ -345,6 +365,66 @@ SH
   [[ "$result" == *'HDC target=fresh-phone action=install'* ]] || fail "$result"
   [[ "$(<"$FIXTURE_MENU_LOG")" == *$'old-phone\n刷新设备'*$'fresh-phone\n刷新设备'* ]] || fail '鸿蒙真机列表未刷新'
   /bin/rm -- "$FIXTURE_REFRESH_RECEIPT"
+
+  export FIXTURE_HARMONY_STARTED="$root/harmony-started" FIXTURE_HARMONY_CLOSED="$root/harmony-closed"
+  export FIXTURE_HARMONY_RESTART_PROBED="$root/harmony-restart-probed" FIXTURE_HARMONY_CONNECTED="$root/harmony-connected"
+  cat > "$root/tools/Emulator" <<'SH'
+#!/bin/sh
+case "$1" in
+  -help) printf '%s\n' '-list -start' ;;
+  -list)
+    running=false
+    if [ -e "$FIXTURE_HARMONY_STARTED" ]; then
+      case "${FIXTURE_HARMONY_BOOT:-}" in
+        restart)
+          if [ -e "$FIXTURE_HARMONY_RESTART_PROBED" ]; then
+            running=true
+          else
+            : > "$FIXTURE_HARMONY_RESTART_PROBED"
+          fi
+          ;;
+        no-restart|fail) ;;
+        *) running=true ;;
+      esac
+    fi
+    printf '[{"name":"模拟测试机","instancePath":"/fixture/device","uuid":"00000000-0000-4000-8000-000000000001","deviceType":"phone","os.osVersion":"HarmonyOS 6.1.1(24)","isRunning":%s,"hw.hdc.port":"9000"}]\n' "$running"
+    ;;
+  -start)
+    : > "$FIXTURE_HARMONY_STARTED"
+    case "${FIXTURE_HARMONY_BOOT:-}" in
+      restart|no-restart) exit 137 ;;
+      fail) exit 23 ;;
+    esac
+    sleep 12
+    : > "$FIXTURE_HARMONY_CLOSED"
+    ;;
+  *) exit 1 ;;
+esac
+SH
+  chmod +x "$root/tools/Emulator"
+  /bin/rm -- "$harmony/entry/build/outputs/hap/demo.hap"
+  mkdir -p "$harmony/entry/build/default/outputs/default"
+  : > "$harmony/entry/build/default/outputs/default/demo-unsigned.hap"
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" HARMONY_EMULATOR_BIN="$root/tools/Emulator" FIXTURE_HARMONY_TYPE=模拟器 "$worker" harmony run "$harmony" 2>&1)"
+  [[ -e "$FIXTURE_HARMONY_STARTED" && ! -e "$FIXTURE_HARMONY_CLOSED" ]] || fail '鸿蒙模拟器须在启动进程退出前继续安装'
+  [[ "$result" == *'HDC target=127.0.0.1:9000 action=install'*demo-unsigned.hap*'start ability successfully'* && "$result" == *'-m entry -a EntryAbility'* ]] || fail "$result"
+  exit_code=0
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" "$worker" harmony run "$harmony" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'真机调试需要签名 HAP'* && "$result" != *'action=install'* ]] || fail "$result"
+  exit_code=0
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" HARMONY_EMULATOR_BIN="$root/tools/Emulator" FIXTURE_HARMONY_TYPE=模拟器 FIXTURE_HARMONY_INSTALL_ERROR=1 "$worker" harmony run "$harmony" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 1 && "$result" == *'HDC 未成功安装 HAP'* && "$result" != *'start ability successfully'* ]] || fail "$result"
+  /bin/rm -- "$FIXTURE_HARMONY_STARTED"
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" HARMONY_EMULATOR_BIN="$root/tools/Emulator" FIXTURE_HARMONY_TYPE=模拟器 FIXTURE_HARMONY_BOOT=restart "$worker" harmony run "$harmony" 2>&1)"
+  [[ "$result" == *'启动进程退出（137）'*'所选实例运行'*'HDC target=127.0.0.1:9000 action=install'*'start ability successfully'* ]] || fail "$result"
+  /bin/rm -- "$FIXTURE_HARMONY_STARTED"
+  exit_code=0
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" HARMONY_EMULATOR_BIN="$root/tools/Emulator" FIXTURE_HARMONY_TYPE=模拟器 FIXTURE_HARMONY_BOOT=no-restart "$worker" harmony run "$harmony" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 137 && "$result" == *'所选实例未通过 HDC 就绪检查'* && "$result" != *'action=install'* ]] || fail "$result"
+  /bin/rm -- "$FIXTURE_HARMONY_STARTED"
+  exit_code=0
+  result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" HARMONY_EMULATOR_BIN="$root/tools/Emulator" FIXTURE_HARMONY_TYPE=模拟器 FIXTURE_HARMONY_BOOT=fail "$worker" harmony run "$harmony" 2>&1)" || exit_code=$?
+  [[ "$exit_code" == 23 && "$result" == *'鸿蒙模拟器启动失败（退出码 23）'* && "$result" != *'action=install'* ]] || fail "$result"
 
   printf '%s\n' '{"name":"fixture-api","scripts":{"start":"node api.js"}}' > "$root/backend/package.json"
   if printf '\n' | "$worker" web doctor "$root/backend" >/dev/null 2>&1; then fail '误识别了纯后端'; fi

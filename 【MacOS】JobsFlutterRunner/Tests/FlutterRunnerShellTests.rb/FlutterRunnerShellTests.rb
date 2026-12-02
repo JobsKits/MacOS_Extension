@@ -705,7 +705,7 @@ class FlutterRunnerShellTests < Minitest::Test
       ZSH
     }
     scripts.each do |platform, body|
-      out, err, result = shell(<<~ZSH, env: { 'JOBS_FLUTTER_CREATE_AND_RUN' => '1', 'JOBS_FZF_HIDE_CANCEL' => '1' })
+      out, err, result = shell(<<~ZSH, env: { 'JOBS_FLUTTER_CREATE_AND_RUN' => '1' })
         SCRIPT_DIR=#{source_tools.shellescape}
         simulator_creator_path #{platform} || exit $?
         creator="$REPLY"
@@ -941,16 +941,16 @@ class FlutterRunnerShellTests < Minitest::Test
     refute_includes transcript, '× 取消本轮'.b
   end
 
-  def test_device_picker_hide_cancel_option_does_not_change_other_inline_menus
-    invocation = "select_row '设备选择' && jobs_fzf_menu '通用确认' root '普通操作甲' '普通操作乙'"
+  def test_device_and_confirmation_menus_hide_cancel_and_require_explicit_confirmation
+    invocation = "select_row '设备选择' && jobs_fzf_pick '通用确认' confirm-root '普通操作甲' '普通操作乙' && print CONFIRM=$JOBS_FZF_SELECTED"
     transcript = real_fzf_terminal(invocation: invocation) do |writer, read_until, _text|
       writer.write("\r")
-      read_until.call { |output| output.include?('通用确认'.b) && output.include?('× 取消本轮'.b) }
-      writer.write("\e")
+      read_until.call { |output| output.include?('通用确认'.b) && output.include?('普通操作乙'.b) }
+      writer.write("\r\e[B\r")
     end
-    refute_includes transcript.split('通用确认'.b).first, '× 取消本轮'.b
-    assert_includes transcript, '× 取消本轮'.b
-    assert_includes transcript, 'CANCELLED'
+    refute_includes transcript, '× 取消本轮'.b
+    refute_includes transcript, 'CONFIRM=普通操作甲'.b
+    assert_includes transcript, 'CONFIRM=普通操作乙'.b
   end
 
   def test_real_fzf_cancel_restores_original_terminal_screen
