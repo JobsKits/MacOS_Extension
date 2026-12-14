@@ -28,6 +28,8 @@ ruby Tests/CombinedManagerResourcesTests.rb/CombinedManagerResourcesTests.rb
 
 联合入口还断言导出 `JOBS_FINDER_GUI_WAIT=1`，由 GUI 启动器等待独立原生面板退出后才回收本次私有快照。临时假面板通过真实 LaunchServices 启动的 App 登记在夹具退出前按精确临时路径注销；不注销或启动用户正在使用的真实面板。独立 PID 与等待期间的原监督进程存活由[宿主身份回归](../GUIHostIdentityTests.rb/README.md)覆盖。
 
+会话启动后，测试移除临时 App，让后台进程从私有快照逐项检查管理入口是否可读。测试按 `PACKAGES` 和 `manager_name` 核对实际相对路径，覆盖通用入口和大前端专用入口。会话结束后仅清理本次快照，并核对同目录中的无关文件仍然完好。
+
 <!-- jobs-language-terminal-style-v1 -->
 
 **终端配色保护：** `CombinedManagerResourcesTests.rb` 直接运行时，在可可靠保存与恢复配色的交互终端中临时使用黑底白字和统一强调色；正常退出、失败及可捕获中断后恢复进入前的配色，保留原业务清理和退出状态。导入本文件不接管终端；无法可靠保护、纯文本模式或无交互终端时按纯文本约定降级。运行中另行修改的颜色会保留并报告冲突，强制终止后可按运行提示使用独立恢复入口。 此实现保留原解释器选项和预载状态；无可用 fork、Windows 或预载多线程时不重启脚本，以纯文本继续。

@@ -398,13 +398,17 @@ class CombinedManagerResourcesTests < Minitest::Test
           (( local_attempt < 200 )) || exit 90
           /bin/sleep 0.02
         done
-        entries=("${0:A:h:h}"/Jobs*/Scripts/ManageExtension.zsh(N))
-        (( ${#entries} == 16 )) || exit 91
+        manager="${0:A:h:h}"
+        entries=("$manager"/Jobs*/Scripts/(ManageExtension|ManageFrontendTools).zsh(N))
+        (( ${#entries} )) || exit 91
         for entry in "${entries[@]}"; do
-          [[ -f "$entry" && -r "$entry" ]] || exit 92
+          [[ -f "$entry" && -r "$entry" ]] || {
+            print -u2 -r -- "Unreadable snapshot entry: $entry"
+            exit 92
+          }
         done
         [[ -r "${0:A:h}/SelectFinderExtensionFeatures.swift" && -r "${0:A:h}/FinderManagerGUI.zsh" ]] || exit 93
-        print -r -- 'all sixteen management units remained readable' > "$COMPLETED"
+        print -rl -- "${entries[@]#"$manager"/}" > "$COMPLETED" || exit 94
         exit "${FINAL_STATUS:-0}"
       ZSH
       environment = { 'HOME' => directory, 'TMPDIR' => session_root, 'CAPTURE' => capture, 'RELEASE' => release, 'COMPLETED' => completed }
@@ -422,8 +426,9 @@ class CombinedManagerResourcesTests < Minitest::Test
         refute File.exist?(app)
         File.write(release, 'continue')
         result = waiter.value
-        assert result.success?, output.read + error.read
-        assert_equal 'all sixteen management units remained readable', File.read(completed).strip
+        assert result.success?, "#{result.inspect}\n#{output.read}#{error.read}"
+        expected = PACKAGES.map { |name| "#{name}/Scripts/#{manager_name(name)}" }
+        assert_equal expected.sort, File.readlines(completed, chomp: true).sort
         refute File.exist?(snapshot), 'normal completion removes its private snapshot'
         assert_equal 'preserved', File.read(sentinel)
         assert_empty Dir.glob(File.join(session_root, 'JobsFinderManagerSession.*'))
