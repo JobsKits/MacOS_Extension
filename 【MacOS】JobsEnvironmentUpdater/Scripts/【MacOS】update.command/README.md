@@ -38,11 +38,13 @@ FVM／全局 Flutter 更新前，如果检测到 Dart，前台终端询问是否
 
 确认未装或停用的 cask，以及确认未安装的 OpenCLI，计入跳过统计。命令失败及阻断更新的跳过仍保留真实退出状态。
 
+Python 预检先复用满足 3.11 下限且通过运行检查的 Homebrew 解释器，缺失时从公式目录解析兼容的正式版本。Tk 按 Homebrew 当前默认 Python 公式派生，已有旧版 Tk 的环境可补齐对应 ABI 并保留旧版。npm 自身、OpenCLI 与 CodeGraph 按当前 Node.js 解析兼容的版本。
+
 已有 Android SDK 时，通过 [**Android sdkmanager**](https://developer.android.com/tools/sdkmanager) 查询 Google 稳定频道，按数字选取最高正式平台和 Build Tools，定向安装并复检修订与关键文件。继续保留已有版本及项目绑定。
 
 缺少必需的 Homebrew 且采用用户目录安装时，先定位并检查可用 Git。显式开发目录或已有开发目录异常时按实际诊断停止。需要补齐 Apple Command Line Tools 时，仅交互终端打开一次原生安装窗口并持续复检，`Ctrl+C` 可退出。
 
-公共 CocoaPods Specs 刷新从官方分片索引、官方镜像或官方 CDN 仓库的原始索引发现稳定样本，再校验两源的同一份 podspec。索引连接和整体下载分别限时。索引无可用版本或候选均未通过时记录原因并保留现有缓存。
+公共 CocoaPods Specs 刷新从官方分片索引、官方镜像或官方 CDN 仓库的原始索引发现稳定样本，再校验两源的同一份 podspec。Git 源码选路验证远端 HEAD。索引连接和整体下载分别限时。索引无可用版本或候选均未通过时记录原因并保留现有缓存。
 
 原始维护源位于 `JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/【MacOS】update.command/【MacOS】update.command`；菜单及终端入口在同一任务逐项同步业务、依赖与可分发资源，沿用自己的标题来源及本地资源定位。测试和原源完整说明不放进运行包，不把原仓库相对路径当作随包资源。
 

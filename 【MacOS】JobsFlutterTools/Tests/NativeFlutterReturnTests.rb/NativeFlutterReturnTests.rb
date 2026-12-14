@@ -9,8 +9,27 @@ class NativeFlutterReturnTests < FlutterVersionCommandTests
 
   def setup
     super
-    @source = File.read(WORKER).sub(/^main "\$@"\s*\z/, '')
+    # 夹具只加载函数，实际入口现按 --doctor-runtime 和交互模式分发。
+    @source = File.read(WORKER).sub(/^if \[\[ "\$#" == 2 && "\$1" == --doctor-runtime \]\]; then\n +fm_prepare_doctor_runtime "\$2"\nelse\n +main "\$@"\nfi\s*\z/, '')
+    raise '未找到管理器分发入口' if @source == File.read(WORKER)
     @source = @source.gsub('/opt/homebrew', File.join(@root, 'system-arm')).gsub('/usr/local', File.join(@root, 'system-intel'))
+    # 只替换下载层。切换、版本核验和失败还原仍走 worker，禁止夹具转交外部 FVM。
+    @bootstrap += <<~'ZSH'
+      jobs_flutter_fvm_runtime() { [[ "$3" == "$TEST_BIN/fvm" ]]; }
+      jobs_flutter_fvm_install() {
+        [[ "$3" == "$TEST_BIN/fvm" ]] || return 125
+        "$TEST_BIN/fvm" install "${@:4}"
+      }
+      jobs_flutter_sdk_once() {
+        [[ "$5" == fm_run_logged && "$6" == "$TEST_BIN/fvm" && "$7" == use ]] || return 125
+        shift 4
+        "$@"
+      }
+      jobs_flutter_sdk_retry() {
+        [[ "$5" == fm_capture_flutter_version && "$FM_FVM" == "$TEST_BIN/fvm" ]] || return 125
+        fm_capture_flutter_version
+      }
+    ZSH
   end
 
   def prepare_managed_harmony
@@ -117,5 +136,41 @@ class NativeFlutterReturnTests < FlutterVersionCommandTests
     refute status.success?, output
     assert_includes output, '仍继承了鸿蒙专属缓存'
     assert_equal @original, JSON.parse(File.read(File.join(@project, '.fvmrc')))
+  end
+
+  private
+
+  # 父类直接调用菜单函数。用私有 TTY 走真实 fzf 探测，把旧夹具的回车映射为明确选中安装行。
+  def execute(commands, *args, env: {}, input: '')
+    return super unless commands.match?(/\b(?:fm_ensure_fzf|fm_select_version|fm_confirm_project_change)\b/)
+
+    write_mock('fzf', <<~'ZSH')
+      case "$1" in
+        --version) [[ "$TEST_FZF_HEALTHY" == 1 || -f "$TEST_ROOT/fzf-ready" ]] ;;
+        --filter=*) /bin/cat ;;
+        *)
+          print -r -- 'fzf|select' >> "$TEST_TRACE"
+          [[ "${TEST_FZF_CANCEL:-0}" == 0 ]] || exit 130
+          [[ -n "$TEST_MENU_INPUT" ]] || exit 2
+          [[ "$TEST_MENU_INPUT" == $'\n' ]] || exit 130
+          print -r -- $'\n\n'"$(/usr/bin/grep $'^D1\t')"
+          ;;
+      esac
+    ZSH
+    menu = <<~'ZSH'
+      JOBS_FZF_BIN="$TEST_BIN/fzf"
+      jobs_brew_install_or_exit() { JOBS_HOMEBREW_BIN="$TEST_BIN/brew"; }
+      # 直接调用时补上 fm_select_and_apply_version 对取消的处理，依赖复检失败立即停止。
+      fm_await_input() {
+        local result=0
+        "$@" || result=$?
+        (( result != 130 )) || fm_cancel '已取消'
+        return "$result"
+      }
+      setopt ERR_EXIT
+    ZSH
+    file = write_data('menu.zsh', [@source, @bootstrap, menu, commands].join("\n"))
+    Open3.capture2e(@environment.merge(env).merge('TEST_MENU_INPUT' => input),
+                    '/usr/bin/script', '-q', '/dev/null', '/bin/zsh', '-f', file, *args)
   end
 end

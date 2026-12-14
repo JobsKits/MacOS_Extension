@@ -517,8 +517,10 @@ class ProjectDependencyTests < Minitest::Test
   def test_spm_multiple_workspaces_cancel_before_xcode_and_preserve_failure
     apple_project
     %w[One Two].each { |name| FileUtils.mkdir_p(File.join(@project, "ios/#{name}.xcworkspace")) }
-    _, _, status = shell('SR_TARGET=ios; PE_FZF="$PD_TEST_BIN/fzf"; pd_spm_dependencies', xcode: true)
+    # capture3 不提供 TTY，略过健康探针，保留真实菜单及取消码处理。
+    _, _, status = shell('SR_TARGET=ios; jobs_fzf_ensure() { JOBS_FZF_BIN="$PD_TEST_BIN/fzf"; }; pd_spm_dependencies', xcode: true)
     assert_equal 130, status.exitstatus
+    assert_equal 1, calls('fzf').size
     assert_empty calls('xcodebuild')
     FileUtils.remove_entry(File.join(@project, 'ios/Two.xcworkspace'))
     _, _, status = shell('SR_TARGET=ios; pd_spm_dependencies', env: { 'PD_TEST_PACKAGE_FAIL' => '49' }, xcode: true)
@@ -752,8 +754,9 @@ class ProjectDependencyTests < Minitest::Test
     _, _, status = shell('pd_choose_platform pods android')
     assert_equal 3, status.exitstatus
     platform('ios')
-    _, _, status = shell('PE_FZF="$PD_TEST_BIN/fzf"; pd_choose_platform native')
+    _, _, status = shell('jobs_fzf_ensure() { JOBS_FZF_BIN="$PD_TEST_BIN/fzf"; }; pd_choose_platform native')
     assert_equal 130, status.exitstatus
+    assert_equal 1, calls('fzf').size
     _, _, status = shell('pd_choose_platform native windows')
     assert_equal 3, status.exitstatus
     assert_empty calls('flutter')

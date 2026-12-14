@@ -325,6 +325,7 @@ class ProjectEnvironmentSetupTests < Minitest::Test
     write_script(File.join(@bin, 'fzf'), <<~'ZSH')
       [[ "$1" != --version ]] || { print '0.66 fixture'; exit 0; }
       rows="$(cat)"
+      [[ "$1" != --filter=* ]] || { print -r -- "$rows"; exit 0; }
       index=1
       [[ ! -f "$ET_SELECT_STATE" ]] || index="$(cat "$ET_SELECT_STATE")"
       choices=("${(@s:,:)ET_CHOICES}")
@@ -332,10 +333,11 @@ class ProjectEnvironmentSetupTests < Minitest::Test
       print -r -- "fzf|$index|$chosen|$rows" >> "$ET_TRACE"
       print $((index + 1)) > "$ET_SELECT_STATE"
       [[ "$chosen" != cancel ]] || exit 130
-      [[ "$chosen" != left ]] || { print left; print ''; exit 0; }
+      [[ "$chosen" != left ]] || { print ''; print left; print ''; exit 0; }
       while IFS= read -r row; do
-        [[ "${row%%$'\t'*}" == "$chosen" ]] || continue
-        print ''; print -r -- "$row"; exit 0
+        value="${row#*$'\t'}"
+        [[ "${value%%$'\t'*}" == "$chosen" ]] || continue
+        print ''; print ''; print -r -- "$row"; exit 0
       done <<< "$rows"
       exit 2
     ZSH
@@ -383,6 +385,88 @@ class ProjectEnvironmentSetupTests < Minitest::Test
 
   def trace
     File.exist?(@trace) ? File.read(@trace) : ''
+  end
+
+  def selected_plan(targets)
+    shell(<<~'SH', env: { 'JOBS_SETUP_TARGETS' => targets, 'ET_RUN' => @run })
+      SF_PROJECT="$PWD"
+      sf_initialize() { PE_RUN_DIR="$ET_RUN"; }
+      pe_event() { print -r -- "event $1 $4"; }
+      sf_run_platform() {
+        print -r -- "prepare $SF_PLANNED_TARGET"
+        [[ "$SF_PLANNED_TARGET" != ios ]] || return 17
+        [[ "$SF_PLANNED_TARGET" != macos ]] || return 130
+        return 0
+      }
+      sf_run_requested
+    SH
+  end
+
+  def test_gui_plan_validates_before_work_and_runs_only_selected_targets
+    FileUtils.mkdir_p(File.join(@project, 'ios'))
+    out, _, status = selected_plan('android,illegal')
+    assert_equal 2, status.exitstatus
+    refute_includes out, 'prepare '
+    out, _, status = selected_plan('ios,ohos')
+    assert_equal 17, status.exitstatus
+    assert_equal ['prepare ios', 'prepare ohos'], out.lines.grep(/^prepare/).map(&:strip)
+    assert_includes out, 'event targets.ios failed'
+    assert_includes out, 'event targets.ohos succeeded'
+  end
+
+  def test_harmony_only_reports_verified_sdk_mismatch_as_attention
+    [65, 66].each do |code|
+      folder = File.join(@run, "status-#{code}")
+      Dir.mkdir(folder)
+      output, error, status = shell(<<~'SH', env: { 'ET_RUN' => folder, 'ET_CODE' => code.to_s, 'JOBS_SETUP_TARGETS' => 'ohos' })
+        SF_PROJECT="$PWD"
+        sf_initialize() { PE_RUN_DIR="$ET_RUN"; }
+        pe_event() { print -r -- "$1 $4 ${5:-}"; }
+        sr_note_failure() { :; }
+        sf_prepare_harmony() {
+          [[ -f "$JOBS_HARMONY_CONSTRAINT_REPORT" && ! -s "$JOBS_HARMONY_CONSTRAINT_REPORT" ]] || return 9
+          print -r -- 'Flutter 3.44.9 / Dart 3.12.2; environment.flutter >=3.50.0 / environment.sdk >=3.14.0' > "$JOBS_HARMONY_CONSTRAINT_REPORT"
+          return "$ET_CODE"
+        }
+        sf_run_requested
+      SH
+      assert_equal code, status.exitstatus, "#{output}#{error}"
+      if code == 65
+        assert_match(/flutter attention .*3\.44\.9.*3\.14\.0/, output)
+        assert_match(/targets\.ohos attention .*3\.44\.9.*3\.14\.0/, output)
+        assert_equal 0o600, File.stat(File.join(folder, 'ohos/harmony-constraints.txt')).mode & 0o777
+      else
+        assert_includes output, 'targets.ohos failed'
+        refute_includes output, 'attention'
+        refute File.exist?(File.join(folder, 'ohos/harmony-constraints.txt'))
+      end
+    end
+  end
+
+  def test_harmony_only_uses_its_own_sdk_and_prepares_tools_before_plugin_gate
+    output, error, status = shell(<<~'SH')
+      SF_PROJECT="$PWD"
+      SF_PLANNED_TARGET=ohos
+      sf_prepare_native_environment() { print 'unexpected native SDK selection'; return 99; }
+      sf_prepare_harmony() { print harmony-sdk; SF_FLUTTER_ROOT="$PWD"; }
+      pe_event() { :; }
+      sf_step() { shift 3; "$@"; }
+      sf_prepare_platform() { print harmony-tools; }
+      sf_fetch_dependencies() { print pub-get; }
+      pd_step() { shift 2; "$@"; }
+      pd_ohos_dependencies() { print ohpm-hvigor; }
+      sf_verify_harmony_plugins() { print business-plugins; return 7; }
+      sf_run_platform
+    SH
+    assert_equal 7, status.exitstatus, "#{output}#{error}"
+    assert_equal %w[harmony-sdk harmony-tools pub-get ohpm-hvigor business-plugins], output.lines.map(&:strip)
+  end
+
+  def test_gui_plan_cancel_stops_remaining_targets
+    FileUtils.mkdir_p(File.join(@project, 'macos'))
+    out, _, status = selected_plan('macos,android')
+    assert_equal 130, status.exitstatus
+    refute_includes out, 'prepare android'
   end
 
   def test_source_is_pure_and_redacts_urls
@@ -468,8 +552,11 @@ class ProjectEnvironmentSetupTests < Minitest::Test
   end
 
   def test_mode_back_navigation_and_cancel_do_not_write_project
-    output, status = interactive(env: { 'ET_CHOICES' => 'system,left,fvm,cancel' }, input: "\n")
+    events = File.join(@run, 'input.jsonl')
+    output, status = interactive(env: { 'ET_CHOICES' => 'system,left,fvm,cancel', 'JOBS_FLUTTER_SETUP_EVENTS' => events }, input: "\n")
     assert_equal 130, status.exitstatus, output
+    transitions = File.readlines(events).map { |line| JSON.parse(line) }.select { |e| e['id'] == 'setup.input' }
+    assert_equal %w[waiting running] * 5, transitions.map { |e| e['state'] }, '自述确认与四次菜单应各自交还计时'
     refute File.exist?(File.join(@project, '.jobs'))
     refute File.exist?(File.join(@project, '.fvmrc'))
     refute_includes trace, 'curl|'
@@ -601,8 +688,9 @@ class ProjectEnvironmentSetupTests < Minitest::Test
 
   def test_fzf_left_with_no_match_still_returns_previous_level
     fake = File.join(@bin, 'fzf-left')
-    write_script(fake, "cat >/dev/null\nprint left\nexit 1")
-    _, _, status = shell("PE_FZF=#{fake.shellescape}; pe_select choice $'one\\tOne'")
+    write_script(fake, "cat >/dev/null\nprint ''\nprint left\nprint ''\nexit 1")
+    # capture3 使用管道。只替换交互环境探测，让模拟的空匹配左键进入真实菜单解析。
+    _, _, status = shell("jobs_fzf_ensure() { JOBS_FZF_BIN=#{fake.shellescape}; }; pe_select choice $'one\\tOne'")
     assert_equal 10, status.exitstatus
   end
 

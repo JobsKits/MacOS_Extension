@@ -932,6 +932,7 @@ resolve_request() {
   [[ "$ACTION" != ios-clean-cache ]] || ACTION=ios-clean-build-artifacts
   case "$ACTION" in
     ios-clean-build-artifacts) SCRIPT_FILE="CleanBuildArtifacts.zsh" ;;
+    ios-pif-unlock) SCRIPT_FILE="UnlockXcodePIF.zsh" ;;
     ios-create-simulator|ios-run-project|ios-package-project) SCRIPT_FILE="JobsIOSProject.zsh" ;;
     ios-disable-sandbox) SCRIPT_FILE="【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command" ;;
     ios-install-cocoapods) SCRIPT_FILE="【MacOS】⚙️双击安装Cocoapods.command" ;;
@@ -956,7 +957,7 @@ resolve_request() {
     print -u2 -r -- '✖ 本地 Pod 自检仅支持当前目录直接存在 *.podspec。'
     exit 1
   fi
-  if [[ "$ACTION" == ios-clean-build-artifacts || "$SCRIPT_FILE" == JobsIOSProject.zsh ]]; then
+  if [[ "$ACTION" == ios-clean-build-artifacts || "$ACTION" == ios-pif-unlock || "$SCRIPT_FILE" == JobsIOSProject.zsh ]]; then
     [[ "$(/bin/zsh -f "$(jobs_layout_file "$SCRIPT_DIR/CleanBuildArtifacts.zsh")" "$PROJECT_DIR" --detect)" == iOS/Xcode ]] || {
       print -u2 -r -- '✖ 当前目录不是可识别的原生 iOS/Xcode 工程。'
       exit 1
@@ -983,7 +984,7 @@ run_business() {
   cd "$PROJECT_DIR" || return 1
   # 通过环境数据传递，禁止 eval、拼接可执行源码或自动喂入确认。
   export JOBS_IOS_PROJECT_DIR="$PROJECT_DIR"
-  if [[ "$ACTION" == ios-clean-build-artifacts ]]; then
+  if [[ "$ACTION" == ios-clean-build-artifacts || "$ACTION" == ios-pif-unlock ]]; then
     /bin/zsh -f "$(jobs_layout_file "$SCRIPT_DIR/$SCRIPT_FILE")" "$PROJECT_DIR"
   elif [[ "$SCRIPT_FILE" == JobsIOSProject.zsh ]]; then
     JOBS_IOS_TOOLS_DIR="$SCRIPT_DIR" \

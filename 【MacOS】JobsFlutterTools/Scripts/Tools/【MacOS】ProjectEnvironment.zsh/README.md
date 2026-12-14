@@ -22,6 +22,8 @@
 
 只读取普通小型配置，不执行项目配置；日志过滤 ANSI 与 URL 凭据。
 
+`pe_await_input` 在交互终端等候用户输入时向配置窗口发送成对的 `setup.input` 事件。返回、取消或输入结束也恢复计时。事件只含状态，不记录输入。
+
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】ProjectEnvironment.zsh](./【MacOS】ProjectEnvironment.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。

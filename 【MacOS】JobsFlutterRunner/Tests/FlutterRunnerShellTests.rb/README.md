@@ -23,7 +23,7 @@ ruby "./FlutterRunnerShellTests.rb"
 ## 二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - `test_eof_at_first_confirmation_does_not_create_state`
-- `test_milestone_titles_are_red_in_a_terminal_and_plain_in_the_saved_log`
+- `test_context_is_green_with_blue_urls_and_keeps_warnings_separate`
 - `test_milestone_titles_respect_plain_output_modes`
 - `test_simulator_failure_stops_without_selecting_another_phone`
 - `test_device_refresh_option_and_selection`
@@ -42,10 +42,12 @@ ruby "./FlutterRunnerShellTests.rb"
 - `test_unified_empty_platform_lists_offer_explicit_creation_without_creating_automatically`
 - `test_unified_platform_creation_uses_same_platform_and_hands_off_exact_created_device`
 - `test_packaged_creator_runs_literal_path_and_preserves_failure`
+- `test_packaged_creators_create_directly_after_selection_in_flutter` 覆盖三平台默认名、自定义、无效名称与冲突重试、EOF 取消，并核对创建命令只收一次有效名称。
 - `test_invalid_number_can_retry_and_cancel`
 - `test_fzf_selection_returns_hidden_identifier`
 - `test_fzf_user_defaults_cannot_change_selection_or_parent_environment`
 - `test_fzf_cancel_is_treated_as_cancellation`
+- `test_real_fzf_flutter_ios_runtime_selection_commits_once` 使用真实 PTY 和 fzf 检查系统选择后的默认命名、自定义命名、返回系统重选、取消以及独立调用保留确认，模拟器创建与启动由测试替身记录。
 - `test_real_fzf_resize_and_filter_restores_original_terminal_screen`
 - `test_real_fzf_cancel_restores_original_terminal_screen`
 - `test_real_fzf_group_navigation_with_left_and_enter`

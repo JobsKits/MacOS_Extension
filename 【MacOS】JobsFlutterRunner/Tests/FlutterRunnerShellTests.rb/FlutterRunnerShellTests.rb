@@ -295,12 +295,14 @@ class FlutterRunnerShellTests < Minitest::Test
     refute Dir.exist?(File.join(@tmp, 'Library'))
   end
 
-  def test_milestone_titles_are_red_in_a_terminal_and_plain_in_the_saved_log
+  def test_context_is_green_with_blue_urls_and_keeps_warnings_separate
     transcript, logfile = milestone_terminal_output
-    ['SDK下载上下文（本地只读）', 'Flutter 构建与运行'].each do |title|
-      assert_includes transcript, "\e[1;31m━━━━━━━━━━ #{title} ━━━━━━━━━━\e[0m"
-      assert_includes logfile, "━━━━━━━━━━ #{title} ━━━━━━━━━━"
-    end
+    assert_includes transcript, "\e[1;32m━━━━━━━━━━ SDK下载上下文（本地只读） ━━━━━━━━━━\e[0m"
+    restored = transcript.gsub(/\e\[0m(?:\e\[0m)+/, "\e[0m")
+    assert_includes restored, "\e[1;32m官网来源：\e[34;4mhttps://example.org/a(b)\e[0m\e[1;32m / \e[34;4mhttps://example.org/releases.json\e[0m\e[1;32m。\e[0m"
+    assert_includes transcript, "\e[1;33m⚠ 版本不同\e[0m"
+    assert_includes transcript, "\e[1;31m━━━━━━━━━━ Flutter 构建与运行 ━━━━━━━━━━\e[0m"
+    assert_includes logfile, "官网来源：https://example.org/a(b) / https://example.org/releases.json。"
     refute_includes logfile, "\e"
     assert_includes transcript, "普通日志正文\r\n"
     refute_includes transcript, "\e[1;31m普通日志正文"
@@ -323,7 +325,9 @@ class FlutterRunnerShellTests < Minitest::Test
     File.write(carrier, <<~ZSH)
       source #{@library.shellescape}
       LOG_FILE=#{logfile.shellescape}
-      log '━━━━━━━━━━ SDK下载上下文（本地只读） ━━━━━━━━━━'
+      log_sdk_context '━━━━━━━━━━ SDK下载上下文（本地只读） ━━━━━━━━━━
+      官网来源：https://example.org/a(b) / https://example.org/releases.json。
+      ⚠ 版本不同'
       log '普通日志正文'
       log '━━━━━━━━━━ Flutter 构建与运行 ━━━━━━━━━━'
     ZSH
@@ -367,7 +371,7 @@ class FlutterRunnerShellTests < Minitest::Test
   end
 
   def test_new_device_continues_directly_without_a_second_device_selection
-    out, err, result = shell(<<~'ZSH', input: "2\n2\n1\n")
+    out, err, result = shell(<<~'ZSH', input: "2\n2\n2\n")
       refresh_devices() { print UNEXPECTED_REFRESH; ROWS=($'phone-42\tPhone'); }
       load_simulator_start_environment() { return 0; }
       jobs_flutter_prepare_simulator_environment() { return 0; }
@@ -476,7 +480,7 @@ class FlutterRunnerShellTests < Minitest::Test
   end
 
   def test_creator_failure_returns_to_groups_without_running_or_refreshing
-    out, err, result = shell(<<~'ZSH', input: "2\n2\n1\n")
+    out, err, result = shell(<<~'ZSH', input: "2\n2\n2\n")
       refresh_devices() { print UNEXPECTED_REFRESH; ROWS=($'phone-42\tPhone'); }
       load_simulator_start_environment() { return 0; }
       jobs_flutter_prepare_simulator_environment() { return 0; }
@@ -558,7 +562,8 @@ class FlutterRunnerShellTests < Minitest::Test
       ZSH
       assert result.success?, out + err
       rows = out.lines.grep(/\t/)
-      assert_equal 3, rows.length, "#{platform}: #{out}"
+      assert_equal 4, rows.length, "#{platform}: #{out}"
+      assert_equal '__refresh__:device', rows[-2].split("\t", 2).first, "#{platform}: #{out}"
       assert_equal '__create__', rows.last.split("\t", 2).first, "#{platform}: #{out}"
       assert_includes rows.last, { 'ios' => '新建 iOS 虚拟设备', 'android' => '新建 Android 虚拟设备', 'harmony' => '新建 Harmony 虚拟设备' }.fetch(platform)
       assert_includes out, 'RESULT=130'
@@ -581,7 +586,7 @@ class FlutterRunnerShellTests < Minitest::Test
         print RESULT=$?
       ZSH
       assert result.success?, out + err
-      assert_equal ['__create__'], out.lines.grep(/\t/).map { |line| line.split("\t", 2).first }, "#{platform}: #{out}"
+      assert_equal %w[__refresh__:device __create__], out.lines.grep(/\t/).map { |line| line.split("\t", 2).first }, "#{platform}: #{out}"
       assert_includes out, 'RESULT=130'
       refute_includes out, 'UNEXPECTED_CREATE'
     end
@@ -670,7 +675,10 @@ class FlutterRunnerShellTests < Minitest::Test
     scripts = {
       'ios' => <<~'ZSH',
         sim_select_combination() { SIM_DEVICE_NAME=iPhone; SIM_RUNTIME_NAME=iOS; }
-        sim_prepare_unique_name() { SIM_NAME=New-iPhone; }
+        sim_prepare_unique_name() {
+          SIM_NAME="${1:-New-iPhone}"
+          [[ "$SIM_NAME" != Taken ]] || SIM_NAME+=' (2)'
+        }
         sim_create_and_boot() { print "CREATED=$SIM_NAME"; }
         sim_interactive_loop
       ZSH
@@ -692,6 +700,7 @@ class FlutterRunnerShellTests < Minitest::Test
       ZSH
       'harmony' => <<~'ZSH',
         HS_ROWS=($'Phone\t6.0\tfixture')
+        HS_NAMES=(Taken)
         HS_START=0
         jobs_fzf_menu() {
           [[ "$2" == child ]] || return 94
@@ -704,21 +713,36 @@ class FlutterRunnerShellTests < Minitest::Test
         hs_select_image && hs_create_and_verify
       ZSH
     }
+    samples = {
+      'ios' => ['New-iPhone', '中文 iPhone 18', "-bad\nTaken\n"],
+      'android' => ['pixel_9_API_36_arm64_v8a_2', 'Demo.1-2', "bad name\nPixel_9_API_36_arm64_v8a\n"],
+      'harmony' => ['JobsHarmony_Phone_', 'Demo_1 + 2', "bad-name\ntaken\n"]
+    }
     scripts.each do |platform, body|
-      out, err, result = shell(<<~ZSH, env: { 'JOBS_FLUTTER_CREATE_AND_RUN' => '1' })
-        SCRIPT_DIR=#{source_tools.shellescape}
-        simulator_creator_path #{platform} || exit $?
-        creator="$REPLY"
-        if [[ #{platform} == android && "${creator:t}" == *Setup* ]]; then
-          creator="$(jobs_layout_file "$SCRIPT_DIR/AndroidSdkSupport.zsh")"
-        fi
-        source <(/usr/bin/sed '/^main "\\$@"$/d' "$creator") || exit $?
-        #{body}
-      ZSH
-      assert result.success?, "#{platform}\n#{out}#{err}"
-      assert_match(/CREATED=#{ { 'ios' => 'New-iPhone', 'android' => 'pixel_9_API_36_arm64_v8a_2', 'harmony' => 'JobsHarmony_Phone_' }.fetch(platform) }/, out)
-      refute_includes out, '确认新建'
-      refute_includes out, '确认创建'
+      default, custom, invalid = samples.fetch(platform)
+      [["\n", default], [custom + "\n", custom], [invalid + custom + "\n", custom], ['', nil]].each do |input, expected|
+        out, err, result = shell(<<~ZSH, env: { 'JOBS_FLUTTER_CREATE_AND_RUN' => '1' })
+          SCRIPT_DIR=#{source_tools.shellescape}
+          simulator_creator_path #{platform} || exit $?
+          creator="$REPLY"
+          if [[ #{platform} == android && "${creator:t}" == *Setup* ]]; then
+            creator="$(jobs_layout_file "$SCRIPT_DIR/AndroidSdkSupport.zsh")"
+          fi
+          source <(/usr/bin/sed '/^main "\\$@"$/d' "$creator") || exit $?
+          exec < <(printf '%s' #{input.shellescape})
+          #{body}
+        ZSH
+        assert_equal expected ? 0 : 130, result.exitstatus, "#{platform}\n#{out}#{err}"
+        created = out.scan(/^CREATED=(.+)$/).flatten
+        if expected == 'JobsHarmony_Phone_'
+          assert_equal 1, created.size
+          assert_match(/\AJobsHarmony_Phone_\d{8}_\d{6}\z/, created.first)
+        else
+          assert_equal [expected].compact, created, "#{platform}\n#{out}#{err}"
+        end
+        assert_equal input.start_with?(invalid) ? 3 : 1, err.scan(/(?:模拟器|AVD )名称（回车使用/).size
+        refute_match(/确认新建|确认创建/, out + err)
+      end
     end
   end
 
@@ -873,6 +897,52 @@ class FlutterRunnerShellTests < Minitest::Test
       end
     end
     transcript
+  end
+
+  def test_real_fzf_flutter_ios_runtime_selection_commits_once
+    source_tools = File.dirname(File.dirname(SCRIPT))
+    setup = <<~ZSH
+      SCRIPT_DIR=#{source_tools.shellescape}
+      simulator_creator_path ios || exit $?
+      source <(/usr/bin/sed '/^main "\\$@"$/d' "$REPLY") || exit $?
+      jobs_fzf_ensure() { JOBS_FZF_BIN="$FZF_BIN"; }
+      sim_data() {
+        case "$1" in
+          preferred-devicetypes) print -r -- $'iPhone 18 Pro\\tmodel-id' ;;
+          runtimes|compatible-runtimes) print -r -- $'iOS 27.0\\truntime-id' ;;
+          *) return 1 ;;
+        esac
+      }
+      sim_prepare_unique_name() { SIM_NAME="${1:-fixture}"; }
+      sim_create_and_boot() { print -r -- "CREATED=$SIM_DEVICE_ID/$SIM_RUNTIME_ID/$SIM_NAME"; }
+    ZSH
+    %i[create custom back cancel standalone].each do |action|
+      setup_mode = setup + "JOBS_FLUTTER_CREATE_AND_RUN=#{action == :standalone ? 0 : 1}\n"
+      transcript = real_fzf_terminal(setup: setup_mode, invocation: 'sim_interactive_loop', ready: ['iPhone 18 Pro']) do |writer, read_until, _text|
+        writer.write(action == :standalone ? "\r" : "\e[B\r")
+        read_until.call { |text| text.include?('iOS 27.0') }
+        writer.write(action == :cancel ? "\e" : "\e[B\r")
+        if action == :standalone
+          read_until.call { |text| text.include?('确认创建并启动'.b) }
+          writer.write("\e")
+        elsif action != :cancel
+          read_until.call { |text| text.include?('模拟器名称'.b) }
+          if action == :back
+            offset = _text.bytesize
+            writer.write("\e[D")
+            read_until.call { |text| text[offset..-1].include?('iOS 27.0') }
+            writer.write("\e[B\r")
+            read_until.call { |text| text[offset..-1].include?('模拟器名称'.b) }
+          end
+          writer.write(action == :custom ? "Demo 1\r" : "\r")
+        end
+      end
+      assert_includes transcript, 'iOS 27.0'
+      assert_equal action == :standalone, transcript.include?('确认创建并启动'.b)
+      name = action == :custom ? 'Demo 1' : 'fixture'
+      expected = %i[create custom back].include?(action) ? ["CREATED=model-id/runtime-id/#{name}"] : []
+      assert_equal expected, transcript.scan(/CREATED=[^\r\n]*/)
+    end
   end
 
   def test_real_fzf_resize_and_filter_restores_original_terminal_screen

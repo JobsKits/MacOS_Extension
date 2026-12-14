@@ -393,6 +393,18 @@ final class FinderSync: FIFinderSync {
             selector = selected ? #selector(codegenSelected(_:)) : #selector(codegenContainer(_:))
         case .nativeDoctor:
             selector = selected ? #selector(nativeDoctorSelected(_:)) : #selector(nativeDoctorContainer(_:))
+        case .androidDoctor:
+            selector = selected ? #selector(androidDoctorSelected(_:)) : #selector(androidDoctorContainer(_:))
+        case .iosDoctor:
+            selector = selected ? #selector(iosDoctorSelected(_:)) : #selector(iosDoctorContainer(_:))
+        case .webDoctor:
+            selector = selected ? #selector(webDoctorSelected(_:)) : #selector(webDoctorContainer(_:))
+        case .macosDoctor:
+            selector = selected ? #selector(macosDoctorSelected(_:)) : #selector(macosDoctorContainer(_:))
+        case .windowsDoctor:
+            selector = selected ? #selector(windowsDoctorSelected(_:)) : #selector(windowsDoctorContainer(_:))
+        case .linuxDoctor:
+            selector = selected ? #selector(linuxDoctorSelected(_:)) : #selector(linuxDoctorContainer(_:))
         case .harmonyDoctor:
             selector = selected ? #selector(harmonyDoctorSelected(_:)) : #selector(harmonyDoctorContainer(_:))
         case .repairAndroid:
@@ -868,6 +880,54 @@ final class FinderSync: FIFinderSync {
 
     @objc private func nativeDoctorContainer(_ sender: NSMenuItem) {
         perform(.nativeDoctor, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func androidDoctorSelected(_ sender: NSMenuItem) {
+        perform(.androidDoctor, for: .contextualMenuForItems)
+    }
+
+    @objc private func androidDoctorContainer(_ sender: NSMenuItem) {
+        perform(.androidDoctor, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func iosDoctorSelected(_ sender: NSMenuItem) {
+        perform(.iosDoctor, for: .contextualMenuForItems)
+    }
+
+    @objc private func iosDoctorContainer(_ sender: NSMenuItem) {
+        perform(.iosDoctor, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func webDoctorSelected(_ sender: NSMenuItem) {
+        perform(.webDoctor, for: .contextualMenuForItems)
+    }
+
+    @objc private func webDoctorContainer(_ sender: NSMenuItem) {
+        perform(.webDoctor, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func macosDoctorSelected(_ sender: NSMenuItem) {
+        perform(.macosDoctor, for: .contextualMenuForItems)
+    }
+
+    @objc private func macosDoctorContainer(_ sender: NSMenuItem) {
+        perform(.macosDoctor, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func windowsDoctorSelected(_ sender: NSMenuItem) {
+        perform(.windowsDoctor, for: .contextualMenuForItems)
+    }
+
+    @objc private func windowsDoctorContainer(_ sender: NSMenuItem) {
+        perform(.windowsDoctor, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func linuxDoctorSelected(_ sender: NSMenuItem) {
+        perform(.linuxDoctor, for: .contextualMenuForItems)
+    }
+
+    @objc private func linuxDoctorContainer(_ sender: NSMenuItem) {
+        perform(.linuxDoctor, for: targetedMenuKind(for: sender))
     }
 
     @objc private func harmonyDoctorSelected(_ sender: NSMenuItem) {

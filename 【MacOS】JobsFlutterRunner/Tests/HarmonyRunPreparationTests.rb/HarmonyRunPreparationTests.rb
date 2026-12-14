@@ -84,6 +84,7 @@ class HarmonyRunPreparationTests < Minitest::Test
           [[ "$PWD" != "$FAKE_PROJECT" ]] || exit 77
           mkdir -p ohos/AppScope
           for name in build-profile.json5 oh-package.json5 AppScope/app.json5; do print '{}' > "ohos/$name"; done
+          print 'export default {};' > ohos/hvigorfile.ts
           print '#!/bin/sh' > ohos/hvigorw
           print 'printf "HVIGOR_SYNC\\n" >> "$FAKE_TRACE"' >> ohos/hvigorw
           if [[ "${FAKE_CONCURRENT_OHOS:-0}" == 1 ]]; then mkdir "$FAKE_PROJECT/ohos"; print external > "$FAKE_PROJECT/ohos/external"; fi
@@ -121,6 +122,28 @@ class HarmonyRunPreparationTests < Minitest::Test
 
   def calls
     File.exist?(@trace) ? File.read(@trace) : ''
+  end
+
+  def test_confirmed_doctor_only_repairs_requested_categories_and_writes_recheck_environment
+    tools = File.join(JobsSourceLayout::ROOT, '【MacOS】JobsFlutterTools/Scripts/Tools')
+    runtime = File.join(@root, 'doctor-tools')
+    prepare = File.join(runtime, '【MacOS】Flutter运行前体检.zsh/【MacOS】鸿蒙运行环境准备.zsh')
+    FileUtils.mkdir_p(File.dirname(prepare))
+    FileUtils.cp_r(@package, prepare)
+    FileUtils.cp(ENTRY, File.join(prepare, File.basename(ENTRY)))
+    JobsSourceLayout.copy(File.join(tools, 'RunFlutterProject.zsh'), runtime)
+    JobsSourceLayout.copy(File.join(tools, 'FlutterRunner.jxa'), runtime)
+    receipt = File.join(@root, 'environment.json')
+    command = ['/bin/zsh', '-f', File.join(runtime, 'RunFlutterProject.zsh'), '--doctor-repair-harmony', @project]
+    output, result = Open3.capture2e(@environment, *command, 'sdk,platform,tools', receipt)
+    assert result.success?, output
+    assert_equal @toolchain, JSON.parse(File.read(receipt)).fetch('TOOL_HOME')
+    assert_match(/TOOLS_ONLY.*MANAGER.*CREATE/m, calls)
+    refute_match(/PUB\||HVIGOR_SYNC/, calls)
+    assert_equal 'existing business', File.read(File.join(@project, 'lib/main.dart'))
+    output, result = Open3.capture2e(@environment, *command, 'platform', File.join(@root, 'second.json'))
+    assert result.success?, output
+    assert_equal 1, calls.scan('CREATE').length
   end
 
   def platform
@@ -162,9 +185,9 @@ class HarmonyRunPreparationTests < Minitest::Test
   end
 
   def test_private_toolchain_discovery_does_not_reuse_a_shared_deveco_installation
-    packages = [PACKAGE, PACKAGE.sub('/JobsFlutterRunner/Scripts/', '/JobsFlutterTools/Scripts/Tools/')]
+    packages = [PACKAGE, PACKAGE.sub('/【MacOS】JobsFlutterRunner/Scripts/', '/【MacOS】JobsFlutterTools/Scripts/Tools/')]
     packages.each_with_index do |package, index|
-      creator = File.read(File.join(package, 'Resources/Tools/CreateHarmonySimulator.zsh'))
+      creator = File.read(JobsSourceLayout.file(File.join(package, 'Resources/Tools/CreateHarmonySimulator.zsh')))
       discovery = creator[/^hs_find_toolchain_root\(\) \{\n.*?^\}/m]
       refute_nil discovery
       library = File.join(@root, "private-discovery-#{index}.zsh")

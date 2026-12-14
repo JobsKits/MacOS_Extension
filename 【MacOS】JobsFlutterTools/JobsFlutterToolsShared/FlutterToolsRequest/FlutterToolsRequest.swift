@@ -59,6 +59,12 @@ enum FlutterToolsAction: String, CaseIterable {
     case packageAndroid = "package-android"
     case packageHarmony = "package-ohos"
     case nativeDoctor = "native-doctor"
+    case androidDoctor = "android-doctor"
+    case iosDoctor = "ios-doctor"
+    case webDoctor = "web-doctor"
+    case macosDoctor = "macos-doctor"
+    case windowsDoctor = "windows-doctor"
+    case linuxDoctor = "linux-doctor"
     case harmonyDoctor = "harmony-doctor"
     case cleanBuildArtifacts = "clean-build-artifacts"
     case maintenance
@@ -171,6 +177,18 @@ enum FlutterToolsAction: String, CaseIterable {
             return "⚙️ Flutter自动化生产代码"
         case .nativeDoctor:
             return "🧑‍⚕️ 原生Flutter项目体检"
+        case .androidDoctor:
+            return "🤖 Android Flutter 环境体检"
+        case .iosDoctor:
+            return "🍏 iOS Flutter 环境体检"
+        case .webDoctor:
+            return "🌐 Web Flutter 环境体检"
+        case .macosDoctor:
+            return "💻 macOS Flutter 环境体检"
+        case .windowsDoctor:
+            return "🪟 Windows Flutter 环境体检"
+        case .linuxDoctor:
+            return "🐧 Linux Flutter 环境体检"
         case .harmonyDoctor:
             return "💓 OpenHarmony Flutter 环境体检"
         case .cleanBuildArtifacts:
@@ -212,7 +230,7 @@ enum FlutterToolsAction: String, CaseIterable {
     static let dependencyPreparation: [Self] = [.androidDependencies, .podsDependencies, .spmDependencies, .ohosDependencies, .nativeDependencies, .flutterPrecache, .webDependencies]
     static let development: [Self] = [.projectSetup, .run, .codegen]
     static let packaging: [Self] = [.packageIOS, .packageAndroid, .packageHarmony]
-    static let doctors: [Self] = [.sdkVersion, .nativeDoctor, .harmonyDoctor]
+    static let doctors: [Self] = [.sdkVersion, .nativeDoctor, .harmonyDoctor, .androidDoctor, .iosDoctor, .webDoctor, .macosDoctor, .windowsDoctor, .linuxDoctor]
     static let repairs: [Self] = [.repairAndroid, .repairImports, .repairNamespace, .repairPackageImports]
     static let cleaning: [Self] = [.cleanBuildArtifacts, .maintenance]
 }

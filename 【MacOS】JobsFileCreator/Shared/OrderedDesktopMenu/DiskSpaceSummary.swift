@@ -8,8 +8,10 @@
 import AppKit
 import Darwin
 import DiskArbitration
+import Dispatch
 import IOKit
 import IOKit.storage
+import OSLog
 
 enum DiskSpaceSummary {
 
@@ -51,6 +53,41 @@ enum DiskSpaceSummary {
             return Double(free) / Double(capacity) * 100
         }
     }
+
+    final class MenuCapacityReader {
+
+        private let budget: DispatchTimeInterval
+        private let read: () -> Totals?
+        private let inFlight = DispatchSemaphore(value: 1)
+        private let logger = Logger(subsystem: "com.jobs.finderextensions", category: "DiskSpaceMenu")
+
+        init(budget: DispatchTimeInterval = .milliseconds(150), read: @escaping () -> Totals?) {
+            self.budget = budget
+            self.read = read
+        }
+
+        func readForMenu() -> Totals? {
+            let deadline = DispatchTime.now() + budget
+            guard inFlight.wait(timeout: .now()) == .success else {
+                return nil
+            }
+
+            // 系统查询可能远超 Finder 的菜单等待时间。旧任务继续收尾，结果只归本次请求。
+            var totals: Totals?
+            let query = DispatchWorkItem { [read, inFlight] in
+                defer { inFlight.signal() }
+                totals = read()
+            }
+            DispatchQueue.global(qos: .userInitiated).async(execute: query)
+            guard query.wait(timeout: deadline) == .success else {
+                logger.notice("Disk capacity query exceeded the Finder menu budget")
+                return nil
+            }
+            return totals
+        }
+    }
+
+    private static let menuCapacityReader = MenuCapacityReader(read: readTotals)
 
     static func totals(from samples: [Sample]) -> Totals? {
         var pools: [String: Sample] = [:]
@@ -214,7 +251,7 @@ enum DiskSpaceSummary {
                       free: free.overflow ? 0 : free.partialValue)
     }
 
-    static func menuTitle(totals: Totals? = readTotals(),
+    static func menuTitle(totals: Totals? = menuCapacityReader.readForMenu(),
                           language: String = Locale.preferredLanguages.first ?? "en") -> String {
         let text = labels(language: language)
         guard let totals, totals.capacity > 0 else {
@@ -262,7 +299,7 @@ enum DiskSpaceSummary {
     }
 
     static func makeMenu(action: Selector?, target: AnyObject?,
-                         read: () -> Totals? = { readTotals() }) -> NSMenu {
+                         read: () -> Totals? = { menuCapacityReader.readForMenu() }) -> NSMenu {
         return NSMenu.makeDiskSpaceMenu(title: menuTitle(totals: read()), action: action, target: target)
     }
 }

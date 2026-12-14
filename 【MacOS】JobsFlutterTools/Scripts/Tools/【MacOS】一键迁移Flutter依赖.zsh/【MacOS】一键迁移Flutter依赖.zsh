@@ -394,7 +394,11 @@ fm_initialize() {
 }
 # 显示副本不含控制序列，保留引擎真实失败码。
 fm_log() {
-    print -r -- "$*" | jobs_prompt_tee "${FM_LOG:-/dev/null}"
+    if [[ "$1" == '✔ '* ]]; then
+        printf '\033[1;32m%s\033[0m\n' "$*" | jobs_prompt_tee "${FM_LOG:-/dev/null}"
+    else
+        print -r -- "$*" | jobs_prompt_tee "${FM_LOG:-/dev/null}"
+    fi
 }
 # 格式化实际经过的秒数，小时不按天数归零。
 fm_duration() {
@@ -414,7 +418,15 @@ fm_stop_tree() {
 fm_timed_stream() {
     local receipt="$1" live="$2" line=""
     while IFS= read -r line || [[ -n "$line" ]]; do
-        if (( live )); then printf '\r\033[2K%s\n' "$line"; else print -r -- "$line"; fi
+        if (( live )); then
+            if [[ "$line" == '✔ '* ]]; then
+                printf '\r\033[2K\033[1;32m%s\033[0m\n' "$line"
+            else
+                printf '\r\033[2K%s\n' "$line"
+            fi
+        else
+            print -r -- "$line"
+        fi
         print -r -- "$line" >> "${FM_LOG:-/dev/null}" || return 1
         [[ -z "$receipt" ]] || print -r -- "$line" >> "$receipt" || return 1
     done
@@ -1045,7 +1057,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -1139,14 +1151,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -1195,15 +1212,11 @@ fm_choose_conflict_policy() {
     (( result == 0 )) || return "$result"
     FM_CONFLICT_POLICY="${JOBS_FZF_SELECTED%%$'\t'*}"
 }
-# 备份选项分别用绿、红强调；纯文本终端和日志不带颜色码。
+# 交互提示整行加粗标红，日志同步保留纯文本。
 fm_show_backup_prompt() {
-    local question='是否备份将被覆盖的当前文件？' backup='回车 = 备份' overwrite='任意字符再回车 = 不备份直接覆盖：'
-    if [[ -t 0 && -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
-        printf '%s \033[1;32m%s\033[0m；\033[1;31m%s\033[0m' "$question" "$backup" "$overwrite"
-    else
-        printf '%s %s；%s' "$question" "$backup" "$overwrite"
-    fi
-    [[ -z "${FM_LOG:-}" ]] || print -r -- "$question $backup；$overwrite" >> "$FM_LOG"
+    local prompt='是否备份将被覆盖的当前文件？ 回车 = 备份；任意字符再回车 = 不备份直接覆盖：'
+    jobs_prompt_output --question print -n -r -- "$prompt"
+    [[ -z "${FM_LOG:-}" ]] || print -r -- "$prompt" >> "$FM_LOG"
 }
 # 使用导入源时二次确认备份；空路径取系统桌面，输入只按路径解析。
 fm_choose_conflict_backup() {

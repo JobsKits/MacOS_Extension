@@ -300,7 +300,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_all_functional_entrypoints_open_gui_and_never_dispatch_business_by_default
     entries = Dir.glob(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
-    assert_equal 38, entries.length
+    assert_equal 39, entries.length
     entries.each do |path|
       boundaries = if File.read(path).match?(/^main "\$@"\s*\z/)
                      <<~'ZSH'
@@ -446,7 +446,7 @@ class ManagementGUIBackendTests < Minitest::Test
   end
 
   def test_flutter_precache_native_action_keeps_its_canonical_gui_identifier
-    {'JobsProjectTools' => 9, 'JobsDesktopTools' => 6, 'JobsFlutterTools' => 57, 'JobsTerminalOpener' => 6, 'JobsIOSTools' => 11}.each do |name, count|
+    {'JobsProjectTools' => 9, 'JobsDesktopTools' => 6, 'JobsFlutterTools' => 57, 'JobsTerminalOpener' => 6, 'JobsIOSTools' => 15}.each do |name, count|
       entry = File.join(ROOT, "【MacOS】#{name}", 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')
       output, errors, result = execute(definitions(entry) + <<~'ZSH', entry)
         MANAGER_ENTRY_DIR="$(jobs_layout_directory "$1" 1)"
@@ -495,7 +495,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_app_bundles_are_text_only_launchers_with_executable_relative_entrypoints
     apps = Dir.glob(File.join(ROOT, '{,【MacOS】Jobs*/}【MacOS】*Finder扩展.app'))
-    assert_equal 39, apps.length
+    assert_equal 40, apps.length
     apps.each do |app|
       launcher = File.join(app, 'Contents', 'MacOS', 'LaunchManager')
       assert File.executable?(launcher), app
@@ -557,7 +557,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_original_command_entries_only_open_the_full_gui
     entries = Dir.glob(File.join(ROOT, '{,【MacOS】Jobs*/}【MacOS】*Finder扩展.app')).map { |app| app.sub(/\.app\z/, '.command') }
-    assert_equal 39, entries.count
+    assert_equal 40, entries.count
     entries.each do |entry|
       source = definitions(entry).gsub('/usr/bin/open', 'fake_open')
       output, errors, result = execute(source + <<~'ZSH', entry)

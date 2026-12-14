@@ -22,6 +22,8 @@
 
 使用父流程已选择的SDK；不自动同意许可、不绕过签名、不执行配置中的Shell任务。
 
+缺少 HAP 时红字提示，按绿色提示回车查询正式版。Flutter 和 Dart 要求分别来自 `pubspec.yaml` 的 `environment.flutter`、`environment.sdk`。无匹配版本时可独立安装并复检。只有收到 SDK 核验回执且复检确定版本不符，才显示工程待适配并跳过鸿蒙构建。
+
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】SetupFlutterRun.zsh](./【MacOS】SetupFlutterRun.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。

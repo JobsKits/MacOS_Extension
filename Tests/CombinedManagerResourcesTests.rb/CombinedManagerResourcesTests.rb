@@ -250,7 +250,7 @@ class CombinedManagerResourcesTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   LIBRARY = '【MacOS】联合App管理.zsh'
   DEPLOYMENT = '【MacOS】AppDeployment.zsh'
-  PACKAGES = %w[JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsFileVisibility JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools].freeze
+  PACKAGES = %w[JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsMermaidExporter JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools].freeze
 
   def fixture
     Dir.mktmpdir('jobs-combined-manager-') do |directory|

@@ -734,9 +734,9 @@ expect(FlutterToolsAction.dependencyExports.map(\.rawValue) == ["export-all-depe
 expect(FlutterToolsAction.dependencyImports.map(\.rawValue) == ["import-all-dependencies", "import-dependencies", "import-private-dependencies", "import-gradle-dependencies", "import-pods-dependencies", "import-spm-dependencies", "import-ohos-dependencies", "import-native-dependencies", "import-precache-dependencies", "import-web-dependencies"], "import group preserves every raw action")
 expect(FlutterToolsAction.environments.map(\.rawValue) == ["sdk-manage", "ohos-sdk-manage", "java-manage"], "runtime environment children")
 expect(FlutterToolsAction.resources.map(\.rawValue) == ["gradle-download", "flutter-precache", "native-dependencies"], "resource and build dependency children")
-expect(FlutterToolsAction.doctors.map(\.rawValue) == ["sdk-version", "native-doctor", "harmony-doctor"], "SDK inspection belongs to project inspection")
+expect(FlutterToolsAction.doctors.map(\.rawValue) == ["sdk-version", "native-doctor", "harmony-doctor", "android-doctor", "ios-doctor", "web-doctor", "macos-doctor", "windows-doctor", "linux-doctor"], "SDK inspection belongs to project inspection")
 let actions: [FlutterToolsAction] = [.projectSetup,.run] + FlutterToolsAction.dependencyFetch + FlutterToolsAction.dependencyUpgrades + FlutterToolsAction.dependencyExports + FlutterToolsAction.dependencyImports + FlutterToolsAction.environments + FlutterToolsAction.resources + FlutterToolsAction.packaging + [.codegen] + FlutterToolsAction.doctors + FlutterToolsAction.repairs + FlutterToolsAction.cleaning
-expect(actions.count == 57 && Set(actions) == FlutterFeatureConfiguration.leafActions, "menu groups cover 57 unique selectable actions")
+expect(actions.count == 63 && Set(actions) == FlutterFeatureConfiguration.leafActions, "menu groups cover 63 unique selectable actions")
 for kind in [FIMenuKind.contextualMenuForItems, .contextualMenuForContainer, .contextualMenuForSidebar] {
  controller.selected = kind == .contextualMenuForItems ? [project] : [ordinary, base]
  controller.targeted = kind != .contextualMenuForItems ? project : nil
@@ -751,7 +751,7 @@ for kind in [FIMenuKind.contextualMenuForItems, .contextualMenuForContainer, .co
  expect(development.items[6].submenu!.items.map(\.title) == ["🔀 安装/切换Flutter SDK","🕊️ 安装/切换Flutter@OpenHarmony SDK","☕ 安装/切换Java SDK"], "environment names match the request")
  expect(development.items[7].submenu!.items.map(\.title) == ["📚 下载Gradled分发与构建插件","🗃️ 下载Flutter平台资源","🧱 准备原生库与构建依赖（组合操作）"], "resources include the native build preparation combo")
  expect(development.items[8].submenu!.items.map(\.title) == ["🍏 iOS", "🤖 Android", "📦 打包鸿蒙（HAP + APP）"], "packaging platforms")
- expect(development.items[10].submenu!.items.map(\.title) == ["🔎 查看当前Flutter项目工程的SDK版本","🧑‍⚕️ 原生Flutter项目体检", "💓 OpenHarmony Flutter 环境体检"], "SDK version is nested in inspection")
+ expect(development.items[10].submenu!.items.map(\.title) == ["🔎 查看当前Flutter项目工程的SDK版本","🧑‍⚕️ 原生Flutter项目体检", "💓 OpenHarmony Flutter 环境体检", "🤖 Android Flutter 环境体检", "🍏 iOS Flutter 环境体检", "🌐 Web Flutter 环境体检", "💻 macOS Flutter 环境体检", "🪟 Windows Flutter 环境体检", "🐧 Linux Flutter 环境体检"], "SDK version is nested in inspection")
  expect(development.items[11].submenu!.items.map(\.title) == ["🩹 修复 Android SDK / platforms 缺失","🈶 修复 Flutter 项目中文路径","🏷️ 修复 Flutter 插件 namespace","🔤 修复 Dart 相对 import 为 package 引用"], "nested repairs")
  expect(development.items[12].submenu!.items.map(\.title) == ["🗑️ 清理当前 Flutter 项目构建产物", "♻️ 依赖与缓存维护"], "nested cleaning")
  for index in [2,3,4,5,6,7,8,10,11,12] {
@@ -943,7 +943,7 @@ expect(!harmonyValidator.isHarmonyFlutterProject(at: project), "linked ohos dire
 try FileManager.default.removeItem(at: ohosDirectory)
 try FileManager.default.moveItem(at: savedOhos, to: ohosDirectory)
 let config = base.appendingPathComponent("features.conf")
-expect(FlutterFeatureConfiguration.enabledFeatures(configurationURL: config).count == 57, "missing config enables the complete default menu")
+expect(FlutterFeatureConfiguration.enabledFeatures(configurationURL: config).count == 63, "missing config enables the complete default menu")
 setContext(project, for: .contextualMenuForItems)
 let staleMenu = provider.menu(for: .contextualMenuForItems)!
 let staleRun = leafItems(staleMenu).first!
@@ -1013,7 +1013,7 @@ let records = try String(decoding: diagnosticData, as: UTF8.self).split(separato
  try JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String: Any]
 }
 expect(records.first?["event"] as? String == "initialized", "diagnostic records extension initialization")
-expect(records.contains { $0["reason"] as? String == "returned" && $0["returnedLeafCount"] as? Int == 57 && $0["validator"] as? Bool == true }, "diagnostic confirms valid project and returned leaves")
+expect(records.contains { $0["reason"] as? String == "returned" && $0["returnedLeafCount"] as? Int == 63 && $0["validator"] as? Bool == true }, "diagnostic confirms valid project and returned leaves")
 expect(records.contains { $0["reason"] as? String == "non-flutter" && $0["validator"] as? Bool == false }, "diagnostic identifies validator refusal")
 expect(records.contains { $0["reason"] as? String == "no-candidate" }, "diagnostic identifies missing selection")
 expect(records.contains { $0["reason"] as? String == "no-enabled-actions" && $0["enabledCount"] as? Int == 0 }, "diagnostic identifies disabled features")
@@ -1048,7 +1048,7 @@ with tempfile.TemporaryDirectory(prefix='jobs-flutter-feature-install-') as temp
  result=subprocess.run(['/bin/zsh','-f','-c','source "$1"; LOG_FILE="$2"; manager_persist_flutter_selection','fixture',str(p/'library.zsh'),str(p/'install.log')],env={'HOME':temp,'PATH':'/usr/bin:/bin'},capture_output=True,text=True)
  assert result.returncode == 0,result.stdout+result.stderr
  selected=config.read_text().split(',')
- assert len(selected) == len(set(selected)) == 57,selected
+ assert len(selected) == len(set(selected)) == 63,selected
  assert config.stat().st_mode & 0o777 == 0o600
  assert len(list(config.parent.iterdir())) == 1
- print('PASS: isolated independent installer enables all 57 actions atomically')
+ print('PASS: isolated independent installer enables all 63 actions atomically')

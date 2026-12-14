@@ -1407,7 +1407,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -1496,14 +1496,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -1542,6 +1547,37 @@ jobs_fzf_choose() {
 }
 # JOBS_FZF_REQUIRED_END
 
+# 在本页识别完整左方向键，避免把终端控制序列当成输入。
+fv_limit_go_back() {
+  fv_back_pressed=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+
+fv_read_custom_limit() {
+  local KEYTIMEOUT=30 sequence=''
+  local keymap=jobs-file-volumes fv_back_pressed=0 rc=0
+  local prompt='输入正整数 MiB（← 或空回车返回上限选择，Ctrl+C 取消）：'
+  if jobs_prompt_color_ready; then
+    prompt=$'%{\033[1;31m%}'"$prompt"$'%{\033[0m%}'
+  fi
+  zle -N fv_limit_go_back || return 10
+  bindkey -N "$keymap" emacs || return 10
+  for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+    bindkey -M "$keymap" "$sequence" fv_limit_go_back || { rc=1; break; }
+  done
+  (( rc != 0 )) || vared -e -p "$prompt" -M "$keymap" -m "$keymap" answer || rc=$?
+  bindkey -D "$keymap"
+  zle -D fv_limit_go_back
+  (( fv_back_pressed )) && return 20
+  (( rc == 0 )) || return 10
+}
+
 fv_choose_limit() {
   local selection='' answer='' picker_status=0
   while true; do
@@ -1555,7 +1591,11 @@ fv_choose_limit() {
       '1900 MiB') FV_LIMIT=$((1900*1024*1024)); return 0 ;;
       '自定义 MiB')
         while true; do
-          IFS= read -r "answer?$(jobs_prompt_render '输入正整数 MiB（回车返回上层）：')" || return 10
+          answer=''
+          picker_status=0
+          fv_read_custom_limit || picker_status=$?
+          (( picker_status != 20 )) || break
+          (( picker_status == 0 )) || return "$picker_status"
           [[ -n "$answer" ]] || break
           if [[ "$answer" == <-> ]] && (( ${#answer} <= 9 && 10#$answer > 0 )); then
             FV_LIMIT=$((10#$answer*1024*1024)); return 0

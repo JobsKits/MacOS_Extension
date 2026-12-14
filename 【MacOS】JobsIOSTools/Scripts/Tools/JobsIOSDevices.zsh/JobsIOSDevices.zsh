@@ -53,7 +53,7 @@ ios_choose() {
   ios_require_fzf || return $?
   output="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$IOS_FZF_BIN" --no-multi --no-sort --sync --print-query --layout=reverse --height=60% --border --delimiter=$'\t' \
-    --with-nth=2.. --prompt="$title > " --header="$header" --expect=left \
+    --with-nth=2.. --prompt="$title > " --header="$header" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left \
     --bind='up:up,down:down,tab:down,shift-tab:up')" || code=$?
   # --print-query 使左键退出时仍能在无匹配的情况下识别返回。
   if [[ "$output" == *$'\n'* ]]; then
@@ -61,7 +61,12 @@ ios_choose() {
     key="${output%%$'\n'*}"
     record="${output#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" != child ]] || return 20
     return 130
   fi

@@ -7,6 +7,7 @@
 
 import AppKit
 import Darwin
+import Dispatch
 
 @main
 enum DiskSpaceSummaryTests {
@@ -138,12 +139,77 @@ enum DiskSpaceSummaryTests {
             return nil
         })
         precondition(queries == 4 && !failedMenu.items[0].title.contains("%") && failedMenu.items[0].isEnabled)
+        testMenuCapacityReader()
         guard let live = DiskSpaceSummary.readTotals() else {
             fatalError("本机磁盘读取失败")
         }
         precondition(live.capacity > 0 && live.free <= live.capacity)
-        print("PASS: 系统可用空间完整样本／异常与零值、汇总去重、镜像排除、Data优先、逐次读取／失败恢复、十语言菜单")
+        print("PASS: 系统可用空间完整样本／异常与零值、汇总去重、镜像排除、Data优先、逐次读取／失败与超时恢复、十语言菜单")
         print("LIVE: " + DiskSpaceSummary.menuTitle(totals: live, language: "zh-Hans"))
         print("BYTES: free=\(live.free) capacity=\(live.capacity)")
+    }
+
+    private static func testMenuCapacityReader() {
+        let normalReader = DiskSpaceSummary.MenuCapacityReader {
+            Thread.sleep(forTimeInterval: 0.09)
+            return .init(capacity: 1000, free: 350)
+        }
+        let normalTitle = DiskSpaceSummary.menuTitle(totals: normalReader.readForMenu(), language: "zh-Hans")
+        precondition(normalTitle.contains("35.00%"), "正常系统查询超过 30 毫秒仍应显示本次容量")
+
+        let firstSuccessfulRead = DispatchSemaphore(value: 1)
+        defer {
+            firstSuccessfulRead.signal()
+        }
+        let failedReadStarted = DispatchSemaphore(value: 0)
+        let fastReader = DiskSpaceSummary.MenuCapacityReader(budget: .seconds(2)) {
+            if firstSuccessfulRead.wait(timeout: .now()) == .success {
+                return .init(capacity: 1000, free: 400)
+            }
+            failedReadStarted.signal()
+            return nil
+        }
+        precondition(fastReader.readForMenu()?.free == 400, "快速查询应返回本次采样")
+        precondition(fastReader.readForMenu() == nil, "查询失败不能沿用上一次成功值")
+        precondition(failedReadStarted.wait(timeout: .now() + .seconds(1)) == .success,
+                     "重新打开菜单要实际发起新查询")
+
+        let firstSlowRead = DispatchSemaphore(value: 1)
+        defer {
+            firstSlowRead.signal()
+        }
+        let slowReadStarted = DispatchSemaphore(value: 0)
+        let releaseSlowRead = DispatchSemaphore(value: 0)
+        let nextReadStarted = DispatchSemaphore(value: 0)
+        let slowReader = DiskSpaceSummary.MenuCapacityReader(budget: .milliseconds(300)) {
+            if firstSlowRead.wait(timeout: .now()) == .success {
+                slowReadStarted.signal()
+                _ = releaseSlowRead.wait(timeout: .now() + .seconds(3))
+                return .init(capacity: 1000, free: 900)
+            }
+            nextReadStarted.signal()
+            return .init(capacity: 1000, free: 120)
+        }
+
+        let began = DispatchTime.now().uptimeNanoseconds
+        precondition(slowReader.readForMenu() == nil, "超时应返回不可用")
+        precondition(DispatchTime.now().uptimeNanoseconds - began < 1_000_000_000,
+                     "菜单不能等待底层慢查询释放")
+        precondition(slowReadStarted.wait(timeout: .now() + .seconds(1)) == .success)
+        let reopened = DispatchTime.now().uptimeNanoseconds
+        precondition(slowReader.readForMenu() == nil, "慢查询仍在运行时应立即回落")
+        precondition(DispatchTime.now().uptimeNanoseconds - reopened < 250_000_000,
+                     "重新打开菜单无需再等一个查询预算")
+        precondition(nextReadStarted.wait(timeout: .now() + .milliseconds(100)) == .timedOut,
+                     "同一进程不能并发发起重复采样")
+
+        releaseSlowRead.signal()
+        let recoveryDeadline = DispatchTime.now().uptimeNanoseconds + 2_000_000_000
+        var recovered = slowReader.readForMenu()
+        while recovered == nil && DispatchTime.now().uptimeNanoseconds < recoveryDeadline {
+            usleep(5_000)
+            recovered = slowReader.readForMenu()
+        }
+        precondition(recovered?.free == 120, "慢查询结束后要重新采样，不能显示迟到的旧值")
     }
 }

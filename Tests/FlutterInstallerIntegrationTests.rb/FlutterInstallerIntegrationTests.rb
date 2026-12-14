@@ -280,13 +280,22 @@ class FlutterInstallerIntegrationTests < Minitest::Test
 
   def test_selector_all_and_checkbox_identifiers_stay_in_the_same_order
     selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
-    identifiers = selector.scan(/FeatureOption\(identifier: "([^"]+)"/).flatten
+    catalog = selector[/^struct FeatureOption \{.*?(?=^struct FeatureGroup \{)/m]
+    refute_nil catalog
+    lists = Dir.mktmpdir do |cache|
+      code = catalog + <<~'SWIFT'
+        for entries in [FeatureOption.all, FeatureOption.independent, FeatureOption.flutter] {
+            print(entries.map { $0.identifier }.joined(separator: ","))
+        }
+      SWIFT
+      output, error, status = Open3.capture3('/usr/bin/xcrun', 'swift', '-module-cache-path', cache, '-', stdin_data: code)
+      assert status.success?, error
+      output.lines.map { |line| line.strip.split(',') }
+    end
+    identifiers, independent, flutter = lists
     all = identifiers
-    independent = selector[/static let independent:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)"/).flatten
-    flutter = selector[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)"/).flatten
-    assert_match(/static let all: \[FeatureOption\] = independent \+ terminal \+ ios \+ flutter/, selector)
     assert_equal identifiers.uniq, identifiers
-    assert_equal 57, flutter.count
+    assert_equal 63, flutter.count
     refute_includes identifiers, 'flutter-tools'
     assert_includes independent, 'run-authorize'
     assert_includes independent, 'ios-simulator-create'
@@ -304,7 +313,7 @@ class FlutterInstallerIntegrationTests < Minitest::Test
     projects = independent.map do |key|
       grouped.include?(key) ? 'project-tools' : (desktop.include?(key) ? 'desktop-tools' : key)
     end.uniq
-    assert_equal projects + ['terminal_opener', 'ios-tools', 'flutter-tools'], lines[2].split(',')
+    assert_equal projects + ['terminal_opener', 'ios-tools', 'flutter-tools', 'frontend-tools'], lines[2].split(',')
   end
 
   def test_private_dependency_export_and_import_remain_independent_leaf_routes
@@ -357,8 +366,46 @@ class FlutterInstallerIntegrationTests < Minitest::Test
         parse_feature_selection 'flutter-package,flutter-doctor,flutter_pub_get,flutter_version_manager,flutter_sdk_version,flutter-dependency-extract' || exit 1
         print -r -- "$FLUTTER_TOOLS_ENABLED_FEATURES"
       ZSH
-      assert_equal ['flutter-tools', 'package-android,repair-package-imports', 'package-android,repair-package-imports', '57',
-                    'package-ios,package-android,package-ohos,native-doctor,harmony-doctor,pub-get,sdk-manage,sdk-version,extract'], output.lines.map(&:strip)
+      assert_equal ['flutter-tools', 'package-android,repair-package-imports', 'package-android,repair-package-imports', '63',
+                    'package-ios,package-android,package-ohos,native-doctor,harmony-doctor,android-doctor,ios-doctor,web-doctor,macos-doctor,windows-doctor,linux-doctor,pub-get,sdk-manage,sdk-version,extract'], output.lines.map(&:strip)
+    end
+  end
+
+  def test_each_management_resource_registers_independent_platform_doctors
+    platforms = %w[Android iOS Web macOS Windows Linux]
+    selectors = [File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')] +
+                Dir.glob(File.join(ROOT, '*/Scripts/{ManagementPanel.swift,*联合App管理.zsh/Resources/PanelSource.txt}'))
+    workers = [INSTALLER] + Dir.glob(File.join(ROOT, '*/Scripts/*联合App管理.zsh/Resources/RootWorker.txt'))
+    selectors.each do |panel|
+      rows = File.read(panel).scan(/FeatureOption\(identifier: "flutter-(\w+)-doctor", title: "([^"]+ Flutter 环境体检)"/)
+      assert_equal platforms.map { |platform| [platform.downcase, "#{platform} Flutter 环境体检"] },
+                   rows.reject { |entry| entry.first == 'harmony' }, panel
+    end
+    workers.each do |worker|
+      source = File.read(worker)
+      platforms.each do |platform|
+        id = "#{platform.downcase}-doctor"
+        assert_includes source, %(SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-#{id}]="#{id}"), worker
+      end
+    end
+  end
+
+  def test_only_legacy_native_doctor_selection_inherits_platforms
+    Dir.mktmpdir do |directory|
+      output = run_definitions(INSTALLER, <<~'ZSH', directory)
+        FLUTTER_FEATURE_CONFIG_PATH="$1/flutter-tools-features.conf"
+        print -nr -- 'native-doctor,pub-get' > "$FLUTTER_FEATURE_CONFIG_PATH"
+        print -r -- "$(read_group_configuration flutter-tools)"
+        write_group_configuration "$FLUTTER_FEATURE_CONFIG_PATH" 'native-doctor' || exit 1
+        print -r -- "$(read_group_configuration flutter-tools)"
+        /usr/bin/xattr -d com.jobs.flutter.platform-doctors "$FLUTTER_FEATURE_CONFIG_PATH" || exit 1
+        print -nr -- 'pub-get' > "$FLUTTER_FEATURE_CONFIG_PATH"
+        print -r -- "$(read_group_configuration flutter-tools)"
+        print -nr -- 'native-doctor,web-doctor' > "$FLUTTER_FEATURE_CONFIG_PATH"
+        print -r -- "$(read_group_configuration flutter-tools)"
+      ZSH
+      assert_equal ['native-doctor,pub-get,android-doctor,ios-doctor,web-doctor,macos-doctor,windows-doctor,linux-doctor',
+                    'native-doctor', 'pub-get', 'native-doctor,web-doctor'], output.lines.map(&:strip)
     end
   end
 

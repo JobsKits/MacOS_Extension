@@ -1060,11 +1060,12 @@ function officialSdkRelease(path, arch) {
     return entry;
 }
 // 官网、本机PATH与当前工程分开展示；远程元数据只提供对照，不修改任何SDK绑定。
-function sdkDownloadContext(root, declared, gitTag, gitRevision, host, engineOverride, target, officialPath, officialEnginePath, queriedAt, officialStatus, pathRoot, pathExecutable, hostDetail, pathTools) {
+function sdkDownloadContext(root, declared, gitTag, gitRevision, host, engineOverride, target, officialPath, officialEnginePath, queriedAt, officialStatus, pathRoot, pathExecutable, hostDetail, pathTools, releaseSource) {
     var local = sdkLocalIdentity(root, gitTag, gitRevision, engineOverride);
     var localVersion = local.version, localSource = local.source, engine = local.engine, engineSource = local.engineSource, dart = local.dart, dartSource = local.dartSource;
     var official = null, officialEngine = '';
-    if (officialPath && officialStatus === 'ok') {
+    var mirror = officialStatus === 'mirror';
+    if (officialPath && (officialStatus === 'ok' || mirror)) {
         try {
             official = officialSdkRelease(officialPath, /arm64/.test(host) ? 'arm64' : 'x64');
             officialEngine = String(official.engine_revision || official.engineRevision || '').trim();
@@ -1075,9 +1076,9 @@ function sdkDownloadContext(root, declared, gitTag, gitRevision, host, engineOve
     var pathIdentity = pathRoot ? sdkLocalIdentity(pathRoot, pathRoot === root ? gitTag : '', pathRoot === root ? gitRevision : '', '') : null;
     var lines = [
         '━━━━━━━━━━ SDK下载上下文（官网 / 本机 / 工程 FVM 对照） ━━━━━━━━━━',
-        '官网当前最新 stable：' + (official ? 'Flutter ' + field(official.version) + ' / Dart ' + field(official.dart_sdk_version) + ' / Engine ' + (officialEngine || '未知（本次未取得该release的Engine记录）') : '未知（' + field(officialStatus || '尚未查询官方清单') + '；不以本地缓存冒充最新）'),
-        '官网发布日期：' + (official ? field(official.release_date) : '未知') + '；本次查询时间：' + field(queriedAt || '未查询'),
-        '官网来源：https://docs.flutter.dev/install/archive / https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_macos.json?alt=media',
+        '官网当前最新 stable：' + (mirror ? '未知（本次未取得有效的 Google 官方清单）' : official ? 'Flutter ' + field(official.version) + ' / Dart ' + field(official.dart_sdk_version) + ' / Engine ' + (officialEngine || '未知（本次未取得该release的Engine记录）') : '未知（' + field(officialStatus || '尚未查询官方清单') + '；不以本地缓存冒充最新）'),
+        '官网发布日期：' + (official && !mirror ? field(official.release_date) : '未知') + '；本次查询时间：' + field(queriedAt || '未查询'),
+        '官网来源：https://docs.flutter.dev/install/archive' + (official && !mirror && releaseSource ? ' / ' + field(releaseSource) : ''),
         '本机系统：' + field(hostDetail || host),
         '本机 PATH Flutter：' + (pathIdentity ? (pathIdentity.version ? 'Flutter ' + field(pathIdentity.version) + '（' + pathIdentity.source + '）' : '版本未知（只读本地记录，不执行Flutter入口）') : '未解析到SDK（PATH未配置Flutter或命中无法静态解析的shim）'),
         '本机 PATH 入口：' + field(pathExecutable || '未发现') + '；SDK：' + field(pathRoot || '未知'),
@@ -1092,6 +1093,10 @@ function sdkDownloadContext(root, declared, gitTag, gitRevision, host, engineOve
         '目标Dart：' + (dart ? field(dart) + '（' + dartSource + '；目标版本不等于已安装验收）' : '版本尚未解析，待目标SDK下载完成后确认；不使用dart-sdk.old旧版本')
     ];
     if (pathTools) lines.splice.apply(lines, [5, 0, '本机 PATH 工具发现（只读，未运行验收）：'].concat(pathTools.trim().split('\n').map(function (line) { return '  ' + field(line); })));
+    if (mirror && official) {
+        lines.splice(4, 0, 'CFUG 镜像记录：Flutter ' + field(official.version) + ' / Dart ' + field(official.dart_sdk_version)
+            + '；发布日期：' + field(official.release_date) + '；清单：' + field(releaseSource || 'storage.flutter-io.cn'));
+    }
     if (/^[0-9a-f]{40}$/i.test(gitRevision || '')) lines.push('SDK源码提交：' + gitRevision.toLowerCase());
     var ohos = attributes(root.replace(/\/+$/, '') + '/packages/flutter_tools/lib/src/ohos');
     if (/ohos|harmony|鸿蒙/i.test(target || '') || (ohos && ohos.NSFileType === 'NSFileTypeDirectory')) lines.push('鸿蒙适配发行线当前最新：未知（独立发行渠道；上述官网stable属于Flutter主线，不能替代鸿蒙适配版本，也不会自动改绑或升级）');
@@ -1121,7 +1126,7 @@ function run(argv) {
     if (mode === 'validate' && args.length === 1) {
         return validate(args[0]) ? 'true' : 'false';
     }
-    if (mode === 'sdk-download-context' && (args.length === 7 || args.length === 14 || args.length === 15)) return sdkDownloadContext.apply(null, args);
+    if (mode === 'sdk-download-context' && (args.length === 7 || args.length === 14 || args.length === 15 || args.length === 16)) return sdkDownloadContext.apply(null, args);
     if (mode === 'sdk-official-revision' && args.length === 2) return officialSdkRelease(args[0], args[1]).hash;
     if (mode === 'precache-platform' && args.length === 2) return precachePlatform(args[0], args[1]);
     if (mode === 'device-group' && args.length === 2) {

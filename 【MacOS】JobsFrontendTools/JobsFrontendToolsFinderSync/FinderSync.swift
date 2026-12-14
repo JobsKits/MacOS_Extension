@@ -30,6 +30,7 @@ final class FinderSync: FIFinderSync {
             return nil
         }
 
+        let menu = NSMenu(title: "")
         let submenu = NSMenu(title: project.groupTitle)
         for action in enabledActions {
             // Finder 复制菜单时保留 tag，可能丢弃 representedObject。
@@ -39,12 +40,17 @@ final class FinderSync: FIFinderSync {
             let item = NSMenuItem(title: action.title, action: #selector(performFrontendAction(_:)), keyEquivalent: "")
             item.tag = nextTag
             item.target = self
-            submenu.addItem(item)
+            if action == .openDevEco {
+                menu.addItem(item)
+            } else {
+                submenu.addItem(item)
+            }
         }
-        let header = NSMenuItem(title: project.groupTitle, action: nil, keyEquivalent: "")
-        header.submenu = submenu
-        let menu = NSMenu(title: "")
-        menu.addItem(header)
+        if !submenu.items.isEmpty {
+            let header = NSMenuItem(title: project.groupTitle, action: nil, keyEquivalent: "")
+            header.submenu = submenu
+            menu.addItem(header)
+        }
         return menu
     }
 

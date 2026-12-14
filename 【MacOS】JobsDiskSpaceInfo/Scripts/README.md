@@ -25,7 +25,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| [【MacOS】清理磁盘空间.command](./【MacOS】清理磁盘空间.command/README.md) | 点击容量行后打开独立 Terminal，自述显示后按回车进入阶段选择；Xcode 可选择扫描或跳过，准确范围另行确认，普通失败仍进入常规六类回车确认；缓存默认聚焦首行全选、次行可跳过，最终汇总两阶段 |
+| [【MacOS】清理磁盘空间.command](./【MacOS】清理磁盘空间.command/README.md) | 点击容量行后在独立 Terminal 打开与 macOS 终端 `clean` 同步的流程。按选项扫描并确认 Xcode、模拟器、前端工程产物与依赖缓存。常规清理另行确认，最后汇总各阶段结果。 |
 | `./【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh` | 校验 `disk-space-info` 范围；完整仓转交总管理器，独立包执行构建、身份／签名校验、登记、启停、精确卸载与清理，并在全部后处理后核验本项登记稳定 |
 | `./【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh` | 从当前包定位资源，按需编译缓存并运行面板；失败显示错误与启动日志 |
 | `ManagementPanel.swift` | 默认空选的原生面板，含状态、计时、进度、可复制日志、十种语言及白天／黑夜／跟随系统主题 |

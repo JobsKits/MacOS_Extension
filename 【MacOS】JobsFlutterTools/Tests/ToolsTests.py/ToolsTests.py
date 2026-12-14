@@ -663,6 +663,9 @@ if __name__ == "__main__":
 
 import json, os, pathlib, pty, select, shutil, subprocess, tempfile, time, unittest
 import runpy
+import fcntl
+import struct
+import termios
 _layout = runpy.run_path(str(pathlib.Path(__file__).resolve().parents[3] / "Tests/SourceLayoutHelper.py/SourceLayoutHelper.py"))
 source_script = _layout["source_script"]
 shell_library = _layout["shell_library"]
@@ -675,10 +678,12 @@ def write(p, text, executable=False):
     p.parent.mkdir(parents=True, exist_ok=True); p.write_text(text)
     if executable: p.chmod(0o755)
 
-def terminal(argv, env, answer='\n'):
+def terminal(argv, env, answer='\n', responses=()):
     master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 130, 0, 0))
     proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True)
     os.close(slave); os.write(master, answer.encode()); data=b''; deadline=time.time()+25
+    pending = list(responses)
     try:
         while time.time()<deadline:
             if select.select([master],[],[],0.1)[0]:
@@ -686,6 +691,9 @@ def terminal(argv, env, answer='\n'):
                 except OSError: break
                 if not chunk:break
                 data+=chunk
+                if pending and pending[0][0].encode() in data:
+                    _, reply = pending.pop(0)
+                    os.write(master, reply.encode())
             if proc.poll() is not None:
                 try:
                     while select.select([master],[],[],0)[0]:data+=os.read(master,65536)
@@ -730,7 +738,7 @@ esac
         return path
     def test_missing_fvm_never_runs_global(self):
         (self.project/'.fvmrc').unlink();write(self.base/'bin/flutter','#!/bin/sh\ntouch "$HOME/global-called"\n',True)
-        code,out=self.action('native-doctor');self.assertNotEqual(code,0);self.assertFalse((self.base/'global-called').exists());self.assertFalse((self.base/'trace').exists())
+        code,out=self.action('native-doctor','\nn\n');self.assertNotEqual(code,0);self.assertFalse((self.base/'global-called').exists());self.assertFalse((self.base/'trace').exists())
     def test_namespace_only_resolved_plugins_and_backup_collisions(self):
         a=self.plugin('one');b=self.plugin('two');c=self.plugin('kotlin',True);existing=self.plugin('existing',namespace=True)
         untouched=self.base/'shared-cache/unused/android/build.gradle';write(untouched,'android {}\n');before=[p.read_text() for p in [a,b,c,existing,untouched]]
@@ -766,10 +774,203 @@ export '%E4%B8%AD%2Fsecret.dart';
         for path in ['node/bin/node','ohpm/bin/ohpm','hvigor/bin/hvigorw','sdk/default/openharmony/toolchains/hdc','jbr/bin/java']:write(tool/path,'#!/bin/sh\necho fixture-tool-version\n',True)
         for path in ['ohos/build-profile.json5','ohos/oh-package.json5','ohos/AppScope/app.json5','ohos/hvigorfile.ts']:write(self.project/path,'{}')
         write(self.project/'.dart_tool/package_config.json',json.dumps({'configVersion':2,'packages':self.packages}))
+    def test_harmony_machine_output_and_sdk_success_colors(self):
+        self.harmony()
+        self.env.update(TERM='xterm-256color', TMPDIR=str(self.base), JOBS_FLUTTER_ROUTE_ONCE='1')
+        for key in list(self.env):
+            if key in ('NO_COLOR', 'PLAIN_OUTPUT', 'IS_SOURCETREE_RUNTIME') or key.upper().startswith(('SOURCE_TREE', 'SOURCETREE')):
+                del self.env[key]
+        for stamp in ('bin/internal/engine.version', 'bin/cache/engine-dart-sdk.stamp'):
+            write(self.sdk / stamp, 'c' * 40 + '\n')
+        flutter = self.sdk / 'bin/flutter'
+        flutter.write_text(flutter.read_text().replace('"frameworkVersion":', '"repositoryUrl":"https://example.test/flutter.git","frameworkVersion":'))
+        success = 'SDK 初始化成功；共 1 次。'
+        code, output = self.action('harmony-doctor')
+        self.assertEqual(code, 0, output)
+        self.assertEqual(output.count(f'\x1b[1;32m{success}\x1b[0m'), 2)
+        self.assertIn('  \x1b[32m"frameworkVersion"\x1b[0m: "3.22.0"', output)
+        self.assertIn('"\x1b[32;4mhttps://example.test/flutter.git\x1b[0m"', output)
+        self.env['NO_COLOR'] = ''
+        code, output = self.action('harmony-doctor')
+        self.assertEqual(code, 0, output)
+        self.assertEqual(output.count(success), 2)
+        self.assertNotIn('\x1b[', output)
+        logs = list(self.base.glob('JobsSdkAcquisition-*.log'))
+        self.assertEqual(len(logs), 2)
+        for log in logs:
+            self.assertNotIn(b'\x1b[', log.read_bytes())
+
     def test_harmony_requires_base_and_adaptation_together(self):
-        self.harmony();self.env['JOBS_BAD_BASE']='1';code,out=self.action('harmony-doctor');self.assertNotEqual(code,0,out);self.assertIn('基础环境存在问题',out);self.assertIn('当前 FVM SDK 的 Harmony 构建能力',out);self.assertNotIn('所有检查均通过',out)
+        self.harmony();self.env['JOBS_BAD_BASE']='1';code,out=self.action('harmony-doctor','\nn\n');self.assertNotEqual(code,0,out);self.assertIn('基础环境存在问题',out);self.assertIn('当前 FVM SDK 的 Harmony 构建能力',out);self.assertNotIn('所有检查均通过',out)
         self.env.pop('JOBS_BAD_BASE');code,out=self.action('harmony-doctor');self.assertEqual(code,0,out);self.assertIn('基础 Flutter 与 Harmony 所有检查均通过',out)
         self.plugin('unsupported');code,out=self.action('harmony-doctor');self.assertNotEqual(code,0);self.assertIn('unsupported',out)
+    def test_harmony_repairs_environment_and_keeps_plugin_failure(self):
+        self.platform_doctor_fixture('harmony')
+        self.harmony()
+        self.plugin('unsupported')
+        self.env['TOOL_HOME'] = str(self.base / 'missing-clt')
+        (self.project / 'ohos/build-profile.json5').unlink()
+        self.env['HEALTHY_CLT'] = str(self.base / 'clt')
+        spec = self.base / 'shared-cache/unsupported/pubspec.yaml'
+        original = spec.read_bytes()
+        worker = self.doctor_tools / 'RunFlutterProject.zsh'
+        write(worker, '#!/bin/zsh\n[[ "$1" == --doctor-repair-harmony && "$3" == tools,platform ]] || exit 91\n'
+              'print -r -- "repair|$3" >> "$JOBS_TRACE"\n'
+              'print -r -- "{}" > "$2/ohos/build-profile.json5"\n'
+              '/usr/bin/perl -MJSON::PP -e \'print encode_json({TOOL_HOME=>$ENV{HEALTHY_CLT}})\' > "$4"\n', True)
+        code, out = self.platform_action('harmony', repair_answer='\n')
+        self.assertNotEqual(code, 0, out)
+        self.assertEqual(out.count('回车立即补齐'), 1, out)
+        self.assertIn('✔ DevEco / CLT 与 SDK 定位', out)
+        self.assertIn('✔ 项目 ohos 平台结构', out)
+        self.assertIn('需在项目中处理：第三方原生插件 Harmony 适配', out)
+        self.assertEqual((self.base / 'trace').read_text().count('repair|'), 1)
+        self.assertEqual(spec.read_bytes(), original)
+
+    def test_recorded_harmony_repairs_then_rechecks_same_toolchain(self):
+        self.platform_doctor_fixture('harmony')
+        self.harmony()
+        fork = self.base / 'isolated SDK'
+        shutil.copytree(self.sdk, fork, symlinks=True)
+        dart = fork / 'bin/cache/dart-sdk/bin/dart'
+        dart.unlink()
+        write(dart, '#!/bin/sh\necho "Dart SDK version: 3.4.0 (stable)"\n', True)
+        resolved = self.base / 'resolved.json'
+        write(resolved, json.dumps({'configVersion': 2, 'packages': [
+            {'name': 'flutter', 'rootUri': (fork / 'packages/flutter').as_uri()}]}))
+        self.env['FIXTURE_PACKAGES'] = str(resolved)
+        flutter = fork / 'bin/flutter'
+        flutter.write_text(flutter.read_text().replace(' *) exit 19', ' pub) cp "$FIXTURE_PACKAGES" .dart_tool/package_config.json ;;\n *) exit 19'))
+        tools = self.base / 'clt'
+        record = self.base / 'harmony.json'
+        actual = dict(Project=str(self.project), FlutterSdk=str(fork), ToolHome=str(tools),
+                      DevEcoSdkHome=str(tools / 'sdk'), OhosSdkHome=str(tools / 'sdk/default/openharmony'),
+                      JavaHome=str(tools / 'jbr'))
+        write(record, json.dumps(dict(actual, FlutterSdk=str(self.base / 'removed SDK'))))
+        self.env['JOBS_HARMONY_TOOLCHAIN_RECORD'] = str(record)
+        self.env['FIXTURE_VALID_RECORD'] = str(self.base / 'valid.json')
+        write(self.base / 'valid.json', json.dumps(actual))
+        write(self.doctor_tools / 'SetupFlutterRun.zsh',
+              '#!/bin/zsh\n[[ "$1" == --doctor-repair-recorded-harmony && "$3" == "$JOBS_HARMONY_TOOLCHAIN_RECORD" ]] || exit 91\n'
+              'cp "$FIXTURE_VALID_RECORD" "$3"\n', True)
+        verifier = self.doctor_tools / '【MacOS】Flutter运行前体检.zsh/Flutter运行前体检.jxa'
+        write(verifier, 'function run(argv) { return "fixture"; }\n')
+        original = (self.project / '.fvmrc').read_bytes()
+        link = os.readlink(self.project / '.fvm/flutter_sdk')
+        code, out = self.platform_action('harmony', repair_answer='\n')
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.count('回车立即补齐'), 1, out)
+        self.assertIn('✔ 所选鸿蒙 Flutter 版本', out)
+        self.assertNotIn('✔ 基础 Flutter 与 FVM 版本声明', out)
+        self.assertEqual((self.project / '.fvmrc').read_bytes(), original)
+        self.assertEqual(os.readlink(self.project / '.fvm/flutter_sdk'), link)
+
+    def platform_doctor_fixture(self, platform):
+        # Only the CLI under test and deterministic fixture commands enter this directory.
+        self.doctor_tools = self.base / 'doctor-tools'
+        self.doctor_tools.mkdir()
+        for source in ENGINE.parent.glob('*.dart'):
+            shutil.copy2(source, self.doctor_tools / source.name)
+        route_name = '【MacOS】FlutterSDK网络选路.zsh'
+        write(self.doctor_tools / route_name / route_name,
+              '#!/bin/zsh\ncase "$1" in\n'
+              ' --cache-dir) print -r -- "$HOME" ;;\n'
+              ' --run) shift 5; exec "$@" ;;\n'
+              ' *) exit 93 ;;\nesac\n', True)
+        self.env.update(NO_COLOR='1', TMPDIR=str(self.base), DART_SUPPRESS_ANALYTICS='true')
+        self.engine_revision = 'c' * 40
+        for stamp in ['bin/internal/engine.version', 'bin/cache/engine.stamp', 'bin/cache/engine-dart-sdk.stamp']:
+            write(self.sdk / stamp, self.engine_revision + '\n')
+        if platform == 'web':
+            write(self.project / 'web/index.html', '<html></html>\n')
+            write(self.sdk / 'bin/cache/flutter_web_sdk.stamp', self.engine_revision + '\n')
+            write(self.sdk / 'bin/cache/flutter_web_sdk/libraries.json', '{}\n')
+            browser = self.base / 'chrome'
+            write(browser, '#!/bin/sh\necho "Chromium 120.0.0"\n', True)
+            self.env['CHROME_EXECUTABLE'] = str(browser)
+        elif platform == 'android':
+            write(self.project / 'android/settings.gradle', '')
+            write(self.sdk / 'bin/cache/android-sdk.stamp', self.engine_revision + '\n')
+            write(self.sdk / 'bin/cache/artifacts/engine/android-arm64/flutter.jar', 'fixture')
+            flutter = self.sdk / 'bin/flutter'
+            flutter.write_text(flutter.read_text().replace("echo 'No issues found!'",
+                """printf '%s\\n' '[✓] Flutter (Channel stable)' '[✓] Android toolchain - develop for Android devices' '    • sdk' '[!] Xcode' 'Doctor found issues in 1 category.'"""))
+
+    def platform_action(self, platform, answer='\n', repair_answer=None):
+        return terminal([str(DART), str(self.doctor_tools / ENGINE.name),
+                         platform + '-doctor', str(self.project)], self.env, answer,
+                        responses=[] if repair_answer is None else [('回车立即补齐', repair_answer)])
+
+    def test_web_doctor_rechecks_even_when_repair_command_returns_zero(self):
+        self.platform_doctor_fixture('web')
+        asset = self.sdk / 'bin/cache/flutter_web_sdk/libraries.json'
+        asset.unlink()
+        flutter = self.sdk / 'bin/flutter'
+        original = flutter.read_text()
+        for repair_works in [False, True]:
+            with self.subTest(repair_works=repair_works):
+                (self.base / 'trace').write_text('')
+                operation = 'printf "{}" > "$JOBS_WEB_ASSET"' if repair_works else ':'
+                flutter.write_text(original.replace(' doctor)', ' precache) ' + operation + ' ;;\n doctor)'))
+                self.env['JOBS_WEB_ASSET'] = str(asset)
+                code, output = self.platform_action('web', repair_answer='\n')
+                self.assertEqual(code == 0, repair_works, output)
+                trace = (self.base / 'trace').read_text().splitlines()
+                self.assertEqual(trace.count('precache --web'), 1, trace)
+                self.assertGreaterEqual(trace.count('--version --machine'), 2, trace)
+                self.assertEqual(asset.exists(), repair_works)
+
+    def test_missing_app_platform_adds_only_that_template_on_confirmation(self):
+        self.platform_doctor_fixture('web')
+        shutil.rmtree(self.project / 'web')
+        write(self.project / '.metadata', 'project_type: app\n')
+        write(self.project / 'lib/main.dart', 'user code\n')
+        flutter = self.sdk / 'bin/flutter'
+        flutter.write_text(flutter.read_text().replace(' *) exit 19',
+            ' create) for destination in "$@"; do :; done; mkdir -p "$destination/web" "$destination/lib"; '
+            'echo "<html>" > "$destination/web/index.html"; echo template > "$destination/lib/main.dart" ;;\n *) exit 19'))
+        code, out = self.platform_action('web', repair_answer='\n')
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.project / 'web/index.html').read_text().strip(), '<html>')
+        self.assertEqual((self.project / 'lib/main.dart').read_text(), 'user code\n')
+        self.assertFalse(list(self.project.glob('.jobs-flutter-platform-*')))
+
+    def test_web_doctor_refusal_and_eof_keep_cache_and_project(self):
+        self.platform_doctor_fixture('web')
+        asset = self.sdk / 'bin/cache/flutter_web_sdk/libraries.json'
+        asset.unlink()
+        for reply in ['n\n', '\x04']:
+            with self.subTest(reply=repr(reply)):
+                (self.base / 'trace').write_text('')
+                code, output = self.platform_action('web', repair_answer=reply)
+                self.assertNotEqual(code, 0, output)
+                self.assertIn('回车立即补齐', output)
+                self.assertFalse(asset.exists())
+                self.assertNotIn('precache', (self.base / 'trace').read_text())
+        page = self.project / 'web/index.html'
+        page.unlink()
+        write(asset, '{}')
+        code, output = self.platform_action('web')
+        self.assertNotEqual(code, 0, output)
+        self.assertNotIn('回车立即补齐', output)
+        self.assertFalse(page.exists())
+
+    def test_android_doctor_ignores_other_platform_warnings_and_checks_pinned_api(self):
+        self.platform_doctor_fixture('android')
+        gradle = self.project / 'android/app/build.gradle.kts'
+        sdk = self.base / 'Android sdk'
+        write(gradle, 'android {\n    compileSdk = 36\n}\n')
+        write(self.project / 'android/local.properties', 'sdk.dir=' + str(sdk) + '\n')
+        jar = sdk / 'platforms/android-36/android.jar'
+        code, output = self.platform_action('android', repair_answer='n\n')
+        self.assertNotEqual(code, 0, output)
+        self.assertIn('platforms;android-36', output)
+        self.assertFalse(jar.exists())
+        write(jar, 'fixture')
+        code, output = self.platform_action('android')
+        self.assertEqual(code, 0, output)
+        self.assertNotIn('回车立即补齐', output)
+
     def test_maintenance_blank_and_failed_clean_do_not_upgrade(self):
         lock=self.project/'pubspec.lock';write(lock,'keep')
         code,out=self.action('maintenance');self.assertEqual(code,0,out);self.assertFalse((self.base/'trace').exists())

@@ -12,6 +12,8 @@
 
 2、在 [**Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 中右键单独选中的项目根目录。例如，右键 React Native 项目文件夹，选「⚛️ RN开发相关辅助工具 → ▶️ 从终端运行项目」。
 
+鸿蒙组勾选「🛠️ 用 DevEco-Studio 打开」后，右键单个鸿蒙项目根目录即可从一级菜单直接打开 IDE。系统按 Bundle ID 查找已安装的 DevEco Studio，找不到时会显示提示。
+
 3、Terminal 自述以红色粗体显示所点击的菜单名和本次运行的项目目录名，私有运行日志也以项目名称开头。RN 先选择 iOS 或 Android，再选「真机」或「模拟器」。原生 Android 和鸿蒙直接选择设备类型。两种设备详情都可以在原页选择「刷新设备」。模拟器列表也包含未启动的实例，末项是「新建模拟器…」。新建 iOS 模拟器时，确认菜单上方以绿色显示机型和系统，默认停在「返回上一层」。选择「创建并启动」后等待设备就绪，再运行当前工程。按 `Esc` 或 `Ctrl+C` 取消。首次由宿主控制 Terminal 时，按系统弹窗允许此次权限。
 
 | Finder 子菜单 | 操作范围 |
@@ -40,18 +42,18 @@
 
 - 在实际工程根目录选择「鸿蒙 → 从终端运行项目」。选择模拟器后，已停止的实例由 DevEco 后台启动。Terminal 显示等待状态，确认同一实例的 HDC 目标已连接后开始编译，并在安装前复核目标。
 - DevEco 快照启动超时并自行冷启动时，终端继续等候同一实例的 HDC 连接。如果恢复后仍未就绪，终端保留原启动退出码和日志。
-- 工程有自己的 `Tools/build.zsh` 时，运行入口优先调用它，使用工程配置的依赖及构建参数。其余工程使用已发现的 Hvigor。
+- 工程提供 `Scripts/build.zsh` 时，运行入口优先调用它，使用工程配置的依赖及构建参数。早期目录布局仍支持 `Scripts/Tools/build.zsh` 和 `Tools/build.zsh`。其余工程使用已发现的 Hvigor。
 - 模拟器接受当前构建产出的未签名调试 HAP。需要签名的 Kit 仍按各自要求配置。真机需要与目标设备匹配的已签名 HAP。[华为模拟器调试说明](https://developer.huawei.com/consumer/cn/doc/harmonyOS-faqs/faqs-simulator-4/)
 
 ## 二、<span id="install">安装和卸载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - [单项管理入口](./【MacOS】管理前端开发辅助工具Finder扩展.command) 从完整检出调用同一管理面板并显示 RN、Android、鸿蒙、Web、uni-app 五个独立组。单独复制本功能目录时，该入口在 Terminal 中选定操作和具体动作，默认回车取消，安装产物位于本目录的 `work/DerivedData`。安装需 [**Xcode**](https://developer.apple.com/xcode/)。
-- 每组十项动作可以单独勾选，也可组内全选／全不选。所选动作由同一个 FinderSync 宿主提供。安装或卸载只处理勾选的动作，最后一个已启用动作卸载时移除该位置的宿主。
-- 工具随 App 资源打包，管理器将动作配置写到当前用户 `Library/Application Support/JobsFinderExtensions/frontend-tools-features.conf`。旧版按类型保存的勾选会读取为该类型的全部十项动作。配置缺失或损坏时菜单关闭。
+- 鸿蒙组十一项，其余组各十项。动作可单独勾选，也可组内全选／全不选。所选动作由同一个 FinderSync 宿主提供。安装或卸载只处理勾选的动作，最后一个已启用动作卸载时移除该位置的宿主。
+- 工具随 App 资源打包，管理器将动作配置写到当前用户 `Library/Application Support/JobsFinderExtensions/frontend-tools-features.conf`。旧版按类型保存的配置启用该类全部动作，按动作保存的配置沿用原勾选。配置缺失或损坏时菜单关闭。
 
 ## 三、<span id="project-detection">项目识别与代码入口</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-依次检查 Flutter 排除、uni-app、RN、鸿蒙、Android、Web。Finder 只检查真正选中的文件夹及其本层工程声明，普通目录、文件、多选和背景菜单不显示本工具。独立扩展和联合 App 内模块均采用同一识别规则。点击菜单后，宿主在当前工程直达 Terminal 之前复核项目类型和开关。
+依次检查 Flutter 排除、uni-app、RN、鸿蒙、Android、Web。Finder 只检查真正选中的文件夹及其本层工程声明，普通目录、文件、多选和背景菜单不显示本工具。独立扩展和联合 App 内模块均采用同一识别规则。点击菜单后，宿主复核项目类型和开关，再打开 DevEco Studio 或把该工程交给 Terminal。
 
 - [FinderSync](./JobsFrontendToolsFinderSync/FinderSync.swift) 负责选中目标、菜单及派发。
 - [FrontendProject](./Shared/FrontendProject.swift) 处理类型识别、启用配置、请求解析。

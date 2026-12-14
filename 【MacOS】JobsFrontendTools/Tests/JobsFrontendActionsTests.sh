@@ -366,6 +366,17 @@ SH
   [[ "$(<"$FIXTURE_MENU_LOG")" == *$'old-phone\n刷新设备'*$'fresh-phone\n刷新设备'* ]] || fail '鸿蒙真机列表未刷新'
   /bin/rm -- "$FIXTURE_REFRESH_RECEIPT"
 
+  mkdir -p "$harmony/Scripts/Tools" "$harmony/Tools"
+  printf '%s\n' 'printf "脚本路径：Scripts/build.zsh\n"' > "$harmony/Scripts/build.zsh"
+  printf '%s\n' 'printf "脚本路径：Scripts/Tools/build.zsh\n"' > "$harmony/Scripts/Tools/build.zsh"
+  printf '%s\n' 'printf "脚本路径：Tools/build.zsh\n"' > "$harmony/Tools/build.zsh"
+  local harmony_build_path
+  for harmony_build_path in Scripts/build.zsh Scripts/Tools/build.zsh Tools/build.zsh; do
+    result="$(printf '\n' | JOBS_HARMONY_CLT_HOME="$clt" JAVA_HOME="$root/jdk" "$worker" harmony run "$harmony" 2>&1)"
+    [[ "$result" == *"脚本路径：$harmony_build_path"* ]] || fail "$result"
+    /bin/rm -- "$harmony/$harmony_build_path"
+  done
+
   export FIXTURE_HARMONY_STARTED="$root/harmony-started" FIXTURE_HARMONY_CLOSED="$root/harmony-closed"
   export FIXTURE_HARMONY_RESTART_PROBED="$root/harmony-restart-probed" FIXTURE_HARMONY_CONNECTED="$root/harmony-connected"
   cat > "$root/tools/Emulator" <<'SH'

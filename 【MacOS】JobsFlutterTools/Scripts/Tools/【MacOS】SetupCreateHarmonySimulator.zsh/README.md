@@ -17,7 +17,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> [随包脚本](./【MacOS】SetupCreateHarmonySimulator.zsh) 复用[桌面创建内核](../../../../【MacOS】JobsHarmonySimulatorCreator/Scripts/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh)，内容逐字节一致，随 `Tools` 资源复制到本次 [**Flutter**](https://flutter.dev/) 终端请求。
+> [随包脚本](./【MacOS】SetupCreateHarmonySimulator.zsh) 复用[桌面创建内核](../../../../【MacOS】JobsHarmonySimulatorCreator/Scripts/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh)，随 `Tools` 资源复制到本次 [**Flutter**](https://flutter.dev/) 终端请求。
 
 ## 一、<span id="usage">运行与影响</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -27,7 +27,8 @@
 /bin/zsh ./SetupCreateHarmonySimulator.zsh --check
 ```
 
-- `--create` 选择设备类型、已下载 Release 镜像和唯一名称，最终确认后创建并核验实例，再交给 [**HarmonyOS**](https://developer.huawei.com/consumer/cn/) 官方工具启动；不覆盖、删除或重置已有设备。
+- 在「从终端运行 Flutter 项目」中新建鸿蒙模拟器时，选好机型和系统后，可输入名称，也可直接回车采用提示中的默认名。名称有效即创建并启动，重名或格式有误时可重新输入。按 `←` 返回系统选择，按 `Ctrl+C` 取消。名称最多 64 个字符，以英文字母开头，其余可用英文字母、数字、空格、下划线和加号，末尾不能有空格。
+- 独立调用时，`--create` 选择设备类型、已下载 Release 镜像和唯一名称，最终确认后创建并核验实例，再交给 [**HarmonyOS**](https://developer.huawei.com/consumer/cn/) 官方工具启动；不覆盖、删除或重置已有设备。
 - 首屏回车继续，非空输入 / `Ctrl+C` 取消。缺工具或镜像时保留桌面入口的准备、下载、持续重试、许可和账号授权流程。`--prepare` 只准备工具和镜像，`--check` / `--help` 只读。
 - 支持 `--name 名称`、`--no-start`，以及 `HARMONY_EMULATOR_BIN`、`DEVECO_STUDIO_HOME` / `TOOL_HOME` 显式工具来源；日志位置显示在终端。
 - 运行器在调用结束后重新查询设备；官方启动命令返回不等于开机完成，尚未出现时等待后重新加载。取消不视为创建成功。

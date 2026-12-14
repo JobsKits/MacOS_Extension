@@ -566,7 +566,7 @@ MANAGER_REQUESTED_FEATURES=""
 MANAGER_ENTRY_DIR=""
 MANAGER_GUI_SESSION=0
 MANAGER_GUI_LEAF_FEATURES=""
-MANAGER_UI_SCOPE="flutter-native-doctor,flutter-harmony-doctor"
+MANAGER_UI_SCOPE="flutter-native-doctor,flutter-harmony-doctor,flutter-android-doctor,flutter-ios-doctor,flutter-web-doctor,flutter-macos-doctor,flutter-windows-doctor,flutter-linux-doctor"
 # 支持上级面板在完成确认后调用；显式参数不会改变本目录的功能边界。
 manager_parse_options() {
   local install_location="${JOBS_FINDER_INSTALL_LOCATION:-}" cleanup_build_products="${JOBS_FINDER_CLEANUP_BUILD_PRODUCTS:-}"
@@ -794,7 +794,7 @@ manager_sibling_package_directory() {
 # 兼容功能固定为所属 Flutter 叶子；常规安装与卸载都由统一包承接。
 run_flutter_operation() {
   local action="$1" entry="$(jobs_layout_file "$(manager_sibling_package_directory JobsFlutterTools)/Scripts/ManageExtension.zsh")"
-  local extra=() allowed=(native-doctor harmony-doctor) requested=() feature="" selected_features='native-doctor,harmony-doctor'
+  local extra=() allowed=(native-doctor harmony-doctor android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor) requested=() feature="" selected_features='native-doctor,harmony-doctor,android-doctor,ios-doctor,web-doctor,macos-doctor,windows-doctor,linux-doctor'
   if [[ -n "$MANAGER_REQUESTED_FEATURES" ]]; then
     requested=("${(@s:,:)MANAGER_REQUESTED_FEATURES}")
     for feature in "${requested[@]}"; do

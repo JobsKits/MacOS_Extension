@@ -24,7 +24,7 @@
 
 调用 `jobs_prepare_combined_manager_resources 容器绝对路径`。仅接受名称 `Jobs自定义右键菜单.app`、固定身份 `com.jobs.finderextensions.manager` 且无链接跳转的容器，先在同卷暂存，再替换 `Contents/Resources/ManagerRoot`；准备失败保留原管理目录。
 
-全仓部署带入十个实际安装单元的管理脚本与部署库；单包部署只带入本包，并合并保留其它已安装单元的管理文件。不会复制业务 `Tools`、工程源码或开发机路径。资源入口 `Contents/Resources/ManageInstalledExtensions.zsh` 从自身位置定位；原生面板编译缓存写到用户的 `Library/Caches/JobsFinderExtensions/Management`，不修改 App 内文件。缺少工程源码时安装 / 更新会明确失败，卸载不要求工程源码。
+全仓部署带入十九个实际安装单元的管理脚本与部署库；单包部署只带入本包，并合并保留其它已安装单元的管理文件。不会复制业务 `Tools`、工程源码或开发机路径。资源入口 `Contents/Resources/ManageInstalledExtensions.zsh` 从自身位置定位；原生面板编译缓存写到用户的 `Library/Caches/JobsFinderExtensions/Management`，不修改 App 内文件。缺少工程源码时安装 / 更新会明确失败，卸载不要求工程源码。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">二、生成资源快照同步 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

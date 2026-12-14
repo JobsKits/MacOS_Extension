@@ -152,6 +152,11 @@ enum FrontendProject: String, CaseIterable {
 
 enum FrontendAction: String, CaseIterable {
     case configure, run, build, pull, export, `import`, upgrade, automation, doctor, clean
+    case openDevEco = "open-deveco"
+
+    static func available(for project: FrontendProject) -> [FrontendAction] {
+        return allCases.filter { $0 != .openDevEco || project == .harmony }
+    }
 
     func identifier(for project: FrontendProject) -> String {
         return "\(project.featureID)-\(rawValue)"
@@ -169,6 +174,7 @@ enum FrontendAction: String, CaseIterable {
         case .automation: return "⚙️ 自动化工具"
         case .doctor: return "🩺 项目体检"
         case .clean: return "🧹 清理构建产物"
+        case .openDevEco: return "🛠️ 用 DevEco-Studio 打开"
         }
     }
 }
@@ -199,6 +205,7 @@ struct FrontendRequest {
               components.port == nil, components.fragment == nil,
               let type = components.host, let project = FrontendProject(rawValue: type),
               let action = FrontendAction(rawValue: String(components.path.dropFirst())),
+              FrontendAction.available(for: project).contains(action),
               let items = components.queryItems, items.count == 1, let item = items.first, item.name == "project",
               let path = item.value, path.hasPrefix("/"), !path.contains("\0") else {
             return nil
@@ -235,11 +242,11 @@ enum FrontendConfiguration {
               let ids = expandedIdentifiers(from: text) else {
             return []
         }
-        return FrontendAction.allCases.filter { ids.contains($0.identifier(for: project)) }
+        return FrontendAction.available(for: project).filter { ids.contains($0.identifier(for: project)) }
     }
 
     private static let projectIDs = Dictionary(uniqueKeysWithValues: FrontendProject.allCases.map { project in
-        (project.featureID, FrontendAction.allCases.map { $0.identifier(for: project) })
+        (project.featureID, FrontendAction.available(for: project).map { $0.identifier(for: project) })
     })
     private static let allowedIDs = Set(projectIDs.values.flatMap { $0 })
 

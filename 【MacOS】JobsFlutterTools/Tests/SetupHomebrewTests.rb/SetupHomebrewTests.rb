@@ -41,6 +41,7 @@ if $PROGRAM_NAME == __FILE__
     end
     require 'io/console'
     require 'tmpdir'
+require 'digest'
     if Thread.list.length > 1
       plain.call
       return
@@ -245,6 +246,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'pty'
 require 'tmpdir'
+require 'digest'
 
 require_relative '../../../Tests/SourceLayoutHelper.rb/SourceLayoutHelper'
 
@@ -353,6 +355,202 @@ class SetupHomebrewTests < Minitest::Test
     SH
     refute result.success?, out
     refute_includes File.read(@env['HB_TEST_TRACE']), 'succeeded'
+  end
+
+
+  def test_fetch_fallback_preserves_private_routes_and_installs_once
+    File.write(@brew, <<~'SH')
+      #!/bin/zsh
+      [[ "$1" != --prefix ]] || { print -r -- "$HB_TEST_PREFIX"; exit 0; }
+      print -r -- "${HOMEBREW_API_DOMAIN-unset}|${HOMEBREW_BOTTLE_DOMAIN-unset}|$*" >> "$HB_TEST_TRACE"
+      [[ "$1" == fetch ]] || exit 0
+      [[ -n "$HB_TEST_STOP" ]] && { print -u2 'download failed'; exit "$HB_TEST_STOP"; }
+      [[ "$HB_TEST_CORRUPT" == 1 ]] && { print -u2 'SHA256 checksum mismatch'; exit 1; }
+      [[ "$HOMEBREW_API_DOMAIN" == *ustc* ]] || { print -u2 'Error: Failed to download resource'; exit 1; }
+    SH
+    command = prefix + 'hb_package_install "$HB_TEST_BREW" "$HB_TEST_KIND" "$HB_TEST_PACKAGE"'
+    run = lambda do |extra, kind = '--formula', pkg = 'cocoapods'|
+      FileUtils.rm_f(@env['HB_TEST_TRACE'])
+      env = @env.merge('HOMEBREW_API_DOMAIN' => nil, 'HOMEBREW_BOTTLE_DOMAIN' => nil,
+                       'HB_TEST_KIND' => kind, 'HB_TEST_PACKAGE' => pkg).merge(extra)
+      _, _, status = Open3.capture3(env, '/bin/zsh', '-c', command)
+      [status.exitstatus, File.readlines(@env['HB_TEST_TRACE'], chomp: true)]
+    end
+    code, calls = run.call({})
+    assert_equal 0, code
+    assert_equal 4, calls.size
+    assert_match(%r{\Aunset\|unset\|fetch --deps --formula cocoapods}, calls.first)
+    assert_includes calls[1], 'tuna.tsinghua.edu.cn/homebrew-bottles/api'
+    assert_includes calls[2], 'ustc.edu.cn/homebrew-bottles/api'
+    assert_includes calls.last, 'install --formula cocoapods'
+    code, calls = run.call({'HB_TEST_STOP' => '130'})
+    assert_equal 130, code
+    assert_equal 1, calls.size
+    code, calls = run.call({'HB_TEST_CORRUPT' => '1'})
+    assert_equal 1, code
+    assert_equal 1, calls.size
+    code, calls = run.call({'HOMEBREW_API_DOMAIN' => ''}, '--cask', 'google-chrome')
+    assert_equal 1, code
+    assert_equal ['|unset|fetch --cask google-chrome'], calls
+    code, calls = run.call({}, '--formula', 'private/tap/tool')
+    assert_equal 1, code
+    assert_equal 1, calls.size
+    [ [@root, '.homebrew', {}],
+      [File.join(@root, 'brew-xdg'), 'homebrew', { 'HOMEBREW_XDG_CONFIG_HOME' => File.join(@root, 'brew-xdg') }],
+      [File.join(@root, 'xdg'), 'homebrew', { 'XDG_CONFIG_HOME' => File.join(@root, 'xdg') }] ].each do |base, folder, env|
+      file = File.join(base, folder, 'brew.env')
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, "HOMEBREW_BOTTLE_DOMAIN=\n")
+      code, calls = run.call(env)
+      assert_equal 1, code
+      assert_equal 1, calls.size
+      File.unlink(file)
+    end
+    config = File.join(@prefix, 'etc/homebrew/brew.env')
+    FileUtils.mkdir_p(File.dirname(config))
+    File.write(config, "HOMEBREW_API_DOMAIN=https://example.invalid/api\n")
+    code, calls = run.call({})
+    assert_equal 1, code
+    assert_equal 1, calls.size
+  end
+
+  def test_system_flutter_cask_uses_the_matching_archive_and_preserves_explicit_routes
+    adapter_name = '【MacOS】FlutterSDK命令适配.sh'
+    module_name = '【MacOS】FlutterSDK网络选路.zsh'
+    adapter = File.join(@root, adapter_name, adapter_name)
+    worker = File.join(@root, module_name, module_name)
+    FileUtils.mkdir_p([File.dirname(adapter), File.dirname(worker)])
+    FileUtils.cp(File.join(File.dirname(File.dirname(SOURCE)), adapter_name, adapter_name), adapter)
+    File.write(worker, <<~'SH')
+      jfs_route_note() { print -r -- "$2" >&2; }
+      jfs_fvm_timed() { "$@"; }
+      jfs_route_stop_tree() { kill "$1" 2>/dev/null || true; }
+      jobs_flutter_sdk_retry() {
+        shift 4
+        export JOBS_FLUTTER_ROUTE_OBJECT_PATH="$TEST_OBJECT"
+        export JOBS_FLUTTER_ROUTE_EXPECTED_SHA256="${TEST_RELEASE_SHA:-$TEST_SHA}"
+        export FLUTTER_STORAGE_BASE_URL=https://mirror.sjtu.edu.cn
+        "$@"
+      }
+      if [[ "$ZSH_EVAL_CONTEXT" == toplevel ]]; then
+        print -r -- "native route: $1" >> "$HB_TEST_TRACE"
+      fi
+    SH
+    File.write(@brew, <<~'SH')
+      #!/bin/zsh
+      case "$1" in
+        --prefix) print -r -- "$HB_TEST_PREFIX" ;;
+        info)
+          print -r -- "metadata ${HOMEBREW_API_DOMAIN-unset}" >> "$HB_TEST_TRACE"
+          [[ -z "$TEST_CANCEL" ]] || exit 130
+          [[ "$TEST_OFFLINE" != 1 || -n "$HOMEBREW_API_DOMAIN" ]] || { print -u2 'connection timed out'; exit 1; }
+          printf '{"casks":[{"token":"flutter","tap":"homebrew/cask","version":"3.50.3","url":"https://storage.googleapis.com/%s","sha256":"%s"}]}\n' "$TEST_OBJECT" "$TEST_SHA" ;;
+        --cache)
+          if (( $#==1 )); then print "$HOME/cache"; else print "$HOME/cache/downloads/key--${TEST_OBJECT:t}"; fi ;;
+        install)
+          print -r -- "install ${HOMEBREW_API_DOMAIN-unset}" >> "$HB_TEST_TRACE"
+          [[ -f "$HOME/cache/downloads/key--${TEST_OBJECT:t}" ]] ;;
+        *) exit 42 ;;
+      esac
+    SH
+    curl = File.join(@root, 'curl')
+    File.write(curl, <<~'SH')
+      #!/bin/zsh
+      print -r -- "fetch ${@[-1]}" >> "$HB_TEST_TRACE"
+      while (( $# )); do
+        if [[ "$1" == --output ]]; then cp "$HOME/payload" "$2" || exit 1; fi
+        shift
+      done
+    SH
+    FileUtils.chmod(0o755, curl)
+    File.binwrite(File.join(@root, 'payload'), 'cask-fixture')
+    target_arch = `/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null`.strip == '1' ? 'arm64_' : ''
+    env = @env.merge('TEST_SHA' => Digest::SHA256.hexdigest('cask-fixture'),
+                     'TEST_OBJECT' => "flutter_infra_release/releases/stable/macos/flutter_macos_#{target_arch}3.50.3-stable.zip",
+                     'JOBS_FLUTTER_ROUTE_CURL' => curl, 'JOBS_FLUTTER_ROUTE_LOG' => File.join(@root, 'sdk.log'))
+    run = lambda do |changes|
+      File.write(@env['HB_TEST_TRACE'], '')
+      _, error, status = Open3.capture3(env.merge(changes), '/bin/sh', adapter, '--brew-cask', @brew, 'install', unsetenv_others: true)
+      [status.exitstatus, File.readlines(@env['HB_TEST_TRACE'], chomp: true), error]
+    end
+    code, calls, err = run.call('TEST_OFFLINE' => '1')
+    assert_equal 0, code, err
+    assert_equal ['metadata unset', 'metadata https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api',
+                  "fetch https://mirror.sjtu.edu.cn/#{env['TEST_OBJECT']}",
+                  'install https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api'], calls
+    code, calls, err = run.call({})
+    assert_equal 0, code, err
+    assert_equal ['metadata unset', 'install unset'], calls
+    archive = Dir.glob(File.join(@root, 'cache/downloads/key--*')).fetch(0)
+    File.unlink(archive)
+    code, calls, err = run.call('TEST_RELEASE_SHA' => '0' * 64)
+    assert_equal 2, code, err
+    assert_equal ['metadata unset'], calls
+    refute File.exist?(archive)
+    code, calls, err = run.call('HOMEBREW_API_DOMAIN' => '')
+    assert_equal 0, code, err
+    assert_equal ['metadata ', 'native route: --run'], calls
+    ['', 'xdg'].each do |scope|
+      base = scope.empty? ? File.join(@root, '.homebrew') : File.join(@root, scope, 'homebrew')
+      FileUtils.mkdir_p(base)
+      config = File.join(base, 'brew.env')
+      File.write(config, "HOMEBREW_CURLRC=\n")
+      code, calls, err = run.call('HOMEBREW_XDG_CONFIG_HOME' => scope.empty? ? nil : File.dirname(base))
+      assert_equal 0, code, err
+      assert_equal ['metadata unset', 'native route: --run'], calls
+      File.unlink(config)
+    end
+    code, calls, err = run.call('TEST_CANCEL' => '1')
+    assert_equal 130, code, err
+    assert_equal ['metadata unset'], calls
+  end
+
+  def test_system_installer_uses_verified_git_transfer_once_and_keeps_official_origin
+    repo = File.join(@root, 'upstream')
+    stage = File.join(@root, 'system-setup')
+    FileUtils.mkdir_p(stage)
+    _, err, status = Open3.capture3('git', 'init', '-q', '-b', 'main', repo)
+    assert status.success?, err
+    File.write(File.join(repo, 'README'), "fixture\n")
+    assert system('git', '-C', repo, 'add', 'README')
+    assert system('git', '-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-qm', 'fixture')
+    installer = File.join(stage, 'install.sh')
+    File.write(installer, <<~'SH')
+      #!/bin/bash
+      set -eu
+      git clone -q https://github.com/Homebrew/brew "$HB_TEST_PREFIX/consumer"
+      git -C "$HB_TEST_PREFIX/consumer" config --get remote.origin.url
+    SH
+    fixture = <<~'SH'
+      PE_RUN_DIR="$1"
+      pe_run_logged() { "$@"; }
+      hb_network_git() {
+        local -a args=()
+        local arg
+        for arg in "$@"; do
+          case "$arg" in
+            https://github.com/Homebrew/brew)
+              # 官方探测健康，完整传输断开，镜像须仍包含最初确认的提交。
+              if [[ " $* " == *" fetch "* ]]; then return 56; fi
+              arg="$HB_TEST_UPSTREAM" ;;
+            https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git) arg="$HB_TEST_UPSTREAM" ;;
+          esac
+          args+=("$arg")
+        done
+        /usr/bin/git "${args[@]}"
+      }
+      hb_setup_run_installer "$1/install.sh" "$HB_TEST_PREFIX"
+    SH
+    env = @env.merge('HB_TEST_UPSTREAM' => repo, 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1',
+                     'GIT_CONFIG_COUNT' => nil, 'GIT_CONFIG_PARAMETERS' => nil, 'GIT_ALLOW_PROTOCOL' => 'file')
+    out, err, status = Open3.capture3(env, '/bin/zsh', '-c', prefix + fixture, 'fixture', stage)
+    assert status.success?, out + err
+    assert_includes out, 'mirrors.tuna.tsinghua.edu.cn'
+    assert_includes out, 'https://github.com/Homebrew/brew'
+    origin = IO.popen(['git', '-C', File.join(@prefix, 'consumer'), 'config', '--get', 'remote.origin.url'], &:read).strip
+    assert_equal 'https://github.com/Homebrew/brew', origin
+    assert_equal 1, Dir.glob(File.join(stage, 'homebrew-git.*')).size
+    refute File.exist?(File.join(@root, '.gitconfig'))
   end
 
   def test_source_only_does_not_execute_or_write

@@ -3,7 +3,7 @@
 # - 脚本名称：Android 模拟器启动与新建工具。
 # - 核心用途：启动已有 AVD，或按本机架构选择设备和系统映像后新建、启动 AVD。
 # - 影响范围：首屏回车授权本次自动补齐必要工具链与选中映像，新增 AVD；不删除、覆盖现有设备，不修改 Shell / 系统代理。
-# - 运行提示：--create 直接新建；--prepare 仅补齐工具链；--check / --help 只读；SDK 许可证仍由本人选择。
+# - 运行提示：--create 直接新建；--prepare 仅补齐工具链；--check / --help 只读；SDK 许可证仍由本人选择。Flutter 运行时提交名称即创建，回车用默认名。
 # shell: zsh
 
 # >>> Jobs Android simulator core >>>
@@ -370,6 +370,21 @@ jobs_prompt_tee() {
 }
 # JOBS_INPUT_CHOICE_STYLE_END
 
+# 配置窗口单独启动创建器时，沿用父任务的输入计时协议。终端独立运行不依赖配置模块。
+if [[ -n "${JOBS_FLUTTER_SETUP_EVENTS:-}" ]] && (( ! $+functions[pe_await_input] )); then
+    source "$(jobs_layout_file "$(jobs_layout_directory "${(%):-%x}")/ProjectEnvironment.zsh")" || exit 1
+fi
+jobs_simulator_input() {
+    if [[ -n "${JOBS_FLUTTER_SETUP_EVENTS:-}" ]]; then
+        pe_await_input "$@"
+    else
+        "$@"
+    fi
+}
+jobs_simulator_name_on_create() {
+    [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" == 1 || -n "${JOBS_FLUTTER_SETUP_EVENTS:-}" ]]
+}
+
 jobs_sdk_stop_tree() {
     local root="$1" child=""
     for child in $(/usr/bin/pgrep -P "$root" 2>/dev/null); do
@@ -508,8 +523,8 @@ show_script_intro_and_wait() {
     android_log '4、不覆盖或清理任何现有 AVD，不安装 Homebrew，不改 Shell 配置或系统代理。'
     android_log '➤ SDK / Java 下载、清单和组件获取失败自动持续重试，无次数或总时长上限；Ctrl+C 主动结束。'
     android_log '5、无映像时自动读取官方清单；SDK 许可证仍须本人阅读接受。'
-    if [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" == 1 ]]; then
-        android_log '   回车选定型号和系统后直接创建并启动；← 返回上一层，Esc / Ctrl+C 取消。'
+    if jobs_simulator_name_on_create; then
+        android_log '   选好型号和系统后输入名称并回车创建，留空使用默认名。← 返回上一层，Ctrl+C 取消。'
     else
         android_log '   选择系统映像并命名后，再确认创建；Esc / Ctrl+C 取消。'
     fi
@@ -532,7 +547,7 @@ show_script_intro_and_wait() {
     fi
     [[ "$ANDROID_SIM_MODE" != create || "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || return 0
     local answer=""
-    if ! IFS= read -r "?$(jobs_prompt_render "已了解用途，按回车继续，非空输入取消：")" answer || [[ -n "$answer" ]]; then
+    if ! IFS= jobs_simulator_input read -r "?$(jobs_prompt_render "已了解用途，按回车继续，非空输入取消：")" answer || [[ -n "$answer" ]]; then
         android_log '➤ 已取消，未执行后续操作。'
         exit 0
     fi
@@ -1185,7 +1200,7 @@ jobs_brew_choose_installation() {
   jobs_prompt_output print -u2 -r -- "2、其它输入或直接回车：选择用户目录 ${JOBS_HOMEBREW_INSTALL_PREFIX:-$HOME/.local/homebrew}，不使用 sudo；有管理员权限也可选此路径。"
   print -u2 -r -- "本步骤只选择路径，不收集或验证密码；选定路径失败就停止，不自动切换。按 Ctrl+C 取消整个任务。"
   print -u2 -n -r -- "$(jobs_prompt_render "➤ 安装路径选择：")"
-  if ! IFS= read -r answer; then
+  if ! IFS= jobs_simulator_input read -r answer; then
     jobs_brew_note "输入已取消或结束，停止安装。"
     return 1
   fi
@@ -1529,7 +1544,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -1623,14 +1638,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -1682,7 +1702,7 @@ android_choose() {
     local -a rows=("${(@f)content}")
     ANDROID_SIM_SELECTED=""
     [[ -n "$content" && ${#rows} -gt 0 ]] || return 1
-    jobs_fzf_menu "$title" "$level" "${rows[@]}" || result=$?
+    jobs_simulator_input jobs_fzf_menu "$title" "$level" "${rows[@]}" || result=$?
     (( result == 0 )) || return "$result"
     ANDROID_SIM_FZF="$JOBS_FZF_BIN"
     ANDROID_SIM_SELECTED="$JOBS_FZF_SELECTED"
@@ -1805,22 +1825,54 @@ android_name_exists() {
     if [[ -e "$avd_home/$name.ini" || -L "$avd_home/$name.ini" || -e "$avd_home/$name.avd" || -L "$avd_home/$name.avd" ]]; then
         return 0
     fi
-    print -r -- "$ANDROID_SIM_AVDS" | /usr/bin/grep -Fxq -- "$name"
+    print -r -- "$ANDROID_SIM_AVDS" | /usr/bin/grep -Fixq -- "$name"
 }
-# Flutter 直接取可用默认名；独立运行允许输入其它名称。
+# 命名页用独立键位，← 返回系统选择，避免把转义序列写入名称。
+jobs_simulator_back_widget() {
+    simulator_back=1
+    BUFFER=''
+    local pending_key='' remaining=64
+    while (( remaining-- > 0 )) && IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+        :
+    done
+    zle accept-line
+}
+jobs_simulator_read_name() {
+    local KEYTIMEOUT=30 sequence='' keymap=jobs-simulator-name
+    local prompt="$1" answer='' simulator_back=0 rc=0
+    if [[ -t 0 ]]; then
+        zle -N jobs_simulator_back_widget || return 1
+        bindkey -N "$keymap" emacs || { zle -D jobs_simulator_back_widget; return 1; }
+        for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+            bindkey -M "$keymap" "$sequence" jobs_simulator_back_widget || { rc=1; break; }
+        done
+        (( rc != 0 )) || vared -e -M "$keymap" -m "$keymap" -p "${prompt//\%/%%}" answer || rc=$?
+        bindkey -D "$keymap"
+        zle -D jobs_simulator_back_widget
+        (( simulator_back )) && return 20
+        (( rc == 0 )) || return 130
+    else
+        print -rn -- "$prompt" >&2
+        IFS= read -r answer || return 130
+    fi
+    REPLY="$answer"
+}
+# Flutter 提供可用的默认名，允许自定义；独立运行保留原来的取消选项。
 android_choose_name() {
     local default_name="$1" answer=""
-    if [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" == 1 ]]; then
+    if jobs_simulator_name_on_create; then
         local base="${default_name[1,70]}" suffix=2
-        ANDROID_SIM_NEW_AVD="$base"
-        while android_name_exists "$ANDROID_SIM_NEW_AVD"; do
-            ANDROID_SIM_NEW_AVD="${base}_${suffix}"
+        default_name="$base"
+        while android_name_exists "$default_name"; do
+            default_name="${base}_${suffix}"
             (( suffix += 1 ))
         done
-        return 0
     fi
     while true; do
-        if ! IFS= read -r "?$(jobs_prompt_render "新 AVD 名称（回车用 ${default_name}；q 取消）：")" answer || [[ "$answer" == [qQ] ]]; then
+        if jobs_simulator_name_on_create; then
+            jobs_simulator_input jobs_simulator_read_name "新 AVD 名称（回车使用 ${default_name} 并创建，← 返回系统选择，Ctrl+C 取消）：" || return $?
+            answer="$REPLY"
+        elif ! IFS= read -r "?$(jobs_prompt_render "新 AVD 名称（回车用 ${default_name}；q 取消）：")" answer || [[ "$answer" == [qQ] ]]; then
             return 130
         fi
         [[ -n "$answer" ]] || answer="$default_name"
@@ -1894,9 +1946,11 @@ android_create() {
         api="${ANDROID_SIM_IMAGE#system-images;android-}"
         api="${api%%;*}"
         default_name="${device_id}_API_${api}_${ANDROID_SIM_ABI//-/_}"
-        android_choose_name "$default_name" || return $?
+        android_choose_name "$default_name" || result=$?
+        (( result != 20 )) || continue
+        (( result == 0 )) || return "$result"
         android_log "➤ 即将新建：${ANDROID_SIM_NEW_AVD}；设备：${device_id}；系统：${ANDROID_SIM_IMAGE}"
-        [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || break
+        jobs_simulator_name_on_create && break
         result=0
         jobs_fzf_pick '确认新建并启动（默认返回；↓ 选择创建）' confirm-child \
             "创建并启动 ${ANDROID_SIM_NEW_AVD}" || result=$?

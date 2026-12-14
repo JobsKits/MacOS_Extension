@@ -347,6 +347,33 @@ class AndroidSetupPlatformTests < Minitest::Test
     assert_equal 'keep', File.read(external)
   end
 
+  def test_emulator_package_selection_and_retry_verification
+    body = <<~'SH'
+      ANDROID_SIM_ABI=arm64-v8a
+      AP_REMOTE_PLAY_IMAGE="$(ap_preferred_play_image <<'PACKAGES'
+       system-images;android-9;google_apis_playstore;arm64-v8a | 1
+       system-images;android-36;google_apis_playstore;arm64-v8a | 1
+       system-images;android-37.0;google_apis_playstore;arm64-v8a | 1
+       system-images;android-38;google_apis;arm64-v8a | 1
+       system-images;android-39;google_apis_playstore;x86_64 | 1
+      PACKAGES
+      )"
+      ANDROID_SIM_SDK="$PE_RUN_DIR/sdk"
+      mkdir -p "$ANDROID_SIM_SDK/cmdline-tools/latest/bin"
+      touch "$ANDROID_SIM_SDK/cmdline-tools/latest/bin/avdmanager"
+      android_timed() { print pixel; }
+      android_ensure_emulator() { return 0; }
+      android_installed_images() { [[ ! -f "$PE_RUN_DIR/image" ]] || cat "$PE_RUN_DIR/image"; }
+      android_install_package() { print -r -- "install $1"; print -r -- "$1" > "$PE_RUN_DIR/image"; }
+      ap_prepare_emulator && ap_prepare_emulator
+    SH
+    out, err, status = run_zsh(body)
+    assert status.success?, err
+    assert_equal ['install system-images;android-36;google_apis_playstore;arm64-v8a'], out.lines.map(&:strip)
+    out, _, status = run_zsh(body.sub('print -r -- "$1" > "$PE_RUN_DIR/image"', 'return 0').sub('ap_prepare_emulator &&', 'rm -f "$PE_RUN_DIR/image"; ap_prepare_emulator &&'))
+    refute status.success?, out
+  end
+
   def test_health_checks_skip_already_installed_components
     sdk = File.join(@root, 'Android SDK')
     %w[platform-tools/adb build-tools/36.0.0/aapt2 cmake/3.22.1/bin/cmake].each do |entry|

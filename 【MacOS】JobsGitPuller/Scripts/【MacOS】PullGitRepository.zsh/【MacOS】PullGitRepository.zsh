@@ -896,7 +896,13 @@ redact_stream() {
 # 同步显示并保存纯文本业务日志。
 log() {
     if [[ -n "$LOG_FILE" ]]; then
-        print -r -- "$*" | redact_stream | jobs_prompt_tee "$LOG_FILE"
+        if [[ "$1" == '✔ '* ]]; then
+            print -r -- "$*" | redact_stream | while IFS= read -r line; do
+                printf '\033[1;32m%s\033[0m\n' "$line"
+            done | jobs_prompt_tee "$LOG_FILE"
+        else
+            print -r -- "$*" | redact_stream | jobs_prompt_tee "$LOG_FILE"
+        fi
     else
         print -r -- "$*" | redact_stream
     fi
@@ -910,7 +916,7 @@ run_git() {
 }
 # 读取一行；空格不是空输入，EOF 不构成确认。
 read_answer() {
-    jobs_prompt_output print -n -r -- "$1"
+    jobs_prompt_output --question print -n -r -- "$1"
     IFS= read -r REPLY
 }
 # 先只读判断 Git 归属，非 Git 目录静默退出且不创建日志。
@@ -1136,7 +1142,7 @@ verify_untracked_before_cleanup() {
 discard_original() {
     local token answer read_result
     token="$(worktree_token)" || return 1
-    read_answer '⚠ 将放弃拉取前全部未提交内容（不含 ignored / 子仓），输入 YES 确认：'
+    read_answer '⚠ 将放弃拉取前全部未提交内容（不含 ignored / 子仓），输入全大写 YES（区分大小写）确认，其它输入取消：'
     read_result=$?
     answer="$REPLY"
     assert_worktree_token "$token" || return 1

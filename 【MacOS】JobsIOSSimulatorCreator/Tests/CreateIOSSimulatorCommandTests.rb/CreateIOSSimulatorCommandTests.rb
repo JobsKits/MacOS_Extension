@@ -1021,7 +1021,7 @@ class CreateIOSSimulatorCommandTests < Minitest::Test
         exit 41
       fi
       for arg in "$@"; do
-        [[ "$arg" != --expect=left ]] || print -r -- ''
+        [[ "$arg" != --expect=left* ]] || print -r -- ''
       done
       /usr/bin/head -n 1
     ZSH
@@ -1325,7 +1325,7 @@ class CreateIOSSimulatorCommandTests < Minitest::Test
         exit 130
       fi
       for arg in "$@"; do
-        if [[ "$arg" == --expect=left ]]; then
+        if [[ "$arg" == --expect=left* ]]; then
           if [[ "${TEST_FZF_BACK_ONCE:-0}" == 1 && ! -f "$TEST_ROOT/fzf-returned" ]]; then
             : > "$TEST_ROOT/fzf-returned"
             print -r -- left

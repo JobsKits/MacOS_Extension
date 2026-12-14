@@ -26,6 +26,8 @@
 
 运行提示：先阅读自述并回车；依赖安装另行确认，最终确认菜单默认返回，明确选择后执行版本安装 / 切换；Ctrl+C 随时取消。
 
+由一键配置调用时，终端抉择期间暂停面板计时。交还给程序后继续累计安装和复检耗时。
+
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】ManageFlutterVersion.zsh](./【MacOS】ManageFlutterVersion.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。

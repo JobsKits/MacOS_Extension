@@ -314,7 +314,7 @@ class PortableLauncherTests < Minitest::Test
   end
 
   def test_every_package_works_after_copy_rename_and_unrelated_working_directory
-    assert_equal 39, APPS.length
+    assert_equal 40, APPS.length
     Dir.mktmpdir('jobs-portable-') do |directory|
       APPS.each_with_index do |source_app, index|
         original = File.join(directory, "original-#{index}")

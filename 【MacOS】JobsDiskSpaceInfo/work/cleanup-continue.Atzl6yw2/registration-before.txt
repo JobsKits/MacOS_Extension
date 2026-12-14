@@ -1,0 +1,2 @@
++    com.jobs.diskspaceinfo.findersync(1.0)	AEF83AE8-DEC6-4E19-8ECE-E45CDEC2948B	2026-12-04 02:34:40 +0000	/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsDiskSpaceInfo.app/Contents/PlugIns/JobsDiskSpaceInfoFinderSync.appex
+ (1 plug-in)

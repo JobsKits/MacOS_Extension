@@ -282,7 +282,7 @@ class HarmonyFlutterVersionTests < Minitest::Test
       print -r -- 'fzf|select' >> "$FAKE_TRACE"
       [[ "${FAKE_FZF_CANCEL:-0}" != 1 ]] || exit 130
       printf '\n\n'
-      /usr/bin/sed -n '2p'
+      /usr/bin/sed -n '1p'
     ZSH
     write_mock('git', <<~'ZSH')
       print -r -- "git|${(j: :)@}" >> "$FAKE_TRACE"
@@ -583,35 +583,81 @@ class HarmonyFlutterVersionTests < Minitest::Test
     assert_equal tagged_object, git.call(target, 'rev-parse', ref)
   end
 
-  def test_real_dart_constraint_parser_rejects_low_versions_and_unparseable_data
-    sdk, dart, config = local_constraints_sdk
-    validator = File.join(@root, 'constraints.dart')
-    File.write(validator, File.read(SCRIPT).match(/<<'DART'\n(.*?)\nDART/m)[1])
-    specification = File.join(@root, 'constraints-pubspec.yaml')
-    metadata = File.join(@root, 'sdk-version.json')
-    cases = [
-      ["environment:\n  sdk: '>=3.10.0 <4.0.0'\n  flutter: '>=3.38.0'\n", {'frameworkVersion' => '3.41.10+ohos-1.0.1', 'dartSdkVersion' => '3.11.0'}, 0],
-      ["environment:\n  sdk: '>=3.13.0 <4.0.0'\n", {'dartSdkVersion' => '3.11.0'}, 65],
-      ["environment:\n  flutter: '>=3.47.0'\n", {'frameworkVersion' => '3.41.10'}, 65],
-      ["environment:\n  sdk: '^3.11.0'\n  flutter: '^3.41.0'\n", {'frameworkVersion' => '3.41.10', 'dartSdkVersion' => '3.11.0'}, 0],
-      ["environment:\n  sdk: 'not a constraint'\n", {'dartSdkVersion' => '3.11.0'}, 66],
-      ["environment:\n  sdk: '>=3.10.0'\n", {}, 66],
-      ["environment: 17\n", {}, 66]
-    ]
-    cases.each do |yaml, version, expected|
-      File.write(specification, yaml)
-      File.write(metadata, JSON.generate(version))
-      output, result = Open3.capture2e(dart, "--packages=#{config}", validator, specification, metadata)
-      assert_equal expected, result.exitstatus, output
+  def test_real_dart_constraint_parser_uses_an_empty_offline_cache_and_preserves_project
+    _, dart = local_constraints_sdk
+    runtime = Open3.capture2e(dart, '--version').first.match(/Dart SDK version: ([^ ]+)/)[1]
+    candidate = File.join(@root, '候选 SDK')
+    metadata_dir = File.join(candidate, 'bin/cache')
+    FileUtils.mkdir_p(metadata_dir)
+    File.symlink(File.dirname(File.dirname(dart)), File.join(metadata_dir, 'dart-sdk'))
+    git = ['/usr/bin/git', '-C', candidate]
+    assert system(*git, 'init', '-q')
+    assert system(*git, '-c', 'user.name=fixture', '-c', 'user.email=fixture@localhost', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'fixture')
+    revision = Open3.capture2(*git, 'rev-parse', 'HEAD').first.strip
+    metadata = {'frameworkRevision' => revision, 'dartSdkVersion' => runtime, 'frameworkVersion' => '3.44.9+ohos-1.0.0'}
+    metadata_file = File.join(metadata_dir, 'flutter.version.json')
+    File.write(metadata_file, JSON.generate(metadata))
+    # SDK 的清单即使指向已删除的 pub.dev 缓存也必须可用；宿主缓存中不准备任何包。
+    config = File.join(candidate, 'packages/flutter_tools/.dart_tool/package_config.json')
+    FileUtils.mkdir_p(File.dirname(config))
+    File.write(config, JSON.generate('configVersion' => 2, 'packages' => [
+      {'name' => 'pub_semver', 'rootUri' => 'file:///nonexistent/pub.dev/pub_semver'},
+      {'name' => 'yaml', 'rootUri' => 'file:///nonexistent/pub.dev/yaml'}
+    ]))
+    cache = File.join(@root, 'empty-cache')
+    Dir.mkdir(cache)
+    report = File.join(@run, 'reason')
+    File.open(report, File::CREAT | File::WRONLY, 0600) {}
+    env = @environment.merge('PUB_CACHE' => cache, 'PUB_HOSTED_URL' => 'https://invalid.example',
+                             'JOBS_HARMONY_CONSTRAINT_REPORT' => report)
+    manifest = File.join(@project, 'pubspec.yaml')
+    original = File.read(manifest)
+    verify = lambda do |declarations, expected|
+      File.write(manifest, original + declarations)
+      before = tree(@project)
+      output, status = Open3.capture2e(env, '/bin/zsh', SCRIPT, '--project', @project, '--verify-sdk', candidate, stdin_data: '')
+      assert_equal expected, status.exitstatus, output
+      assert_equal before, tree(@project)
+      assert_empty Dir.children(cache)
+      expected == 65 ? (assert_includes output, File.read(report).strip) : (assert_empty File.read(report))
+      output
     end
-    File.write(specification, "environment:\n  sdk: '>=3.0.0 <4.0.0'\n")
-    JobsSourceLayout.copy(File.join(sdk, 'bin/cache/flutter.version.json'), metadata)
-    head, git_result = Open3.capture2('/usr/bin/git', '-C', sdk, 'rev-parse', 'HEAD')
-    assert git_result.success?
-    output, result = Open3.capture2e(dart, "--packages=#{config}", validator, specification, metadata, head.strip)
-    assert_equal 0, result.exitstatus, output
-    output, result = Open3.capture2e(dart, "--packages=#{config}", validator, specification, metadata, '0' * 40)
-    assert_equal 66, result.exitstatus, output
+    mismatch = verify.call("environment: {sdk: '>=999.0.0', flutter: '>=3.50.0'}\n", 65)
+    assert_includes mismatch, "Dart #{runtime}"
+    assert_includes mismatch, '>=999.0.0'
+    assert_includes mismatch, '3.44.9+ohos-1.0.0'
+    assert_includes mismatch, '>=3.50.0'
+    verify.call("version_requirement: &sdk '>=2.12.0 <99.0.0'\nenvironment: {sdk: *sdk, flutter: ^3.44.0}\n", 0)
+    verify.call("environment:\n  flutter: '<3.44.9'\n", 65)
+    verify.call("environment:\n  sdk: 'not a constraint'\n", 66)
+    verify.call("environment: 17\n", 66)
+    File.unlink(config)
+    verify.call("environment: {flutter: any}\n", 0)
+    File.write(metadata_file, JSON.generate(metadata.merge('frameworkRevision' => '0' * 40)))
+    verify.call("environment: {flutter: any}\n", 66)
+    File.write(metadata_file, JSON.generate(metadata.merge('dartSdkVersion' => '0.0.0')))
+    verify.call("environment: {sdk: any}\n", 66)
+  end
+
+  def test_catalog_constraints_on_a_cold_machine_agree_with_bundled_pub
+    _, dart = local_constraints_sdk
+    validator = File.join(@run, 'catalog.rb')
+    _, err, generated = Open3.capture3('/bin/zsh', '-c', 'source "$1" && fh_write_project_constraint_validator "$2"', '_', SCRIPT, validator)
+    assert generated.success?, err
+    [
+      ['3.44.9+ohos-1.0.0', '>=3.50.0', 65], ['3.44.9+ohos-1.0.0', '^3.44.9', 0],
+      ['3.44.9+ohos-1.0.0', '3.44.9', 65], ['3.12.2', '>=3.12.0 <4.0.0', 0],
+      ['3.50.0-ohos-1.0.0', '<3.50.0', 65], ['3.50.0-ohos-1.0.0', '>=3.50.0-alpha <3.50.0', 0],
+      ['0.0.3', '^0.0.2', 0], ['3.1.0', 'not-a-range', 66]
+    ].each do |actual, requirement, expected|
+      pubspec = File.join(@project, 'pubspec.yaml')
+      File.write(pubspec, JSON.generate({'environment' => {'flutter' => requirement}}))
+      ['', dart].each do |solver|
+        work = Dir.mktmpdir('probe-', @run)
+        output, result = Open3.capture2e('/usr/bin/ruby', validator, '--match', solver, pubspec, work, 'flutter', actual)
+        assert_equal expected, result.exitstatus, "#{solver} / #{actual} / #{requirement}: #{output}"
+      end
+    end
   end
 
   def test_verify_current_sdk_is_local_and_does_not_bind_or_query_remote
@@ -787,9 +833,8 @@ class HarmonyFlutterVersionTests < Minitest::Test
     flutter = ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).map { |path| File.join(path, 'flutter') }.find { |path| File.executable?(path) }
     sdk = flutter && File.dirname(File.dirname(File.realpath(flutter)))
     dart = sdk && File.join(sdk, 'bin/cache/dart-sdk/bin/dart')
-    config = sdk && File.join(sdk, 'packages/flutter_tools/.dart_tool/package_config.json')
-    skip '未找到可离线运行的本机 Flutter Dart / package_config' unless dart && File.executable?(dart) && File.file?(config)
-    [sdk, dart, config]
+    skip '未找到可离线运行的本机 Flutter Dart' unless dart && File.executable?(dart)
+    [sdk, dart]
   end
 
   def invoke(*arguments, input: "\n\n", environment: {})

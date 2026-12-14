@@ -34,7 +34,7 @@
 
 管理入口、原生面板和已安装联合 App 复用仓库现有 `icon.png`。多尺寸图标位于 [JobsFinderManager.icns](./【MacOS】AppDeployment.zsh/Resources/JobsFinderManager.icns)，随部署库交付并在 App 中配置 `CFBundleIconFile`；面板单独校验图标内容，图标变化时更新缓存 App，签名失败保留旧版本。运行无需图片外链，也不依赖源码目录中的原 PNG。资源从管理脚本和部署库的实际位置定位，兼容中文、空格、目录搬迁及非 UTF-8 语言环境；不修改现有语言环境。图标缺失或含链接时，日志同时列出准确的源图标与目标资源路径并停止部署。
 
-**总面板有 154 个可选功能，按用途分为 11 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
+**总面板有 163 个可选功能，按用途分为 11 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
 
 导航：[目录与调用关系](#directory-and-caller) · [功能标识](#feature-identifiers) · [运行方式](#run-and-check) · [返回结果](#return-contract) · [日志与排查](#logs-and-troubleshooting)
 
@@ -82,15 +82,16 @@
 
 ## 二、<span id="feature-identifiers">功能标识与工程映射</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-总面板按用途分组，`JobsIOSTools` 的十四项均可分别勾选，安装器将同包选项归并为一次工程构建。Git 六项在实际 Finder 中归入“Git操作”，只对有效 Git 普通文件夹显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，旧配置也不会显示，旧 ID 仅兼容卸载。“Git 提交回退”在 Terminal 选择远端快照 soft、历史 soft 或历史 hard；hard 必须精确输入 `YES`，安装器不执行回退。iOS 开发辅助工具组将以下两项相邻显示 `Pod Install`、`Pod Update`，实际命令仍为小写 `pod install` / `pod update`；构建清理、新建模拟器、终端运行与打包可分别勾选，该组另含 IPA 重签。Flutter 的二十二个可执行叶子菜单均单独勾选，统一映射到 `JobsFlutterTools`，只构建注册一次。旧 `flutter-tools` 标识兼容全部动作；旧打包与体检标识分别展开三平台、两种体检。
+总面板按用途分组，`JobsIOSTools` 的十五项均可分别勾选，安装器将同包选项归并为一次工程构建。Git 六项在实际 Finder 中归入“Git操作”，只对有效 Git 普通文件夹显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，旧配置也不会显示，旧 ID 仅兼容卸载。“Git 提交回退”在 Terminal 选择远端快照 soft、历史 soft 或历史 hard；hard 必须精确输入 `YES`，安装器不执行回退。iOS 开发辅助工具组将以下两项相邻显示 `Pod Install`、`Pod Update`，实际命令仍为小写 `pod install` / `pod update`；构建清理、新建模拟器、终端运行与打包可分别勾选，该组另含 IPA 重签。Flutter 的六十三个可执行叶子菜单均单独勾选，统一映射到 `JobsFlutterTools`，只构建注册一次。旧 `flutter-tools` 标识兼容全部动作；旧打包与体检标识分别展开三平台、两种体检。
 
 | 用途分组 | 选项数 |
 | --- | --- |
 | IDE 项目打开 | 3 |
 | Git 工具 | 6 |
-| 文件与通用工具 | 17 |
-| Flutter 工具 | 47 |
-| iOS 开发辅助工具 | 15 |
+| 文件与通用工具 | 19 |
+| Flutter 工具 | 63 |
+| 前端工具（5 组） | 51 |
+| iOS 开发辅助工具 | 16 |
 | 模拟器工具 | 5 |
 
 | 分组 | 窗口文案 | 返回标识 | 安装工程 |
@@ -100,6 +101,7 @@
 | 独立扩展 | 复制绝对路径 | `path_copier` | `JobsPathCopier` |
 | 独立扩展 | 更新开发环境（update） | `environment-update` | [JobsEnvironmentUpdater](../【MacOS】JobsEnvironmentUpdater/README.md) |
 | 独立扩展 | 磁盘空间总览（附：磁盘清理） | `disk-space-info` | [JobsDiskSpaceInfo](../【MacOS】JobsDiskSpaceInfo/README.md) |
+| 独立扩展 | 导出 Mermaid 图 | `mermaid-export` | [JobsMermaidExporter](../【MacOS】JobsMermaidExporter/README.md) |
 | 独立扩展 | 查看文件指纹 Hash（SHA-256） | `file-hash` | [JobsFileHasher](../【MacOS】JobsFileHasher/README.md) |
 | 独立扩展 | 隐藏 / 显示所选项目 | `file-visibility` | [JobsFileVisibility](../【MacOS】JobsFileVisibility/README.md) |
 | 独立扩展 | 永久删除所选项目 | `permanent-delete` | [JobsPermanentDeleter](../【MacOS】JobsPermanentDeleter/README.md) |
@@ -138,6 +140,7 @@
 | Terminal 内含 | 更新代码地图（`.codegraph`），使用 [**CodeGraph**](https://github.com/colbymchenry/codegraph) | `codegraph_bootstrap` | `JobsTerminalOpener` |
 | 项目工具 | 在终端创建空白 Commit 并 Push | `git_empty_commit_push` | `JobsProjectTools` |
 | iOS 开发辅助工具 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | `JobsIOSTools` |
+| iOS 开发辅助工具 | 🔓 PIF解锁 | `ios-pif-unlock` | `JobsIOSTools` |
 | iOS 开发辅助工具 | 新建 iOS 模拟器 | `ios-create-simulator` | `JobsIOSTools` |
 | iOS 开发辅助工具 | 从终端运行 iOS 项目 | `ios-run-project` | `JobsIOSTools` |
 | iOS 开发辅助工具 | 打包 iOS 项目 | `ios-package-project` | `JobsIOSTools` |
@@ -187,6 +190,8 @@ Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去
 “更新开发环境（update）”由独立 [JobsEnvironmentUpdater](../【MacOS】JobsEnvironmentUpdater/README.md) 承载，标识 `environment-update`，位于“文件与通用工具”。仅系统桌面空白右键显示“🔄 更新开发环境（update）”；点击新建 Terminal 会话运行 App 内完整原脚本及 `_lib/` 依赖，不追加 `-t`，显示自述后自动维护，收尾汇总未完成项。总面板与单项面板均默认空选，安装／更新和卸载只管理菜单，不执行升级或删除已有工具。来源副本及验证边界见[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
 “磁盘空间总览（附：磁盘清理）”由独立 [JobsDiskSpaceInfo](../【MacOS】JobsDiskSpaceInfo/README.md) 承载，标识 `disk-space-info`；在文件、文件夹、多选、背景及侧边栏右键中显示汇总容量和两位小数百分比；点击经宿主打开独立 Terminal 的随包清理脚本。Xcode 六组先行选择，随后旧 clean 六类仅大写 YES 执行；菜单生成和安装初始化不清理。
+
+「🧜 导出 Mermaid 图」由 [JobsMermaidExporter](../【MacOS】JobsMermaidExporter/README.md) 提供。系统桌面空白处打开终端选择文件或目录，右键一个或多个 Markdown 文件直接带入全部路径。普通文件夹背景和混选隐藏。输出位置默认为系统桌面。
 
 “🔎 查看文件指纹 Hash（SHA-256）”由独立 [JobsFileHasher](../【MacOS】JobsFileHasher/README.md) 承载，标识 `file-hash`；任意单个普通文件可用，新 Terminal 显示 SHA-256 并复制纯摘要，失败不改剪贴板；目录、符号链接、多选与空白隐藏。总面板及单项入口均可独立安装 / 卸载。
 

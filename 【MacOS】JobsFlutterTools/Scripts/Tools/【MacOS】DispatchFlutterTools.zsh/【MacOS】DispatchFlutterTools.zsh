@@ -109,6 +109,53 @@ dispatch_dependency_upgrade() {
   exec "$dart" "$worker" "$TOOLS_PROJECT" "$group" "$flutter"
 }
 
+# 只运行已有原生 Dart 的版本探针。Flutter shim 可能在体检确认前下载组件。
+doctor_dart_runner() {
+  local found="$(whence -p dart 2>/dev/null)" item native
+  local -a candidates=()
+  [[ -z "${JOBS_HARMONY_TOOLCHAIN_RECORD:-}" || -z "${TOOLS_RECORDED_DART:-}" ]] || candidates+=("$TOOLS_RECORDED_DART")
+  candidates+=("$TOOLS_PROJECT/.fvm/flutter_sdk/bin/cache/dart-sdk/bin/dart")
+  if [[ -n "$found" ]]; then
+    candidates+=("${found:A:h}/cache/dart-sdk/bin/dart" "$found")
+  fi
+  local cache
+  for cache in "${FVM_CACHE_PATH:-$HOME/fvm}" "$HOME/fvm" "$HOME/Library/Caches/JobsFlutter/fvm/harmony"; do
+    [[ "$cache" == /* && -d "$cache/versions" ]] || continue
+    candidates+=("$cache"/versions/*/bin/cache/dart-sdk/bin/dart(N))
+  done
+  for item in "${candidates[@]}"; do
+    [[ -x "$item" && -f "$item" ]] || continue
+    native="${item:A}"
+    [[ "$(/usr/bin/file -b "$native")" == *Mach-O* ]] || continue
+    "$native" --version </dev/null >/dev/null 2>&1 || continue
+    print -r -- "$native"
+    return 0
+  done
+  return 1
+}
+
+dispatch_doctor() {
+  local runner="" answer="" scratch=""
+  show_context_menu_title
+  runner="$(doctor_dart_runner)" || {
+    case "$TOOLS_ACTION" in
+      windows-doctor|linux-doctor)
+        print -u2 -- "当前 macOS 宿主无法运行 ${TOOLS_ACTION%-doctor} 目标的本地构建体检，请在对应系统上运行。"
+        return 1 ;;
+    esac
+    print -r -- '未找到能运行体检的 Dart。回车将复用或准备 FVM、Git 和缓存中的 stable Flutter SDK，再继续体检。目标工程配置保留到体检修复阶段。'
+    printf '按回车准备体检运行器，输入其它内容取消：'
+    IFS= read -r answer || return 130
+    [[ -z "$answer" ]] || return 130
+    scratch="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/JobsFlutterDoctor.XXXXXX")" || return 1
+    /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/ManageFlutterVersion.zsh")" --doctor-runtime "$scratch" || return $?
+    runner="$(<"$scratch/dart.path")" || return 1
+    [[ "$runner" == /* && -x "$runner" && -f "$runner" ]] || return 1
+    export JOBS_FLUTTER_DOCTOR_CONFIRMED=1
+  }
+  exec "$runner" "$TOOLS_DIR/FlutterProjectTools.dart" "$TOOLS_ACTION" "$TOOLS_PROJECT"
+}
+
 dispatch_flutter_tools() {
   setopt NO_NOMATCH PIPE_FAIL
   TOOLS_DIR="$(jobs_layout_directory "$ZSH_ARGZERO")"
@@ -188,13 +235,35 @@ dispatch_flutter_tools() {
   if [[ "$TOOLS_ACTION" == pub-get ]]; then
     exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/InspectFlutterProject.zsh")" "$TOOLS_PROJECT" pub-get
   fi
+  if [[ "$TOOLS_ACTION" == harmony-doctor ]]; then
+    source "$(jobs_layout_file "$TOOLS_DIR/SetupFlutterRun.zsh")" || return $?
+    local record="" recorded_project="" sdk=""
+    unset JOBS_HARMONY_TOOLCHAIN_RECORD
+    record="$(sr_harmony_record "$TOOLS_PROJECT")" || return 1
+    if [[ -e "$record" || -L "$record" ]]; then
+      [[ -f "$record" && ! -L "$record" && "${record:a}" == "${record:A}" ]] || { print -u2 "✖ 鸿蒙工具链记录路径含链接或不是普通文件。"; return 1; }
+      recorded_project="$(/usr/bin/plutil -extract Project raw -o - "$record")" || return 1
+      sdk="$(/usr/bin/plutil -extract FlutterSdk raw -o - "$record")" || return 1
+      if [[ "$recorded_project" != "${TOOLS_PROJECT:A}" || "$sdk" != /* || "$sdk" == *[[:cntrl:]]* ]]; then
+        print -u2 '✖ 本项目的鸿蒙工具链记录失效，请重新执行一键配置。'
+        return 1
+      fi
+      export JOBS_HARMONY_TOOLCHAIN_RECORD="$record"
+      local TOOLS_RECORDED_DART="$sdk/bin/cache/dart-sdk/bin/dart"
+      dispatch_doctor
+      return $?
+    fi
+  fi
+  case "$TOOLS_ACTION" in
+    android-doctor|ios-doctor|web-doctor|macos-doctor|windows-doctor|linux-doctor|harmony-doctor|native-doctor) dispatch_doctor; return $? ;;
+  esac
   if [[ ! -f .fvmrc && ! -f .fvm/fvm_config.json ]]; then
     print -u2 '✖ 本项目尚未通过 FVM 绑定 SDK。请先使用“安装/切换Flutter SDK版本”；不会回退到全局 Flutter。'
     exit 1
   fi
   # 只给使用原生工具链的动作绑定 Java，查看 SDK、解析依赖等仍可独立执行。
   case "$TOOLS_ACTION" in
-    run|package|package-android|package-ohos|native-doctor|harmony-doctor|repair-android)
+    run|package|package-android|package-ohos|repair-android)
       if [[ -e "$TOOLS_PROJECT/.java-version" || -L "$TOOLS_PROJECT/.java-version" ]]; then
         source "$(jobs_layout_file "$TOOLS_DIR/ManageProjectJava.zsh")" || exit $?
         pj_bind_project_java "$TOOLS_PROJECT" || exit $?
@@ -230,7 +299,7 @@ dispatch_flutter_tools() {
     repair-android)
       show_context_menu_title
       exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/RepairAndroidSdk.zsh")" "$TOOLS_PROJECT" ;;
-    native-doctor|harmony-doctor|repair-imports|repair-namespace|maintenance)
+    repair-imports|repair-namespace|maintenance)
       show_context_menu_title
       exec "$TOOLS_DART" "$TOOLS_DIR/FlutterProjectTools.dart" "$TOOLS_ACTION" "$TOOLS_PROJECT" ;;
     *) print -u2 '未知 Flutter 工具动作。'; exit 2 ;;

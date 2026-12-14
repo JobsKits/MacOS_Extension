@@ -297,7 +297,7 @@ class PackageInstallLocationTests < Minitest::Test
         open_management_panel() { print -r -- "GUI=$JOBS_FINDER_INSTALL_LOCATION"; }
         manager_main() { manager_parse_options "$@" || return $?; manager_open_gui; }
       ZSH
-      entry = %w[JobsFileCreator JobsFileHasher JobsCommandShortcutCreator JobsDiskSpaceInfo].include?(package) ? 'main "$@"' : 'manager_main "$@"'
+      entry = source.match?(/^parse_options\(\)/) ? 'main "$@"' : 'manager_main "$@"'
       %w[build applications].each do |location|
         output, error, result = execute(source + "\n#{entry}\n", '--install-location', location)
         assert result.success?, "#{package}: #{error}"
@@ -584,7 +584,7 @@ class PackageInstallLocationTests < Minitest::Test
           run_uninstall_operation() { print -r -- unexpected-uninstall; }
           run_worker() { print -r -- "BUSINESS_CLEANUP=$JOBS_FINDER_CLEANUP_BUILD_PRODUCTS"; }
         ZSH
-        source += %w[JobsFileCreator JobsFileHasher JobsCommandShortcutCreator JobsDiskSpaceInfo].include?(package) ? "\nmain \"$@\"\n" : "\nmanager_main \"$@\"\n"
+        source += source.match?(/^parse_options\(\)/) ? "\nmain \"$@\"\n" : "\nmanager_main \"$@\"\n"
         environment = fixture_environment(dir).merge('JOBS_FINDER_CLEANUP_BUILD_PRODUCTS' => '0')
         output, error, result = execute(source, '--action', 'install', '--install-location', 'applications', '--cleanup-build-products', '--non-interactive', env: environment)
         assert result.success?, "#{package}: #{error}"
@@ -745,7 +745,7 @@ class PackageInstallLocationTests < Minitest::Test
           run_uninstall_operation() { print -u2 unexpected-uninstall; return 97; }
           run_worker() { print -u2 unexpected-worker; return 97; }
         ZSH
-        source += %w[JobsFileCreator JobsFileHasher JobsCommandShortcutCreator JobsDiskSpaceInfo].include?(package) ? "\nmain \"$@\"\n" : "\nmanager_main \"$@\"\n"
+        source += source.match?(/^parse_options\(\)/) ? "\nmain \"$@\"\n" : "\nmanager_main \"$@\"\n"
         output, error, result = execute(source, '--action', 'cleanup', '--install-location', 'applications', '--stop-request-file', stop, '--non-interactive', env: fixture_environment(dir))
         assert result.success?, "#{package}: #{error}"
         assert_includes output, "CLEANUP=applications|0|#{stop}", package
@@ -767,7 +767,7 @@ class PackageInstallLocationTests < Minitest::Test
     Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
       package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
       source = definitions(package)
-      source += %w[JobsFileCreator JobsFileHasher JobsCommandShortcutCreator JobsDiskSpaceInfo].include?(package) ? "\nparse_options \"$@\"\n" : "\nmanager_parse_options \"$@\"\n"
+      source += source.match?(/^parse_options\(\)/) ? "\nparse_options \"$@\"\n" : "\nmanager_parse_options \"$@\"\n"
       %w[install uninstall cleanup].each do |action|
         [['--stop-request-file', '/tmp/jobs batch.stop'], ['--stop-request-file=/tmp/jobs batch.stop']].each do |arguments|
           output, error, result = execute(source + "\nprint -r -- \"STOP=$JOBS_FINDER_STOP_REQUEST_FILE\"\n", '--action', action, '--install-location', 'applications', *arguments)
@@ -866,7 +866,7 @@ class PackageInstallLocationTests < Minitest::Test
       Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
         package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
         source = definitions(package)
-        source += if %w[JobsFileCreator JobsFileHasher JobsCommandShortcutCreator JobsDiskSpaceInfo].include?(package)
+        source += if source.match?(/^parse_options\(\)/)
                     <<~'ZSH'
                       parse_options --action cleanup --install-location applications --stop-request-file="$2" || exit $?
                       PROJECT_DIR="$HOME/$1"

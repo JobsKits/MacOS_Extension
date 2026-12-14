@@ -18,6 +18,8 @@
 
 供 [分层依赖内核](../【MacOS】ProjectDependencies.zsh/【MacOS】ProjectDependencies.zsh) 加载的函数模块，服务一键配置和独立依赖入口；不直接运行，加载时不执行安装。上级入口见 [Tools 说明](../README.md)。
 
+在一键配置窗口中等待用户操作时暂停计时，选择完成后继续。
+
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、工具准备与作用范围 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 - [**Node.js**](https://nodejs.org/)：按 `.nvmrc`、`.node-version` 和 `engines.node` 检查 Node 与同套 npm。优先复用健康候选；精确版本从官方归档下载并校验 SHA-256，保存到用户缓存；其它版本约束可使用已有 Homebrew。安装后重新读取版本并验证约束，失败停止。

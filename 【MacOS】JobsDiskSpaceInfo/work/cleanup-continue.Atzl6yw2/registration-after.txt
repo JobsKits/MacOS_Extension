@@ -1,0 +1,3 @@
++    com.jobs.diskspaceinfo.findersync(1.0)	AEF83AE8-DEC6-4E19-8ECE-E45CDEC2948B	2026-12-04 02:34:40 +0000	/Applications/Jobs自定义右键菜单.app/Contents/Applications/JobsDiskSpaceInfo.app/Contents/PlugIns/JobsDiskSpaceInfoFinderSync.appex
++    com.jobs.diskspaceinfo.findersync(1.0)	2CD9E73F-C2F0-4EC8-A6C0-FA7B33B110A9	2026-12-04 03:00:42 +0000	/Users/jobs/Documents/GitHub/JobsGenesis/OS@Extension/MacOS@Extension/【MacOS】JobsDiskSpaceInfo/work/cleanup-continue.Atzl6yw2/Build/Products/Release/JobsDiskSpaceInfo.app/Contents/PlugIns/JobsDiskSpaceInfoFinderSync.appex
+ (2 plug-ins)

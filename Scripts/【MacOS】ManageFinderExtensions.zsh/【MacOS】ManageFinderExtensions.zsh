@@ -685,7 +685,7 @@ JOBS_FINDER_STOP_REQUEST_FILE=""
 JOBS_FINDER_BLOCKED_FILE=""
 MANAGER_CONTROL_DIRECTORY=""
 
-FEATURE_KEYS=(project-tools path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools frontend-tools terminal_opener ios-tools)
+FEATURE_KEYS=(project-tools path_copier command-shortcut-create file-create file-hash mermaid-export file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools frontend-tools terminal_opener ios-tools)
 typeset -A FEATURE_TITLE
 typeset -A FEATURE_PROJECT_DIR
 typeset -A FEATURE_SCHEME
@@ -768,12 +768,19 @@ FEATURE_EXTENSION_NAME[disk-space-info]="JobsDiskSpaceInfoFinderSync.appex"
 FEATURE_EXTENSION_ID[disk-space-info]="com.jobs.diskspaceinfo.findersync"
 
 FEATURE_TITLE[file-hash]="查看文件指纹 Hash（SHA-256）"
+FEATURE_TITLE[mermaid-export]="导出 Mermaid 图"
 FEATURE_PROJECT_DIR[file-hash]="JobsFileHasher"
+FEATURE_PROJECT_DIR[mermaid-export]="JobsMermaidExporter"
 FEATURE_SCHEME[file-hash]="JobsFileHasher"
+FEATURE_SCHEME[mermaid-export]="JobsMermaidExporter"
 FEATURE_APP_NAME[file-hash]="JobsFileHasher"
+FEATURE_APP_NAME[mermaid-export]="JobsMermaidExporter"
 FEATURE_APP_ID[file-hash]="com.jobs.filehasher"
+FEATURE_APP_ID[mermaid-export]="com.jobs.mermaidexporter"
 FEATURE_EXTENSION_NAME[file-hash]="JobsFileHasherFinderSync.appex"
+FEATURE_EXTENSION_NAME[mermaid-export]="JobsMermaidExporterFinderSync.appex"
 FEATURE_EXTENSION_ID[file-hash]="com.jobs.filehasher.findersync"
+FEATURE_EXTENSION_ID[mermaid-export]="com.jobs.mermaidexporter.findersync"
 
 FEATURE_TITLE[file-visibility]="隐藏 / 显示所选项目"
 FEATURE_PROJECT_DIR[file-visibility]="JobsFileVisibility"
@@ -980,6 +987,9 @@ for frontend_project_id in "${FRONTEND_PROJECT_IDS[@]}"; do
   for frontend_action_id in "${FRONTEND_ACTION_IDS[@]}"; do
     FRONTEND_FUNCTION_IDS+=("$frontend_project_id-$frontend_action_id")
   done
+  if [[ "$frontend_project_id" == frontend-harmony ]]; then
+    FRONTEND_FUNCTION_IDS+=(frontend-harmony-open-deveco)
+  fi
 done
 unset frontend_project_id frontend_action_id
 
@@ -998,8 +1008,8 @@ FEATURE_APP_ID[ios-tools]="com.jobs.JobsIOSTools"
 FEATURE_EXTENSION_NAME[ios-tools]="JobsIOSToolsFinderSync.appex"
 FEATURE_EXTENSION_ID[ios-tools]="com.jobs.JobsIOSTools.FinderSyncExtension"
 
-IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project)
-SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance "${FRONTEND_FUNCTION_IDS[@]}")
+IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock)
+SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash mermaid-export file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-android-doctor flutter-ios-doctor flutter-web-doctor flutter-macos-doctor flutter-windows-doctor flutter-linux-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance "${FRONTEND_FUNCTION_IDS[@]}")
 SELECTABLE_FUNCTION_TITLE[git_remote]="打开 Git 远程地址"
 SELECTABLE_FUNCTION_PROJECT_KEY[git_remote]="project-tools"
 SELECTABLE_FUNCTION_TITLE[git_remote_copier]="复制 Git 远程地址"
@@ -1015,7 +1025,9 @@ SELECTABLE_FUNCTION_PROJECT_KEY[environment-update]="environment-update"
 SELECTABLE_FUNCTION_TITLE[disk-space-info]="磁盘空间总览（附：磁盘清理）"
 SELECTABLE_FUNCTION_PROJECT_KEY[disk-space-info]="disk-space-info"
 SELECTABLE_FUNCTION_TITLE[file-hash]="查看文件指纹 Hash（SHA-256）"
+SELECTABLE_FUNCTION_TITLE[mermaid-export]="导出 Mermaid 图"
 SELECTABLE_FUNCTION_PROJECT_KEY[file-hash]="file-hash"
+SELECTABLE_FUNCTION_PROJECT_KEY[mermaid-export]="mermaid-export"
 SELECTABLE_FUNCTION_TITLE[file-visibility]="隐藏 / 显示所选项目"
 SELECTABLE_FUNCTION_PROJECT_KEY[file-visibility]="file-visibility"
 SELECTABLE_FUNCTION_TITLE[permanent-delete]="永久删除所选项目"
@@ -1121,8 +1133,10 @@ SELECTABLE_FUNCTION_TITLE[ios-run-project]="从终端运行 iOS 项目"
 SELECTABLE_FUNCTION_PROJECT_KEY[ios-run-project]="ios-tools"
 SELECTABLE_FUNCTION_TITLE[ios-package-project]="打包 iOS 项目"
 SELECTABLE_FUNCTION_PROJECT_KEY[ios-package-project]="ios-tools"
+SELECTABLE_FUNCTION_TITLE[ios-pif-unlock]="PIF解锁"
+SELECTABLE_FUNCTION_PROJECT_KEY[ios-pif-unlock]="ios-tools"
 
-FLUTTER_ACTION_IDS=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download codegen package-ios package-android package-ohos native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance)
+FLUTTER_ACTION_IDS=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download codegen package-ios package-android package-ohos native-doctor harmony-doctor android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance)
 SELECTABLE_FUNCTION_TITLE[flutter-project-setup]="一键配置 Flutter 项目"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-project-setup]="flutter-tools"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-project-setup]="project-setup"
@@ -1276,6 +1290,24 @@ SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-native-doctor]="native-doctor"
 SELECTABLE_FUNCTION_TITLE[flutter-harmony-doctor]="OpenHarmony Flutter 环境体检"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-harmony-doctor]="flutter-tools"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-harmony-doctor]="harmony-doctor"
+SELECTABLE_FUNCTION_TITLE[flutter-android-doctor]="Android Flutter 环境体检"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-android-doctor]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-android-doctor]="android-doctor"
+SELECTABLE_FUNCTION_TITLE[flutter-ios-doctor]="iOS Flutter 环境体检"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-ios-doctor]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-ios-doctor]="ios-doctor"
+SELECTABLE_FUNCTION_TITLE[flutter-web-doctor]="Web Flutter 环境体检"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-web-doctor]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-web-doctor]="web-doctor"
+SELECTABLE_FUNCTION_TITLE[flutter-macos-doctor]="macOS Flutter 环境体检"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-macos-doctor]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-macos-doctor]="macos-doctor"
+SELECTABLE_FUNCTION_TITLE[flutter-windows-doctor]="Windows Flutter 环境体检"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-windows-doctor]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-windows-doctor]="windows-doctor"
+SELECTABLE_FUNCTION_TITLE[flutter-linux-doctor]="Linux Flutter 环境体检"
+SELECTABLE_FUNCTION_PROJECT_KEY[flutter-linux-doctor]="flutter-tools"
+SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-linux-doctor]="linux-doctor"
 SELECTABLE_FUNCTION_TITLE[flutter-repair-android]="修复 Android SDK / platforms 缺失"
 SELECTABLE_FUNCTION_PROJECT_KEY[flutter-repair-android]="flutter-tools"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-repair-android]="repair-android"
@@ -1296,12 +1328,15 @@ SELECTABLE_FUNCTION_PROJECT_KEY[flutter-maintenance]="flutter-tools"
 typeset -A FRONTEND_PROJECT_TITLES FRONTEND_ACTION_TITLES
 FRONTEND_PROJECT_TITLES=(frontend-rn RN frontend-android Android frontend-harmony 鸿蒙 frontend-web Web frontend-uniapp uni-app)
 FRONTEND_ACTION_TITLES=(configure 配置开发环境 run 从终端运行项目 build 构建与打包 pull 拉取项目依赖
-  export 提取依赖快照 import 导入依赖快照 upgrade 升级项目依赖 automation 自动化工具 doctor 项目体检 clean 清理构建产物)
+  export 提取依赖快照 import 导入依赖快照 upgrade 升级项目依赖 automation 自动化工具 doctor 项目体检
+  clean 清理构建产物 open-deveco '用 DevEco-Studio 打开')
 for frontend_feature_id in "${FRONTEND_FUNCTION_IDS[@]}"; do
-  SELECTABLE_FUNCTION_TITLE[$frontend_feature_id]="${FRONTEND_PROJECT_TITLES[${frontend_feature_id%-*}]} · ${FRONTEND_ACTION_TITLES[${frontend_feature_id##*-}]}"
+  frontend_action_id="${${frontend_feature_id#frontend-}#*-}"
+  frontend_project_id="${frontend_feature_id%-$frontend_action_id}"
+  SELECTABLE_FUNCTION_TITLE[$frontend_feature_id]="${FRONTEND_PROJECT_TITLES[$frontend_project_id]} · ${FRONTEND_ACTION_TITLES[$frontend_action_id]}"
   SELECTABLE_FUNCTION_PROJECT_KEY[$frontend_feature_id]="frontend-tools"
 done
-unset frontend_feature_id
+unset frontend_feature_id frontend_project_id frontend_action_id
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter-maintenance]="maintenance"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter_version_manager]="sdk-manage"
 SELECTABLE_FUNCTION_FLUTTER_ACTION[flutter_sdk_version]="sdk-version"
@@ -1575,14 +1610,13 @@ append_selected_function_id_if_needed() {
 }
 # 旧的前端组标识展开为全部叶子，配置重叠按损坏处理。
 expand_frontend_feature_tokens() {
-  local input="$1" mode="$2" token="" action="" identifier=""
+  local input="$1" mode="$2" token="" identifier=""
   local -a expanded=() items=()
   [[ "$input" != ,* && "$input" != *, && "$input" != *,,* ]] || return 1
   for token in ${(s:,:)input}; do
     items=("$token")
     if (( ${FRONTEND_PROJECT_IDS[(Ie)$token]} )); then
-      items=()
-      for action in "${FRONTEND_ACTION_IDS[@]}"; do items+=("$token-$action"); done
+      items=("${(@M)FRONTEND_FUNCTION_IDS:#${token}-*}")
     fi
     for identifier in "${items[@]}"; do
       if [[ "$mode" == configuration ]]; then
@@ -1634,7 +1668,7 @@ parse_feature_selection() {
       elif [[ "$selected_function_id" == flutter-package ]]; then
         flutter_actions+=(package-ios package-android package-ohos)
       elif [[ "$selected_function_id" == flutter-doctor ]]; then
-        flutter_actions+=(native-doctor harmony-doctor)
+        flutter_actions+=(native-doctor harmony-doctor android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor)
       else
         flutter_actions+=("${SELECTABLE_FUNCTION_FLUTTER_ACTION[$selected_function_id]}")
       fi
@@ -2027,7 +2061,7 @@ open_host_for_extension_registration() {
   local app_path="$2"
   local open_arguments=(-gj "$app_path")
 
-  if [[ "$key" == command-shortcut-create || "$key" == file-create || "$key" == file-hash || "$key" == file-visibility || "$key" == permanent-delete || "$key" == send-to || "$key" == disk-space-info || "$key" == environment-update ]]; then
+  if [[ "$key" == command-shortcut-create || "$key" == file-create || "$key" == file-hash || "$key" == mermaid-export || "$key" == file-visibility || "$key" == permanent-delete || "$key" == send-to || "$key" == disk-space-info || "$key" == environment-update ]]; then
     open_arguments+=(--args --initialize-finder-extension)
   fi
   if [[ "$key" == "run-authorize" || "$key" == "run-revoke" || "$key" == "ipa-resign" || "$key" == "hidden-files-toggle" || "$key" == "ios-tools" || "$key" == "ios-simulator-create" || "$key" == "android-simulator-create" || "$key" == "android-simulator-repair" || "$key" == "harmony-simulator-create" || "$key" == "harmony-simulator-repair" || "$key" == "git-proxy-configure" ]]; then
@@ -2233,6 +2267,17 @@ validate_group_configuration() {
     seen+=("$identifier")
   done
 }
+# 仅旧配置继承原生体检的六个平台；标记随同 CSV 一起原子发布。
+jobs_flutter_doctor_selection() {
+  local config="$1" value="$2" feature="" platform_actions=(android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor)
+  if [[ ",$value," == *,native-doctor,* ]] && ! /usr/bin/xattr -p com.jobs.flutter.platform-doctors "$config" >/dev/null 2>&1; then
+    for feature in "${platform_actions[@]}"; do
+      [[ ",$value," != *",$feature,"* ]] || { print -nr -- "$value"; return 0; }
+    done
+    value+=",${(j:,:)platform_actions}"
+  fi
+  print -nr -- "$value"
+}
 # 读取安装前的实际开关；Terminal 的旧安装从当前启用产物 Info 中恢复默认值。
 read_group_configuration() {
   local key="$1" config_path="$(configuration_path_for_key "$1")"
@@ -2247,6 +2292,10 @@ read_group_configuration() {
       return 0
     fi
     validate_group_configuration "$key" "$value" || { print -u2 -- "功能配置损坏，已停止：$config_path"; return 1; }
+    if [[ "$key" == flutter-tools ]]; then
+      jobs_flutter_doctor_selection "$config_path" "$value"
+      return $?
+    fi
     print -nr -- "$value"
     return 0
   fi
@@ -2276,7 +2325,9 @@ write_group_configuration() {
   [[ ! -L "$config_path" && ! -L "$directory" ]] || return 1
   /bin/mkdir -p "$directory" || return 1
   temporary="$(/usr/bin/mktemp "$directory/.features.XXXXXXXX")" || return 1
-  if ! print -nr -- "$value" > "$temporary" || ! /bin/chmod 600 "$temporary" || ! /bin/mv -f "$temporary" "$config_path"; then
+  if ! print -nr -- "$value" > "$temporary" || ! /bin/chmod 600 "$temporary" ||
+     { [[ "$config_path" == "$FLUTTER_FEATURE_CONFIG_PATH" ]] && ! /usr/bin/xattr -w com.jobs.flutter.platform-doctors 1 "$temporary"; } ||
+     ! /bin/mv -f "$temporary" "$config_path"; then
     /bin/rm -f "$temporary"
     return 1
   fi
@@ -2569,6 +2620,7 @@ persist_flutter_feature_selection() {
   fi
   temporary_path="$(/usr/bin/mktemp "${FLUTTER_FEATURE_CONFIG_DIR}/.flutter-features.XXXXXX")" || return 1
   if ! print -nr -- "$FLUTTER_TOOLS_ENABLED_FEATURES" > "$temporary_path" ||
+     ! /usr/bin/xattr -w com.jobs.flutter.platform-doctors 1 "$temporary_path" ||
      ! /bin/mv -f "$temporary_path" "$FLUTTER_FEATURE_CONFIG_PATH"; then
     /bin/rm -f "$temporary_path"
     error_echo "无法保存 Flutter 功能选择：${FLUTTER_FEATURE_CONFIG_PATH}"

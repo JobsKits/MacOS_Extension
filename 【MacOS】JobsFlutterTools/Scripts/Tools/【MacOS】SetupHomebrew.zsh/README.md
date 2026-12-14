@@ -24,6 +24,8 @@
 
 CLT或Apple许可由本人处理；安装失败不自动改用另一位置，不继续下游。
 
+从配置面板选择安装路径时暂停计时，随后继续累计程序耗时。
+
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】SetupHomebrew.zsh](./【MacOS】SetupHomebrew.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。

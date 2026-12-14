@@ -957,7 +957,7 @@ show_script_intro_and_wait() {
         read -r "?$(jobs_prompt_render "按回车确认精确恢复；Ctrl+C 取消：")" answer || return 2
         [[ -z "$answer" ]] || return 2
     else
-        jobs_prompt_output print -r -- '菜单：直接回车安装；输入 C 检查；输入 R 恢复；其它输入取消。'
+        jobs_prompt_output --question print -r -- '菜单：直接回车安装；输入 C 检查；输入 R 恢复；其它输入取消。'
         read -r "?$(jobs_prompt_render '请选择：')" answer || return 2
         case "${answer:l}" in
             '') MODE=install ;;
@@ -1429,7 +1429,7 @@ perform_installation() {
         return 1
     fi
     record_audit install applied
-    print -r -- "安装完成。运行入口：$RUNTIME_FILE"
+    printf '\033[1;32m%s\033[0m\n' "✔ 安装完成。运行入口：$RUNTIME_FILE" | jobs_prompt_filter
     print -r -- "精确快照：$CURRENT_SNAPSHOT"
     print -r -- '重新打开终端，或在现有终端执行 source "$HOME/.zshrc"。普通 git 命令自动使用动态入口。'
     if sourcetree_installed; then

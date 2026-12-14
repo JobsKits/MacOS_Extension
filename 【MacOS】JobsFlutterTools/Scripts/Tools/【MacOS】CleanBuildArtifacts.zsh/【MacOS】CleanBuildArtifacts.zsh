@@ -1226,7 +1226,12 @@ jobs_clean_main() {
     jobs_clean_validate "$target" || return 1
     /bin/rm -rf -- "$target" || { print -u2 -r -- "清理失败：$target"; return 1; }
   done
-  print -- '构建产物清理完成。源码、锁文件、依赖与全局缓存保留。'
+  local success='✔ 构建产物清理完成。源码、锁文件、依赖与全局缓存保留。'
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+    printf '\033[1;32m%s\033[0m\n' "$success"
+  else
+    print -r -- "$success"
+  fi
 }
 
 jobs_clean_main "$@"

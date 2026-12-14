@@ -900,7 +900,9 @@ show_file_content_intro() {
 
 # 系统 Perl 用安全标志打开同一文件句柄；不依赖第三方工具，不拼接或执行文件正文。
 file_content_run() {
-  /usr/bin/perl /dev/fd/3 "$@" 3<<'PERL'
+  local choice_color=0
+  if [[ -t 0 && -t 1 ]] && jobs_prompt_color_ready; then choice_color=1; fi
+  /usr/bin/perl /dev/fd/3 "$choice_color" "$@" 3<<'PERL'
 use strict;
 use warnings;
 use utf8;
@@ -912,6 +914,7 @@ binmode STDERR, ':encoding(UTF-8)';
 $SIG{INT} = sub { exit 130 };
 $SIG{HUP} = sub { exit 129 };
 $SIG{TERM} = sub { exit 143 };
+my $choice_color = shift @ARGV;
 
 sub safe_text {
     my ($text, $metadata) = @_;
@@ -926,8 +929,8 @@ sub confirm {
         print "已取消：当前没有可交互终端。\n";
         return 0;
     }
-    my $choice_color = -t STDIN && -t STDOUT && !exists $ENV{NO_COLOR} && ($ENV{TERM} // '') ne '' && ($ENV{TERM} // '') ne 'dumb' && ($ENV{PLAIN_OUTPUT} // '') ne '1' && ($ENV{IS_SOURCETREE_RUNTIME} // '') ne '1';
-    print "输入 YES 继续；", ($choice_color ? "\033[1;32m直接回车取消：\033[0m" : "直接回车取消：");
+    my $prompt = "输入全大写 YES（区分大小写）继续；其他输入取消：";
+    print($choice_color ? "\033[1;31m$prompt\033[0m" : $prompt);
     STDOUT->flush();
     my $answer = <STDIN>;
     unless (defined $answer) {

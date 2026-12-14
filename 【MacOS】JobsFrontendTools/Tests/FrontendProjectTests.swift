@@ -33,7 +33,7 @@ struct FrontendProjectTests {
         precondition(FrontendProject.detect(at: rn) == .rn)
         let uniapp = try fixture("uniapp", ["package.json": rnManifest, "src/manifest.json": "{}", "src/pages.json": "{}"])
         precondition(FrontendProject.detect(at: uniapp) == .uniapp)
-        let harmony = try fixture("鸿蒙", ["build-profile.json5": "{}", "oh-package.json5": "{}"])
+        let harmony = try fixture("鸿蒙 仓颉 & % +", ["build-profile.json5": "{}", "oh-package.json5": "{}"])
         precondition(FrontendProject.detect(at: harmony) == .harmony)
         let android = try fixture("Android", ["settings.gradle.kts": "include(\":mobile\")", "mobile/src/main/AndroidManifest.xml": ""])
         precondition(FrontendProject.detect(at: android) == .android)
@@ -55,6 +55,11 @@ struct FrontendProjectTests {
         precondition(decoded?.directory.path == rn.path && decoded?.action == .run && decoded?.project == .rn)
         let invalid = URL(string: "jobsfrontendtools://rn/run?project=a&project=b")!
         precondition(FrontendRequest(url: invalid) == nil)
+        let openHarmony = FrontendRequest(project: .harmony, action: .openDevEco, directory: harmony)
+        let decodedOpen = openHarmony.url.flatMap(FrontendRequest.init(url:))
+        precondition(decodedOpen?.directory.path == harmony.path && decodedOpen?.action == .openDevEco)
+        let openOther = FrontendRequest(project: .rn, action: .openDevEco, directory: rn)
+        precondition(openOther.url.flatMap(FrontendRequest.init(url:)) == nil)
         let terminalWorker = directory.appendingPathComponent("回执 ' & %.sh")
         try #"""
         printf '%s\0' "$JOBS_CONTEXT_MENU_TITLE" "$1" "$2" "$3"
@@ -75,20 +80,29 @@ struct FrontendProjectTests {
         let config = directory.appendingPathComponent("config")
         precondition(FrontendConfiguration.enabledActions(for: .rn, at: config).isEmpty)
         try "frontend-rn,frontend-web-build,frontend-web-run".write(to: config, atomically: true, encoding: .utf8)
-        precondition(FrontendConfiguration.enabledActions(for: .rn, at: config) == FrontendAction.allCases)
+        precondition(FrontendConfiguration.enabledActions(for: .rn, at: config) == FrontendAction.available(for: .rn))
         precondition(FrontendConfiguration.enabledActions(for: .web, at: config) == [.run, .build])
         precondition(FrontendConfiguration.enabledActions(for: .android, at: config).isEmpty)
         try "frontend-rn,frontend-rn-run".write(to: config, atomically: true, encoding: .utf8)
         precondition(FrontendConfiguration.enabledActions(for: .rn, at: config).isEmpty)
         try "frontend-rn-invalid".write(to: config, atomically: true, encoding: .utf8)
         precondition(FrontendConfiguration.enabledActions(for: .rn, at: config).isEmpty)
+        try "frontend-harmony-open-deveco,frontend-rn-run".write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendConfiguration.enabledActions(for: .harmony, at: config) == [.openDevEco])
+        precondition(FrontendConfiguration.enabledActions(for: .rn, at: config) == [.run])
+        try "frontend-harmony,frontend-web-run".write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendConfiguration.enabledActions(for: .harmony, at: config).contains(.openDevEco))
+        try "frontend-harmony-run".write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendConfiguration.enabledActions(for: .harmony, at: config) == [.run])
+        try "frontend-rn-open-deveco,frontend-harmony-run".write(to: config, atomically: true, encoding: .utf8)
+        precondition(FrontendConfiguration.enabledActions(for: .harmony, at: config).isEmpty)
         let all = FrontendProject.allCases.flatMap { project in
-            FrontendAction.allCases.map { $0.identifier(for: project) }
+            FrontendAction.available(for: project).map { $0.identifier(for: project) }
         }.joined(separator: ",")
         precondition(all.utf8.count > 1024)
         try all.write(to: config, atomically: true, encoding: .utf8)
         precondition(FrontendProject.allCases.allSatisfy {
-            FrontendConfiguration.enabledActions(for: $0, at: config) == FrontendAction.allCases
+            FrontendConfiguration.enabledActions(for: $0, at: config) == FrontendAction.available(for: $0)
         })
         print("FrontendProjectTests: project detection, actions and terminal title passed")
     }

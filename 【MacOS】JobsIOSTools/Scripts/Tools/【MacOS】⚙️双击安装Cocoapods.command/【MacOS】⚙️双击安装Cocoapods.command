@@ -1656,8 +1656,8 @@ run_original_logic() {
     # 回车：跳过；输入任意字符：执行升级（按你的要求）
     local what="$1"
     info_echo "🔄 检测到 ${what} 已安装。"
-    jobs_prompt_output echo "👉 回车：跳过升级"
-    jobs_prompt_output echo "👉 输入任意字符后回车：执行升级"
+    jobs_prompt_output --question echo "👉 回车：跳过升级"
+    jobs_prompt_output --question echo "👉 输入任意字符后回车：执行升级"
     local confirm
     IFS= read -r confirm
     [[ -n "$confirm" ]]

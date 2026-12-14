@@ -353,7 +353,7 @@ class FinderFeatureSelectionTests < Minitest::Test
               buildWindow(screenSize: NSSize(width: 1440, height: 900))
               let all = FeatureOption.all.map { $0.identifier }
               let grouped = FeatureGroup.all.flatMap { $0.identifiers }
-              expect(FeatureOption.flutter.count == 57, "Flutter includes all dependency upgrade actions")
+              expect(FeatureOption.flutter.count == 63, "Flutter includes all dependency upgrade actions")
               expect(!all.contains("git-sourcetree"), "retired Sourcetree entry is absent from management choices")
               let privateActions = ["flutter-export-private-dependencies", "flutter-import-private-dependencies"]
               expect(privateActions.allSatisfy { action in all.filter { $0 == action }.count == 1 }, "private export and import each occur exactly once")
@@ -365,11 +365,14 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(FeatureGroup.all.count == 11 && !FeatureGroup.all.contains { $0.identifier == "frontend" }, "the frontend tools belong to five separate top-level groups")
               expect(frontendGroups.map { $0.group.identifier } == frontendIDs, "frontend groups appear in the expected order")
               for frontend in frontendGroups {
-                  let expected = frontendActions.map { "\(frontend.group.identifier)-\($0)" }
-                  expect(frontend.group.identifiers == expected, "every framework exposes its own ten actionable leaves")
-                  expect(frontend.summary.stringValue == "已选 0 / 10", "each framework reports its own selection count")
+                  var expected = frontendActions.map { "\(frontend.group.identifier)-\($0)" }
+                  if frontend.group.identifier == "frontend-harmony" {
+                      expected.append("frontend-harmony-open-deveco")
+                  }
+                  expect(frontend.group.identifiers == expected, "the IDE action belongs only to HarmonyOS")
+                  expect(frontend.summary.stringValue == "已选 0 / \(expected.count)", "each framework reports its own selection count")
               }
-              let frontendLabels = frontendGroups.map { $0.group.title } + frontendGroups[0].group.options.map { $0.title }
+              let frontendLabels = frontendGroups.map { $0.group.title } + frontendGroups[2].group.options.map { $0.title }
               for language in ["bo", "de", "es", "fr", "ja", "ko", "ru"] {
                   for label in frontendLabels {
                       let english = preferences.text(label, language: "en")
@@ -396,6 +399,7 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(general.group.identifiers.contains("file-create"), "file creation belongs to file and general tools")
               expect(general.group.identifiers.contains("command-shortcut-create"), "command launcher belongs to file and general tools")
               expect(FeatureOption.independent.filter { $0.identifier == "command-shortcut-create" }.map { $0.title } == ["创建脚本快捷入口"], "command launcher is one independent action")
+              expect(FeatureOption.independent.filter { $0.identifier == "mermaid-export" }.map { $0.title } == ["导出 Mermaid 图"], "Mermaid export is one independent action")
               expect(FeatureOption.independent.filter { $0.identifier == "file-create" }.map { $0.title } == ["新建文件"], "file creation remains an independent action exactly once")
               expect(checkedIdentifiers().isEmpty, "management starts with no implicit selection")
               let selectAll = selectAllButton!
@@ -426,6 +430,9 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(Array(ios.group.identifiers.prefix(2)) == ["pod_install", "ios-pod-update"], "Pod Install and Pod Update are adjacent")
               expect(ios.group.options[0].title == "Pod Install" && ios.group.options[1].title == "Pod Update", "Pod titles use initial capitals")
               expect(ios.group.identifiers.contains("ios-clean-build-artifacts"), "iOS cleanup belongs to the iOS group")
+              let unlock = ios.group.options.first { $0.identifier == "ios-pif-unlock" }
+              expect(unlock?.title == "PIF解锁" && unlock?.icon == "🔓", "PIF unlock is a separate iOS row with its icon")
+              expect(preferences.text("PIF解锁", language: "en") == "Unlock PIF", "the PIF action follows the panel language")
               expect(!all.contains("ios-clean-cache"), "overlapping iOS cleanup is not a second option")
               expect(FeatureOption.all.filter { $0.identifier != "flutter-package-ohos" }.allSatisfy { !$0.title.contains("鸿蒙") }, "only the relevant group header names HarmonyOS")
               expect(FeatureOption.all.first { $0.identifier == "flutter-package-ohos" }?.title == "打包鸿蒙（HAP + APP）", "Harmony packaging states both outputs")
@@ -447,7 +454,10 @@ class FinderFeatureSelectionTests < Minitest::Test
               rn.checkbox.performClick(nil)
               checkboxes.first { $0.option.identifier == "frontend-rn-run" }!.button.performClick(nil)
               expect(rn.summary.stringValue == "已选 1 / 10", "selecting RN run alone updates only the RN count")
-              expect(frontendGroups.dropFirst().allSatisfy { $0.summary.stringValue == "已选 10 / 10" }, "sibling frameworks retain their selections")
+              expect(frontendGroups.dropFirst().allSatisfy { group in
+                  let count = group.group.identifiers.count
+                  return group.summary.stringValue == "已选 \(count) / \(count)"
+              }, "sibling frameworks retain their selections")
               expect(rn.checkbox.state == .mixed, "a partly selected group uses mixed state")
               rn.checkbox.performClick(nil)
               expect(rn.checkbox.state == .on && rn.summary.stringValue == "已选 10 / 10", "clicking a mixed group selects its remaining rows")
@@ -455,7 +465,7 @@ class FinderFeatureSelectionTests < Minitest::Test
               flutter.checkbox.performClick(nil)
               expect(checkedIdentifiers().count == all.count - FeatureOption.flutter.count, "Flutter clear changes all leaf actions only")
               checkboxes.first { $0.option.identifier == "flutter-package-android" }!.button.performClick(nil)
-              expect(flutter.summary.stringValue == "已选 1 / 57", "one Flutter submenu can be installed")
+              expect(flutter.summary.stringValue == "已选 1 / \(FeatureOption.flutter.count)", "one Flutter submenu can be installed")
               print("group controls and function identifiers passed")
           }
 
@@ -619,6 +629,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       try FeatureSelectionController.parseArguments(["--scope", "git-pull,path_copier,flutter-run", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "git-pull,run-authorize"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "file-create", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "mermaid-export", "--action", "uninstall"]).verifyScope()
       for arguments in [["--action", "delete"], ["--scope", ""], ["--scope", "git-pull,"], ["--scope", "unknown"], ["--action"], ["--unknown", "x"]] {
           do {
               _ = try FeatureSelectionController.parseArguments(arguments)
@@ -644,7 +655,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       assert status.success?, output
       assert_includes output, 'group controls and function identifiers passed'
       assert_includes output, 'management actions and cancellation passed'
-      assert_equal 4, output.scan(/^scope .* passed$/).count, output
+      assert_equal 5, output.scan(/^scope .* passed$/).count, output
       assert_equal 12, output.scan(/^layout .* passed$/).count, output
     end
   end

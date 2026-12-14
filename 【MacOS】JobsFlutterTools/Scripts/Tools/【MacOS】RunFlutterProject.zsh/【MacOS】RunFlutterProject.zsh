@@ -999,6 +999,17 @@ function run(a) {
     function clean(v) { v=String(v===undefined?'':v); if(/[\x00-\x1f\x7f]/.test(v)) throw Error('字段含控制字符'); return v; }
     function sha(v) { return /^[0-9a-f]{40}$/i.test(v||'') ? v.toLowerCase() : ''; }
     function version(v) { return /^v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(v||'') ? v : ''; }
+    if(a[0]==='publish-checkout') {
+        if (!$.NSFileManager.defaultManager.moveItemAtPathToPathError(a[1],a[2],null)) throw Error('目标已存在或无法放入 FVM 缓存');
+        return 'installed';
+    }
+    if(a[0]==='stable-git-release') {
+        var m=json(a[1]), wanted=a[2], current=m.current_release && sha(m.current_release.stable);
+        var rows=m.releases.filter(function(r) {return r.channel==='stable' && /^\d+\.\d+\.\d+$/.test(r.version) && sha(r.hash) &&
+            (wanted==='stable' ? current && r.hash===current : r.version===wanted.replace(/^v/,''));});
+        if (!rows.length || rows.some(function(r){return r.hash!==rows[0].hash || r.version!==rows[0].version;})) throw Error('官方正式版标签和提交不唯一');
+        return rows[0].version+'\t'+rows[0].hash;
+    }
     if(a[0]==='json-valid') { json(a[1]); return 'valid'; }
     if(a[0]==='identity') {
         var root=a[1], wanted=a[2], engine=sha(a[4]) || (!a[4] ? sha(text(root+'/bin/internal/engine.version').trim()) : '');
@@ -1037,7 +1048,7 @@ function run(a) {
         return [m.size,hex].join('\t');
     }
     if(a[0]==='probe') {
-        var headers=text(a[1]), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
+        var headers=text(a[1]).replace(/\r\n/g,'\n').trim().split(/\n\n(?=HTTP\/)/i).pop(), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
         if(!body) throw Error('无样本');
         var size=Number(body.length),code=Number(metrics[0]),total=Number(a[4]),md5=a[5],kind=a[6];
         var ranges=headers.match(/content-range:\s*bytes\s+0-(\d+)\/(\d+)/ig)||[],range=ranges.length?/0-(\d+)\/(\d+)/.exec(ranges[ranges.length-1]):null;
@@ -1045,7 +1056,7 @@ function run(a) {
         else if(code!==206 || !range || Number(range[2])<=0 || Number(range[1])>=Number(range[2]) || (total&&Number(range[2])!==total)) throw Error('非匹配206/对象总长');
         if(!size || size>262144 || (kind!=='source'&&size<Math.min(4096,total||4096))) throw Error('样本长度无效');
         if(kind!=='source' && range && Number(a[8])===0 && size!==Number(range[1])+1) throw Error('完整样本与Range长度不一致');
-        var etags=headers.match(/etag:\s*(?:W\/)?"?([a-f0-9]{32})"?/ig)||[],etag=etags.length?/([a-f0-9]{32})/i.exec(etags[etags.length-1])[1].toLowerCase():'';
+        var etagMatch=/^etag:[ \t]*"([a-f0-9]{32})"[ \t]*$/im.exec(headers),etag=etagMatch?etagMatch[1].toLowerCase():'';
         if(md5 && etag!==md5) throw Error('ETag与官方对象MD5不一致');
         var preview=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(body,$.NSISOLatin1StringEncoding))||'';
         if(kind==='source') { if(/^\s*(?:<!doctype\s+html|<html|\{\s*"error")/i.test(preview)) throw Error('错误页面'); if(a[7] && preview.indexOf(a[7])<0) throw Error('原始来源正文未匹配预期'); }
@@ -1107,15 +1118,17 @@ jfs_route_curl() {
 }
 # 小型官方JSON通过原有网络候选获取，最终还需按具体对象身份解析。
 jfs_route_fetch_json() {
-    local url="$1" output="$2" index=0 task="" result=1
+    local url="$1" output="$2" index=0 result=1
     local -a tasks=()
     for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        ( jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
+        ( : > "$output.$index" && jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
         tasks+=($!)
     done
-    for task in "${tasks[@]}"; do wait "$task" 2>/dev/null || true; done
-    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        if [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then /bin/cp "$output.$index" "$output"; return 0; fi
+    for (( index=1; index<=${#tasks}; index++ )); do
+        wait "$tasks[index]" 2>/dev/null || continue
+        if (( result )) && [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then
+            /bin/cp "$output.$index" "$output" && result=0
+        fi
     done
     return "$result"
 }
@@ -1129,7 +1142,7 @@ jfs_route_bases() {
     elif [[ -n "$JFS_SDK_DEFAULT_BASE" && "$JFS_SDK_DEFAULT_BASE" != https://storage.googleapis.com && "$JFS_SDK_DEFAULT_BASE" != https://storage.flutter-io.cn ]]; then
         JFS_BASES=("$JFS_SDK_DEFAULT_BASE")
     else
-        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn)
+        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn https://mirror.sjtu.edu.cn)
     fi
 }
 # 只有真实官方origin或公开元数据证明，才把未显式授权的对象发给公共镜像。
@@ -1205,7 +1218,7 @@ jfs_route_target() {
         [[ -n "$details" ]] || return 1
         IFS=$'\t' read -r JFS_VERSION JFS_OBJECT JFS_SHA JFS_ENGINE <<< "$details"
         JFS_TRUST_NOTE="发布SHA来源：$manifest_source；具体版本/宿主架构已匹配。"
-        case "$manifest_source" in Google*|https://storage.googleapis.com*|https://storage.flutter-io.cn*) JFS_PUBLIC_EVIDENCE=1 ;; esac
+        case "$manifest_source" in 'Google官方发布清单'|'https://storage.googleapis.com 发布清单'|'https://storage.flutter-io.cn 发布清单'|'https://mirror.sjtu.edu.cn 发布清单') JFS_PUBLIC_EVIDENCE=1 ;; esac
     fi
     # 自定义显式源或fork源不向Google泄露其私有engine，也不宣称官方等价。
     if (( ${#JFS_BASES}==1 )) && [[ "$JFS_BASES[1]" != https://storage.googleapis.com && ( "$JFS_BASES[1]" != https://storage.flutter-io.cn || -n "$JFS_REALM" || -n "${FLUTTER_PREBUILT_ENGINE_VERSION:-}" ) ]]; then
@@ -1375,6 +1388,11 @@ jobs_flutter_route_prepare() {
                 jfs_route_apply_cache "$data"; return 0
             fi
         fi
+        if [[ "$mode" == git && "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 ]]; then
+            result=0
+            jfs_fvm_seed_verified_release "$sdk" "$version" "$JFS_SOURCE_URL" "$log_file" || result=$?
+            case "$result" in 0|129|130|131|137|143) return "$result" ;; esac
+        fi
         if [[ "${JOBS_FLUTTER_ROUTE_PREPARE_ONCE:-0}" == 1 ]]; then jfs_route_note "$log_file" "⚠ SDK网络不可达，本轮有界检测已结束；返回上层原有网络重试/双栈回退。"; return 75; fi
         jfs_route_note "$log_file" "⚠ SDK网络第${attempt}轮没有可验证可用路线；${delay}秒后自动重新检测，Ctrl+C结束；尚未进入SDK/业务。"
         /bin/sleep "$delay" || return 130
@@ -1479,14 +1497,15 @@ jobs_flutter_fvm_runtime() {
 
 # 小型只读命令必须有界；仅过滤后的上下文字段通过stdout，不落完整环境JSON。
 jfs_fvm_timed() (
-    local child_pid='' started=$SECONDS result=0
+    local child_pid='' started=$SECONDS result=0 seconds=10
+    if [[ "$1" == --download ]]; then shift; seconds=1800; fi
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 130' INT
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 143' TERM
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 129' HUP
     "$@" <&0 &
     child_pid=$!
     while /bin/kill -0 "$child_pid" 2>/dev/null; do
-        if (( SECONDS-started>=10 )); then
+        if (( SECONDS-started>=seconds )); then
             jfs_route_stop_tree "$child_pid"
             wait "$child_pid" 2>/dev/null
             return 124
@@ -1512,7 +1531,7 @@ jfs_fvm_context_fields() {
         end
         raise "missing fields" unless url.is_a?(String) && !url.empty? && cache.is_a?(String) && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,((c["config"]||{}).key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
@@ -1545,12 +1564,86 @@ jfs_fvm_legacy_fields() {
         end
         raise "unsafe fields" unless url.is_a?(String) && !url.empty? && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,(cfg.key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
     ' "$1"
 }
+# 只对固定公开镜像执行 Git。当前工程或用户的 credential、extraHeader、insteadOf 不随请求带出。
+jfs_fvm_public_git() (
+    local isolated_home="$1"
+    shift
+    cd -- "$isolated_home" || return 1
+    /usr/bin/env -u GIT_CONFIG -u GIT_CONFIG_PARAMETERS -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
+        -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_ASKPASS -u SSH_ASKPASS \
+        -u GIT_SSL_NO_VERIFY -u GIT_SSL_CERT -u GIT_SSL_KEY -u GIT_TEMPLATE_DIR \
+        HOME="$isolated_home" XDG_CONFIG_HOME="$isolated_home" GIT_CONFIG_COUNT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+        GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0 /usr/bin/git -c init.templateDir= -c core.hooksPath=/dev/null \
+        -c credential.helper= -c http.extraHeader= -c http.followRedirects=false "$@"
+)
+
+# GitHub 全部候选不可用时，只给尚未安装的官方正式版补齐源码。
+# 先用官方发布记录核验 Git 对象，再将完整 checkout 原子移入 FVM 版本目录。
+jfs_fvm_seed_verified_release() (
+    local sdk="$1" version="$2" source_url="$3" log_file="$4" manifest="" proof="" release="" tag="" commit=""
+    local mirror='https://mirrors.tuna.tsinghua.edu.cn/git/flutter-sdk.git' stage="" checkout="" ref="" result=0 index=0 actual=""
+    [[ "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 && ( "$source_url" == https://github.com/flutter/flutter.git || "$source_url" == https://github.com/flutter/flutter ) ]] || return 1
+    [[ "$version" == stable || "$version" =~ '^v?[0-9]+\.[0-9]+\.[0-9]+$' ]] || return 1
+    [[ ! -e "$sdk" && ! -L "$sdk" ]] || return 1
+    # 用户已有 Git URL 重写时，继续由原 FVM 来源负责下载。
+    [[ "$(GIT_TERMINAL_PROMPT=0 /usr/bin/git ls-remote --get-url "$source_url" 2>/dev/null)" == "$source_url" ]] || return 1
+    for manifest in 'https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json' \
+        'https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_macos.json?alt=media' \
+        'https://storage.flutter-io.cn/flutter_infra_release/releases/releases_macos.json' \
+        'https://mirror.sjtu.edu.cn/flutter_infra_release/releases/releases_macos.json'; do
+        if jfs_route_fetch_json "$manifest" "$JFS_PROBE_DIR/fvm-release.json"; then
+            release="$(jfs_route_data stable-git-release "$JFS_PROBE_DIR/fvm-release.json" "$version" 2>/dev/null)" && break
+            release=""
+        fi
+    done
+    [[ -n "$release" ]] || return 1
+    case "$manifest" in
+        https://storage.flutter-io.cn/*) proof='CFUG 镜像清单 + 清华 TUNA Git 标签核对' ;;
+        https://mirror.sjtu.edu.cn/*) proof='上海交大镜像清单 + 清华 TUNA Git 标签核对' ;;
+        *) proof='Google 官方发布清单 + 清华 TUNA Git 标签核对' ;;
+    esac
+    IFS=$'\t' read -r tag commit <<< "$release"
+    ref="refs/tags/$tag"
+    /bin/mkdir -p -- "${sdk:h}" || return 1
+    stage="$(/usr/bin/mktemp -d "${sdk:h}/.jobs-fvm-release.XXXXXX")" || return 1
+    trap '[[ -z "$stage" ]] || /bin/rm -rf -- "$stage"' EXIT
+    checkout="$stage/sdk"
+    jfs_fvm_public_git "$stage" init --quiet "$checkout" || return 1
+    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
+        (
+            jfs_route_apply_proxy "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]"
+            jfs_fvm_timed jfs_fvm_public_git "$stage" ls-remote --exit-code "$mirror" "$ref" "$ref^{}" > "$stage/ref" 2> "$stage/error" || exit $?
+            # 附注标签以剥离后的提交为准，轻量标签直接比较 ref。
+            actual="$(/usr/bin/awk -v ref="$ref" '$2==ref {tag=$1} $2==ref "^{}" {peeled=$1} END {print peeled ? peeled : tag}' "$stage/ref")"
+            [[ "$actual" == "$commit" ]] || exit 1
+            jfs_route_note "$log_file" "➤ GitHub 暂不可达；$proof：$tag 对应提交 $commit。清单：$manifest；正在取得该 tag。"
+            jfs_fvm_timed --download jfs_fvm_public_git "$stage" -C "$checkout" fetch --depth=1 --no-tags --no-recurse-submodules "$mirror" "$ref:$ref"
+        )
+        result=$?
+        case "$result" in 0) break ;; 129|130|131|137|143) return "$result" ;; esac
+    done
+    (( index <= ${#JFS_PROXY_MODES} )) || return 1
+    actual="$(jfs_fvm_public_git "$stage" -C "$checkout" rev-parse "$ref^{commit}")" || return 1
+    [[ "$actual" == "$commit" ]] || { jfs_route_note "$log_file" '✖ 获取期间镜像标签已变化，未安装。'; return 1; }
+    jfs_fvm_public_git "$stage" -C "$checkout" remote add origin "$source_url" || return 1
+    if [[ "$version" == stable ]]; then
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet -b stable "$commit" || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.remote origin || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.merge refs/heads/stable || return 1
+    else
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet --detach "$commit" || return 1
+    fi
+    [[ -x "$checkout/bin/flutter" ]] || return 1
+    jfs_route_data publish-checkout "$checkout" "$sdk" >/dev/null || return 1
+    jfs_route_note "$log_file" "✓ 已校验并放入 FVM 版本目录：$sdk；新 checkout 保留官方 origin。"
+)
+
 # 把Git获取返回零但缺SDK入口的残缺安装继续留在获取阶段。
 jfs_fvm_install_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" code=0
@@ -1565,7 +1658,13 @@ jfs_fvm_combined_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" url="$5" ref="$6" code=0
     shift 6
     jfs_fvm_timed /usr/bin/env GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 "${JOBS_FLUTTER_ROUTE_GIT:-/usr/bin/git}" -c protocol.version=2 ls-remote --exit-code "$url" "$ref" >/dev/null 2>&1 || code=$?
-    (( code==0 )) || { jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"; return "$code"; }
+    case "$code" in 129|130|131|137|143) return "$code" ;; esac
+    if (( code != 0 )); then
+        jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"
+        local fallback=0
+        jfs_fvm_seed_verified_release "$sdk" "$version" "$url" "$log_file" || fallback=$?
+        case "$fallback" in 0) ;; 129|130|131|137|143) return "$fallback" ;; *) return "$code" ;; esac
+    fi
     jfs_fvm_install_once "$log_file" "$sdk" "$fvm_bin" "$version" "$@"
 }
 # 先读FVM生效上下文，优先分离Git和SDK自举；原生附加参数及用户fork保持。
@@ -1573,7 +1672,7 @@ jobs_flutter_fvm_install() {
     setopt LOCAL_OPTIONS
     unsetopt NOUNSET
     local title="$1" log_file="$2" fvm_bin="$3" version="$4" fields='' source_url='' versions='' sdk='' help_text='' code=0
-    local no_setup=0 setup_flag='' ref='' token=''
+    local no_setup=0 setup_flag='' ref='' token='' provenance='' JFS_FVM_MIRROR_ELIGIBLE=0
     local -a install_args=()
     shift 4
     [[ -n "$version" && "$version" != -* && "$version" != /* && "$version" != *$'\n'* && "$version" != *$'\r'* && "/$version/" != */../* && "/$version/" != */./* ]] || { jfs_route_note "$log_file" '✖ FVM版本为空或路径无效。'; return 2; }
@@ -1581,8 +1680,10 @@ jobs_flutter_fvm_install() {
     fields="$(jfs_fvm_timed jfs_fvm_context_fields "$fvm_bin" "$version")" || code=$?
     case "$code" in 129|130|137|143) return "$code" ;; esac
     if [[ -z "$fields" ]]; then fields="$(jfs_fvm_legacy_fields "$version")" || { jfs_route_note "$log_file" '✖ 无法可靠取得FVM源/缓存配置，保留原配置并停止。'; return 2; }; fi
-    IFS=$'\t' read -r source_url versions <<< "$fields"
+    IFS=$'\t' read -r source_url versions provenance <<< "$fields"
     sdk="${versions%/}/$version"
+    if [[ "$provenance" == default && ${+FVM_FLUTTER_URL} == 0 && ${+JOBS_FLUTTER_ROUTE_SOURCE_URL} == 0 && ${+FLUTTER_GIT_URL} == 0 &&
+          ! -e "$sdk" && ! -L "$sdk" ]]; then JFS_FVM_MIRROR_ELIGIBLE=1; fi
     # 已存在的fork缓存以其真实origin为准，不将自定义仓库改为官方。
     if [[ -d "$sdk/.git" || -f "$sdk/.git" ]]; then
         token="$(/usr/bin/env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_COMMON_DIR /usr/bin/git --no-optional-locks -c core.fsmonitor=false -C "$sdk" remote get-url origin 2>/dev/null)" && source_url="$token"
@@ -1710,6 +1811,7 @@ LOG_FILE=""
 PROJECT_PATH=""
 FLUTTER_BIN=""
 SDK_VERSION_LABEL="版本未解析"
+typeset -A SDK_RELEASE_CONTEXT
 HELPER=""
 STATE_ROOT=""
 SESSION_DIR=""
@@ -1752,7 +1854,7 @@ show_script_intro_and_wait() {
   intro_line body '1、先展示 iOS / Android / 鸿蒙环境体检，所选运行平台全部通过后才构建、运行；沿用项目 FVM SDK 或终端 Flutter。'
   intro_line body '入口支持 Flutter 根目录或单个 .dart；文件作为 -t 目标运行，按项目 / 设备 / 入口分别记录会话。'
   intro_line body '2、Flutter 由当前登录会话的 launchd 托管，关闭 Terminal 不影响运行。'
-  intro_line body '3、设备分“目前已有的真实移动端设备 / 移动端虚拟设备 / 其他运行目标”；虚拟设备按 iOS / Android / Harmony 分组，先列已有设备，最后提供新建入口。iOS 选定机型和系统后需确认创建；设备就绪后继续运行当前工程。'
+  intro_line body '3、设备分“目前已有的真实移动端设备 / 移动端虚拟设备 / 其他运行目标”；虚拟设备按 iOS / Android / Harmony 分组，先列已有设备，最后提供新建入口。新建时选好机型和系统后输入名称，回车用默认名。提交名称后直接创建并启动，设备就绪后继续运行当前工程。'
   intro_line body '4、可能下载项目依赖、生成构建文件；项目声明的 FVM SDK 缺失时自动下载，失败持续重试直至成功或 Ctrl+C，不升级全局 Flutter；模拟器启动准备使用本轮选定的 Xcode / Android / 鸿蒙工具，保留工程约束与已有镜像。'
   intro_line body '5、选中鸿蒙连接项后，本轮直接准备 SDK、工具、平台与依赖；先备份配置，复检通过后只运行原设备，失败或取消则停止。'
   intro_line body '日志与会话保存在用户资源库 Application Support/JobsFlutterRunner/sessions。'
@@ -1775,7 +1877,7 @@ initialize_runtime() {
 
 # 阶段标题仅在终端标红，操作日志保留可检索的纯文本。
 log() {
-  local message="$*" prompt_color=0
+  local message="$*"
   if [[ "$message" == ━━* && "$message" == *[^━[:space:]]* ]]; then
     intro_line title "$message"
   elif [[ "$message" == (✓|✔|✅)* ]]; then
@@ -1783,8 +1885,7 @@ log() {
   elif [[ "$message" == (✖|❌)* ]]; then
     intro_line error "$message"
   else
-    if [[ -t 1 ]] && jobs_prompt_color_ready; then prompt_color=1; fi
-    print -r -- "$message" | jobs_prompt_format "$prompt_color" 1 1 | jobs_url_stream
+    print -r -- "$message" | jobs_url_stream
   fi
   [[ -z "$LOG_FILE" ]] || print -r -- "$message" | jobs_url_format 0 >> "$LOG_FILE"
 }
@@ -1988,15 +2089,91 @@ wait_for_sdk_download_writers() {
   done
 }
 
-# 官网元数据查询仅供展示，短超时失败不阻塞既有SDK运行，也不执行SDK入口。
+# 清单沿用 SDK 路由的代理候选与 JSON 检查，每个来源都在独立的临时目录取证。
 fetch_sdk_official_metadata() {
-  local url="$1" output="$2" seconds="${3:-4}"
-  run_bounded "$(( seconds + 1 ))" "$output" /usr/bin/curl --fail --silent --show-error --location --connect-timeout 2 --max-time "$seconds" --max-filesize 8388608 "$url"
+  local url="$1" output="$2" seconds="${3:-6}" scratch=""
+  if [[ "$url" == *releases_macos.json* ]]; then
+    local JFS_MODE=metadata JFS_CURL_CONFIG=0
+    local -a JFS_PROXY_MODES JFS_PROXY_URLS
+    scratch="$(/usr/bin/mktemp -d "$LOG_FILE.manifest.XXXXXX")" || return 1
+    jfs_route_candidates
+    run_bounded "$(( seconds + 2 ))" "$scratch/transport.log" jfs_route_fetch_json "$url" "$scratch/manifest.json" || return $?
+    /bin/cp "$scratch/manifest.json" "$output"
+  else
+    run_bounded "$(( seconds + 1 ))" "$output" /usr/bin/curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 2 --max-time "$seconds" --max-filesize 1024 "$url"
+  fi
+}
+
+# 同一次运行的多个准备阶段共享查询时间和来源。镜像有自己的版本记录，
+# 只有 Google 官方存储或其 JSON API 的有效响应可以确认官网当前 stable。
+read_sdk_release_context() {
+  local manifest="$1" arch="$2" sdk="$3" url="" revision="" result=0 reason="" engine="$LOG_FILE.official-engine.version"
+  local key="$manifest|$arch" ttl=60
+  [[ "${SDK_RELEASE_CONTEXT[status]:-}" != ok ]] || ttl=300
+  if [[ "${SDK_RELEASE_CONTEXT[key]:-}" == "$key" ]] && (( SECONDS - SDK_RELEASE_CONTEXT[clock] < ttl )); then
+    return 0
+  fi
+  SDK_RELEASE_CONTEXT=(key "$key" clock "$SECONDS" queried "$(/bin/date -u '+%Y-%m-%d %H:%M:%S UTC')" status '官方查询未完成' source '' engine '')
+  for url in 'https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json' \
+             'https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_macos.json?alt=media' \
+             'https://storage.flutter-io.cn/flutter_infra_release/releases/releases_macos.json'; do
+    result=0
+    fetch_sdk_official_metadata "$url" "$manifest.next" 6 || result=$?
+    case "$result" in 129|130|143) SDK_RELEASE_CONTEXT=(); return "$result" ;; esac
+    if (( result == 0 )); then
+      revision="$(json_helper sdk-official-revision "$manifest.next" "$arch" 2>/dev/null)" || revision=""
+      if [[ "$revision" =~ '^[0-9a-fA-F]{40}$' ]]; then
+        /bin/mv -f -- "$manifest.next" "$manifest" || { SDK_RELEASE_CONTEXT[status]='无法保存本次清单'; break; }
+        SDK_RELEASE_CONTEXT[source]="$url"
+        SDK_RELEASE_CONTEXT[status]=ok
+        [[ "$url" != https://storage.flutter-io.cn/* ]] || SDK_RELEASE_CONTEXT[status]=mirror
+        break
+      fi
+      reason='本次官方清单无有效stable记录或响应无法解析'
+    else
+      reason="本次官方查询失败或超时（退出码 $result）"
+    fi
+    [[ "$url" == https://storage.flutter-io.cn/* ]] || SDK_RELEASE_CONTEXT[status]="$reason"
+  done
+  if [[ "${SDK_RELEASE_CONTEXT[status]}" == ok ]]; then
+    # 从官方清单指向的 commit 读取 Git blob，忽略工作区内容和本地替换引用。
+    if [[ -e "$sdk/.git" ]]; then
+      result=0
+      run_bounded 3 "$engine" /usr/bin/env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_COMMON_DIR GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0 /usr/bin/git --no-optional-locks -C "$sdk" cat-file blob "$revision:bin/internal/engine.version" || result=$?
+      case "$result" in 129|130|143) SDK_RELEASE_CONTEXT=(); return "$result" ;; esac
+      if (( result == 0 )) && [[ "$(<"$engine")" =~ '^[0-9a-fA-F]{40}$' ]]; then
+        SDK_RELEASE_CONTEXT[engine]="$engine"
+        return 0
+      fi
+    fi
+    result=0
+    fetch_sdk_official_metadata "https://raw.githubusercontent.com/flutter/flutter/$revision/bin/internal/engine.version" "$engine" 3 || result=$?
+    case "$result" in 129|130|143) SDK_RELEASE_CONTEXT=(); return "$result" ;; esac
+    (( result != 0 )) || SDK_RELEASE_CONTEXT[engine]="$engine"
+  fi
+  return 0
 }
 # 下载前对照官网、本机PATH与工程FVM；只读取元数据，不执行Flutter/Dart探测。
+# 版本对照只是说明。复用公共 URL 分段和复位规则，蓝色链接仅限本段。
+log_sdk_context() {
+  local plain="" line="" tone=""
+  plain="$(print -r -- "$1" | jobs_url_format 0)" || return 1
+  [[ -z "$LOG_FILE" ]] || print -r -- "$plain" >> "$LOG_FILE"
+  if [[ ! -t 1 ]] || ! jobs_prompt_color_ready; then
+    print -r -- "$plain"
+    return
+  fi
+  while IFS= read -r line; do
+    tone=32
+    [[ "$line" == ⚠* ]] && tone=33
+    [[ "$line" == (✖|❌)* ]] && tone=31
+    printf '\033[1;%sm%s\033[0m\n' "$tone" "$line"
+  done <<< "$plain" | jobs_url_format 1 | /usr/bin/sed $'s/\033\\[32;4m/\033[34;4m/g'
+}
+
 show_sdk_download_context() {
-  local line="" executable="$1" target="${2:-}" declared="" config="" sdk="${${1:A}:h:h}" git_tag="" git_revision="" physical_arm="" arch="" context=""
-  local official_path="$LOG_FILE.official-releases.json" official_engine="$LOG_FILE.official-engine.version" official_hash="" official_result=0 official_status="官方查询未完成" queried_at="" path_executable="" path_sdk="" candidate="" host_detail=""
+  local executable="$1" target="${2:-}" declared="" config="" sdk="${${1:A}:h:h}" git_tag="" git_revision="" physical_arm="" arch="" context=""
+  local official_path="$LOG_FILE.official-releases.json" path_executable="" path_sdk="" candidate="" host_detail=""
   local path_tools="" tool="" tool_path=""
   if project_fvm_config; then
     config="$REPLY"
@@ -2012,23 +2189,7 @@ show_sdk_download_context() {
   fi
   sdk_dart_download_arch
   arch="$REPLY"
-  queried_at="$(/bin/date -u '+%Y-%m-%d %H:%M:%S UTC')"
-  fetch_sdk_official_metadata 'https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_macos.json?alt=media' "$official_path" 4 || official_result=$?
-  case "$official_result" in 129|130|143) return "$official_result" ;; esac
-  if (( official_result == 0 )); then
-    official_hash="$(json_helper sdk-official-revision "$official_path" "$arch" 2>/dev/null)" || official_hash=""
-    if [[ "$official_hash" =~ '^[0-9a-fA-F]{40}$' ]]; then
-      official_status=ok
-      official_result=0
-      fetch_sdk_official_metadata "https://raw.githubusercontent.com/flutter/flutter/$official_hash/bin/internal/engine.version" "$official_engine" 3 || official_result=$?
-      case "$official_result" in 129|130|143) return "$official_result" ;; esac
-      (( official_result == 0 )) || official_engine=""
-    else
-      official_status='本次官方清单无有效stable记录或响应无法解析'
-    fi
-  else
-    official_status="本次官方查询失败或超时（退出码 $official_result）"
-  fi
+  read_sdk_release_context "$official_path" "$arch" "$sdk" || return $?
   path_executable="${commands[flutter]:-}"
   if [[ -n "$path_executable" && -x "$path_executable" && ! -d "$path_executable" ]]; then
     candidate="${${path_executable:A}:h:h}"
@@ -2039,11 +2200,11 @@ show_sdk_download_context() {
     tool_path="$(whence -p -- "$tool" 2>/dev/null)" || tool_path=""
     path_tools+="${tool}：${tool_path:-PATH未发现}"$'\n'
   done
-  context="$(json_helper sdk-download-context "$sdk" "$declared" "$git_tag" "$git_revision" "Darwin $arch" "${FLUTTER_PREBUILT_ENGINE_VERSION:-}" "$target" "$official_path" "$official_engine" "$queried_at" "$official_status" "$path_sdk" "$path_executable" "$host_detail" "$path_tools")" || {
+  context="$(json_helper sdk-download-context "$sdk" "$declared" "$git_tag" "$git_revision" "Darwin $arch" "${FLUTTER_PREBUILT_ENGINE_VERSION:-}" "$target" "$official_path" "${SDK_RELEASE_CONTEXT[engine]}" "${SDK_RELEASE_CONTEXT[queried]}" "${SDK_RELEASE_CONTEXT[status]}" "$path_sdk" "$path_executable" "$host_detail" "$path_tools" "${SDK_RELEASE_CONTEXT[source]}")" || {
     log "⚠ 无法解析SDK下载上下文；SDK：$sdk；项目声明：${declared:-未解析}；Darwin $arch。"
     return 0
   }
-  while IFS= read -r line; do log "$line"; done <<< "$context"
+  log_sdk_context "$context"
   SDK_VERSION_LABEL="项目声明 ${declared:-未解析}"
   [[ "$git_tag" =~ '^v?[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z._+-]+)?$' ]] && SDK_VERSION_LABEL="$git_tag"
   return 0
@@ -2088,7 +2249,7 @@ prepare_project_fvm_sdk() {
   fi
   log '➤ 必需 SDK 自动补齐；下载失败持续重试，Ctrl+C 结束。'
   if [[ ! -x "$cached" ]]; then
-    show_sdk_download_context "$cached" '项目声明SDK安装 / 初始化'
+    show_sdk_download_context "$cached" '项目声明SDK安装 / 初始化' || return $?
     log "▶ 下载并初始化 Flutter $version；FVM：$fvm_bin"
     log "完整下载日志：$LOG_FILE.fvminstall（下方实时显示工具原始进度）"
     RUN_BOUNDED_STREAM=1 JOBS_SDK_LOG_REPLACED=1 jobs_flutter_fvm_install "Flutter $version" "$LOG_FILE.fvminstall" "$fvm_bin" "$version" || {
@@ -2138,7 +2299,7 @@ prepare_device_discovery_sdk() {
     return 0
   fi
   if (( ${+functions[show_sdk_download_context]} )); then
-    show_sdk_download_context "$FLUTTER_BIN" '设备发现公共组件（universal）'
+    show_sdk_download_context "$FLUTTER_BIN" '设备发现公共组件（universal）' || return $?
   fi
   log "▶ 补齐 Flutter 设备发现公共SDK组件；实时显示进度，失败自动重试，Ctrl+C结束；完整日志：$output"
   RUN_BOUNDED_STREAM=1 JOBS_SDK_LOG_REPLACED=1 JOBS_FLUTTER_ROUTE_MODE=platform jobs_flutter_sdk_retry \
@@ -2159,7 +2320,7 @@ find_flutter() {
   fi
   [[ -n "$candidate" && -x "$candidate" ]] || die '未找到 Flutter；先配置终端 PATH 或项目 FVM SDK。'
   FLUTTER_BIN="${candidate:A}"
-  show_sdk_download_context "$FLUTTER_BIN"
+  show_sdk_download_context "$FLUTTER_BIN" || return $?
   wait_for_sdk_download_writers || return $?
   log "▶ 检查 Flutter SDK（首次执行可能下载组件）；完整日志：$output"
   RUN_BOUNDED_STREAM=1 JOBS_SDK_LOG_REPLACED=1 jobs_flutter_sdk_retry "Flutter $SDK_VERSION_LABEL / Dart首次补齐" "$output" "${FLUTTER_BIN:A:h:h}" "" run_bounded 1800 "$output" "$FLUTTER_BIN" --version || {
@@ -2567,7 +2728,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -2663,14 +2824,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -2754,6 +2920,37 @@ fzf_pick_row() {
   REPLY="${identifiers[index]}"
 }
 
+# 已显示的父页支持返回；保留原有的文本与回车输入。
+flutter_config_go_back() {
+  flutter_back_pressed=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+
+flutter_read_config_answer() {
+  local KEYTIMEOUT=30 sequence=''
+  local prompt="${1//\%/%%}" keymap=jobs-flutter-runtime flutter_back_pressed=0 rc=0
+  [[ -t 0 ]] || return 130
+  if jobs_prompt_color_ready; then
+    prompt=$'%{\033[1;31m%}'"$prompt"$'%{\033[0m%}'
+  fi
+  zle -N flutter_config_go_back || return 1
+  bindkey -N "$keymap" emacs || { zle -D flutter_config_go_back; return 1; }
+  for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+    bindkey -M "$keymap" "$sequence" flutter_config_go_back || { rc=1; break; }
+  done
+  (( rc != 0 )) || vared -e -p "$prompt" -M "$keymap" -m "$keymap" answer || rc=$?
+  bindkey -D "$keymap"
+  zle -D flutter_config_go_back
+  (( flutter_back_pressed )) && return 20
+  (( rc == 0 )) || return 130
+}
+
 select_row() {
   local heading="$1" parent="${2:-0}" answer="" row="" index=1 result=0
   (( ${#ROWS} > 0 )) || return 1
@@ -2773,9 +2970,16 @@ select_row() {
     log "  ${index}、${row#*$'\t'}"
     (( index++ ))
   done
-  [[ "$parent" != 1 ]] || log '文本模式：输入b返回上一层；直接回车取消。'
   while true; do
-    IFS= read -r "answer?$(jobs_prompt_render '输入编号，直接回车取消：')" || return 130
+    answer=""
+    if [[ "$parent" == 1 ]]; then
+      result=0
+      flutter_read_config_answer '输入编号；← 返回上一页配置；直接回车取消：' || result=$?
+      if (( result == 20 )); then REPLY=__back__; return 0; fi
+      (( result == 0 )) || return "$result"
+    else
+      IFS= read -r "answer?$(jobs_prompt_render '输入编号，直接回车取消：')" || return 130
+    fi
     [[ -n "$answer" ]] || return 130
     if [[ "$parent" == 1 && "$answer" == [bB] ]]; then REPLY=__back__; return 0; fi
     if [[ "$answer" == <-> ]] && (( answer >= 1 && answer <= ${#ROWS} )); then
@@ -3290,7 +3494,7 @@ wait_for_android_avd() {
 }
 # 已有设备直接启动，空清单进入初始化；launchd 保留模拟器独立生命周期。
 start_android_emulator() {
-  local avd="" answer="" digest="" avd_session="" avd_label="" row="" identity="" mode="${1:-manage}"
+  local avd="" answer="" digest="" avd_session="" avd_label="" row="" identity="" mode="${1:-manage}" result=0
   local -A identities=()
   ANDROID_RUN_AVD_IDENTITY=""
   resolve_android_tools || return 1
@@ -3337,7 +3541,12 @@ start_android_emulator() {
   fi
   run_bounded 20 "$LOG_FILE.emulator-version" "$ANDROID_RUN_EMULATOR" -version || { log "⚠ emulator 不可用：$LOG_FILE.emulator-version"; return 1; }
   if [[ ! -x "$ANDROID_RUN_ADB" ]]; then
-    IFS= read -r "answer?$(jobs_prompt_render '缺少 platform-tools，按回车下载到当前 SDK，输入其它内容或按 Ctrl+C 取消：')" || return 1
+    if [[ "$mode" == unified ]]; then
+      flutter_read_config_answer '缺少 platform-tools，按回车下载到当前 SDK；← 返回 Android 设备选择；输入其它内容或 Ctrl+C 取消：' || result=$?
+      (( result == 0 )) || return "$result"
+    else
+      IFS= read -r "answer?$(jobs_prompt_render '缺少 platform-tools，按回车下载到当前 SDK，输入其它内容或按 Ctrl+C 取消：')" || return 1
+    fi
     [[ -z "$answer" ]] || return 1
     install_android_packages platform-tools || return 1
     [[ -x "$ANDROID_RUN_ADB" ]] || { log '✖ platform-tools 安装后仍缺 adb。'; return 1; }
@@ -3582,7 +3791,7 @@ prepare_target_sdk_resources() {
     RUN_BOUNDED_STREAM=1 run_bounded 120 "$LOG_FILE.precache-help" "$FLUTTER_BIN" precache --help || return $?
     /usr/bin/grep -Fq -- --ohos "$LOG_FILE.precache-help" || { log '✖ 当前鸿蒙Flutter没有precache --ohos，无法可靠准备目标资源，请使用支持此命令的适配SDK。'; return 1; }
   fi
-  show_sdk_download_context "$FLUTTER_BIN" "$platform 平台资源预缓存"
+  show_sdk_download_context "$FLUTTER_BIN" "$platform 平台资源预缓存" || return $?
   log "▶ 准备Flutter $platform 平台SDK资源；失败自动重试，Ctrl+C结束。"
   RUN_BOUNDED_STREAM=1 JOBS_SDK_LOG_REPLACED=1 JOBS_FLUTTER_ROUTE_MODE=platform jobs_flutter_sdk_retry "Flutter $platform 平台资源" "$output" "${FLUTTER_BIN:A:h:h}" "" run_bounded 1800 "$output" "$FLUTTER_BIN" precache "--$platform"
 }
@@ -3702,6 +3911,108 @@ watch_session() {
 }
 
 # 只把明确的Pod网络断流视为可重试，不掩盖版本、认证、校验或编译错误。
+# 仅补回 trunk 错误点名的公共 CDN 对象；后续解算、源码及完整性校验仍由原 pod install 执行。
+pods_restore_public_cdn() {
+  [[ -f "$1" ]] && /usr/bin/grep -Fq "CDN: trunk URL couldn't be downloaded:" "$1" || return 1
+  /usr/bin/ruby - "$1" "$2" "${commands[curl]:-/usr/bin/curl}" <<'RUBY'
+require 'json'
+require 'yaml'
+require 'tempfile'
+require 'digest'
+require 'uri'
+log, project, curl = ARGV
+repo = File.join(ENV.fetch('CP_REPOS_DIR') { File.join(ENV.fetch('CP_HOME_DIR', File.expand_path('~/.cocoapods')), 'repos') }, 'trunk')
+marker = File.join(repo, '.url')
+exit 1 unless File.directory?(repo) && !File.symlink?(repo) && File.file?(marker) && !File.symlink?(marker)
+exit 1 unless File.read(marker).strip.sub(%r{/$}, '') == 'https://cdn.cocoapods.org'
+lines = File.readlines(log, encoding: 'UTF-8', invalid: :replace, undef: :replace)
+exit 1 if lines.any? { |line| line.match?(/certificate (?:verify|problem)|checksum.*(?:fail|mismatch)|authorization failed|permission denied/i) }
+objects = {}
+lines.each do |line|
+  match = line.match(%r{CDN: trunk URL couldn't be downloaded: (https://\S+) Response: (.+)}i)
+  next unless match && match[2].match?(/timed? ?out|timeout|connect|resolve host|reset|network|HTTP.?2|transfer closed|\A(?:408|429|5\d\d)\b/i)
+  next if match[2].match?(/certificate|forbidden|unauthorized|\A4\d\d\b/i) && !match[2].match?(/\A(?:408|429)\b/)
+  url = match[1]
+  rel = case url
+        when %r{\Ahttps://cdn\.cocoapods\.org/(.+)\z} then $1
+        when %r{\Ahttps://cdn\.jsdelivr\.net/cocoa/(Specs/.+)\z} then $1
+        when %r{\Ahttps://cocoapods\.github\.io/cdn\.cocoapods\.org/(.+)\z} then $1
+        end
+  next unless rel && !rel.include?('..')
+  spec = rel.match(%r{\ASpecs/([0-9a-f])/([0-9a-f])/([0-9a-f])/([A-Za-z0-9_+.-]+)/([A-Za-z0-9_+.-]+)/\4\.podspec\.json\z})
+  if spec
+    next unless Digest::MD5.hexdigest(spec[4]).start_with?(spec[1,3].join)
+    urls = ["https://raw.githubusercontent.com/CocoaPods/Specs/master/#{rel}", "https://cdn.jsdelivr.net/cocoa/#{rel}", "https://api.github.com/repos/CocoaPods/Specs/contents/#{rel}?ref=master"]
+  elsif rel.match?(/\A(?:all_pods(?:_versions_[0-9a-f]_[0-9a-f]_[0-9a-f])?\.txt|deprecated_podspecs\.txt|CocoaPods-version\.yml)\z/)
+    urls = ["https://raw.githubusercontent.com/CocoaPods/cdn.cocoapods.org/gh-pages/#{rel}", "https://cocoapods.github.io/cdn.cocoapods.org/#{rel}"]
+  else
+    next
+  end
+  objects[rel] = [spec, urls - [url]]
+end
+exit 1 if objects.empty?
+restored = 0
+objects.each do |rel, (spec, urls)|
+  target = File.join(repo, rel)
+  next if File.exist?(target) || File.symlink?(target)
+  parent = repo
+  File.dirname(rel).split('/').reject { |part| part == '.' }.each do |part|
+    parent = File.join(parent, part)
+    begin
+      Dir.mkdir(parent, 0700)
+    rescue Errno::EEXIST
+    end
+    abort '公共 Specs 缓存路径异常。' unless File.directory?(parent) && !File.symlink?(parent)
+  end
+  Tempfile.create('.jobs-pods-', parent) do |tmp|
+    urls.each do |url|
+      puts "公共 CocoaPods CDN 备用来源：#{url}"
+      fetched = system(curl, '-qfsS', '--proto', '=https', '--connect-timeout', '4', '--max-time', '12', '--header', 'Accept: application/vnd.github.raw+json', '--max-filesize', '16777216', '--output', tmp.path, url)
+      exit(128+$?.termsig) if $?.signaled?
+      next unless fetched
+      next unless File.size(tmp.path).between?(1,16*1024*1024)
+      data = File.read(tmp.path, encoding: 'UTF-8')
+      next unless data.valid_encoding? && !data.include?("\0") && !data.lstrip.start_with?('<')
+      begin
+        if spec
+          doc = JSON.parse(data)
+          next unless doc.is_a?(Hash) && doc['name'] == spec[4] && doc['version'].to_s == spec[5]
+          lock_path = File.join(project, 'Podfile.lock')
+          if File.file?(lock_path)
+            lock = YAML.safe_load(File.read(lock_path)) || {}
+            entries = Array(lock['PODS']).flat_map { |row| row.is_a?(Hash) ? row.keys : [row] }
+            locked = entries.any? { |row| row.to_s.match?(/\A#{Regexp.escape(spec[4])}(?:\/[^\s]+)? \(#{Regexp.escape(spec[5])}\)\z/) }
+            checksum = lock.fetch('SPEC CHECKSUMS', {})[spec[4]]
+            next if locked && checksum && Digest::SHA1.hexdigest(data) != checksum
+          end
+        elsif rel == 'CocoaPods-version.yml'
+          metadata = YAML.safe_load(data)
+          next unless metadata.is_a?(Hash) && metadata['min'].to_s.match?(/\A\d+(?:\.\d+)+\z/) && metadata['prefix_lengths'].is_a?(Array)
+        else
+          line_shape = if rel.start_with?('all_pods_versions_')
+                         %r{\A[^\s/<>]+(?:/[^\s/<>]+)+\z}
+                       elsif rel == 'deprecated_podspecs.txt'
+                         %r{\ASpecs/[0-9a-f]/[0-9a-f]/[0-9a-f]/[^/\s]+/[^/\s]+/[^/\s]+\.podspec\.json\z}
+                       else
+                         %r{\A[^\s/<>]+\z}
+                       end
+          next unless data.each_line.all? { |row| row.chomp.match?(line_shape) }
+        end
+      rescue JSON::ParserError, Psych::Exception, TypeError
+        next
+      end
+      begin
+        File.link(tmp.path, target)
+        restored += 1
+      rescue Errno::EEXIST
+      end
+      break
+    end
+  end
+end
+exit(restored.positive? ? 0 : 1)
+RUBY
+}
 pods_transient_download_failure() {
   local output="$1"
   /usr/bin/grep -Eqi 'Error running pod install|Error installing|CocoaPods.*(error|failed)|(error|failed).*CocoaPods' "$output" || return 1
@@ -3717,7 +4028,7 @@ pods_prepare_retry_transport() {
 }
 # 由 launchd 启动的独立入口；仅网络型依赖下载失败自动修复后重试原设备。
 run_worker() {
-  local session="$1" project="$2" flutter="$3" device="$4" target="${5:-}" result=0 child_pid="" attempt=0 pod="" output="" transport=0
+  local session="$1" project="$2" flutter="$3" device="$4" target="${5:-}" result=0 child_pid="" attempt=0 pod="" output="" transport=0 repaired=0
   setopt NO_NOMATCH PIPE_FAIL
   umask 077
   [[ -d "$session" && ! -L "$session" ]] || return 64
@@ -3747,7 +4058,11 @@ run_worker() {
     child_pid=""
     (( result != 0 )) || break
     [[ -f "$project/ios/Podfile" && ! -L "$project/ios/Podfile" ]] || break
-    pods_transient_download_failure "$output" || break
+    (( result != 130 && result != 143 )) || break
+    repaired=0
+    pods_restore_public_cdn "$output" "$project/ios" || repaired=$?
+    if (( repaired == 130 || repaired == 143 )); then result=$repaired; break; fi
+    (( repaired == 0 )) || pods_transient_download_failure "$output" || break
     pod="${commands[pod]:-}"
     [[ -n "$pod" && -x "$pod" ]] || { print '✖ CocoaPods下载中断，且当前后台环境未找到pod命令。'; break; }
     if (( transport == 0 )); then
@@ -3763,19 +4078,96 @@ run_worker() {
       wait "$child_pid" || result=$?
       child_pid=""
       (( result != 0 )) || break
+      (( result != 130 && result != 143 )) || break
+      repaired=0
+      pods_restore_public_cdn "$output" "$project/ios" || repaired=$?
+      if (( repaired == 130 || repaired == 143 )); then result=$repaired; break; fi
+      (( repaired != 0 )) || continue
       pods_transient_download_failure "$output" || break
       print '⚠ Pod网络仍未恢复，3秒后重试依赖获取；停止本轮后台任务可取消。'
       /bin/sleep 3
     done
     (( result == 0 )) || break
-    print '✓ CocoaPods依赖获取成功，重新运行原工程与原设备。'
+    printf '\033[1;32m%s\033[0m\n' '✓ CocoaPods依赖获取成功，重新运行原工程与原设备。' | jobs_prompt_filter
   done
   print -r -- "Flutter 已退出：$result"
   print -r -- "$result" > "$session/exitcode"
   return "$result"
 }
 
+# 由体检汇总页在用户确认后调用，只运行所选修复，不启动设备或拉取项目依赖。
+repair_doctor_harmony() {
+  local requested="$2" receipt="$3" group="" result=0 sdk_failed=0
+  local -a groups=("${(@s:,:)requested}")
+  (( ${#groups} > 0 )) || return 64
+  for group in "${groups[@]}"; do
+    [[ "$group" == (sdk|tools|platform) ]] || return 64
+  done
+  [[ "$receipt" == /* && ! -e "$receipt" && ! -L "$receipt" && -d "${receipt:h}" ]] || return 64
+  initialize_runtime
+  read_project --project "$1"
+  [[ -z "$TARGET_PATH" ]] || return 64
+  cd -- "$PROJECT_PATH" || return 1
+  LOG_FILE="$(/usr/bin/mktemp "${TMPDIR:-/tmp/}JobsHarmonyDoctor.XXXXXX")" || return 1
+  log "鸿蒙体检修复日志：$LOG_FILE"
+  trap 'leave_terminal' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  local package="$SCRIPT_DIR/【MacOS】Flutter运行前体检.zsh/【MacOS】鸿蒙运行环境准备.zsh"
+  source "$package/【MacOS】鸿蒙运行环境准备.zsh" || return $?
+  if (( ${groups[(Ie)sdk]} || ${groups[(Ie)platform]} )); then
+    jobs_hpr_backup_project || return $?
+  else
+    JOBS_HARMONY_PREPARE_RUN="${LOG_FILE}.tools"
+    /bin/mkdir -m 700 "$JOBS_HARMONY_PREPARE_RUN" || return 1
+  fi
+  FLUTTER_BIN="$PROJECT_PATH/.fvm/flutter_sdk/bin/flutter"
+  local -a environment_keys=()
+  if (( ${groups[(Ie)tools]} )); then
+    jobs_hpr_prepare_tools || result=$?
+    case "$result" in 129|130|143) return "$result" ;; esac
+    (( result == 0 )) || log "✖ 鸿蒙工具修复失败（$result）。"
+    if [[ -s "$JOBS_HARMONY_PREPARE_RUN/toolchain-root" &&
+          "$(<"$JOBS_HARMONY_PREPARE_RUN/toolchain-root")" == "${TOOL_HOME:-}" ]]; then
+      environment_keys=(DEVECO_STUDIO_HOME TOOL_HOME DEVECO_SDK_HOME OHOS_SDK_HOME JAVA_HOME PATH)
+    fi
+  fi
+  # 复检子进程只继承工具路径；确认过的选择即使后续 SDK 修复失败也可复用。
+  /usr/bin/perl -MJSON::PP -MEncode=decode_utf8 -MFcntl=:DEFAULT -e '
+    my $file = shift; my %env = map { $_ => decode_utf8($ENV{$_}) } grep { defined $ENV{$_} } @ARGV;
+    sysopen(my $out, $file, O_WRONLY|O_CREAT|O_EXCL, 0600) or die $!;
+    print {$out} encode_json(\%env) or die $!; close($out) or die $!;
+  ' "$receipt" "${environment_keys[@]}" || return 1
+  if (( ${groups[(Ie)sdk]} )); then
+    # 此类已确认绑定或能力异常，重新走带工程约束校验的正式版本选择事务。
+    JOBS_HARMONY_PREPARE_FORCE_PRIVATE=1 jobs_hpr_prepare_sdk || sdk_failed=$?
+    if (( sdk_failed )); then
+      log "✖ 鸿蒙 SDK 绑定修复失败（$sdk_failed）。"
+      return "$sdk_failed"
+    fi
+  fi
+  if (( ${groups[(Ie)platform]} )); then
+    [[ -x "$FLUTTER_BIN" ]] || { log '✖ 项目鸿蒙 Flutter SDK 不可用，未生成平台。'; return 1; }
+    jobs_hpr_prepare_platform || return $?
+    [[ -f "$PROJECT_PATH/ohos/hvigorfile.ts" || -f "$PROJECT_PATH/ohos/hvigorfile.js" ]] || {
+      log '✖ ohos/ 缺少 Hvigor 工程文件，已保留现有目录，请按本工程配置补齐。'
+      return 1
+    }
+  fi
+  return "$result"
+}
+
 main() {
+  if [[ "${1:-}" == --repair-public-pod-cdn ]]; then
+    (( $# == 3 )) || return 64
+    pods_restore_public_cdn "$2" "$3"
+    return $?
+  fi
+  if [[ "${1:-}" == --doctor-repair-harmony ]]; then
+    (( $# == 4 )) || return 64
+    repair_doctor_harmony "$2" "$3" "$4"
+    return $?
+  fi
   if [[ "${1:-}" == --worker ]]; then
     (( $# == 5 || $# == 6 )) || return 64
     run_worker "$2" "$3" "$4" "$5" "${6:-}"

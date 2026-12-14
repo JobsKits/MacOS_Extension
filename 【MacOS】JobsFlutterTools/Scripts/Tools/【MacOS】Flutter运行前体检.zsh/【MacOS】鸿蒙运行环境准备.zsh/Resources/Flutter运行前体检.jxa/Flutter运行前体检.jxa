@@ -183,7 +183,15 @@ function run(args) {
     }
     if (args.length !== 3 || !/^(packages|ohos)$/.test(args[0])) throw new Error('体检参数无效。');
     var project = args[1], sdk = canonical(args[2]);
-    sdkBinding(project, sdk);
+    var receipt = ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('JOBS_HARMONY_TOOLCHAIN_RECORD'));
+    if (receipt && (args[0] === 'packages' || args[0] === 'ohos')) {
+        var saved = JSON.parse(read(receipt));
+        if (canonical(saved.Project) !== canonical(project) || canonical(saved.FlutterSdk) !== sdk) {
+            throw new Error('鸿蒙工具链记录与当前工程或 SDK 不一致，请重新配置。');
+        }
+    } else {
+        sdkBinding(project, sdk);
+    }
     var configPath = project + '/.dart_tool/package_config.json';
     var data = JSON.parse(read(configPath));
     if (data.configVersion !== 2 || !Array.isArray(data.packages)) throw new Error('请先拉取第三方依赖，生成有效 package_config.json。');

@@ -700,12 +700,31 @@ jobs_sdk_adapter_flutter() {
     fi
 }
 # URL尚未知时只重试Brew原metadata查询，不猜tap/API地址或修改Brew原路由。
+# 私有 Brew 配置及显式空值由 Homebrew 本身解释。
+jobs_sdk_adapter_public_brew() {
+    /bin/zsh -s -- "$1" <<'JOBS_PUBLIC_BREW'
+for key in FLUTTER_STORAGE_BASE_URL FLUTTER_REALM FLUTTER_PREBUILT_ENGINE_VERSION HOMEBREW_API_DOMAIN HOMEBREW_BOTTLE_DOMAIN HOMEBREW_ARTIFACT_DOMAIN HOMEBREW_NO_INSTALL_FROM_API HOMEBREW_CURLRC HOMEBREW_CURL_PATH HOMEBREW_BREW_GIT_REMOTE HOMEBREW_CORE_GIT_REMOTE; do
+    (( ! ${+parameters[$key]} )) || exit 1
+done
+prefix="$("$1" --prefix 2>/dev/null)" || exit 1
+user_config="$HOME/.homebrew"
+if [[ -n "${XDG_CONFIG_HOME:-}${HOMEBREW_XDG_CONFIG_HOME:-}" ]]; then
+    user_config="${XDG_CONFIG_HOME:-$HOMEBREW_XDG_CONFIG_HOME}/homebrew"
+fi
+for cfg in /etc/homebrew/brew.env "$prefix/etc/homebrew/brew.env" "$user_config/brew.env"; do
+    [[ ! -r "$cfg" ]] || ! /usr/bin/grep -Eq '^[[:space:]]*(export[[:space:]]+)?HOMEBREW_(API_DOMAIN|BOTTLE_DOMAIN|ARTIFACT_DOMAIN|NO_INSTALL_FROM_API|CURLRC|CURL_PATH|BREW_GIT_REMOTE|CORE_GIT_REMOTE)[[:space:]]*=' "$cfg" || exit 1
+done
+exit 0
+JOBS_PUBLIC_BREW
+}
 jobs_sdk_adapter_brew_metadata() {
-    /bin/zsh -s -- "$JOBS_SDK_NETWORK_MODULE" "$1" "$JOBS_SDK_NETWORK_LOG" "${2:---run}" <<'JOBS_BREW_METADATA'
+    /bin/zsh -s -- "$JOBS_SDK_NETWORK_MODULE" "$1" "$JOBS_SDK_NETWORK_LOG" "${2:---run}" "${3:-0}" <<'JOBS_BREW_METADATA'
 source "$1" || exit 1
 manager=$2
 log_file=$3
 metadata_operation=$4
+api_route=''
+api_routes=('' 'https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api' 'https://mirrors.ustc.edu.cn/homebrew-bottles/api')
 child='' interrupted=0 result=0 attempt=1 delay=2 details='' offset=0 filtered=''
 filtered="$(/usr/bin/mktemp "${TMPDIR:-/tmp/}JobsFlutterCaskMetadata.XXXXXXXX")" || exit 1
 # 文件只存筛选后的URL/版本，完整Brew JSON始终只经过管道。
@@ -717,13 +736,25 @@ while true; do
     offset=0
     [[ ! -f "$log_file" ]] || offset="$(/usr/bin/wc -c < "$log_file")"
     : > "$filtered"
+    if [[ "$5" == 1 ]]; then
+        api_route="${api_routes[1+(attempt-1)%${#api_routes}]}"
+        if [[ -n "$api_route" ]]; then
+            export HOMEBREW_API_DOMAIN="$api_route"
+            jfs_route_note "$log_file" "➤ Homebrew cask 元数据备用源：$api_route"
+        else
+            unset HOMEBREW_API_DOMAIN
+        fi
+    fi
     jfs_route_note "$log_file" "▶ Flutter cask metadata获取第${attempt}次：保留Brew原命令与既有网络配置，尚未进入SDK payload路线选择。"
     (
         setopt PIPE_FAIL
         jfs_fvm_timed /usr/bin/env HOMEBREW_NO_AUTO_UPDATE=1 "$manager" info --json=v2 --cask flutter \
-            2> >(/usr/bin/tee -a "$log_file" >&2) |
-          /usr/bin/osascript -l JavaScript -e 'ObjC.import("Foundation");function run(){const d=$.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;const s=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(d,$.NSUTF8StringEncoding));const m=JSON.parse(s),c=m.casks&&m.casks[0];if(!c||typeof c.url!=="string"||!/^https:\/\//.test(c.url)||/[\u0000-\u001f\u007f]/.test(c.url))throw Error("Flutter cask metadata缺少有效原始URL");return[c.url,String(c.version||"")].join("\t");}' \
-            2> >(/usr/bin/tee -a "$log_file" >&2)
+            2>> "$log_file" |
+          /usr/bin/osascript -l JavaScript -e 'ObjC.import("Foundation");function run(){const d=$.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;const s=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(d,$.NSUTF8StringEncoding));const m=JSON.parse(s),c=m.casks&&m.casks[0];if(!c||typeof c.url!=="string"||!/^https:\/\//.test(c.url)||/[\u0000-\u001f\u007f]/.test(c.url))throw Error("Flutter cask metadata缺少有效原始URL");return[c.url,String(c.version||""),c.token==="flutter" && c.tap==="homebrew/cask" && /^[0-9a-f]{64}$/i.test(c.sha256) ? c.sha256.toLowerCase() : "-"].join("\t");}' \
+            2>> "$log_file"
+        typeset -a metadata_status=("${pipestatus[@]}")
+        (( metadata_status[1] == 0 )) || exit "$metadata_status[1]"
+        exit "$metadata_status[2]"
     ) > "$filtered" &
     child=$!
     result=0
@@ -731,7 +762,8 @@ while true; do
     child=''
     (( interrupted==0 )) || exit "$interrupted"
     if (( result==0 )) && [[ -s "$filtered" ]]; then
-        /bin/cat "$filtered"
+        IFS= read -r details < "$filtered" || [[ -n "$details" ]] || exit 1
+        printf '%s\t%s\n' "$details" "${api_route:--}"
         exit 0
     fi
     case "$result" in 126|127|129|130|131|137|143) exit "$result" ;; esac
@@ -760,12 +792,27 @@ JOBS_BREW_METADATA
 }
 
 # Brew下载地址与摘要仍由Brew负责；只比较真正cask URL的网络路线，不替换下载主机。
-jobs_sdk_adapter_brew() {
+jobs_sdk_adapter_brew() (
     local brew=$1 operation=$2 metadata= url= version= route_operation=${JOBS_SDK_BREW_ROUTE_OPERATION:---run}
     shift 2
-    metadata=$(jobs_sdk_adapter_brew_metadata "$brew" "$route_operation") || return $?
+    local auto=0 sha= api=
+    if [ "$operation" = install ] && [ "$route_operation" = --run ] && jobs_sdk_adapter_public_brew "$brew"; then auto=1; fi
+    metadata=$(jobs_sdk_adapter_brew_metadata "$brew" "$route_operation" "$auto") || return $?
     url=$(printf '%s\n' "$metadata" | cut -f1)
     version=$(printf '%s\n' "$metadata" | cut -f2)
+    sha=$(printf '%s\n' "$metadata" | cut -f3)
+    api=$(printf '%s\n' "$metadata" | cut -f4)
+    if [ -n "$api" ] && [ "$api" != - ]; then export HOMEBREW_API_DOMAIN="$api"; fi
+    if [ "$auto" = 1 ] && [ "${#sha}" = 64 ]; then
+        local arch_part=
+        if [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then arch_part=arm64_; fi
+        case "$url" in
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_${arch_part}${version}-stable.zip")
+                jobs_sdk_adapter_cache_flutter_cask "$brew" "$url" "$version" "$sha" || return $?
+                HOMEBREW_NO_AUTO_UPDATE=1 "$brew" "$operation" --cask flutter "$@"
+                return $? ;;
+        esac
+    fi
     local curl_bin=${HOMEBREW_CURL_PATH:-${JOBS_FLUTTER_ROUTE_CURL:-/usr/bin/curl}} config= prepare_once=0
     [ "$route_operation" != --once ] || prepare_once=1
     case "${HOMEBREW_CURLRC:-}" in
@@ -782,19 +829,48 @@ jobs_sdk_adapter_brew() {
         JOBS_FLUTTER_ROUTE_MODE=source JOBS_FLUTTER_ROUTE_SOURCE_URL="$url" \
             jobs_sdk_adapter_route "$route_operation" 'Brew Flutter cask原始制品' "$JOBS_SDK_NETWORK_LOG" '' "$version" "$brew" "$operation" --cask flutter "$@"
     fi
-}
+)
+# 只发布与 cask 匹配且已核对双重摘要的归档。硬链接避免覆盖另一下载者刚生成的文件。
+jobs_sdk_adapter_cache_flutter_cask() (
+    local brew=$1 url=$2 version=$3 sha=$4 cache= destination= part= name=
+    cache=$("$brew" --cache) && destination=$("$brew" --cache --cask flutter) || return $?
+    name=${url##*/}
+    [ -n "$cache" ] && [ "${cache#/}" != "$cache" ] && [ "${destination%/*}" = "$cache/downloads" ] || return 2
+    case "${destination##*/}" in *"--$name") ;; *) return 2 ;; esac
+    mkdir -p -- "$cache/downloads" || return 1
+    if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
+        part=$(mktemp "$cache/downloads/.jobs-flutter-cask.XXXXXXXX") || return 1
+        trap '/bin/rm -f -- "$part"' EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        jobs_sdk_adapter_official_archive "$version" "$part" "${url#https://storage.googleapis.com/}" "$sha" || return $?
+        /bin/ln "$part" "$destination" 2>/dev/null || [ -f "$destination" ] || return 1
+    fi
+    [ -f "$destination" ] && [ ! -L "$destination" ] && [ "$(/usr/bin/shasum -a 256 "$destination" | /usr/bin/cut -d' ' -f1)" = "$sha" ] || {
+        printf '%s\n' "✖ Homebrew 缓存与 Flutter cask 的 SHA-256 不符：$destination" >&2
+        return 1
+    }
+)
 # 官方SDK只下载manifest确认的精确归档；解压由原入口执行一次。
 jobs_sdk_adapter_official_archive() {
-    /bin/zsh -s -- "$JOBS_SDK_NETWORK_MODULE" "$JOBS_SDK_NETWORK_LOG" "$1" "$2" <<'JOBS_OFFICIAL_ARCHIVE'
+    /bin/zsh -s -- "$JOBS_SDK_NETWORK_MODULE" "$JOBS_SDK_NETWORK_LOG" "$1" "$2" "${3:-}" "${4:-}" <<'JOBS_OFFICIAL_ARCHIVE'
 source "$1" || exit 1
 log_file=$2
 wanted=$3
 output=$4
+cask_object=$5
+cask_sha=$6
+archive_root=''
+[[ -z "$cask_object" ]] || archive_root="${output:h}"
 previous_object=''
 [[ "$output" == /* && -f "$output" ]] || exit 2
 function official_archive_once() {
     local object="${JOBS_FLUTTER_ROUTE_OBJECT_PATH:-}" sha="${JOBS_FLUTTER_ROUTE_EXPECTED_SHA256:-}" result=0
     [[ -n "$object" && "$object" == flutter_infra_release/releases/* && "$sha" =~ '^[a-fA-F0-9]{64}$' ]] || { jfs_route_note "$log_file" '✖ 精确归档或SHA256缺失，未下载未验证SDK。'; return 2; }
+    if [[ -n "$cask_object" && ( "$object" != "$cask_object" || "${sha:l}" != "$cask_sha" ) ]]; then
+      jfs_route_note "$log_file" '✖ Flutter 发布清单与 Homebrew cask 的架构、路径或摘要不同（invalid argument）。'
+      return 2
+    fi
     if [[ -n "$previous_object" && "$previous_object" != "$object" ]]; then : > "$output"; fi
     previous_object="$object"
     if [[ -s "$output" ]]; then
@@ -817,7 +893,7 @@ function official_archive_once() {
     jfs_route_note "$log_file" '✓ 目标版本/架构归档已通过manifest SHA256校验。'
 }
 JOBS_FLUTTER_ROUTE_MODE=archive JOBS_FLUTTER_ROUTE_CAPTURE_OUTPUT=1 \
-  jobs_flutter_sdk_retry '官方Flutter SDK精确归档' "$log_file" '' "$wanted" official_archive_once
+  jobs_flutter_sdk_retry '官方Flutter SDK精确归档' "$log_file" "$archive_root" "$wanted" official_archive_once
 JOBS_OFFICIAL_ARCHIVE
 }
 # 仅支持现有FVM前置dart formula；Brew负责原供应商URL、鉴权、摘要和安装。

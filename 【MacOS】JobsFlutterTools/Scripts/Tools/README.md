@@ -25,7 +25,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-「升级 Flutter 项目依赖」由分发器调用 [Dart 升级脚本](./DependencyUpgrade/FlutterDependencyUpgrade.dart)，复用项目已就绪的 Flutter SDK。终端确认后按组显示各包管理器输出；Android 的 Gradle 解算和回滚在 [Android 升级模块](./DependencyUpgrade/AndroidDependencyUpgrade.dart) 中。
+「升级 Flutter 项目依赖」由分发器调用 [Dart 升级脚本](./DependencyUpgrade/FlutterDependencyUpgrade.dart)，复用项目已就绪的 Flutter SDK。支持样式的交互终端用整行红色加粗显示确认提示，用整行绿色加粗显示成功步骤。包管理器输出实时透传，禁色或重定向时脚本状态以纯文本显示。[Android 升级模块](./DependencyUpgrade/AndroidDependencyUpgrade.dart)负责 Gradle 解算和回滚。
 
 **独立 Dart Demo：** 在 Finder 中右键 Flutter 工程内单个真实 `.dart` 文件，选择“🦋 Flutter开发相关辅助工具 → ▶️ 从终端运行 Flutter Demo”。文件菜单只开放已启用的运行功能；最近的 `pubspec.yaml` 必须声明 Flutter SDK，不越过嵌套的其它包。Terminal 确认后沿用现有 FVM、环境体检和设备选择，将选中文件作为 `flutter run -t` 的真实目标；运行前拒绝无可识别 `main()` 的辅助文件。不同项目、设备和入口各自保存后台会话，重新打开同一入口才重连该入口日志。主题由 Finder 跟随系统；新增 Demo 标题支持管理面板的十种语言选择。源码与隔离验证通过不代表当前已安装菜单已更新。
 
@@ -61,11 +61,11 @@ SDK 安装 / 切换的最终版本核验和 SDK 查看器的候选探针同样�
 
 **从终端运行的设备分组：** 设备选择分为“目前已有的真实移动端设备”“移动端虚拟设备”和“其他运行目标（桌面 / Web）”，另有重新加载入口。真实设备组只展示当前已连接的手机及鸿蒙连接诊断，不混入模拟器；桌面、浏览器和自定义平台保留在其他目标中。虚拟设备组按 iOS、Android、Harmony 分别进入子菜单，每组先列已有实例，最后一项为“新建 iOS / Android / Harmony 虚拟设备”（按所在系统显示实际名称）；无已有实例时仍可选择新建，不隐式执行创建。
 
-选定虚拟设备系统后，先在当前流程完成宿主环境体检、兼容正式更新、缺失组件准备与复检，再展示已有实例及新建入口。启动环境不先改工程 SDK、生成 `ohos/` 或检查第三方插件；已有实例、数据及镜像保持原样，运行中的实例直接复用，失败不改选其它设备。新建在当前终端复用桌面创建器，选定机型和系统后直接创建并启动，系统及工具链许可按需处理，不要求其它创建扩展已安装，也不要求当前工程已有对应平台目录。创建并启动成功后，通过本轮私有回执承接精确标识：Android 按 AVD 名等待开机后匹配 serial，iOS 按 UDID、Harmony 按实例端口及 HDC 核验同一 Flutter ID；就绪后自动继续原工程预缓存与 `flutter run`，无需二次选择。取消、无有效回执或等待失败均不运行其它设备；工程缺对应平台目录时保留新设备并返回分组。
+选定虚拟设备系统后，先在当前流程完成宿主环境体检、兼容正式更新、缺失组件准备与复检，再展示已有实例及新建入口。启动环境不先改工程 SDK、生成 `ohos/` 或检查第三方插件；已有实例、数据及镜像保持原样，运行中的实例直接复用，失败不改选其它设备。新建 iOS、Android 或鸿蒙模拟器时，选好机型和系统镜像后输入名称，直接回车采用提示中的默认名。名称有效即创建并启动，无需再确认。名称无效或已占用时重新输入，已有实例保持原名。系统及工具链许可按需处理，不要求其它创建扩展已安装，也不要求当前工程已有对应平台目录。创建并启动成功后，通过本轮私有回执承接精确标识：Android 按 AVD 名等待开机后匹配 serial，iOS 按 UDID、Harmony 按实例端口及 HDC 核验同一 Flutter ID；就绪后自动继续原工程预缓存与 `flutter run`，无需二次选择。取消、无有效回执或等待失败均不运行其它设备；工程缺对应平台目录时保留新设备并返回分组。
 
-设备、机型和系统菜单按 `Esc` / `Ctrl+C` 取消，按 `←` 或选择通用的“← 返回上一层”逐层返回；纯文本模式用 `b` 返回。平台实例列表最后始终为新建项，返回通过按键完成；返回保留本轮已准备并复检的工具。`↑/↓` 移动、回车确认、输入可筛选。SDK 下载上下文、环境准备与 Flutter 构建运行等里程碑标题统一红色粗体；正文保留原信息配色，纯文本环境和落盘日志不含颜色控制码。
+设备、机型和系统菜单按 `Esc` / `Ctrl+C` 取消，按 `←` 或选择通用的“← 返回上一层”逐层返回；纯文本模式用 `b` 返回。平台实例列表最后始终为新建项，返回通过按键完成；返回保留本轮已准备并复检的工具。`↑/↓` 移动、回车确认、输入可筛选。SDK 下载上下文的说明为绿色，URL 为蓝色下划线。环境准备与 Flutter 构建运行等阶段标题仍用红色粗体。纯文本环境和落盘日志不含颜色控制码。
 
-**体检、准备与日志：** 每个平台的缺项逐行显示，合格为绿色勾、失败为红色叉。所选 iOS / Android 环境缺失时直接补齐并复检；所选 Harmony 沿原设备身份准备 SDK、工具、平台和依赖。选用已有目标时，可按“回车后台补齐；任意字符加回车不补”选择是否准备其它未就绪平台；新建目标就绪后直接继续原项目运行，运行日志可输入 `e` 停止经身份复核的本工程后台任务；后台只写隔离缓存和工程草稿，不修改当前运行工程、FVM 或依赖索引；实际选用时再应用项目集成并复检，插件适配、许可和授权不冒充自动完成。SDK 下载上下文对照官网当前最新稳定 SDK、本机环境和工程 FVM 声明／解析结果，官网查询失败明确未知，不自动升级工程绑定。URL 统一绿色下划线，错误正文红色，结构日志保留原标签并加 emoji；纯文本及原始日志不含 ANSI。iOS Pod 下载遇到明确网络断流会保留锁及原设备，在本任务内切换 Git HTTP/1.1 并持续重试依赖获取，成功后继续原设备；认证、校验、版本冲突与编译错误不误重试。
+**体检、准备与日志：** 每个平台的缺项逐行显示，合格为绿色勾、失败为红色叉。所选 iOS / Android 环境缺失时直接补齐并复检；所选 Harmony 沿原设备身份准备 SDK、工具、平台和依赖。选用已有目标时，可按“回车后台补齐；任意字符加回车不补”选择是否准备其它未就绪平台；新建目标就绪后直接继续原项目运行，运行日志可输入 `e` 停止经身份复核的本工程后台任务；后台只写隔离缓存和工程草稿，不修改当前运行工程、FVM 或依赖索引；实际选用时再应用项目集成并复检，插件适配、许可和授权不冒充自动完成。SDK 下载上下文对照官网当前最新稳定 SDK、本机环境和工程 FVM 声明／解析结果，官网查询失败明确未知，不自动升级工程绑定。其余 URL 用绿色下划线，错误正文红色，结构日志保留原标签并加 emoji；纯文本及原始日志不含 ANSI。iOS Pod 下载遇到明确网络断流会保留锁及原设备，在本任务内切换 Git HTTP/1.1 并持续重试依赖获取，成功后继续原设备；认证、校验、版本冲突与编译错误不误重试。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、入口与执行顺序 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -193,9 +193,9 @@ Web 目标先验证 Chrome / Edge 可执行性，缺少浏览器时可选择通�
 | [SetupHomebrew.zsh](./【MacOS】SetupHomebrew.zsh/【MacOS】SetupHomebrew.zsh) | 复用用户指定 [CocoaPods 安装脚本](../../../../../JobsCommand@iOS/Cocoapods/【MacOS】⚙️双击安装Cocoapods.command/【MacOS】⚙️双击安装Cocoapods.command) 的健康检测、官方安装及复检核心；精确 `YES` 为系统目录，其它输入为用户目录；CLT 由 Apple 官方界面处理，每 10 秒自动复检后继续；仅当前进程激活 PATH，不写 profile。fzf 已健康但后续 jEnv/JDK、系统 Flutter、CocoaPods 缺 Brew 时同样进入该引导。 |
 | Apple 平台 / CocoaPods | 同一原脚本的 Homebrew 优先、Homebrew Ruby / 用户级 Gem 兜底及安装后复检；按工程 Ruby 与锁定 Bundler 版本检查兼容，保留项目 Pod 锁定策略。 |
 | Android 工具链与 AVD | [AndroidSdkSupport.zsh](./【MacOS】AndroidSdkSupport.zsh/【MacOS】AndroidSdkSupport.zsh) 的 SDK / Java / 命令行工具 / emulator 和完整设备、映像选择内核；平台组件由工程及同套 Flutter 配置确定。 |
-| iOS 模拟器 | [现用完整模拟器脚本](../../../【MacOS】JobsIOSSimulatorCreator/Scripts/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh) 的随包副本，保留型号 / Runtime / 创建 / 启动交互和取消边界。 |
+| iOS 模拟器 | [现用完整模拟器脚本](../../../【MacOS】JobsIOSSimulatorCreator/Scripts/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh) 的 Flutter 随包版本，选定型号和 Runtime 后输入可选名称，回车创建并启动。 |
 
-设备列表按目标平台过滤，空列表提供重载及模拟器完整入口。iOS 由随包 [SetupCreateIOSSimulator.zsh](./【MacOS】SetupCreateIOSSimulator.zsh/【MacOS】SetupCreateIOSSimulator.zsh) 提供完整型号、Runtime、创建与启动交互，源码与现用 [iOS 模拟器脚本](../../../【MacOS】JobsIOSSimulatorCreator/Scripts/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh) 一致；Android 的 [SetupCreateAndroidSimulator.zsh](./【MacOS】SetupCreateAndroidSimulator.zsh/【MacOS】SetupCreateAndroidSimulator.zsh) 显式展示自述后执行 [AndroidSdkSupport.zsh](./【MacOS】AndroidSdkSupport.zsh/【MacOS】AndroidSdkSupport.zsh) 的完整已有 AVD / 新建流程，不以只加载函数冒充已创建设备，不依赖其它仓库绝对路径。
+设备列表按目标平台过滤，空列表提供重载及模拟器完整入口。iOS 由随包 [SetupCreateIOSSimulator.zsh](./【MacOS】SetupCreateIOSSimulator.zsh/【MacOS】SetupCreateIOSSimulator.zsh) 提供完整型号、Runtime、创建与启动交互。Android 的 [SetupCreateAndroidSimulator.zsh](./【MacOS】SetupCreateAndroidSimulator.zsh/【MacOS】SetupCreateAndroidSimulator.zsh) 显式展示自述后执行 [AndroidSdkSupport.zsh](./【MacOS】AndroidSdkSupport.zsh/【MacOS】AndroidSdkSupport.zsh) 的完整已有 AVD / 新建流程，不以只加载函数冒充已创建设备，不依赖其它仓库绝对路径。
 
 [SetupFlutterRun.jxa](./SetupFlutterRun.jxa/SetupFlutterRun.jxa) 读取 `.vscode/launch.json` 的 JSONC 和 `.run/*.run.xml`，只解析 `target`、`flavor`、debug / profile / release、dart-define 及 verbose / no-pub 白名单数据；不执行 tasks、Shell、命令替换或 XML 外部实体。入口及 define 文件必须为工程内普通文件。也可以手动填写启动参数，define 不写入项目文件。
 
@@ -205,7 +205,7 @@ Web 目标先验证 Chrome / Edge 可执行性，缺少浏览器时可选择通�
 
 GUI 通过 `JOBS_FLUTTER_SETUP_EVENTS` 指定私有 JSONL 文件；[ProjectEnvironment.zsh](./【MacOS】ProjectEnvironment.zsh/【MacOS】ProjectEnvironment.zsh) 写 `id/parent/title/state/message/version` 事件，Flutter、Java、Gradle、Pub、平台工具链、设备、启动配置及实际运行均有父子节点。成功节点的可见版本来自所选工具真实输出或已核对元数据，包括 Flutter / Dart、FVM、Java / jEnv、实际 Wrapper、静态 AGP、Xcode Build、实际执行的 CocoaPods / Bundler、浏览器及同套 Flutter 平台资源；未检测到的版本保持空值，不猜数字。后续父阶段完成事件保留已检测版本。没有该变量时仍可直接在终端运行。fzf、输入、许可证及原始日志由同一终端会话处理。
 
-[SetupProjectWindow.swift](./SetupProjectWindow.swift) 将窗口标题、项目 / 工具版本与水平任务线分开展示，阶段名称和状态分行排布。任务线默认按内容取紧凑高度，随子节点适度增长，超出可用高度时滚动；保留真实分隔条，用户拖动后沿用手动高度并同步 PTY 行列数。仅进行中节点循环显示 0～5 个圆点，预留宽度保持布局稳定；节点转为其它状态或任务结束时清除圆点并停止动画。实际版本、分类子节点与等宽 ASCII `>>>>>` 连接符保留。
+[SetupProjectWindow.swift](./SetupProjectWindow.swift) 使用单独的系统标题与项目标签。系统标题栏只显示「Flutter 项目配置」，目标项目名紧跟面板标题。展开「平台」可勾选目标。右侧圆形电源键启动配置，运行中再次点击取消。右下角只保留日志入口。等待用户选择或输入时，当前阶段显示「等待中」，平台与阶段计时同步暂停。程序继续后恢复计时，动态省略号单独绘制，数字位置固定。状态事件 `setup.input` 只记录等待与恢复，不写入用户输入。任务线默认按内容取紧凑高度，随子节点适度增长，超出可用高度时滚动；保留真实分隔条，用户拖动后沿用手动高度并同步 PTY 行列数。仅进行中节点循环显示 0～5 个圆点，预留宽度保持布局稳定；节点转为其它状态或任务结束时清除圆点并停止动画。实际版本、分类子节点与等宽 ASCII `>>>>>` 连接符保留。
 
 日志与配置快照保存在系统临时目录 `JobsFlutterEnvironment.*`，路径会在确认后显示。外部工具输出按原样流式送到终端 / GUI；启动门禁从独立流式旁路保存的 `app.start/app.started` 最小状态读取，不因大型构建日志超过整文件读取上限而丢失启动结果，完整原流不截断。原始日志保存在私有运行目录，目录权限 700、文件按 600 创建。`environment.log` 是独立脱敏审计分支，过滤 ANSI、URL 凭据与查询参数，不回写或破坏原日志。分享原始日志前需本人检查凭据与业务信息。Flutter 版本首启单次 1800 秒且自动重试，Wrapper 版本检查 60 秒，doctor / devices 各 120 秒；超时先终止本次子树，2 秒后强制结束仍未退出的本次子进程，不终止其它 Java / Gradle 会话。
 

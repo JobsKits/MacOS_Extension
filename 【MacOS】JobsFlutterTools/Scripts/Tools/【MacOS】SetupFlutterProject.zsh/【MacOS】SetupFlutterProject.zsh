@@ -478,6 +478,17 @@ function run(a) {
     function clean(v) { v=String(v===undefined?'':v); if(/[\x00-\x1f\x7f]/.test(v)) throw Error('字段含控制字符'); return v; }
     function sha(v) { return /^[0-9a-f]{40}$/i.test(v||'') ? v.toLowerCase() : ''; }
     function version(v) { return /^v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(v||'') ? v : ''; }
+    if(a[0]==='publish-checkout') {
+        if (!$.NSFileManager.defaultManager.moveItemAtPathToPathError(a[1],a[2],null)) throw Error('目标已存在或无法放入 FVM 缓存');
+        return 'installed';
+    }
+    if(a[0]==='stable-git-release') {
+        var m=json(a[1]), wanted=a[2], current=m.current_release && sha(m.current_release.stable);
+        var rows=m.releases.filter(function(r) {return r.channel==='stable' && /^\d+\.\d+\.\d+$/.test(r.version) && sha(r.hash) &&
+            (wanted==='stable' ? current && r.hash===current : r.version===wanted.replace(/^v/,''));});
+        if (!rows.length || rows.some(function(r){return r.hash!==rows[0].hash || r.version!==rows[0].version;})) throw Error('官方正式版标签和提交不唯一');
+        return rows[0].version+'\t'+rows[0].hash;
+    }
     if(a[0]==='json-valid') { json(a[1]); return 'valid'; }
     if(a[0]==='identity') {
         var root=a[1], wanted=a[2], engine=sha(a[4]) || (!a[4] ? sha(text(root+'/bin/internal/engine.version').trim()) : '');
@@ -516,7 +527,7 @@ function run(a) {
         return [m.size,hex].join('\t');
     }
     if(a[0]==='probe') {
-        var headers=text(a[1]), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
+        var headers=text(a[1]).replace(/\r\n/g,'\n').trim().split(/\n\n(?=HTTP\/)/i).pop(), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
         if(!body) throw Error('无样本');
         var size=Number(body.length),code=Number(metrics[0]),total=Number(a[4]),md5=a[5],kind=a[6];
         var ranges=headers.match(/content-range:\s*bytes\s+0-(\d+)\/(\d+)/ig)||[],range=ranges.length?/0-(\d+)\/(\d+)/.exec(ranges[ranges.length-1]):null;
@@ -524,7 +535,7 @@ function run(a) {
         else if(code!==206 || !range || Number(range[2])<=0 || Number(range[1])>=Number(range[2]) || (total&&Number(range[2])!==total)) throw Error('非匹配206/对象总长');
         if(!size || size>262144 || (kind!=='source'&&size<Math.min(4096,total||4096))) throw Error('样本长度无效');
         if(kind!=='source' && range && Number(a[8])===0 && size!==Number(range[1])+1) throw Error('完整样本与Range长度不一致');
-        var etags=headers.match(/etag:\s*(?:W\/)?"?([a-f0-9]{32})"?/ig)||[],etag=etags.length?/([a-f0-9]{32})/i.exec(etags[etags.length-1])[1].toLowerCase():'';
+        var etagMatch=/^etag:[ \t]*"([a-f0-9]{32})"[ \t]*$/im.exec(headers),etag=etagMatch?etagMatch[1].toLowerCase():'';
         if(md5 && etag!==md5) throw Error('ETag与官方对象MD5不一致');
         var preview=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(body,$.NSISOLatin1StringEncoding))||'';
         if(kind==='source') { if(/^\s*(?:<!doctype\s+html|<html|\{\s*"error")/i.test(preview)) throw Error('错误页面'); if(a[7] && preview.indexOf(a[7])<0) throw Error('原始来源正文未匹配预期'); }
@@ -586,15 +597,17 @@ jfs_route_curl() {
 }
 # 小型官方JSON通过原有网络候选获取，最终还需按具体对象身份解析。
 jfs_route_fetch_json() {
-    local url="$1" output="$2" index=0 task="" result=1
+    local url="$1" output="$2" index=0 result=1
     local -a tasks=()
     for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        ( jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
+        ( : > "$output.$index" && jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
         tasks+=($!)
     done
-    for task in "${tasks[@]}"; do wait "$task" 2>/dev/null || true; done
-    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        if [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then /bin/cp "$output.$index" "$output"; return 0; fi
+    for (( index=1; index<=${#tasks}; index++ )); do
+        wait "$tasks[index]" 2>/dev/null || continue
+        if (( result )) && [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then
+            /bin/cp "$output.$index" "$output" && result=0
+        fi
     done
     return "$result"
 }
@@ -608,7 +621,7 @@ jfs_route_bases() {
     elif [[ -n "$JFS_SDK_DEFAULT_BASE" && "$JFS_SDK_DEFAULT_BASE" != https://storage.googleapis.com && "$JFS_SDK_DEFAULT_BASE" != https://storage.flutter-io.cn ]]; then
         JFS_BASES=("$JFS_SDK_DEFAULT_BASE")
     else
-        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn)
+        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn https://mirror.sjtu.edu.cn)
     fi
 }
 # 只有真实官方origin或公开元数据证明，才把未显式授权的对象发给公共镜像。
@@ -684,7 +697,7 @@ jfs_route_target() {
         [[ -n "$details" ]] || return 1
         IFS=$'\t' read -r JFS_VERSION JFS_OBJECT JFS_SHA JFS_ENGINE <<< "$details"
         JFS_TRUST_NOTE="发布SHA来源：$manifest_source；具体版本/宿主架构已匹配。"
-        case "$manifest_source" in Google*|https://storage.googleapis.com*|https://storage.flutter-io.cn*) JFS_PUBLIC_EVIDENCE=1 ;; esac
+        case "$manifest_source" in 'Google官方发布清单'|'https://storage.googleapis.com 发布清单'|'https://storage.flutter-io.cn 发布清单'|'https://mirror.sjtu.edu.cn 发布清单') JFS_PUBLIC_EVIDENCE=1 ;; esac
     fi
     # 自定义显式源或fork源不向Google泄露其私有engine，也不宣称官方等价。
     if (( ${#JFS_BASES}==1 )) && [[ "$JFS_BASES[1]" != https://storage.googleapis.com && ( "$JFS_BASES[1]" != https://storage.flutter-io.cn || -n "$JFS_REALM" || -n "${FLUTTER_PREBUILT_ENGINE_VERSION:-}" ) ]]; then
@@ -854,6 +867,11 @@ jobs_flutter_route_prepare() {
                 jfs_route_apply_cache "$data"; return 0
             fi
         fi
+        if [[ "$mode" == git && "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 ]]; then
+            result=0
+            jfs_fvm_seed_verified_release "$sdk" "$version" "$JFS_SOURCE_URL" "$log_file" || result=$?
+            case "$result" in 0|129|130|131|137|143) return "$result" ;; esac
+        fi
         if [[ "${JOBS_FLUTTER_ROUTE_PREPARE_ONCE:-0}" == 1 ]]; then jfs_route_note "$log_file" "⚠ SDK网络不可达，本轮有界检测已结束；返回上层原有网络重试/双栈回退。"; return 75; fi
         jfs_route_note "$log_file" "⚠ SDK网络第${attempt}轮没有可验证可用路线；${delay}秒后自动重新检测，Ctrl+C结束；尚未进入SDK/业务。"
         /bin/sleep "$delay" || return 130
@@ -958,14 +976,15 @@ jobs_flutter_fvm_runtime() {
 
 # 小型只读命令必须有界；仅过滤后的上下文字段通过stdout，不落完整环境JSON。
 jfs_fvm_timed() (
-    local child_pid='' started=$SECONDS result=0
+    local child_pid='' started=$SECONDS result=0 seconds=10
+    if [[ "$1" == --download ]]; then shift; seconds=1800; fi
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 130' INT
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 143' TERM
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 129' HUP
     "$@" <&0 &
     child_pid=$!
     while /bin/kill -0 "$child_pid" 2>/dev/null; do
-        if (( SECONDS-started>=10 )); then
+        if (( SECONDS-started>=seconds )); then
             jfs_route_stop_tree "$child_pid"
             wait "$child_pid" 2>/dev/null
             return 124
@@ -991,7 +1010,7 @@ jfs_fvm_context_fields() {
         end
         raise "missing fields" unless url.is_a?(String) && !url.empty? && cache.is_a?(String) && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,((c["config"]||{}).key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
@@ -1024,12 +1043,86 @@ jfs_fvm_legacy_fields() {
         end
         raise "unsafe fields" unless url.is_a?(String) && !url.empty? && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,(cfg.key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
     ' "$1"
 }
+# 只对固定公开镜像执行 Git。当前工程或用户的 credential、extraHeader、insteadOf 不随请求带出。
+jfs_fvm_public_git() (
+    local isolated_home="$1"
+    shift
+    cd -- "$isolated_home" || return 1
+    /usr/bin/env -u GIT_CONFIG -u GIT_CONFIG_PARAMETERS -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
+        -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_ASKPASS -u SSH_ASKPASS \
+        -u GIT_SSL_NO_VERIFY -u GIT_SSL_CERT -u GIT_SSL_KEY -u GIT_TEMPLATE_DIR \
+        HOME="$isolated_home" XDG_CONFIG_HOME="$isolated_home" GIT_CONFIG_COUNT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+        GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0 /usr/bin/git -c init.templateDir= -c core.hooksPath=/dev/null \
+        -c credential.helper= -c http.extraHeader= -c http.followRedirects=false "$@"
+)
+
+# GitHub 全部候选不可用时，只给尚未安装的官方正式版补齐源码。
+# 先用官方发布记录核验 Git 对象，再将完整 checkout 原子移入 FVM 版本目录。
+jfs_fvm_seed_verified_release() (
+    local sdk="$1" version="$2" source_url="$3" log_file="$4" manifest="" proof="" release="" tag="" commit=""
+    local mirror='https://mirrors.tuna.tsinghua.edu.cn/git/flutter-sdk.git' stage="" checkout="" ref="" result=0 index=0 actual=""
+    [[ "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 && ( "$source_url" == https://github.com/flutter/flutter.git || "$source_url" == https://github.com/flutter/flutter ) ]] || return 1
+    [[ "$version" == stable || "$version" =~ '^v?[0-9]+\.[0-9]+\.[0-9]+$' ]] || return 1
+    [[ ! -e "$sdk" && ! -L "$sdk" ]] || return 1
+    # 用户已有 Git URL 重写时，继续由原 FVM 来源负责下载。
+    [[ "$(GIT_TERMINAL_PROMPT=0 /usr/bin/git ls-remote --get-url "$source_url" 2>/dev/null)" == "$source_url" ]] || return 1
+    for manifest in 'https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json' \
+        'https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_macos.json?alt=media' \
+        'https://storage.flutter-io.cn/flutter_infra_release/releases/releases_macos.json' \
+        'https://mirror.sjtu.edu.cn/flutter_infra_release/releases/releases_macos.json'; do
+        if jfs_route_fetch_json "$manifest" "$JFS_PROBE_DIR/fvm-release.json"; then
+            release="$(jfs_route_data stable-git-release "$JFS_PROBE_DIR/fvm-release.json" "$version" 2>/dev/null)" && break
+            release=""
+        fi
+    done
+    [[ -n "$release" ]] || return 1
+    case "$manifest" in
+        https://storage.flutter-io.cn/*) proof='CFUG 镜像清单 + 清华 TUNA Git 标签核对' ;;
+        https://mirror.sjtu.edu.cn/*) proof='上海交大镜像清单 + 清华 TUNA Git 标签核对' ;;
+        *) proof='Google 官方发布清单 + 清华 TUNA Git 标签核对' ;;
+    esac
+    IFS=$'\t' read -r tag commit <<< "$release"
+    ref="refs/tags/$tag"
+    /bin/mkdir -p -- "${sdk:h}" || return 1
+    stage="$(/usr/bin/mktemp -d "${sdk:h}/.jobs-fvm-release.XXXXXX")" || return 1
+    trap '[[ -z "$stage" ]] || /bin/rm -rf -- "$stage"' EXIT
+    checkout="$stage/sdk"
+    jfs_fvm_public_git "$stage" init --quiet "$checkout" || return 1
+    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
+        (
+            jfs_route_apply_proxy "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]"
+            jfs_fvm_timed jfs_fvm_public_git "$stage" ls-remote --exit-code "$mirror" "$ref" "$ref^{}" > "$stage/ref" 2> "$stage/error" || exit $?
+            # 附注标签以剥离后的提交为准，轻量标签直接比较 ref。
+            actual="$(/usr/bin/awk -v ref="$ref" '$2==ref {tag=$1} $2==ref "^{}" {peeled=$1} END {print peeled ? peeled : tag}' "$stage/ref")"
+            [[ "$actual" == "$commit" ]] || exit 1
+            jfs_route_note "$log_file" "➤ GitHub 暂不可达；$proof：$tag 对应提交 $commit。清单：$manifest；正在取得该 tag。"
+            jfs_fvm_timed --download jfs_fvm_public_git "$stage" -C "$checkout" fetch --depth=1 --no-tags --no-recurse-submodules "$mirror" "$ref:$ref"
+        )
+        result=$?
+        case "$result" in 0) break ;; 129|130|131|137|143) return "$result" ;; esac
+    done
+    (( index <= ${#JFS_PROXY_MODES} )) || return 1
+    actual="$(jfs_fvm_public_git "$stage" -C "$checkout" rev-parse "$ref^{commit}")" || return 1
+    [[ "$actual" == "$commit" ]] || { jfs_route_note "$log_file" '✖ 获取期间镜像标签已变化，未安装。'; return 1; }
+    jfs_fvm_public_git "$stage" -C "$checkout" remote add origin "$source_url" || return 1
+    if [[ "$version" == stable ]]; then
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet -b stable "$commit" || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.remote origin || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.merge refs/heads/stable || return 1
+    else
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet --detach "$commit" || return 1
+    fi
+    [[ -x "$checkout/bin/flutter" ]] || return 1
+    jfs_route_data publish-checkout "$checkout" "$sdk" >/dev/null || return 1
+    jfs_route_note "$log_file" "✓ 已校验并放入 FVM 版本目录：$sdk；新 checkout 保留官方 origin。"
+)
+
 # 把Git获取返回零但缺SDK入口的残缺安装继续留在获取阶段。
 jfs_fvm_install_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" code=0
@@ -1044,7 +1137,13 @@ jfs_fvm_combined_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" url="$5" ref="$6" code=0
     shift 6
     jfs_fvm_timed /usr/bin/env GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 "${JOBS_FLUTTER_ROUTE_GIT:-/usr/bin/git}" -c protocol.version=2 ls-remote --exit-code "$url" "$ref" >/dev/null 2>&1 || code=$?
-    (( code==0 )) || { jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"; return "$code"; }
+    case "$code" in 129|130|131|137|143) return "$code" ;; esac
+    if (( code != 0 )); then
+        jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"
+        local fallback=0
+        jfs_fvm_seed_verified_release "$sdk" "$version" "$url" "$log_file" || fallback=$?
+        case "$fallback" in 0) ;; 129|130|131|137|143) return "$fallback" ;; *) return "$code" ;; esac
+    fi
     jfs_fvm_install_once "$log_file" "$sdk" "$fvm_bin" "$version" "$@"
 }
 # 先读FVM生效上下文，优先分离Git和SDK自举；原生附加参数及用户fork保持。
@@ -1052,7 +1151,7 @@ jobs_flutter_fvm_install() {
     setopt LOCAL_OPTIONS
     unsetopt NOUNSET
     local title="$1" log_file="$2" fvm_bin="$3" version="$4" fields='' source_url='' versions='' sdk='' help_text='' code=0
-    local no_setup=0 setup_flag='' ref='' token=''
+    local no_setup=0 setup_flag='' ref='' token='' provenance='' JFS_FVM_MIRROR_ELIGIBLE=0
     local -a install_args=()
     shift 4
     [[ -n "$version" && "$version" != -* && "$version" != /* && "$version" != *$'\n'* && "$version" != *$'\r'* && "/$version/" != */../* && "/$version/" != */./* ]] || { jfs_route_note "$log_file" '✖ FVM版本为空或路径无效。'; return 2; }
@@ -1060,8 +1159,10 @@ jobs_flutter_fvm_install() {
     fields="$(jfs_fvm_timed jfs_fvm_context_fields "$fvm_bin" "$version")" || code=$?
     case "$code" in 129|130|137|143) return "$code" ;; esac
     if [[ -z "$fields" ]]; then fields="$(jfs_fvm_legacy_fields "$version")" || { jfs_route_note "$log_file" '✖ 无法可靠取得FVM源/缓存配置，保留原配置并停止。'; return 2; }; fi
-    IFS=$'\t' read -r source_url versions <<< "$fields"
+    IFS=$'\t' read -r source_url versions provenance <<< "$fields"
     sdk="${versions%/}/$version"
+    if [[ "$provenance" == default && ${+FVM_FLUTTER_URL} == 0 && ${+JOBS_FLUTTER_ROUTE_SOURCE_URL} == 0 && ${+FLUTTER_GIT_URL} == 0 &&
+          ! -e "$sdk" && ! -L "$sdk" ]]; then JFS_FVM_MIRROR_ELIGIBLE=1; fi
     # 已存在的fork缓存以其真实origin为准，不将自定义仓库改为官方。
     if [[ -d "$sdk/.git" || -f "$sdk/.git" ]]; then
         token="$(/usr/bin/env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_COMMON_DIR /usr/bin/git --no-optional-locks -c core.fsmonitor=false -C "$sdk" remote get-url origin 2>/dev/null)" && source_url="$token"
@@ -1195,15 +1296,17 @@ sf_intro_and_wait() {
     else
         print -r -- "$title"
     fi
-    print -r -- '1、先用fzf选择Flutter来源（默认FVM）；Android/OpenHarmony再选择Java来源（默认jEnv），其它目标不要求JDK。'
+    print -r -- '1、按所选平台配置，终端先选择Flutter来源（默认FVM）；选 Android 时再选择 Java 来源（默认 jEnv）。鸿蒙依赖独立核验，可能准备适配 SDK、工具与缺失的 ohos 平台目录。'
     print -r -- '2、按选择安装或切换SDK；缺少工具会提示安装。系统Flutter可通过Homebrew安装；系统Java可复用或通过Homebrew安装指定版本。'
     print -r -- '3、按目标准备固定Gradle与平台资源，pub get后解析Maven、Pods/SPM、OHPM/Hvigor或Web锁定包，再实际构建准备FFI/CMake等延迟依赖。'
     print -r -- '4、保存.jobs/flutter-environment.json与android/local.properties的flutter.sdk；原文件先备份。FVM/jEnv模式保留其项目绑定。'
     print -r -- '5、系统模式仅让本流程和后续下载入口使用选定SDK，不删除原FVM/.java-version，不改全局PATH或系统代理。'
     print -r -- '6、插件解析会执行项目Gradle脚本；Pub按锁文件正常解析，不运行pub upgrade。已完成的安装/阶段不会因后续取消自动撤销。'
     print -r -- '7、日志和原配置快照在系统临时目录JobsFlutterEnvironment.*；Enter选择，←返回上一层，Esc/Ctrl+C取消。--check只读盘点。'
+    print -r -- '选择 Android 时会检查并按需下载 Android Emulator 和本机架构的 Google Play 系统镜像，供 VS Code 创建模拟器；此阶段保留现有设备。'
     print -r -- '8、默认完整流程还会按目标准备Android或Xcode/Pods、选择设备/启动配置，可实际构建安装验证。许可、首次组件、账号和签名由本人完成；--sdk-only仅执行SDK/依赖子流程。'
     print -r -- '9、外部工具日志原样展示并保留在私有运行目录，审计日志另行脱敏；分享原始日志前请自行检查凭据和业务信息。'
+    print -r -- '终端等待选择或手动输入时暂停面板计时。鸿蒙暂无兼容正式版时，推荐项仅供独立安装 SDK 并复检，保留工程版本要求和主线绑定。'
     while (( $# )); do
         case "$1" in
             --project) (( $# >= 2 )) && [[ -z "$SF_PROJECT" ]] || exit 2; SF_PROJECT="$2"; shift 2 ;;
@@ -1213,14 +1316,14 @@ sf_intro_and_wait() {
         esac
     done
     [[ "$SF_PROJECT" == /* && -d "$SF_PROJECT" && ! -L "${SF_PROJECT%/}" ]] || exit 2
+    source "$(jobs_layout_file "$(jobs_layout_directory "${(%):-%x}")/ProjectEnvironment.zsh")" || exit 1
     (( SF_CHECK )) && return 0
     [[ -t 0 && -t 1 ]] || { print -u2 '✖ 请在可交互终端中运行。'; exit 2; }
-    IFS= read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；其它输入取消：')" || exit 130
+    IFS= pe_await_input read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；其它输入取消：')" || exit 130
     [[ -z "$answer" ]] || exit 130
 }
 # 自述之后加载定义；本脚本调用共享函数时不重复进入独立脚本入口。
 sf_initialize() {
-    source "$(jobs_layout_file "$(jobs_layout_directory "${(%):-%x}")/ProjectEnvironment.zsh")" || return $?
     source "$(jobs_layout_file "$PE_TOOLS_DIR/ManageProjectJava.zsh")" || return $?
     source "$(jobs_layout_file "$PE_TOOLS_DIR/DownloadProjectGradle.zsh")" || return $?
     source "$(jobs_layout_file "$PE_TOOLS_DIR/WrapperDistributionCache.zsh")" || return $?
@@ -1236,7 +1339,9 @@ sf_initialize() {
     fi
     if (( SF_SDK_ONLY && SF_HAS_ANDROID )); then dg_read_wrapper && pj_check_gradle_criteria || return $?; fi
     SF_ENV_STAMP="$(sf_file_stamp "$SF_PROJECT/.jobs/flutter-environment.json")" || return 1
-    SF_LOCAL_STAMP="$(sf_file_stamp "$SF_PROJECT/android/local.properties")" || return 1
+    if [[ -z "${JOBS_SETUP_TARGETS+x}" || ",$JOBS_SETUP_TARGETS," == *,android,* ]]; then
+        SF_LOCAL_STAMP="$(sf_file_stamp "$SF_PROJECT/android/local.properties")" || return 1
+    fi
     (( ! SF_CHECK )) || { pe_log "➤ 只读盘点：Flutter项目 $SF_PROJECT；固定Gradle $DG_VERSION；未安装、联网、写配置或验证SDK运行健康。"; return 0; }
     pe_initialize_runtime && pe_ensure_fzf
 }
@@ -1304,7 +1409,7 @@ sf_prepare_system_flutter() {
         case "$PE_SELECTION" in
             path) target="$(whence -p flutter 2>/dev/null)" ;;
             manual)
-                IFS= read -r "target?$(jobs_prompt_render 'Flutter SDK根目录（绝对路径；空输入取消）：')" || return 130
+                IFS= pe_await_input read -r "target?$(jobs_prompt_render 'Flutter SDK根目录（绝对路径；空输入取消）：')" || return 130
                 [[ -n "$target" ]] || return 130
                 target="$target/bin/flutter" ;;
             install)
@@ -1325,19 +1430,27 @@ sf_prepare_system_flutter() {
 }
 # FVM优先复用项目SDK，也提供现有完整安装/切换工具。
 sf_prepare_flutter() {
-    local result=0 rows=""
+    local result=0 rows="" declared="" file=""
     if [[ "$SF_FLUTTER_MODE" == system ]]; then sf_prepare_system_flutter; return $?; fi
     rows=$'configure\t安装/切换FVM项目Flutter SDK'
     [[ ! -x "$SF_PROJECT/.fvm/flutter_sdk/bin/flutter" ]] || rows=$'reuse\t复用当前FVM项目SDK\n'"$rows"
     pe_select 'FVM SDK' "$rows" || return $?
     if [[ "$PE_SELECTION" == configure ]]; then
-        if [[ "$SR_TARGET" == ohos ]]; then
-            /bin/zsh "$(jobs_layout_file "$PE_TOOLS_DIR/ManageHarmonyFlutterVersion.zsh")" --project "$SF_PROJECT" || return $?
-        else
-            JOBS_FLUTTER_VERSION_CHAINED=1 /bin/zsh "$(jobs_layout_file "$PE_TOOLS_DIR/ManageFlutterVersion.zsh")" --project "$SF_PROJECT" || return $?
-        fi
+        JOBS_FLUTTER_VERSION_CHAINED=1 /bin/zsh "$(jobs_layout_file "$PE_TOOLS_DIR/ManageFlutterVersion.zsh")" --project "$SF_PROJECT" || return $?
     fi
     sf_probe_flutter "$SF_PROJECT/.fvm/flutter_sdk/bin/flutter" || { pe_log '✖ FVM项目SDK检查失败，停止后续步骤。'; return 1; }
+    file="$SF_PROJECT/.fvmrc"
+    if [[ -f "$file" ]]; then
+        declared="$(/usr/bin/plutil -extract flutter raw -o - "$file")" || return 1
+    elif [[ -f "$SF_PROJECT/.fvm/fvm_config.json" ]]; then
+        declared="$(/usr/bin/plutil -extract flutterSdkVersion raw -o - "$SF_PROJECT/.fvm/fvm_config.json")" || return 1
+    fi
+    if [[ "$declared" =~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$' && "$declared" != "$SF_FLUTTER_VERSION" ]]; then
+        pe_log "➤ FVM 声明 $declared，当前绑定 $SF_FLUTTER_VERSION。按工程声明修复并复检。"
+        JOBS_SETUP_REPAIR_PIN="$declared" JOBS_FLUTTER_VERSION_CHAINED=1 /bin/zsh "$(jobs_layout_file "$PE_TOOLS_DIR/ManageFlutterVersion.zsh")" --project "$SF_PROJECT" || return $?
+        sf_probe_flutter "$SF_PROJECT/.fvm/flutter_sdk/bin/flutter" || return $?
+        [[ "$SF_FLUTTER_VERSION" == "$declared" ]] || { pe_log "✖ FVM 尚未绑定工程声明的 $declared。"; return 1; }
+    fi
     sf_report_fvm_version
 }
 # FVM模式只报告实际可执行管理器版本；健康缓存不要求凭空推定FVM版本。
@@ -1383,12 +1496,12 @@ sf_choose_java() {
             else pj_probe_jdk "$candidate" || return 1; fi
             PJ_SELECTED_HOME="$PJ_JAVA_HOME" PJ_SELECTED_MAJOR="$PJ_JAVA_MAJOR" ;;
         manual)
-            IFS= read -r "candidate?$(jobs_prompt_render 'JDK根目录（绝对路径；空输入取消）：')" || return 130
+            IFS= pe_await_input read -r "candidate?$(jobs_prompt_render 'JDK根目录（绝对路径；空输入取消）：')" || return 130
             [[ -n "$candidate" ]] || return 130
             pj_probe_jdk "$candidate" || { pe_log '✖ 此目录不是可用JDK。'; return 1; }
             PJ_SELECTED_HOME="$PJ_JAVA_HOME" PJ_SELECTED_MAJOR="$PJ_JAVA_MAJOR" ;;
         install)
-            IFS= read -r "requested?$(jobs_prompt_render "Java主版本（回车$(pj_default_major)；q取消）：")" || return 130
+            IFS= pe_await_input read -r "requested?$(jobs_prompt_render "Java主版本（回车$(pj_default_major)；q取消）：")" || return 130
             [[ "$requested" != [qQ] ]] || return 130
             [[ -n "$requested" ]] || requested="$(pj_default_major)"
             [[ "$requested" == <-> && ${#requested} -le 2 && "$requested" -ge 8 && "$requested" -le 99 ]] || return 2
@@ -1410,7 +1523,7 @@ sf_apply_java() {
     pe_log "➤ 选择Java $PJ_SELECTED_MAJOR · ${PJ_SELECTED_HOME:-待安装}；管理方式：$SF_JAVA_MODE"
     DG_JAVA_MAJOR="$PJ_SELECTED_MAJOR"
     (( ! SF_NEEDS_GRADLE )) || dg_check_java_compatibility || return $?
-    IFS= read -r "answer?$(jobs_prompt_render '按回车应用此Java选择；其它输入取消：')" || return 130
+    IFS= pe_await_input read -r "answer?$(jobs_prompt_render '按回车应用此Java选择；其它输入取消：')" || return 130
     [[ -z "$answer" ]] || return 130
     PJ_RUN_DIR="$PE_RUN_DIR/java" PJ_LOG_FILE="$PE_LOG_FILE"
     /bin/mkdir "$PJ_RUN_DIR" || return 1
@@ -1440,14 +1553,25 @@ sf_apply_java() {
 # 将模式记录和Flutter本机路径写到各自项目文件，先保存快照并复核并发。
 sf_write_configuration() {
     local config="$SF_PROJECT/.jobs/flutter-environment.json" local_file="$SF_PROJECT/android/local.properties" staging=""
-    [[ "$(sf_file_stamp "$config")" == "$SF_ENV_STAMP" && "$(sf_file_stamp "$local_file")" == "$SF_LOCAL_STAMP" ]] || { pe_log '✖ 配置在选择期间发生变化，请重跑，保留现有内容。'; return 1; }
+    [[ "$(sf_file_stamp "$config")" == "$SF_ENV_STAMP" && ( "$SF_HAS_ANDROID" == 0 || "$(sf_file_stamp "$local_file")" == "$SF_LOCAL_STAMP" ) ]] || { pe_log '✖ 配置在选择期间发生变化，请重跑，保留现有内容。'; return 1; }
     [[ ! -L "$SF_PROJECT/.jobs" ]] || return 1
     /bin/mkdir -p "$SF_PROJECT/.jobs" "$PE_RUN_DIR/before" || return 1
     [[ ! -f "$config" ]] || /bin/cp -p "$config" "$PE_RUN_DIR/before/flutter-environment.json" || return 1
-    [[ ! -f "$local_file" ]] || /bin/cp -p "$local_file" "$PE_RUN_DIR/before/local.properties" || return 1
+    (( ! SF_HAS_ANDROID )) || [[ ! -f "$local_file" ]] || /bin/cp -p "$local_file" "$PE_RUN_DIR/before/local.properties" || return 1
     staging="$(/usr/bin/mktemp "$SF_PROJECT/.jobs/environment.XXXXXX")" || return 1
-    /usr/bin/osascript -l JavaScript - "$SF_FLUTTER_MODE" "$SF_FLUTTER" "$SF_JAVA_MODE" "$SF_JAVA_HOME" > "$staging" <<'JXA'
-function run(argv) { return JSON.stringify({Platform:'MacOS', FlutterMode:argv[0], FlutterPath:argv[1], JavaMode:argv[2], JavaHome:argv[3]}, null, 2); }
+    /usr/bin/osascript -l JavaScript - "$SF_FLUTTER_MODE" "$SF_FLUTTER" "$SF_JAVA_MODE" "$SF_JAVA_HOME" "$config" > "$staging" <<'JXA'
+function run(args) {
+    const record = {Platform:'MacOS', FlutterMode:args[0], FlutterPath:args[1], JavaMode:args[2], JavaHome:args[3]};
+    if (record.JavaMode === 'none' && $.NSFileManager.defaultManager.fileExistsAtPath(args[4])) {
+        const data = $.NSData.dataWithContentsOfFile(args[4]);
+        const previous = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding)));
+        if (previous.Platform === 'MacOS' && ['jenv', 'system'].includes(previous.JavaMode)) {
+            record.JavaMode = previous.JavaMode;
+            record.JavaHome = previous.JavaHome;
+        }
+    }
+    return JSON.stringify(record, null, 2);
+}
 JXA
     [[ $? == 0 ]] && /usr/bin/plutil -convert xml1 -o /dev/null "$staging" >/dev/null || return 1
     [[ "$(sf_file_stamp "$config")" == "$SF_ENV_STAMP" ]] || return 1
@@ -1511,6 +1635,24 @@ sf_run_diagnostic() {
 # 汇总doctor和设备结果，区分环境准备与实际可运行，不接受许可证或启动应用。
 sf_report_readiness() {
     local doctor_result=0 devices_result=0 detected_java="" issues=0 devices_count=""
+    if [[ -n "${SF_PLANNED_TARGET:-}" ]]; then
+        # 业务阶段已检验本次的插件、平台工具与构建；设备在用户选择运行时复核。
+        if [[ "$SR_TARGET" == ohos ]]; then
+            SF_COMMAND_TIMEOUT=60 sf_run_diagnostic harmony-build-help "$SF_FLUTTER" build hap --help || return $?
+            pe_log '✔ 鸿蒙构建工具链和当前工程依赖已通过，设备在启动时验证。'
+            return 0
+        fi
+        local module="$PE_TOOLS_DIR/【MacOS】Flutter运行前体检.zsh" result=0 summary=""
+        sf_run_diagnostic target-doctor /usr/bin/env "FLUTTER_ROOT=$SF_FLUTTER_ROOT" \
+            "$SF_FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart" --disable-dart-dev \
+            "--packages=$SF_FLUTTER_ROOT/packages/flutter_tools/.dart_tool/package_config.json" \
+            "$module/DoctorScope.dart" "$SR_TARGET" || result=$?
+        (( result == 0 || result == 1 )) || return "$result"
+        summary="$(/usr/bin/osascript -l JavaScript "$(jobs_layout_file "$module/Flutter运行前体检.jxa")" doctor "$PE_RUN_DIR/target-doctor.log")" || return 2
+        pe_log "$summary"
+        [[ -n "$(/usr/bin/plutil -extract validators.0.title raw -o - "$PE_RUN_DIR/target-doctor.log" 2>/dev/null)" ]] || { pe_log "✖ 所选 SDK 未返回 $SR_TARGET 验证器。"; return 1; }
+        return "$result"
+    fi
     pe_log '➤ 收尾诊断：flutter doctor -v / devices --machine，各120秒；不自动接受Android许可，不构建或运行App。'
     sf_run_diagnostic doctor "$SF_FLUTTER" doctor -v || doctor_result=$?
     sf_run_diagnostic devices "$SF_FLUTTER" devices --machine || devices_result=$?
@@ -1543,13 +1685,32 @@ sf_report_readiness() {
 sf_step() {
     local identifier="$1" parent="$2" title="$3" result=0 event_state=failed
     shift 3
+    local reason="" report=""
+    if [[ "$identifier" == flutter && "${SR_TARGET:-}" == ohos && "$1" == sf_prepare_harmony ]]; then
+        report="$PE_RUN_DIR/harmony-constraints.txt"
+        [[ ! -e "$report.ready" && ! -L "$report.ready" ]] || return 66
+        ( setopt NO_CLOBBER; umask 077; : > "$report" ) || return 1
+        local -x JOBS_HARMONY_CONSTRAINT_REPORT="$report"
+    fi
     pe_event "$identifier" "$parent" "$title" running
     "$@" || result=$?
+    if [[ -n "$report" ]]; then
+        if (( result == 65 )) && [[ -f "$report.ready" && ! -L "$report.ready" && -s "$report.ready" ]]; then
+            pe_event "$identifier" "$parent" "$title" attention "$(<"$report.ready")"
+            return 65
+        fi
+        if (( result == 65 )) && [[ -f "$report" && ! -L "$report" && -s "$report" ]]; then
+            reason="$(<"$report")"
+            event_state=attention
+        else
+            /bin/rm -f -- "$report"
+        fi
+    fi
     if (( result == 0 )); then pe_event "$identifier" "$parent" "$title" succeeded;
     else
         (( result != 3 && result != 10 && result != 130 )) || event_state=attention
         sr_note_failure "$result"
-        pe_event "$identifier" "$parent" "$title" "$event_state" "退出码$result；详见下方原始日志"
+        pe_event "$identifier" "$parent" "$title" "$event_state" "${reason:-退出码$result；详见下方原始日志}"
     fi
     return "$result"
 }
@@ -1566,10 +1727,14 @@ sf_plan_target() {
         SF_NEEDS_JAVA="$SF_NEEDS_GRADLE"
         SR_TARGET='sdk-only'
     else
-        sr_choose_target || return $?
+        if [[ -n "${SF_PLANNED_TARGET:-}" ]]; then
+            SR_TARGET="$SF_PLANNED_TARGET"
+        else
+            sr_choose_target || return $?
+        fi
         SF_NEEDS_GRADLE=0
         SF_NEEDS_JAVA=0
-        [[ "$SR_TARGET" != android && "$SR_TARGET" != ohos ]] || SF_NEEDS_JAVA=1
+        [[ "$SR_TARGET" != android ]] || SF_NEEDS_JAVA=1
         if [[ "$SR_TARGET" == android ]]; then SF_NEEDS_GRADLE=1; dg_read_wrapper && pj_check_gradle_criteria || return $?;
         else DG_VERSION='不适用（目标非Android）'; fi
     fi
@@ -1580,26 +1745,32 @@ sf_prepare_platform() {
     case "$SR_TARGET" in
         android)
             source "$(jobs_layout_file "$PE_TOOLS_DIR/SetupFlutterPlatform.zsh")" || return $?
-            sf_platform_android "$SF_PROJECT" "$SF_FLUTTER" "$SF_JAVA_HOME" || return $? ;;
+            sf_platform_android "$SF_PROJECT" "$SF_FLUTTER" "$SF_JAVA_HOME" --with-emulator || return $? ;;
         ios|macos) sr_prepare_apple_platform || return $? ;;
         web) sr_prepare_web || return $? ;;
-        ohos)
-            SF_COMMAND_TIMEOUT=60 sf_run_diagnostic ohos-sdk "$SF_FLUTTER" build hap --help || return $?
-            pd_load_toolchain_support && pt_prepare_ohos_toolchain || return $?
-            ;;
+        ohos) ;; # 鸿蒙工具链与适配 SDK 在同一事务中准备。
     esac
     sr_precache_target
 }
-# 按选择顺序执行，每阶段失败立即停止，成功边界包括最终插件预热。
-sf_run_requested() {
-    local result=0 readiness_result=0
-    sf_initialize || return $?
-    (( ! SF_CHECK )) || return 0
-    sf_plan_target || return $?
-    sf_choose_modes || return $?
+# 原生平台复用本轮选择的 SDK；鸿蒙单独解析其适配版本。
+sf_prepare_native_environment() {
+    local result=0
+    local session_sdk="${SF_PLAN_DIRECTORY:-}/flutter-selection" reuse=0
+    if [[ -n "${SF_PLAN_DIRECTORY:-}" && -f "$session_sdk" ]]; then
+        { IFS= read -r -d '' SF_FLUTTER_MODE && IFS= read -r -d '' SF_FLUTTER && IFS= read -r -d '' SF_MIRROR; } < "$session_sdk" || return 1
+        reuse=1
+        if (( SF_NEEDS_JAVA )); then
+            pe_select Java $'jenv\tjEnv项目JDK（推荐）\nsystem\t系统Java / 指定本机JDK' || return $?
+            SF_JAVA_MODE="$PE_SELECTION"
+        fi
+    else
+        sf_choose_modes || return $?
+    fi
     while true; do
-        result=0; sf_step flutter '' 'Flutter SDK' sf_prepare_flutter || result=$?
-        if (( result == 10 )); then sf_choose_modes || return $?; continue; fi
+        result=0
+        if (( reuse )); then sf_step flutter '' 'Flutter SDK' sf_probe_flutter "$SF_FLUTTER" || result=$?
+        else sf_step flutter '' 'Flutter SDK' sf_prepare_flutter || result=$?; fi
+        if (( result == 10 )); then sf_choose_modes || return $?; reuse=0; continue; fi
         (( result == 0 )) || return "$result"
         (( SF_NEEDS_JAVA )) || break
         result=0; sf_step java.discovery java '选择Java SDK' sf_choose_java || result=$?
@@ -1607,13 +1778,40 @@ sf_run_requested() {
         (( result == 0 )) || return "$result"
         break
     done
+    if [[ -n "${SF_PLAN_DIRECTORY:-}" && ! -f "$session_sdk" ]]; then
+        printf '%s\0' "$SF_FLUTTER_MODE" "$SF_FLUTTER" "$SF_MIRROR" > "$session_sdk" || return 1
+    fi
     if (( SF_NEEDS_JAVA )); then
         sf_step java '' 'Java SDK' sf_apply_java && sf_resolve_selected_java || return $?
     else
         SF_JAVA_MODE=none SF_JAVA_HOME=""
-        pe_event java '' 'Java SDK' succeeded '所选目标不依赖Java，已跳过JDK准备'
+        pe_event java '' 'Java SDK' succeeded '此目标的通用 JDK 选择已跳过，鸿蒙 Java 随其工具链单独核验'
     fi
-    sf_step flutter.configuration flutter '保存项目环境' sf_write_configuration || return $?
+    export PATH="$SF_FLUTTER_ROOT/bin:$SF_FLUTTER_ROOT/bin/cache/dart-sdk/bin:$PATH"
+    if [[ "$SR_TARGET" != android && "$SR_TARGET" != sdk-only ]]; then SF_HAS_ANDROID=0; fi
+    if [[ "${SF_SESSION_PROFILE_WRITTEN:-0}" != 1 || "$SF_NEEDS_GRADLE" == 1 ]]; then
+        sf_step flutter.configuration flutter '保存项目环境' sf_write_configuration || return $?
+    fi
+    return 0
+}
+
+sf_run_platform() {
+    local result=0 readiness_result=0 SR_PREPARED_ONLY=0
+    sf_plan_target || return $?
+    if [[ "$SR_TARGET" == ohos ]]; then
+        SF_FLUTTER_MODE=harmony SF_JAVA_MODE=harmony
+        SF_FLUTTER="$SF_PROJECT/.fvm/flutter_sdk/bin/flutter"
+        sf_step flutter '' '鸿蒙适配 SDK 与 DevEco 工具链' sf_prepare_harmony || {
+            local harmony_result=$? ready="$PE_RUN_DIR/harmony-constraints.txt.ready"
+            if (( harmony_result == 65 )) && [[ -f "$ready" && ! -L "$ready" && -s "$ready" && -z "${SF_PLANNED_TARGET:-}" ]]; then
+                return 0
+            fi
+            return "$harmony_result"
+        }
+        pe_event java '' 'Java SDK' succeeded "$SF_JAVA_HOME"
+    else
+        sf_prepare_native_environment || return $?
+    fi
     sf_step platforms '' '平台工具链' sf_prepare_platform || return $?
     DG_MIRROR="$SF_MIRROR"
     DG_TIMEOUT="${JOBS_GRADLE_TASK_TIMEOUT:-900}" DG_DOWNLOAD_TIMEOUT="${JOBS_GRADLE_DOWNLOAD_TIMEOUT:-300}"
@@ -1624,12 +1822,73 @@ sf_run_requested() {
     if (( SF_NEEDS_GRADLE )); then pe_event gradle '' 'Gradle分发' succeeded '分发包和实际Wrapper缓存复用验证通过'; fi
     sf_step pub.flutter pub 'Flutter第三方依赖' sf_fetch_dependencies || return $?
     (( ! SF_NEEDS_GRADLE )) || sf_step gradle.plugins gradle '解析AGP与构建插件' dg_warm_plugins || return $?
-    (( SF_SDK_ONLY )) || sf_step "platforms.$SR_TARGET.native-dependencies" "platforms.$SR_TARGET" '目标平台依赖与原生库' pd_run_target_dependencies || return $?
+    if [[ "$SR_TARGET" == ohos ]]; then
+        pd_step ohos 'OpenHarmony OHPM / Hvigor 依赖' pd_ohos_dependencies || return $?
+        sf_step pub.ohos-plugins pub '鸿蒙插件适配' sf_verify_harmony_plugins || return $?
+        pd_require_configuration && pd_step native '原生库与目标构建依赖' pd_native_dependencies || return $?
+    elif (( ! SF_SDK_ONLY )); then
+        sf_step "platforms.$SR_TARGET.native-dependencies" "platforms.$SR_TARGET" '目标平台依赖与原生库' pd_run_target_dependencies || return $?
+    fi
     pe_event pub '' '依赖与插件' succeeded 'Pub、目标原生依赖和所需构建插件均已完成'
     pe_log "✔ SDK和目标所需依赖准备完成：$SF_FLUTTER_MODE Flutter、$SF_JAVA_MODE Java；Gradle：$DG_VERSION；不适用阶段已明确跳过。"
     sf_step readiness.doctor readiness '收尾诊断' sf_report_readiness || readiness_result=$?
-    if (( SF_SDK_ONLY )); then return "$readiness_result"; fi
-    sf_step readiness '' '运行验证' sr_offer_run
+    if (( SF_SDK_ONLY )) || [[ -n "${SF_PLANNED_TARGET:-}" && "$readiness_result" != 0 ]]; then return "$readiness_result"; fi
+    sf_step readiness '' '运行验证' sr_offer_run || {
+        result=$?
+        if [[ -n "${SF_PLANNED_TARGET:-}" && "$SR_PREPARED_ONLY" == 1 ]]; then return 0; fi
+        return "$result"
+    }
+}
+# 先验证整份选择，再逐个平台隔离运行，保留各平台的日志和失败状态。
+sf_run_requested() {
+    sf_initialize || return $?
+    (( ! SF_CHECK )) || return 0
+    if (( SF_SDK_ONLY )) || [[ -z "${JOBS_SETUP_TARGETS+x}" ]]; then
+        sf_run_platform
+        return $?
+    fi
+    local SF_PLAN_DIRECTORY="$PE_RUN_DIR"
+    local selection="$JOBS_SETUP_TARGETS" target="" report="" result=0 final=0 SF_SESSION_PROFILE_WRITTEN=0
+    local -a targets=()
+    [[ -n "$selection" && "$selection" != ,* && "$selection" != *, && "$selection" != *,,* ]] || return 2
+    for target in "${(@s:,:)selection}"; do
+        case "$target" in android|ios|macos|web|ohos) ;; *) pe_log "✖ 未知平台：$target"; return 2 ;; esac
+        (( ! ${targets[(Ie)$target]} )) || return 2
+        [[ "$target" == ohos || ( -d "$SF_PROJECT/$target" && ! -L "$SF_PROJECT/$target" ) ]] || { pe_log "✖ 工程未包含平台 $target。"; return 2; }
+        targets+=("$target")
+    done
+    for target in "${targets[@]}"; do
+        result=0
+        pe_event "targets.$target" '' "$target" running
+        (
+            local SF_PLANNED_TARGET="$target"
+            PE_RUN_DIR="$PE_RUN_DIR/$target"
+            /bin/mkdir "$PE_RUN_DIR" || exit 1
+            PE_LOG_FILE="$PE_RUN_DIR/environment.log"
+            SF_ENV_STAMP="$(sf_file_stamp "$SF_PROJECT/.jobs/flutter-environment.json")" || exit 1
+            if [[ "$target" == android ]]; then SF_LOCAL_STAMP="$(sf_file_stamp "$SF_PROJECT/android/local.properties")" || exit 1; fi
+            pe_log "➤ 开始配置 $target；日志与配置快照：$PE_RUN_DIR"
+            sf_run_platform
+        ) || result=$?
+        if (( result == 0 )); then
+            pe_event "targets.$target" '' "$target" succeeded
+            [[ "$target" == ohos ]] || SF_SESSION_PROFILE_WRITTEN=1
+        else
+            report="$PE_RUN_DIR/$target/harmony-constraints.txt"
+            if [[ "$target" == ohos && "$result" == 65 && -f "$report.ready" && ! -L "$report.ready" && -s "$report.ready" ]]; then
+                pe_event "targets.$target" '' "$target" attention "$(<"$report.ready")"
+                continue
+            fi
+            if [[ "$target" == ohos && "$result" == 65 && -f "$report" && ! -L "$report" && -s "$report" ]]; then
+                pe_event "targets.$target" '' "$target" attention "$(<"$report")"
+            else
+                pe_event "targets.$target" '' "$target" failed "退出码 $result"
+            fi
+            case "$result" in 10|20|129|130|131|137|143) return "$result" ;; esac
+            final="$result"
+        fi
+    done
+    return "$final"
 }
 # 入口只编排自述与实际流程，source时保持无副作用。
 main() {

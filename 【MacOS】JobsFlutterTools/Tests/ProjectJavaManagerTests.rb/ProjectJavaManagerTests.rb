@@ -58,6 +58,7 @@ class ProjectJavaManagerTests < Minitest::Test
         --version) print 'Homebrew fixture' ;;
         --prefix)
           if [[ $# == 1 ]]; then print -r -- "$JT_BREW_PREFIX"; else print -r -- "$JT_BREW_PREFIX/opt/$2"; fi ;;
+        fetch) exit 0 ;;
         install)
           [[ "${JT_BREW_EXIT:-0}" == 0 ]] || exit "$JT_BREW_EXIT"
           if [[ "$3" == jenv ]]; then touch "$JT_STATE/jenv-installed"; else
@@ -74,6 +75,7 @@ class ProjectJavaManagerTests < Minitest::Test
     @package_library = File.join(tools, 'PackageFlutter.zsh')
     File.write(@package_library, File.read(PACKAGE).sub(/^main "\$@"\s*\z/, ''))
     JobsSourceLayout.copy(SCRIPT, tools)
+    JobsSourceLayout.copy(JobsSourceLayout.file(File.join(JobsSourceLayout.directory(SCRIPT), 'SetupHomebrew.zsh')), tools)
     JobsSourceLayout.copy(JobsSourceLayout.file(File.join(JobsSourceLayout.directory(SCRIPT), '【MacOS】CleanBuildArtifacts.zsh/【MacOS】CleanBuildArtifacts.zsh')), tools)
   end
 

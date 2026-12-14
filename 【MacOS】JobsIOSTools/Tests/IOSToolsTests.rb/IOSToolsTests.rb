@@ -318,7 +318,7 @@ class IOSToolsTests < Minitest::Test
       out, status = Open3.capture2e('/bin/zsh', JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh')), '--plan', 'ios-clean-build-artifacts', project)
       assert status.success?, out
       assert File.file?(File.join(project, 'build', 'keep-until-confirmed'))
-      %w[ios-create-simulator ios-run-project ios-package-project].each do |action|
+      %w[ios-create-simulator ios-run-project ios-package-project ios-pif-unlock].each do |action|
         output, result = Open3.capture2e('/bin/zsh', JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh')), '--plan', action, project)
         assert result.success?, output
         assert_includes output, '只读计划通过'
@@ -330,6 +330,8 @@ class IOSToolsTests < Minitest::Test
       refute File.exist?(JobsSourceLayout.file(File.join(TOOLS, '【MacOS】🧹双击清理iOS缓存.command')))
       File.write(File.join(project, 'pubspec.yaml'), "dependencies: {flutter: {sdk: flutter}}\n")
       out, status = Open3.capture2e('/bin/zsh', JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh')), '--plan', 'ios-clean-build-artifacts', project)
+      refute status.success?, out
+      out, status = Open3.capture2e('/bin/zsh', JobsSourceLayout.file(File.join(TOOLS, '【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh')), '--plan', 'ios-pif-unlock', project)
       refute status.success?, out
       assert File.file?(File.join(project, 'build', 'keep-until-confirmed'))
       File.delete(File.join(project, 'pubspec.yaml'))
@@ -665,7 +667,8 @@ class IOSToolsTests < Minitest::Test
             controller.selected = kind == .contextualMenuForItems ? [project] : [other, root]
             controller.targeted = project
             let items = finder.menu(for: kind)!.items[0].submenu!.items
-            expect(items.map(\.title) == IOSToolsAction.allCases.map(\.title), "all 11 configured iOS actions")
+            expect(items.map(\.title) == IOSToolsAction.allCases.map(\.title), "all configured iOS actions")
+            expect(items.contains { $0.title == "🔓 PIF解锁" }, "native Finder submenu includes PIF unlock")
             for original in items {
                 let item = original.copy() as! NSMenuItem
                 _ = (item.target as! NSObject).perform(item.action!, with: item)

@@ -307,7 +307,7 @@ class SingleFeatureManagerTests < Minitest::Test
   end
 
   def test_every_feature_has_one_parseable_manager_and_no_paired_entry
-    assert_equal 38, MANAGERS.length
+    assert_equal 39, MANAGERS.length
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】Jobs*', '【MacOS】安装*Finder扩展.command'))
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】Jobs*', '【MacOS】卸载*Finder扩展.command'))
     MANAGERS.each do |path|

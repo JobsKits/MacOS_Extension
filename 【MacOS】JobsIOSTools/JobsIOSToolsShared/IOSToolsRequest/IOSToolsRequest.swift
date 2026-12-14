@@ -22,6 +22,7 @@ enum IOSToolsAction: String, CaseIterable {
     case repoUpdate = "ios-pod-repo-update"
     case podBuildCheck = "ios-pod-build-check"
     case codeSnippets = "ios-code-snippets"
+    case unlockPIF = "ios-pif-unlock"
 
     var title: String {
         switch self {
@@ -54,6 +55,9 @@ enum IOSToolsAction: String, CaseIterable {
             return "▶️ 从终端运行 iOS 项目"
         case .packageProject:
             return "📦 打包 iOS 项目"
+        /// 恢复卡住的 Xcode GUI 构建服务。
+        case .unlockPIF:
+            return "🔓 PIF解锁"
         }
     }
 

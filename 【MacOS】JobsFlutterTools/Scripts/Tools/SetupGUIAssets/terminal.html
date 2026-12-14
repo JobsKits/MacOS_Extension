@@ -8,5 +8,16 @@ term.onBinary(data=>bridge.postMessage({type:'binary',data}));
 term.onResize(size=>bridge.postMessage({type:'resize',cols:size.cols,rows:size.rows}));
 window.feedPTY=base64=>term.write(Uint8Array.from(atob(base64),x=>x.charCodeAt(0)));
 window.focusPTY=()=>term.focus();
+window.fitPTY=()=>{fit.fit();bridge.postMessage({type:'resize',cols:term.cols,rows:term.rows});};
+window.useDarkTerminal=dark=>{
+  const colors=dark
+    ? {background:'#15171c',foreground:'#edf0f5',cursor:'#8be9fd',selectionBackground:'#3c5674'}
+    : {background:'#fafbfd',foreground:'#19212b',cursor:'#135897',selectionBackground:'#bdd7f5',
+       black:'#26303a',brightBlack:'#505e6a',red:'#a42c35',brightRed:'#b42a35',green:'#206534',brightGreen:'#237139',
+       yellow:'#805700',brightYellow:'#85610b',blue:'#165aa7',brightBlue:'#205cac',magenta:'#853c89',brightMagenta:'#8b4496',cyan:'#00646d',brightCyan:'#12656d',white:'#344152',brightWhite:'#28333d'};
+  term.options.theme=colors;
+  document.documentElement.style.background=document.body.style.background=colors.background;
+  document.getElementById('terminal').style.background=colors.background;
+};
 let ready=false;new ResizeObserver(()=>{fit.fit();if(!ready){ready=true;bridge.postMessage({type:'ready',cols:term.cols,rows:term.rows});term.focus();}}).observe(document.getElementById('terminal'));
 </script></body></html>

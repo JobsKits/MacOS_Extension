@@ -254,7 +254,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
   UNINSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
   IDS = %w[ios-disable-sandbox ios-install-cocoapods ios-pods-source-github
            ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts
-           ios-create-simulator ios-run-project ios-package-project].freeze
+           ios-create-simulator ios-run-project ios-package-project ios-pif-unlock].freeze
   ACTION_IDS = (IDS.take(4) + ['ios-pod-install'] + IDS.drop(4)).freeze
 
   def test_ios_options_are_unique_and_map_to_one_project
@@ -262,6 +262,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     ios = selector[/static let ios:.*?\n    \]/m]
     refute_nil ios
     assert_equal IDS, ios.scan(/FeatureOption\(identifier: "([^"]+)"/).flatten
+    assert_includes ios, %q{FeatureOption(identifier: "ios-pif-unlock", title: "PIF解锁", icon: "🔓")}
     output = run_definitions(INSTALLER, <<~'ZSH', IDS.join(','))
       parse_feature_selection "$1,$1" || exit 1
       print -r -- "${(j:,:)SELECTED_FUNCTION_IDS}"
@@ -273,9 +274,9 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     lines = output.lines.map(&:strip)
     assert_equal [IDS.join(','), 'ios-tools', IDS.join(','), 'terminal:'], lines.first(4)
     option_count, project_count = lines.last.split(':').map(&:to_i)
-    assert_equal 154, option_count
+    assert_equal 163, option_count
     assert_operator option_count, :>=, 29
-    assert_equal 18, project_count
+    assert_equal 19, project_count
   end
 
   def test_codesnippets_can_be_installed_alone_without_disabling_existing_ios_tools
@@ -327,11 +328,11 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     %i[install uninstall].each do |operation|
       path = JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
       output = run_definitions(path, <<~'ZSH', operation: operation)
-        parse_feature_options --features ios-code-snippets || exit 1
+        parse_feature_options --features ios-pif-unlock || exit 1
         print -r -- "${(j:,:)ALL_FEATURES}"
         print -r -- "${(j:,:)REQUESTED_FEATURES}"
       ZSH
-      assert_equal [ACTION_IDS.join(','), 'ios-code-snippets'], output.lines.map(&:strip)
+      assert_equal [ACTION_IDS.join(','), 'ios-pif-unlock'], output.lines.map(&:strip)
     end
   end
 
@@ -394,10 +395,10 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
         run_definitions(INSTALLER, <<~'ZSH', config)
           IOS_FEATURE_CONFIG_PATH="$1"
           IOS_FEATURE_CONFIG_DIR="${1:h}"
-          parse_feature_selection 'ios-pod-build-check' || exit 1
+          parse_feature_selection 'ios-pif-unlock' || exit 1
           persist_ios_feature_selection ios-tools || exit 1
         ZSH
-        assert_equal 'ios-pod-build-check', File.read(config)
+        assert_equal 'ios-pif-unlock', File.read(config)
       end
     end
   end
@@ -447,10 +448,10 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
       for phase in print_current_extension_status disable_extension stop_host_application stop_extension_processes reset_election_and_unregister_extension clear_runtime_markers remove_xcode_deriveddata_app_bundles remove_local_deriveddata_dir remove_legacy_automator_service; do
         functions[$phase]='print -r -- "phase:${funcstack[1]}:$1"'
       done
-      parse_feature_selection ios-code-snippets || exit 1
+      parse_feature_selection ios-pif-unlock || exit 1
       uninstall_feature ios-tools || exit 1
     ZSH
-    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--install-location|build|--features|ios-code-snippets"
+    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--install-location|build|--features|ios-pif-unlock"
     refute_includes output, 'phase:remove_local_deriveddata_dir:ios-tools'
     refute_includes output, 'phase:reset_election_and_unregister_extension:ios-tools'
   end

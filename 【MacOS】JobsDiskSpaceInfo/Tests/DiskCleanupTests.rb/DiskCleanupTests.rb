@@ -65,6 +65,7 @@ class DiskCleanupTests < Minitest::Test
           output, errors, status = run_runtime_fixture(home, temp, definitions, <<~ZSH)
             umask 000
             JOBS_CLEAN_CONFIRMED=1
+            trap jobs_disk_clean_release_lock EXIT
             jobs_clean_prepare_runtime || exit $?
             print -r -- 'run-#{index}' >> "$LOG_FILE"
             print -r -- "JOBS_TEST_LOG=$LOG_FILE"
@@ -141,6 +142,8 @@ class DiskCleanupTests < Minitest::Test
       output, errors, status = run_runtime_fixture(home, missing_temp, definitions, <<~'ZSH')
         jobs_clean_confirm_start() { return 0; }
         jobs_clean_xcode_stage() { return 0; }
+        jobs_clean_emulator_stage() { return 0; }
+      jobs_clean_developer_stage() { return 0; }
         show_script_intro_and_wait() { JOBS_CLEAN_CONFIRMED=1; }
         clean() { print -r -- 'unexpected-clean' > "$HOME/clean-called"; }
         jobs_clean_run_stages
@@ -634,7 +637,7 @@ class DiskCleanupTests < Minitest::Test
       output, errors, status = run_fixture(home, temp, definitions, <<~'ZSH')
         fzf() { return 0; }
         jobs_xcode_interactive() { return 0; }
-        jobs_xcode_probe_running() { return 1; }
+        jobs_xcode_snapshot() { return 0; }
         jobs_xcode_read() { REPLY=''; }
         jobs_clean_read_selection_review() { return 0; }
         jobs_xcode_scan() {
@@ -689,7 +692,12 @@ class DiskCleanupTests < Minitest::Test
 
   def test_finder_waits_at_intro_before_offering_xcode_scan
     fixture do |_directory, home, temp, _definitions|
-      environment = { 'HOME' => home, 'TMPDIR' => temp, 'NO_COLOR' => '1' }
+      environment = {
+        'HOME' => home, 'TMPDIR' => temp, 'NO_COLOR' => '1',
+        'DEVECO_STUDIO_HOME' => home, 'HARMONY_EMULATOR_BIN' => nil,
+        'ANDROID_AVD_HOME' => nil, 'ANDROID_USER_HOME' => nil,
+        'ANDROID_EMULATOR_HOME' => nil, 'ANDROID_SDK_HOME' => nil
+      }
       transcript = ''.b
       PTY.spawn(environment, '/bin/zsh', '-f', SCRIPT) do |reader, writer, pid|
         begin
@@ -709,7 +717,11 @@ class DiskCleanupTests < Minitest::Test
           assert_empty Dir.children(temp)
 
           writer.write("skip\n")
+          read_until.call('是否扫描开发构建产物及可重建依赖？[回车扫描 / 任意字符后回车跳过]')
+          assert_empty Dir.children(temp)
+          writer.write("s\n")
           read_until.call('确认执行上述常规清理？')
+          assert_includes transcript, '已跳过开发构建与依赖清理。'.b
           assert_empty Dir.children(temp)
           writer.write("\u0004")
           _, status = Timeout.timeout(5) { Process.wait2(pid) }
@@ -723,6 +735,78 @@ class DiskCleanupTests < Minitest::Test
             end
           rescue Errno::ESRCH, Errno::ECHILD
             # 已退出的终端无需回收。
+          end
+        end
+      end
+    end
+  end
+
+  def test_post_xcode_prompts_require_fresh_input_and_regular_cleanup_survives_emulator_failure
+    fixture do |_directory, home, temp, definitions|
+      environment = { 'HOME' => home, 'TMPDIR' => temp, 'NO_COLOR' => '1', 'TERM' => 'dumb' }
+      code = <<~'ZSH'
+        source "$1"
+        initial_mode="$(/bin/stty -g <&0)"
+        jobs_clean_confirm_start() { return 0; }
+        jobs_clean_xcode_stage() {
+          print -r -- 'fixture-xcode-running'
+          until [[ -e "$TMPDIR/finish-xcode" ]]; do /bin/sleep 0.02; done
+          print -r -- 'fixture-xcode-done'
+        }
+        jobs_emulator_android_roots() { print -r -- 'fixture-android'; }
+        jobs_emulator_harmony_bins() { print -r -- 'fixture-harmony'; }
+        jobs_emulator_scan_android() { print -u2 'unexpected Android scan'; return 1; }
+        jobs_emulator_scan_harmony() {
+          [[ "$1" == fixture-harmony ]] || return 99
+          print -u2 -r -- 'fixture-harmony-failed'
+          return 1
+        }
+        fzf() { [[ "$1" == --version ]]; }
+        jobs_developer_scan() { print -r -- 'fixture-developer-scan'; }
+        jobs_clean_prepare_runtime() {
+          [[ "$JOBS_CLEAN_CONFIRMED" == 1 && "$(/bin/stty -g <&0)" == "$initial_mode" ]]
+        }
+        clean() { print -r -- 'fixture-regular-ran'; }
+        jobs_clean_run_stages
+      ZSH
+      transcript = ''.b
+      PTY.spawn(environment, '/bin/zsh', '-f', '-c', code, '--', definitions) do |reader, writer, pid|
+        begin
+          read_until = lambda do |prompt|
+            Timeout.timeout(8) do
+              transcript << reader.readpartial(8192) until transcript.include?(prompt.b)
+            end
+          end
+          read_until.call('fixture-xcode-running')
+          writer.write("dew\n\ncd\n\nunfinished")
+          read_until.call('unfinished')
+          File.write(File.join(temp, 'finish-xcode'), '')
+          read_until.call('是否扫描 Android')
+          assert_includes transcript, '已忽略上一阶段留下的键入内容'.b
+          refute_includes transcript, '是否扫描 鸿蒙'.b
+          writer.write("skip\n")
+          read_until.call('是否扫描 鸿蒙')
+          assert_includes transcript, '已跳过 Android 模拟器缓存'.b
+          refute_includes transcript, 'unexpected Android scan'.b
+          writer.write("\n")
+          read_until.call('fixture-harmony-failed')
+          read_until.call('是否扫描开发构建产物及可重建依赖？')
+          refute_includes transcript, 'fixture-developer-scan'.b
+          finder_script = SCRIPT.include?('清理磁盘空间')
+          writer.write(finder_script ? "\n" : "s\n")
+          read_until.call('fixture-developer-scan')
+          prompt = finder_script ? '确认执行上述常规清理？' : '是否继续常规清理？'
+          read_until.call(prompt)
+          refute_includes transcript, 'fixture-regular-ran'.b
+          writer.write("\n")
+          read_until.call('fixture-regular-ran')
+          _, status = Timeout.timeout(5) { Process.wait2(pid) }
+          pid = nil
+          assert_equal 1, status.exitstatus, transcript
+        ensure
+          if pid
+            Process.kill('TERM', pid) rescue nil
+            Process.wait(pid) rescue nil
           end
         end
       end
@@ -773,6 +857,8 @@ class DiskCleanupTests < Minitest::Test
       File.symlink(File.join(unselected, 'cache.img'), File.join(linked, 'cache.img'))
       out, err, status = run_emulator_fixture(home, temp, definitions, <<~'ZSH')
         export ANDROID_AVD_HOME="$HOME/custom space/avd"
+        unset HARMONY_EMULATOR_BIN
+        DEVECO_STUDIO_HOME="$HOME"
         jobs_xcode_interactive() { return 0; }
         jobs_clean_emulator_stage
       ZSH
@@ -911,6 +997,96 @@ class DiskCleanupTests < Minitest::Test
     end
   end
 
+  def test_harmony_multiple_installations_can_skip_or_clean_through_the_selected_tool
+    fixture do |_directory, home, temp, definitions|
+      install = File.join(home, 'DevEco fixtures')
+      first = File.join(install, 'Contents/tools/emulator/Emulator')
+      second = File.join(install, 'tools/emulator/Emulator')
+      alias_path = File.join(install, 'emulator/Emulator')
+      [first, second, alias_path].each { |path| FileUtils.mkdir_p(File.dirname(path)) }
+      File.symlink(second, alias_path)
+      [first, second].each do |tool|
+        File.write(tool, <<~'SH')
+          #!/bin/sh
+          printf '%s\t%s\n' "$0" "$*" >> "$HOME/tool-calls"
+          case "$*" in
+            -help) printf '%s\n' '-list [-details]' ;;
+            '-list -details') cat "$HOME/devices.json" ;;
+            *) exit 90 ;;
+          esac
+        SH
+        File.chmod(0o700, tool)
+      end
+      instance = File.join(home, '鸿蒙 fixtures', 'Phone')
+      logs = File.join(instance, 'logs')
+      target = File.join(logs, 'emulator.log')
+      FileUtils.mkdir_p(logs)
+      File.write(File.join(instance, 'config.ini'), "name=Phone\n")
+      File.write(target, 'log data')
+      rows = [{ name: 'Phone', uuid: 'mock-uuid', instancePath: instance, logPath: logs, isRunning: false }]
+      File.write(File.join(home, 'devices.json'), JSON.generate(rows))
+
+      setup = <<~'ZSH'
+        unset HARMONY_EMULATOR_BIN TOOL_HOME
+        DEVECO_STUDIO_HOME="$HOME/DevEco fixtures"
+        jobs_emulator_android_roots() { return 0; }
+        jobs_xcode_interactive() { return 0; }
+        scan_prompts=0
+        jobs_xcode_read() {
+          (( scan_prompts += 1 ))
+          REPLY=""
+          if [[ "$JOBS_TEST_CHOICE" == left ]] && (( scan_prompts == 2 )); then
+            print -r -- 'returned to scan prompt'
+            REPLY=skip
+          fi
+        }
+        fzf() {
+          [[ "$1" != --version ]] || return 0
+          /bin/cat > "$TMPDIR/harmony-sources"
+          case "$JOBS_TEST_CHOICE" in
+            skip) printf '\nSKIP\t跳过鸿蒙模拟器日志\n' ;;
+            left) printf 'left\n'; return 1 ;;
+            interrupt) return 130 ;;
+            unknown) printf '\n3\t%s\n' "$HOME/unknown/Emulator" ;;
+            selected) printf '\n2\t%s\n' "$DEVECO_STUDIO_HOME/tools/emulator/Emulator" ;;
+            all) printf '\nALL\t全选 DevEco Emulator（默认焦点）\n' ;;
+          esac
+        }
+      ZSH
+      { 'skip' => 0, 'left' => 0, 'interrupt' => 130, 'unknown' => 1, 'selected' => 0, 'all' => 0 }.each do |choice, code|
+        File.write(target, 'log data')
+        FileUtils.rm_f(File.join(home, 'tool-calls'))
+        out, err, status = run_emulator_fixture(home, temp, definitions,
+                                               setup + "JOBS_TEST_CHOICE=#{choice}\njobs_clean_emulator_stage\n")
+        assert_equal code, status.exitstatus, out + err
+        assert_equal ["ALL\t全选 DevEco Emulator（默认焦点）", "SKIP\t跳过鸿蒙模拟器日志", "1\t#{first}", "2\t#{second}"],
+                     File.readlines(File.join(temp, 'harmony-sources'), chomp: true)
+        assert_includes out, 'returned to scan prompt' if choice == 'left'
+        if %w[selected all].include?(choice)
+          refute File.exist?(target)
+          calls = File.readlines(File.join(home, 'tool-calls'), chomp: true)
+          assert_equal(choice == 'all' ? [first, second] : [second], calls.map { |line| line.split("\t").first }.uniq)
+          assert_equal 1, out.scan(/已清理：/).length
+          assert_operator calls.count { |line| line.end_with?("\t-list -details") }, :>=, 2
+        else
+          assert File.exist?(target)
+          refute File.exist?(File.join(home, 'tool-calls'))
+        end
+      end
+
+      tool_log = File.join(home, 'tool-calls')
+      File.write(tool_log, '')
+      out, err, status = run_emulator_fixture(home, temp, definitions, setup + <<~'ZSH')
+        HARMONY_EMULATOR_BIN="$DEVECO_STUDIO_HOME/Contents/tools/emulator/Emulator"
+        fzf() { print -u2 'unexpected source menu'; return 88; }
+        jobs_clean_emulator_stage
+      ZSH
+      assert status.success?, out + err
+      assert_equal [first], File.readlines(tool_log).map { |line| line.split("\t").first }.uniq
+      refute_includes out + err, 'unexpected source menu'
+    end
+  end
+
   def test_history_and_cache_links_never_follow_external_targets
     fixture do |directory, home, temp, definitions|
       external = File.join(directory, 'external')
@@ -1019,16 +1195,20 @@ class DiskCleanupTests < Minitest::Test
         code = <<~'ZSH'
           source "$1"
           jobs_clean_xcode_stage() { return 0; }
+          jobs_clean_emulator_stage() { return 0; }
+      jobs_clean_developer_stage() { return 0; }
           jobs_clean_prepare_runtime() { print PREPARED; }
           clean() { print CLEANED; }
           main
         ZSH
         result = nil
         PTY.spawn({ 'HOME' => home, 'TMPDIR' => temp, 'NO_COLOR' => '1', 'TERM' => 'dumb' }, '/bin/zsh', '-c', code, '--', definitions) do |reader, writer, pid|
-          writer.write("\n" + (answer.nil? ? "\u0004" : answer + "\n"))
-          writer.flush
           Timeout.timeout(5) do
             begin
+              transcript << reader.readpartial(4096) until transcript.include?('阅读自述后按回车继续'.b)
+              writer.write("\n")
+              transcript << reader.readpartial(4096) until transcript.include?('确认执行上述常规清理？'.b)
+              writer.write(answer.nil? ? "\u0004" : answer + "\n")
               loop { transcript << reader.readpartial(4096) }
             rescue EOFError, Errno::EIO
               # 子进程退出后 PTY 会关闭。

@@ -364,16 +364,18 @@ jobs_prompt_tee() {
 setopt NO_NOMATCH PIPE_FAIL
 REPAIR_PROJECT="${1:A}"
 REPAIR_TOOLS="$(jobs_layout_directory "$0")"
-[[ $# == 1 && -f "$REPAIR_PROJECT/pubspec.yaml" && -d "$REPAIR_PROJECT/android" && -x "$REPAIR_PROJECT/.fvm/flutter_sdk/bin/flutter" ]] || {
+[[ ( $# == 1 || ( $# == 2 && "$2" == --confirmed ) ) && -f "$REPAIR_PROJECT/pubspec.yaml" && -d "$REPAIR_PROJECT/android" && -x "$REPAIR_PROJECT/.fvm/flutter_sdk/bin/flutter" ]] || {
   print -u2 '请选择已绑定 FVM 且包含 android/ 的 Flutter 项目。'; exit 1
 }
 print -r -- '━━━━━━━━━━ 修复 Android SDK / platforms 缺失 ━━━━━━━━━━'
 print -r -- "项目：$REPAIR_PROJECT"
-jobs_prompt_output print -r -- '回车授权补齐所需 Java、官方命令行工具及 Android 构建组件；许可仍由本人阅读接受。'
+print -r -- '补齐所需 Java、官方命令行工具及 Android 构建组件；许可仍由本人阅读接受。'
 print -r -- '只为此项目更新 android/local.properties（先备份），不安装 Flutter、不改全局配置。'
 [[ -t 0 ]] || { print -u2 '请在交互终端运行。'; exit 1; }
-IFS= read -r "answer?$(jobs_prompt_render '回车继续，任意非空输入取消：')" || exit 130
-[[ -z "$answer" ]] || exit 0
+if [[ "${2:-}" != --confirmed ]]; then
+  IFS= read -r "answer?$(jobs_prompt_render '回车继续，任意非空输入取消：')" || exit 130
+  [[ -z "$answer" ]] || exit 0
+fi
 source "$(jobs_layout_file "$REPAIR_TOOLS/AndroidSdkSupport.zsh")"
 android_prepare_context
 ANDROID_SIM_MODE=prepare

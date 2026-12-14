@@ -3,7 +3,7 @@
 # - 脚本名称：CreateHarmonySimulator.zsh
 # - 核心用途：通过华为官方 Emulator CLI，补齐工具和选中的 Release 镜像，新建并按需启动 Harmony 模拟器。
 # - 影响范围：写入 DevEco 默认模拟器实例目录；保留已有设备、镜像、代理和系统配置。
-# - 运行提示：回车授权缺工具时从 SDL 镜像安装 CLT；缺镜像走官方下载，--check 只读，许可展示后本人回车同意。
+# - 运行提示：回车授权缺工具时从 SDL 镜像安装 CLT；缺镜像走官方下载，--check 只读，许可展示后本人回车同意。Flutter 运行时提交名称即创建，回车用默认名。
 
 # JOBS_SOURCE_LAYOUT_V1：源码同名包装与发布旧平铺目录分别解析，不改变运行时资源名。
 # 保留实际文件路径；只有源码同名包装才向上还原原资源目录。
@@ -1044,6 +1044,8 @@ hs_error() {
 hs_log() {
   if [[ "$*" == (━━|✖|❌)* ]]; then
     hs_intro_line title "$*"
+  elif [[ "$*" == '✔ 已验证下载镜像：'* ]]; then
+    printf '\033[1;32m%s\033[0m\n' "$*" | jobs_url_stream
   else
     print -r -- "$*" | jobs_url_stream
   fi
@@ -2216,7 +2218,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -2310,14 +2312,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -2364,8 +2371,75 @@ hs_choose() {
   jobs_fzf_choose "$title" "$level" "$@"
 }
 
+# 命名页用独立键位，← 返回系统选择，避免把转义序列写入名称。
+jobs_simulator_back_widget() {
+  simulator_back=1
+  BUFFER=''
+  local pending_key='' remaining=64
+  while (( remaining-- > 0 )) && IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+jobs_simulator_read_name() {
+  local KEYTIMEOUT=30 sequence='' keymap=jobs-simulator-name
+  local prompt="$1" answer='' simulator_back=0 rc=0
+  if [[ -t 0 ]]; then
+    zle -N jobs_simulator_back_widget || return 1
+    bindkey -N "$keymap" emacs || { zle -D jobs_simulator_back_widget; return 1; }
+    for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+      bindkey -M "$keymap" "$sequence" jobs_simulator_back_widget || { rc=1; break; }
+    done
+    (( rc != 0 )) || vared -e -M "$keymap" -m "$keymap" -p "${prompt//\%/%%}" answer || rc=$?
+    bindkey -D "$keymap"
+    zle -D jobs_simulator_back_widget
+    (( simulator_back )) && return 20
+    (( rc == 0 )) || return 130
+  else
+    print -rn -- "$prompt" >&2
+    IFS= read -r answer || return 130
+  fi
+  REPLY="$answer"
+}
+
+hs_select_name() {
+  local proposed="" answer="" name_type="" suffix=1 default_name="" retry=0
+  if [[ -z "$HS_NAME" ]]; then
+    name_type="${HS_TYPE//[^a-zA-Z0-9]/_}"
+    proposed="JobsHarmony_${name_type[1,24]}_$(/bin/date +%Y%m%d_%H%M%S)"
+    default_name="$proposed"
+    while hs_name_exists "$default_name" "${HS_NAMES[@]}"; do
+      default_name="${proposed}_${suffix}"
+      suffix=$((suffix + 1))
+    done
+    [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || retry=1
+  fi
+  while true; do
+    if (( retry )); then
+      jobs_simulator_read_name "模拟器名称（回车使用 ${default_name} 并创建，← 返回系统选择，Ctrl+C 取消）：" || return $?
+      answer="${REPLY:-$default_name}"
+    elif [[ -z "$HS_NAME" ]]; then
+      print -r -- "ℹ 默认唯一名称：$default_name"
+      IFS= read -r "answer?$(jobs_prompt_render '模拟器名称（回车使用默认）：')" || return 130
+      answer="${answer:-$default_name}"
+    else
+      answer="$HS_NAME"
+    fi
+    if ! hs_valid_name "$answer"; then
+      hs_error '名称无效：须以英文字母开头，仅含英文字母、数字、空格、下划线或加号，不能以空格结尾，最长 64 字符，不支持连字符 -。未创建模拟器。'
+      (( retry )) || return 2
+    elif hs_name_exists "$answer" "${HS_NAMES[@]}"; then
+      hs_error "已有同名实例：$answer；不会覆盖。"
+      (( retry )) || return 1
+    else
+      HS_NAME="$answer"
+      return 0
+    fi
+  done
+}
+
 hs_select_image() {
-  local row="" selected="" proposed="" answer="" name_type="" suffix=1 level=root
+  local row="" selected="" level=root result=0 select_type=1
   [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || level=child
   local -a types=() versions=()
   (( ${#HS_ROWS[@]} )) || {
@@ -2377,45 +2451,33 @@ hs_select_image() {
     (( ${HS_ROWS[(Ie)$HS_PREFERRED_ROW]} )) || { hs_error '刚下载的镜像未通过本地复检。'; return 1; }
     HS_TYPE="${HS_PREFERRED_ROW%%$'\t'*}"
     selected="${HS_PREFERRED_ROW#*$'\t'}"
-  else
-    for row in "${HS_ROWS[@]}"; do types+=("${row%%$'	'*}"); done
-    types=("${(@u)types}")
-    local result=0
-    while true; do
+    select_type=0
+  fi
+  for row in "${HS_ROWS[@]}"; do types+=("${row%%$'\t'*}"); done
+  types=("${(@u)types}")
+  while true; do
+    if (( select_type )); then
       jobs_fzf_menu '设备类型' "$level" "${types[@]}" || return $?
       HS_TYPE="$JOBS_FZF_SELECTED"
+      select_type=0
+    fi
+    if [[ -z "$selected" ]]; then
       versions=()
       for row in "${HS_ROWS[@]}"; do
-        [[ "${row%%$'	'*}" != "$HS_TYPE" ]] || versions+=("${row#*$'	'}")
+        [[ "${row%%$'\t'*}" != "$HS_TYPE" ]] || versions+=("${row#*$'\t'}")
       done
       result=0
       jobs_fzf_menu '已下载 Release 镜像（系统版本 / 详细版本）' child "${versions[@]}" || result=$?
-      (( result != 20 )) || continue
+      if (( result == 20 )); then select_type=1; continue; fi
       (( result == 0 )) || return "$result"
       selected="$JOBS_FZF_SELECTED"
-      break
-    done
-  fi
-  HS_VERSION="${selected%%$'\t'*}"
-  if [[ -z "$HS_NAME" ]]; then
-    name_type="${HS_TYPE//[^a-zA-Z0-9]/_}"
-    proposed="JobsHarmony_${name_type[1,24]}_$(/bin/date +%Y%m%d_%H%M%S)"
-    HS_NAME="$proposed"
-    while hs_name_exists "$HS_NAME" "${HS_NAMES[@]}"; do
-      HS_NAME="${proposed}_${suffix}"
-      suffix=$((suffix + 1))
-    done
-    print -r -- "ℹ 默认唯一名称：$HS_NAME"
-    if [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]]; then
-      IFS= read -r "answer?$(jobs_prompt_render '模拟器名称（回车使用默认）：')" || return 130
-      [[ -z "$answer" ]] || HS_NAME="$answer"
     fi
-  fi
-  hs_valid_name "$HS_NAME" || { hs_error '名称无效：须以英文字母开头，仅含英文字母、数字、空格、下划线或加号，不能以空格结尾，最长 64 字符，不支持连字符 -。未创建模拟器。'; return 2; }
-  if hs_name_exists "$HS_NAME" "${HS_NAMES[@]}"; then
-    hs_error "已有同名实例：$HS_NAME；不会覆盖。"
-    return 1
-  fi
+    HS_VERSION="${selected%%$'\t'*}"
+    result=0
+    hs_select_name || result=$?
+    (( result == 20 )) || return "$result"
+    selected=""
+  done
 }
 
 hs_initialize_log() {
@@ -2613,9 +2675,11 @@ hs_create_and_verify() {
   local answer="" result=0 current="" parsed="" launch_log="" launch_pid=""
   hs_log "来源：Huawei DevEco Emulator；工具：$HS_BIN"
   hs_log "目标：DevEco 当前默认实例目录；名称：$HS_NAME；设备：$HS_TYPE；镜像：$HS_VERSION"
-  IFS= read -r "answer?$(jobs_prompt_render '回车确认新建；输入任意字符取消：')" || return 130
-  [[ -z "$answer" ]] || { hs_log '已取消，未创建模拟器。'; return 0; }
-  # 确认期间可能有其它进程创建设备，写入前再检查一次命名冲突。
+  if [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]]; then
+    IFS= read -r "answer?$(jobs_prompt_render '回车确认新建；输入任意字符取消：')" || return 130
+    [[ -z "$answer" ]] || { hs_log '已取消，未创建模拟器。'; return 0; }
+  fi
+  # 输入期间可能有其它进程创建设备，写入前再检查一次命名冲突。
   current="$(hs_query_output -list -details)" || return $?
   parsed="$(hs_json names "$current")" || return 1
   local -a latest_names=("${(@f)parsed}")
@@ -2702,7 +2766,7 @@ show_script_intro_and_wait() {
   else
     hs_show_intro # 先说明用途、影响、平台要求和取消方式。
     if [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" == 1 ]]; then
-      hs_intro_line body '回车选定型号与系统后直接创建并启动；← 返回上一层，Esc / Ctrl+C 取消。'
+      hs_intro_line body '选好型号和系统后输入名称并回车创建，留空使用默认名。← 返回上一层，Ctrl+C 取消。'
     fi
   fi
 }

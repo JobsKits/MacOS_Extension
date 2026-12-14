@@ -230,6 +230,13 @@
 "/\343\200\220MacOS\343\200\221JobsIPAResigner/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221JobsIPAResigner/Scripts/\343\200\220MacOS\343\200\221ResignIPA.command/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221JobsIPAResigner/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
+"/【MacOS】JobsMermaidExporter/README.md" filter=jobs-markdown-toc
+"/【MacOS】JobsMermaidExporter/Scripts/README.md" filter=jobs-markdown-toc
+"/【MacOS】JobsMermaidExporter/Scripts/【MacOS】AppDeployment.zsh/README.md" filter=jobs-markdown-toc
+"/【MacOS】JobsMermaidExporter/Scripts/【MacOS】FinderManagerGUI.zsh/README.md" filter=jobs-markdown-toc
+"/【MacOS】JobsMermaidExporter/Scripts/【MacOS】ManageExtension.zsh/README.md" filter=jobs-markdown-toc
+"/【MacOS】JobsMermaidExporter/Scripts/【MacOS】导出Mermaid图.command/README.md" filter=jobs-markdown-toc
+"/【MacOS】JobsMermaidExporter/Scripts/【MacOS】联合App管理.zsh/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221JobsPathCopier/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221JobsPathCopier/Scripts/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221JobsPathCopier/Scripts/\343\200\220MacOS@Xcode\343\200\221EnableFinderExtension.zsh/README.md" filter=jobs-markdown-toc

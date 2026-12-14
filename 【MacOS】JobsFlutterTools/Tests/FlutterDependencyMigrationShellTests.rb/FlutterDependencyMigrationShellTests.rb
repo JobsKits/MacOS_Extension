@@ -555,11 +555,10 @@ class FlutterDependencyMigrationShellTests < Minitest::Test
     [output.force_encoding('UTF-8'), File.read(log), child_status]
   end
 
-  def test_backup_prompt_colors_only_choices_and_keeps_log_plain
+  def test_backup_prompt_colors_entire_question_and_keeps_log_plain
     output, log, status = render_backup_prompt_pty
     assert status.success?, output
-    assert_includes output, "是否备份将被覆盖的当前文件？ \e[1;32m回车 = 备份\e[0m"
-    assert_includes output, "\e[1;31m任意字符再回车 = 不备份直接覆盖：\e[0m"
+    assert_equal "\e[1;31m是否备份将被覆盖的当前文件？ 回车 = 备份；任意字符再回车 = 不备份直接覆盖：\e[0m", output
     assert output.end_with?("\e[0m"), '读取输入前应恢复终端默认颜色'
     assert_equal "是否备份将被覆盖的当前文件？ 回车 = 备份；任意字符再回车 = 不备份直接覆盖：\n", log
     refute_includes log, "\e"

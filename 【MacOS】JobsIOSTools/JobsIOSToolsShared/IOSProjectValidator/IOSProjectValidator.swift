@@ -18,7 +18,8 @@ struct IOSProjectValidator {
         switch action {
         case .podInstall:
             return DependencyProjectValidator().isCocoaPodsProject(at: url)
-        case .cleanBuildArtifacts, .createSimulator, .runProject, .packageProject:
+        /// 构建相关工具只接受原生 iOS 工程。
+        case .cleanBuildArtifacts, .createSimulator, .runProject, .packageProject, .unlockPIF:
             return DependencyProjectValidator().buildArtifactProjectKind(at: url) == .ios
         case .podBuildCheck:
             return hasDirectPodspec(at: url)

@@ -20,7 +20,7 @@ enum IOSToolsBehaviorTests {
         try manager.createDirectory(at: project, withIntermediateDirectories: true)
         try Data().write(to: project.appendingPathComponent("Podfile"))
         let validator = IOSProjectValidator()
-        let nativeWorkflow: [IOSToolsAction] = [.createSimulator, .runProject, .packageProject]
+        let nativeWorkflow: [IOSToolsAction] = [.createSimulator, .runProject, .packageProject, .unlockPIF]
         precondition(validator.isIOSProject(at: project))
         precondition(!validator.supports(.podInstall, at: project))
         precondition(!validator.supports(.cleanBuildArtifacts, at: project))
@@ -38,6 +38,7 @@ enum IOSToolsBehaviorTests {
         try manager.removeItem(at: pubspec)
         try "SDKROOT = macosx;\n".write(to: xcode.appendingPathComponent("project.pbxproj"), atomically: true, encoding: .utf8)
         precondition(!validator.supports(.cleanBuildArtifacts, at: project))
+        precondition(!validator.supports(.unlockPIF, at: project))
         try "SDKROOT = iphoneos;\n".write(to: xcode.appendingPathComponent("project.pbxproj"), atomically: true, encoding: .utf8)
         precondition(IOSToolsAction.allCases.firstIndex(of: .podInstall)! + 1 == IOSToolsAction.allCases.firstIndex(of: .podUpdate)!)
         precondition(!validator.supports(.podBuildCheck, at: project))
@@ -65,7 +66,9 @@ enum IOSToolsBehaviorTests {
         }
         precondition(IOSFeatureConfiguration.parse("").isEmpty)
         precondition(IOSFeatureConfiguration.parse("ios-clean-cache,ios-pod-build-check,unknown") == [.cleanBuildArtifacts, .podBuildCheck])
-        precondition(IOSToolsAction.allCases.count == 14)
+        precondition(IOSToolsAction.allCases.count == 15)
+        precondition(IOSToolsAction.unlockPIF.title == "🔓 PIF解锁")
+        precondition(IOSFeatureConfiguration.parse("ios-pif-unlock") == [.unlockPIF])
         precondition(!IOSToolsAction.allCases.contains { $0.rawValue == "ios-clean-cache" })
         precondition(IOSFeatureConfiguration.parse("ios-clean-cache,ios-clean-build-artifacts") == [.cleanBuildArtifacts])
         let legacyRequest = URL(string: "jobsiostools://ios-clean-cache?path=/tmp/ios-project")!

@@ -16,6 +16,20 @@ const groups = <String, String>{
   'native': '其他项目依赖',
 };
 
+// Only decorate output attached to an interactive terminal.
+bool get supportsUpgradeColors {
+  final environment = Platform.environment;
+  final term = environment['TERM'] ?? '';
+  return stdin.hasTerminal &&
+      stdout.hasTerminal &&
+      !environment.containsKey('NO_COLOR') &&
+      environment['PLAIN_OUTPUT'] != '1' &&
+      environment['IS_SOURCETREE_RUNTIME'] != '1' &&
+      term.toLowerCase() != 'dumb' &&
+      (Platform.isWindows || term.isNotEmpty) &&
+      stdout.supportsAnsiEscapes;
+}
+
 class UpgradeStep {
   UpgradeStep(
     this.group,
@@ -651,6 +665,10 @@ Future<int> upgrade(List<String> args) async {
     for (final group in selected)
       ...planned.where((step) => step.group == group),
   ];
+  final useColors = supportsUpgradeColors;
+  String styled(String message, int color) =>
+      useColors ? '\x1b[1;${color}m$message\x1b[0m' : message;
+
   stdout.writeln('Flutter 项目依赖升级\n工程 $root');
   stdout.writeln('将按下列清单和包管理器规则解析版本，可能写入声明、锁文件和依赖缓存。');
   for (final step in steps) {
@@ -659,7 +677,7 @@ Future<int> upgrade(List<String> args) async {
     if (step.skip != null) stdout.writeln('    ${step.skip}');
   }
   if (steps.any((step) => step.skip == null)) {
-    stdout.write('输入 YES 并回车执行（区分大小写），其它输入取消 > ');
+    stdout.write(styled('输入 YES 并回车执行（区分大小写），其它输入取消 > ', 31));
     await stdout.flush();
     if (stdin.readLineSync() != 'YES') {
       stdout.writeln('已取消依赖升级。');
@@ -718,7 +736,7 @@ Future<int> upgrade(List<String> args) async {
         }
         try {
           await step.perform();
-          stdout.writeln('[完成] ${step.title}');
+          stdout.writeln(styled('[完成] ${step.title}', 32));
           completed++;
         } catch (error) {
           stderr.writeln('[失败] ${step.title} · $error');
@@ -735,7 +753,11 @@ Future<int> upgrade(List<String> args) async {
     }
   }
   stdout.writeln('\n==================== 升级汇总 ====================');
-  stdout.writeln('完成 $completed 组 · 失败 $failed 组 · 跳过 $skipped 组');
+  final completion = '完成 $completed 组';
+  stdout.writeln(
+    '${completed > 0 ? styled(completion, 32) : completion}'
+    ' · 失败 $failed 组 · 跳过 $skipped 组',
+  );
   if (_interrupted) {
     stdout.writeln('本轮已中止，已完成组的结果保留。');
     return 130;

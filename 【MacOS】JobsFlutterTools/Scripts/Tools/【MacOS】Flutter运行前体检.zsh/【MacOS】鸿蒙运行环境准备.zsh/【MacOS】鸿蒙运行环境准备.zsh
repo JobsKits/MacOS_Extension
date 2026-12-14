@@ -90,11 +90,15 @@ jobs_hpr_prepare_sdk() {
         fi
     fi
     if (( needs_prepare )); then
-        log '▶ 当前 SDK 不满足 HAP 或项目版本约束，直接在本轮运行中准备正式鸿蒙 SDK 与项目级绑定。'
-        /bin/zsh "$manager" --project "$PROJECT_PATH" --prepare-for-run || return $?
-        [[ -x "$PROJECT_PATH/.fvm/flutter_sdk/bin/flutter" ]] || { log '✖ 鸿蒙 SDK 准备后项目绑定仍不可用。'; return 1; }
-        FLUTTER_BIN="${PROJECT_PATH}/.fvm/flutter_sdk/bin/flutter"
-        FLUTTER_BIN="${FLUTTER_BIN:A}"
+        if (( ${+functions[sf_harmony_resolve_setup_sdk]} )) && [[ "${SF_HARMONY_SETUP_RECOVERY:-}" == 1 ]]; then
+            sf_harmony_resolve_setup_sdk "$manager" "$result" || return $?
+        else
+            log '▶ 当前 SDK 不满足 HAP 或项目版本约束，直接在本轮运行中准备正式鸿蒙 SDK 与项目级绑定。'
+            /bin/zsh "$manager" --project "$PROJECT_PATH" --prepare-for-run || return $?
+            [[ -x "$PROJECT_PATH/.fvm/flutter_sdk/bin/flutter" ]] || { log '✖ 鸿蒙 SDK 准备后项目绑定仍不可用。'; return 1; }
+            FLUTTER_BIN="${PROJECT_PATH}/.fvm/flutter_sdk/bin/flutter"
+            FLUTTER_BIN="${FLUTTER_BIN:A}"
+        fi
         jobs_hpr_command sdk-capabilities 60 "$FLUTTER_BIN" build -h || return $?
         /usr/bin/grep -Eq '^[[:space:]]*hap[[:space:]]' "$LOG_FILE.harmony-prepare.sdk-capabilities" || { log '✖ 准备后的 SDK 仍不提供 HAP 构建能力。'; return 1; }
     fi

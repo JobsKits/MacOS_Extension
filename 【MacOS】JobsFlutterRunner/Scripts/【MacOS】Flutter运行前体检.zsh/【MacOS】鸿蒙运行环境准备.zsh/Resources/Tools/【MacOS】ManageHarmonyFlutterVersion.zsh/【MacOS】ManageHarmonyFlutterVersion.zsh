@@ -554,7 +554,7 @@ jobs_terminal_style_bootstrap() {
     jobs_style_bootstrap_result=$?
     exit "$jobs_style_bootstrap_result"
 }
-jobs_terminal_style_bootstrap "$0" "$@"
+if [[ "$ZSH_EVAL_CONTEXT" == toplevel ]]; then jobs_terminal_style_bootstrap "$0" "$@"; fi
 # <<< Jobs terminal style protection v1 <<<
 
 # JOBS_SDK_RETRY_BEGIN
@@ -998,6 +998,17 @@ function run(a) {
     function clean(v) { v=String(v===undefined?'':v); if(/[\x00-\x1f\x7f]/.test(v)) throw Error('字段含控制字符'); return v; }
     function sha(v) { return /^[0-9a-f]{40}$/i.test(v||'') ? v.toLowerCase() : ''; }
     function version(v) { return /^v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(v||'') ? v : ''; }
+    if(a[0]==='publish-checkout') {
+        if (!$.NSFileManager.defaultManager.moveItemAtPathToPathError(a[1],a[2],null)) throw Error('目标已存在或无法放入 FVM 缓存');
+        return 'installed';
+    }
+    if(a[0]==='stable-git-release') {
+        var m=json(a[1]), wanted=a[2], current=m.current_release && sha(m.current_release.stable);
+        var rows=m.releases.filter(function(r) {return r.channel==='stable' && /^\d+\.\d+\.\d+$/.test(r.version) && sha(r.hash) &&
+            (wanted==='stable' ? current && r.hash===current : r.version===wanted.replace(/^v/,''));});
+        if (!rows.length || rows.some(function(r){return r.hash!==rows[0].hash || r.version!==rows[0].version;})) throw Error('官方正式版标签和提交不唯一');
+        return rows[0].version+'\t'+rows[0].hash;
+    }
     if(a[0]==='json-valid') { json(a[1]); return 'valid'; }
     if(a[0]==='identity') {
         var root=a[1], wanted=a[2], engine=sha(a[4]) || (!a[4] ? sha(text(root+'/bin/internal/engine.version').trim()) : '');
@@ -1036,7 +1047,7 @@ function run(a) {
         return [m.size,hex].join('\t');
     }
     if(a[0]==='probe') {
-        var headers=text(a[1]), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
+        var headers=text(a[1]).replace(/\r\n/g,'\n').trim().split(/\n\n(?=HTTP\/)/i).pop(), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
         if(!body) throw Error('无样本');
         var size=Number(body.length),code=Number(metrics[0]),total=Number(a[4]),md5=a[5],kind=a[6];
         var ranges=headers.match(/content-range:\s*bytes\s+0-(\d+)\/(\d+)/ig)||[],range=ranges.length?/0-(\d+)\/(\d+)/.exec(ranges[ranges.length-1]):null;
@@ -1044,7 +1055,7 @@ function run(a) {
         else if(code!==206 || !range || Number(range[2])<=0 || Number(range[1])>=Number(range[2]) || (total&&Number(range[2])!==total)) throw Error('非匹配206/对象总长');
         if(!size || size>262144 || (kind!=='source'&&size<Math.min(4096,total||4096))) throw Error('样本长度无效');
         if(kind!=='source' && range && Number(a[8])===0 && size!==Number(range[1])+1) throw Error('完整样本与Range长度不一致');
-        var etags=headers.match(/etag:\s*(?:W\/)?"?([a-f0-9]{32})"?/ig)||[],etag=etags.length?/([a-f0-9]{32})/i.exec(etags[etags.length-1])[1].toLowerCase():'';
+        var etagMatch=/^etag:[ \t]*"([a-f0-9]{32})"[ \t]*$/im.exec(headers),etag=etagMatch?etagMatch[1].toLowerCase():'';
         if(md5 && etag!==md5) throw Error('ETag与官方对象MD5不一致');
         var preview=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(body,$.NSISOLatin1StringEncoding))||'';
         if(kind==='source') { if(/^\s*(?:<!doctype\s+html|<html|\{\s*"error")/i.test(preview)) throw Error('错误页面'); if(a[7] && preview.indexOf(a[7])<0) throw Error('原始来源正文未匹配预期'); }
@@ -1106,15 +1117,17 @@ jfs_route_curl() {
 }
 # 小型官方JSON通过原有网络候选获取，最终还需按具体对象身份解析。
 jfs_route_fetch_json() {
-    local url="$1" output="$2" index=0 task="" result=1
+    local url="$1" output="$2" index=0 result=1
     local -a tasks=()
     for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        ( jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
+        ( : > "$output.$index" && jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
         tasks+=($!)
     done
-    for task in "${tasks[@]}"; do wait "$task" 2>/dev/null || true; done
-    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        if [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then /bin/cp "$output.$index" "$output"; return 0; fi
+    for (( index=1; index<=${#tasks}; index++ )); do
+        wait "$tasks[index]" 2>/dev/null || continue
+        if (( result )) && [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then
+            /bin/cp "$output.$index" "$output" && result=0
+        fi
     done
     return "$result"
 }
@@ -1128,7 +1141,7 @@ jfs_route_bases() {
     elif [[ -n "$JFS_SDK_DEFAULT_BASE" && "$JFS_SDK_DEFAULT_BASE" != https://storage.googleapis.com && "$JFS_SDK_DEFAULT_BASE" != https://storage.flutter-io.cn ]]; then
         JFS_BASES=("$JFS_SDK_DEFAULT_BASE")
     else
-        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn)
+        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn https://mirror.sjtu.edu.cn)
     fi
 }
 # 只有真实官方origin或公开元数据证明，才把未显式授权的对象发给公共镜像。
@@ -1204,7 +1217,7 @@ jfs_route_target() {
         [[ -n "$details" ]] || return 1
         IFS=$'\t' read -r JFS_VERSION JFS_OBJECT JFS_SHA JFS_ENGINE <<< "$details"
         JFS_TRUST_NOTE="发布SHA来源：$manifest_source；具体版本/宿主架构已匹配。"
-        case "$manifest_source" in Google*|https://storage.googleapis.com*|https://storage.flutter-io.cn*) JFS_PUBLIC_EVIDENCE=1 ;; esac
+        case "$manifest_source" in 'Google官方发布清单'|'https://storage.googleapis.com 发布清单'|'https://storage.flutter-io.cn 发布清单'|'https://mirror.sjtu.edu.cn 发布清单') JFS_PUBLIC_EVIDENCE=1 ;; esac
     fi
     # 自定义显式源或fork源不向Google泄露其私有engine，也不宣称官方等价。
     if (( ${#JFS_BASES}==1 )) && [[ "$JFS_BASES[1]" != https://storage.googleapis.com && ( "$JFS_BASES[1]" != https://storage.flutter-io.cn || -n "$JFS_REALM" || -n "${FLUTTER_PREBUILT_ENGINE_VERSION:-}" ) ]]; then
@@ -1384,6 +1397,11 @@ jobs_flutter_route_prepare() {
                 jfs_route_apply_cache "$data"; return 0
             fi
         fi
+        if [[ "$mode" == git && "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 ]]; then
+            result=0
+            jfs_fvm_seed_verified_release "$sdk" "$version" "$JFS_SOURCE_URL" "$log_file" || result=$?
+            case "$result" in 0|129|130|131|137|143) return "$result" ;; esac
+        fi
         if [[ "${JOBS_FLUTTER_ROUTE_PREPARE_ONCE:-0}" == 1 ]]; then jfs_route_note "$log_file" "⚠ SDK网络不可达，本轮有界检测已结束；返回上层原有网络重试/双栈回退。"; return 75; fi
         jfs_route_note "$log_file" "⚠ SDK网络第${attempt}轮没有可验证可用路线；${delay}秒后自动重新检测，Ctrl+C结束；尚未进入SDK/业务。"
         /bin/sleep "$delay" || return 130
@@ -1488,14 +1506,15 @@ jobs_flutter_fvm_runtime() {
 
 # 小型只读命令必须有界；仅过滤后的上下文字段通过stdout，不落完整环境JSON。
 jfs_fvm_timed() (
-    local child_pid='' started=$SECONDS result=0
+    local child_pid='' started=$SECONDS result=0 seconds=10
+    if [[ "$1" == --download ]]; then shift; seconds=1800; fi
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 130' INT
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 143' TERM
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 129' HUP
     "$@" <&0 &
     child_pid=$!
     while /bin/kill -0 "$child_pid" 2>/dev/null; do
-        if (( SECONDS-started>=10 )); then
+        if (( SECONDS-started>=seconds )); then
             jfs_route_stop_tree "$child_pid"
             wait "$child_pid" 2>/dev/null
             return 124
@@ -1521,7 +1540,7 @@ jfs_fvm_context_fields() {
         end
         raise "missing fields" unless url.is_a?(String) && !url.empty? && cache.is_a?(String) && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,((c["config"]||{}).key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
@@ -1554,12 +1573,86 @@ jfs_fvm_legacy_fields() {
         end
         raise "unsafe fields" unless url.is_a?(String) && !url.empty? && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,(cfg.key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
     ' "$1"
 }
+# 只对固定公开镜像执行 Git。当前工程或用户的 credential、extraHeader、insteadOf 不随请求带出。
+jfs_fvm_public_git() (
+    local isolated_home="$1"
+    shift
+    cd -- "$isolated_home" || return 1
+    /usr/bin/env -u GIT_CONFIG -u GIT_CONFIG_PARAMETERS -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
+        -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_ASKPASS -u SSH_ASKPASS \
+        -u GIT_SSL_NO_VERIFY -u GIT_SSL_CERT -u GIT_SSL_KEY -u GIT_TEMPLATE_DIR \
+        HOME="$isolated_home" XDG_CONFIG_HOME="$isolated_home" GIT_CONFIG_COUNT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+        GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0 /usr/bin/git -c init.templateDir= -c core.hooksPath=/dev/null \
+        -c credential.helper= -c http.extraHeader= -c http.followRedirects=false "$@"
+)
+
+# GitHub 全部候选不可用时，只给尚未安装的官方正式版补齐源码。
+# 先用官方发布记录核验 Git 对象，再将完整 checkout 原子移入 FVM 版本目录。
+jfs_fvm_seed_verified_release() (
+    local sdk="$1" version="$2" source_url="$3" log_file="$4" manifest="" proof="" release="" tag="" commit=""
+    local mirror='https://mirrors.tuna.tsinghua.edu.cn/git/flutter-sdk.git' stage="" checkout="" ref="" result=0 index=0 actual=""
+    [[ "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 && ( "$source_url" == https://github.com/flutter/flutter.git || "$source_url" == https://github.com/flutter/flutter ) ]] || return 1
+    [[ "$version" == stable || "$version" =~ '^v?[0-9]+\.[0-9]+\.[0-9]+$' ]] || return 1
+    [[ ! -e "$sdk" && ! -L "$sdk" ]] || return 1
+    # 用户已有 Git URL 重写时，继续由原 FVM 来源负责下载。
+    [[ "$(GIT_TERMINAL_PROMPT=0 /usr/bin/git ls-remote --get-url "$source_url" 2>/dev/null)" == "$source_url" ]] || return 1
+    for manifest in 'https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json' \
+        'https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_macos.json?alt=media' \
+        'https://storage.flutter-io.cn/flutter_infra_release/releases/releases_macos.json' \
+        'https://mirror.sjtu.edu.cn/flutter_infra_release/releases/releases_macos.json'; do
+        if jfs_route_fetch_json "$manifest" "$JFS_PROBE_DIR/fvm-release.json"; then
+            release="$(jfs_route_data stable-git-release "$JFS_PROBE_DIR/fvm-release.json" "$version" 2>/dev/null)" && break
+            release=""
+        fi
+    done
+    [[ -n "$release" ]] || return 1
+    case "$manifest" in
+        https://storage.flutter-io.cn/*) proof='CFUG 镜像清单 + 清华 TUNA Git 标签核对' ;;
+        https://mirror.sjtu.edu.cn/*) proof='上海交大镜像清单 + 清华 TUNA Git 标签核对' ;;
+        *) proof='Google 官方发布清单 + 清华 TUNA Git 标签核对' ;;
+    esac
+    IFS=$'\t' read -r tag commit <<< "$release"
+    ref="refs/tags/$tag"
+    /bin/mkdir -p -- "${sdk:h}" || return 1
+    stage="$(/usr/bin/mktemp -d "${sdk:h}/.jobs-fvm-release.XXXXXX")" || return 1
+    trap '[[ -z "$stage" ]] || /bin/rm -rf -- "$stage"' EXIT
+    checkout="$stage/sdk"
+    jfs_fvm_public_git "$stage" init --quiet "$checkout" || return 1
+    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
+        (
+            jfs_route_apply_proxy "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]"
+            jfs_fvm_timed jfs_fvm_public_git "$stage" ls-remote --exit-code "$mirror" "$ref" "$ref^{}" > "$stage/ref" 2> "$stage/error" || exit $?
+            # 附注标签以剥离后的提交为准，轻量标签直接比较 ref。
+            actual="$(/usr/bin/awk -v ref="$ref" '$2==ref {tag=$1} $2==ref "^{}" {peeled=$1} END {print peeled ? peeled : tag}' "$stage/ref")"
+            [[ "$actual" == "$commit" ]] || exit 1
+            jfs_route_note "$log_file" "➤ GitHub 暂不可达；$proof：$tag 对应提交 $commit。清单：$manifest；正在取得该 tag。"
+            jfs_fvm_timed --download jfs_fvm_public_git "$stage" -C "$checkout" fetch --depth=1 --no-tags --no-recurse-submodules "$mirror" "$ref:$ref"
+        )
+        result=$?
+        case "$result" in 0) break ;; 129|130|131|137|143) return "$result" ;; esac
+    done
+    (( index <= ${#JFS_PROXY_MODES} )) || return 1
+    actual="$(jfs_fvm_public_git "$stage" -C "$checkout" rev-parse "$ref^{commit}")" || return 1
+    [[ "$actual" == "$commit" ]] || { jfs_route_note "$log_file" '✖ 获取期间镜像标签已变化，未安装。'; return 1; }
+    jfs_fvm_public_git "$stage" -C "$checkout" remote add origin "$source_url" || return 1
+    if [[ "$version" == stable ]]; then
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet -b stable "$commit" || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.remote origin || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.merge refs/heads/stable || return 1
+    else
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet --detach "$commit" || return 1
+    fi
+    [[ -x "$checkout/bin/flutter" ]] || return 1
+    jfs_route_data publish-checkout "$checkout" "$sdk" >/dev/null || return 1
+    jfs_route_note "$log_file" "✓ 已校验并放入 FVM 版本目录：$sdk；新 checkout 保留官方 origin。"
+)
+
 # 把Git获取返回零但缺SDK入口的残缺安装继续留在获取阶段。
 jfs_fvm_install_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" code=0
@@ -1574,7 +1667,13 @@ jfs_fvm_combined_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" url="$5" ref="$6" code=0
     shift 6
     jfs_fvm_timed /usr/bin/env GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 "${JOBS_FLUTTER_ROUTE_GIT:-/usr/bin/git}" -c protocol.version=2 ls-remote --exit-code "$url" "$ref" >/dev/null 2>&1 || code=$?
-    (( code==0 )) || { jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"; return "$code"; }
+    case "$code" in 129|130|131|137|143) return "$code" ;; esac
+    if (( code != 0 )); then
+        jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"
+        local fallback=0
+        jfs_fvm_seed_verified_release "$sdk" "$version" "$url" "$log_file" || fallback=$?
+        case "$fallback" in 0) ;; 129|130|131|137|143) return "$fallback" ;; *) return "$code" ;; esac
+    fi
     jfs_fvm_install_once "$log_file" "$sdk" "$fvm_bin" "$version" "$@"
 }
 # 先读FVM生效上下文，优先分离Git和SDK自举；原生附加参数及用户fork保持。
@@ -1582,7 +1681,7 @@ jobs_flutter_fvm_install() {
     setopt LOCAL_OPTIONS
     unsetopt NOUNSET
     local title="$1" log_file="$2" fvm_bin="$3" version="$4" fields='' source_url='' versions='' sdk='' help_text='' code=0
-    local no_setup=0 setup_flag='' ref='' token=''
+    local no_setup=0 setup_flag='' ref='' token='' provenance='' JFS_FVM_MIRROR_ELIGIBLE=0
     local -a install_args=()
     shift 4
     [[ -n "$version" && "$version" != -* && "$version" != /* && "$version" != *$'\n'* && "$version" != *$'\r'* && "/$version/" != */../* && "/$version/" != */./* ]] || { jfs_route_note "$log_file" '✖ FVM版本为空或路径无效。'; return 2; }
@@ -1590,8 +1689,10 @@ jobs_flutter_fvm_install() {
     fields="$(jfs_fvm_timed jfs_fvm_context_fields "$fvm_bin" "$version")" || code=$?
     case "$code" in 129|130|137|143) return "$code" ;; esac
     if [[ -z "$fields" ]]; then fields="$(jfs_fvm_legacy_fields "$version")" || { jfs_route_note "$log_file" '✖ 无法可靠取得FVM源/缓存配置，保留原配置并停止。'; return 2; }; fi
-    IFS=$'\t' read -r source_url versions <<< "$fields"
+    IFS=$'\t' read -r source_url versions provenance <<< "$fields"
     sdk="${versions%/}/$version"
+    if [[ "$provenance" == default && ${+FVM_FLUTTER_URL} == 0 && ${+JOBS_FLUTTER_ROUTE_SOURCE_URL} == 0 && ${+FLUTTER_GIT_URL} == 0 &&
+          ! -e "$sdk" && ! -L "$sdk" ]]; then JFS_FVM_MIRROR_ELIGIBLE=1; fi
     # 已存在的fork缓存以其真实origin为准，不将自定义仓库改为官方。
     if [[ -d "$sdk/.git" || -f "$sdk/.git" ]]; then
         token="$(/usr/bin/env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_COMMON_DIR /usr/bin/git --no-optional-locks -c core.fsmonitor=false -C "$sdk" remote get-url origin 2>/dev/null)" && source_url="$token"
@@ -1791,61 +1892,203 @@ fh_run_bounded() (
     return "$result"
 )
 
-# 使用候选 SDK 自带的 YAML / semver 库；不猜测 Flutter 与 Dart 版本映射。
+# 在私有目录用候选 Dart 内置 Pub 解析版本约束。两个临时路径包仅提供版本，
+# 不加载工程依赖，不读取 flutter_tools 的 hosted 包映射，也不触碰共享缓存。
 fh_write_project_constraint_validator() {
-    /bin/cat > "$1" <<'DART'
-import 'dart:convert';
-import 'dart:io';
-import 'package:pub_semver/pub_semver.dart';
-import 'package:yaml/yaml.dart';
+    /bin/cat > "$1" <<'RUBY'
+require 'date'
+require 'json'
+require 'open3'
+require 'yaml'
 
-void main(List<String> args) {
-  try {
-    if (args.length != 2 && args.length != 3) throw FormatException('约束核验参数无效');
-    final document = loadYaml(File(args[0]).readAsStringSync());
-    if (document is! Map) throw FormatException('pubspec 不是映射');
-    final environment = document['environment'] ?? <String, Object>{};
-    if (environment is! Map) throw FormatException('environment 不是映射');
-    final metadata = jsonDecode(File(args[1]).readAsStringSync());
-    if (metadata is! Map) throw FormatException('SDK 未返回版本对象');
-    if (args.length == 3) {
-      if (metadata['frameworkRevision'] != args[2]) throw FormatException('SDK 版本缓存与当前 Git 提交不匹配');
-      final cachedDart = metadata['dartSdkVersion'];
-      if (cachedDart is! String || Version.parse(cachedDart.split(' ').first) != Version.parse(Platform.version.split(' ').first)) {
-        throw FormatException('SDK 版本缓存与实际 Dart 运行时不匹配');
-      }
-    }
-    for (final entry in <String, String>{'sdk': 'dartSdkVersion', 'flutter': 'frameworkVersion'}.entries) {
-      final declared = environment[entry.key];
-      if (declared == null) continue;
-      if (declared is! String || declared.trim().isEmpty) throw FormatException('environment.${entry.key} 约束无法解析');
-      final value = metadata[entry.value];
-      if (value is! String || value.isEmpty) throw FormatException('候选 SDK 缺少 ${entry.value}');
-      final version = Version.parse(value.split(' ').first);
-      if (!VersionConstraint.parse(declared).allows(version)) {
-        stderr.writeln('✖ SDK ${entry.key} $version 不满足 environment.${entry.key}: $declared；未切换项目绑定，也不会自动选用预览版');
-        exitCode = 65;
-        return;
-      }
-    }
-    stdout.writeln('候选 SDK 已满足当前 pubspec 的 Dart / Flutter 版本约束。');
-  } catch (error) {
-    stderr.writeln('✖ $error');
-    exitCode = 66;
-  }
-}
-DART
+def check_constraint(dart, work, field, actual, constraint)
+  probe = "jobs_candidate_#{field}"
+  root = File.join(work, field)
+  candidate = File.join(root, 'candidate')
+  Dir.mkdir(root)
+  Dir.mkdir(candidate)
+  # 这里的范围只让临时包支持当前语言版本。被测约束放在路径依赖上，
+  # 因此 Flutter 上限、预发行版本等也按 Pub 自身的版本语义判断。
+  common = {'environment' => {'sdk' => '>=2.12.0 <99.0.0'}}
+  File.write(File.join(candidate, 'pubspec.yaml'), JSON.generate(common.merge('name' => probe, 'version' => actual)))
+  dependency = {probe => {'path' => 'candidate', 'version' => constraint}}
+  File.write(File.join(root, 'pubspec.yaml'), JSON.generate(common.merge('name' => 'jobs_constraint_check', 'dependencies' => dependency)))
+  env = {'HOME' => work, 'PUB_CACHE' => File.join(work, 'pub-cache'), 'DART_SUPPRESS_ANALYTICS' => 'true'}
+  output, result = Open3.capture2e(env, dart, 'pub', 'get', '--offline', '--no-example', chdir: root)
+  return true if result.success?
+  if result.exitstatus == 1 && output.include?("depends on #{probe} ") &&
+      output.include?("from path which doesn't match any versions, version solving failed.")
+    return false
+  end
+  raise "无法核验 environment.#{field}（Pub #{result.exitstatus}）：#{output.strip}"
+end
+
+# 只开启上层已创建的私有普通文件。先核对实际打开的文件，再清除上一候选结果。
+def open_report
+  path = ENV['JOBS_HARMONY_CONSTRAINT_REPORT']
+  return if path.nil? || path.empty?
+  file = File.open(path, File::RDWR | File::NOFOLLOW | File::NONBLOCK)
+  stat = file.stat
+  if !stat.file? || stat.uid != Process.uid || (stat.mode & 0777) != 0600 || stat.nlink != 1 ||
+      (stat.size > 0 && !file.read(160).to_s.b.start_with?('候选鸿蒙 SDK 不满足当前工程约束'.b))
+    file.close
+    return
+  end
+  file.truncate(0)
+  file.rewind
+  file
+rescue SystemCallError => error
+  warn "无法打开约束结果文件：#{error.message}"
+  nil
+end
+
+# 冷机只用本机 Ruby 预筛清单。安装后的可信判断始终由所选 Dart 的 Pub 作出。
+IDENTIFIERS = /[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*/
+RELEASE_VERSION = /(\d+)\.(\d+)\.(\d+)(?:-(#{IDENTIFIERS}))?(?:\+(#{IDENTIFIERS}))?/
+
+def version_key(text)
+  match = /\A#{RELEASE_VERSION}\z/.match(text) or raise "版本无效：#{text}"
+  identifiers = lambda do |value|
+    value.to_s.split('.').map { |id| /\A\d+\z/.match?(id) ? [0, id.to_i] : [1, id] }
+  end
+  [match[1..3].map(&:to_i), match[4] ? 0 : 1, identifiers.call(match[4]), identifiers.call(match[5])]
+end
+
+def catalog_allows?(actual, requirement)
+  require 'strscan'
+  requirement = requirement.strip
+  return true if requirement == 'any'
+  candidate = version_key(actual)
+  if requirement.start_with?('^')
+    lower = version_key(requirement.delete_prefix('^').strip)
+    major, minor, = lower.first
+    upper = major.zero? ? [0, minor + 1, 0] : [major + 1, 0, 0]
+    return (candidate <=> lower) >= 0 && (candidate.first <=> upper) < 0
+  end
+  scanner = StringScanner.new(requirement)
+  lower = upper = nil
+  lower_closed = upper_closed = false
+  until scanner.eos?
+    scanner.skip(/\s+/)
+    break if scanner.eos?
+    op = scanner.scan(/[<>]=?/) || '='
+    scanner.skip(/\s+/)
+    text = scanner.scan(RELEASE_VERSION) or raise "无法解析版本约束：#{requirement}"
+    value = version_key(text)
+    if ['>', '>=', '='].include?(op)
+      delta = lower ? (value <=> lower) : 1
+      if delta.positive? || (delta.zero? && op == '>')
+        lower, lower_closed = value, op != '>'
+      end
+    end
+    if ['<', '<=', '='].include?(op)
+      delta = upper ? (value <=> upper) : -1
+      if delta.negative? || (delta.zero? && op == '<')
+        upper, upper_closed = value, op != '<'
+      end
+    end
+  end
+  raise '工程版本范围为空' unless lower || upper
+  # Pub 的独占正式版上界也排除该版本的预发行，显式包含同版预发行下界时除外。
+  if upper && !upper_closed && upper[1] == 1 && upper.last.empty? &&
+     !(lower && lower.first == upper.first && lower[1].zero?)
+    upper = [upper.first, 0, [[0, 0]], []]
+  end
+  above = !lower || (candidate <=> lower) >= (lower_closed ? 0 : 1)
+  below = !upper || (candidate <=> upper) <= (upper_closed ? 0 : -1)
+  above && below
+end
+
+def read_environment(pubspec)
+  # Psych 的对象反序列化保持关闭；日期只作为业务 YAML 中可能出现的普通值。
+  yaml = File.read(pubspec, encoding: 'UTF-8')
+  stream = Psych.parse_stream(yaml)
+  raise 'pubspec 必须只有一个 YAML 文档' unless stream.children.size == 1
+  stream.each do |node|
+    next unless node.is_a?(Psych::Nodes::Mapping)
+    keys = node.children.each_slice(2).map(&:first).grep(Psych::Nodes::Scalar).map(&:value)
+    raise 'pubspec 含重复的 YAML 键' unless keys.uniq.size == keys.size
+  end
+  document = YAML.safe_load(yaml, permitted_classes: [Date, Time], aliases: true)
+  raise 'pubspec 不是映射' unless document.is_a?(Hash)
+  environment = document.fetch('environment', {})
+  raise 'environment 不是映射' unless environment.is_a?(Hash)
+  environment
+end
+
+begin
+  if ARGV.first == '--requirements'
+    environment = read_environment(ARGV.fetch(1))
+    values = %w[flutter sdk].map do |key|
+      next '未声明' unless environment.key?(key)
+      field = environment.fetch(key)
+      raise "environment.#{key} 约束不是非空文本" unless field.is_a?(String) && !field.strip.empty?
+      field.split.join(' ')
+    end
+    puts "工程要求：Flutter #{values.first} · Dart #{values.last}"
+    exit 0
+  end
+  if ARGV.first == '--match'
+    _, dart, pubspec, work, field, actual = ARGV
+    raise '未知工程约束字段' unless %w[sdk flutter].include?(field)
+    environment = read_environment(pubspec)
+    exit 0 unless environment.key?(field)
+    declared = environment.fetch(field)
+    raise "environment.#{field} 约束不是非空文本" unless declared.is_a?(String) && !declared.strip.empty?
+    allowed = dart.empty? ? catalog_allows?(actual, declared) : check_constraint(dart, work, field, actual, declared)
+    exit(allowed ? 0 : 65)
+  end
+  report = open_report
+  target, pubspec, work = ARGV
+  dart = File.join(target, 'bin/cache/dart-sdk/bin/dart')
+  git_env = {'GIT_DIR' => nil, 'GIT_WORK_TREE' => nil, 'GIT_COMMON_DIR' => nil, 'GIT_INDEX_FILE' => nil}
+  revision, git_error, git = Open3.capture3(git_env, '/usr/bin/git', '-C', target, 'rev-parse', 'HEAD')
+  raise "无法读取候选 SDK 的 Git 提交：#{git_error.strip}" unless git.success?
+  revision = revision.strip
+  raise '无法核验候选 SDK 的 Git 提交' unless revision.match?(/\A[0-9a-f]{40}\z/)
+  metadata_path = File.join(target, 'bin/cache/flutter.version.json')
+  environment = read_environment(pubspec)
+  metadata = JSON.parse(File.read(metadata_path))
+  raise 'SDK 版本缓存与当前 Git 提交不匹配' unless metadata.fetch('frameworkRevision') == revision
+  output, result = Open3.capture2e(dart, '--version')
+  runtime = output[/\bDart SDK version:\s*(\S+)/, 1]
+  raise 'SDK 版本缓存与实际 Dart 运行时不匹配' unless result.success? && runtime && runtime == metadata.fetch('dartSdkVersion').split.first
+  versions = {'sdk' => ['Dart', runtime], 'flutter' => ['Flutter', metadata.fetch('frameworkVersion')]}
+  failures = []
+  details = versions.map do |field, (name, actual)|
+    raise "缺少 #{name} 版本" unless actual.is_a?(String) && !actual.empty?
+    declared = environment[field]
+    if environment.key?(field)
+      raise "environment.#{field} 约束不是非空文本" unless declared.is_a?(String) && !declared.strip.empty?
+      failures << name unless check_constraint(dart, work, field, actual.split.first, declared)
+    end
+    "#{name} #{actual}，工程 environment.#{field} 要求 #{declared ? declared.split.join(' ') : '未声明'}"
+  end
+  unless failures.empty?
+    reason = "候选鸿蒙 SDK 不满足当前工程约束（#{failures.join('、')}）。#{details.join('；')}。"
+    report.puts(reason) if report
+    warn "✖ #{reason}"
+    exit 65
+  end
+  puts '候选 SDK 已满足当前 pubspec 的 Dart / Flutter 版本约束。'
+rescue StandardError => error
+  warn "✖ 约束校验器未能完成检查：#{error.message}"
+  exit 66
+ensure
+  report.close if report
+end
+RUBY
 }
 
 fh_verify_project_constraints() {
-    local target="$1" validator="$FH_RUN/project-constraints.dart" metadata="$FH_RUN/candidate-version.json" dart="$1/bin/cache/dart-sdk/bin/dart" head=''
-    [[ -x "$dart" && -s "$target/packages/flutter_tools/.dart_tool/package_config.json" && -s "$target/bin/cache/flutter.version.json" ]] || { fh_error '候选 SDK 本地版本与约束核验运行时未就绪，未切换项目绑定。'; return 66; }
-    fh_write_project_constraint_validator "$validator" || return 1
-    /bin/cp "$target/bin/cache/flutter.version.json" "$metadata" || return 1
-    fh_run_bounded 10 /usr/bin/git -C "$target" rev-parse HEAD > "$FH_RUN/candidate-git-head" || return 66
-    head="$(/bin/cat "$FH_RUN/candidate-git-head")"
-    [[ "$head" =~ '^[0-9a-f]{40}$' ]] || return 66
-    fh_run_bounded 60 fh_run "$dart" "--packages=$target/packages/flutter_tools/.dart_tool/package_config.json" "$validator" "$FH_PROJECT/pubspec.yaml" "$metadata" "$head"
+    local target="$1" work="" result=0
+    work="$(/usr/bin/mktemp -d "$FH_RUN/constraints.XXXXXX")" || return 66
+    fh_write_project_constraint_validator "$work/check.rb" || return 66
+    fh_run_bounded 60 fh_run /usr/bin/ruby -E UTF-8:UTF-8 "$work/check.rb" "$target" "$FH_PROJECT/pubspec.yaml" "$work" || result=$?
+    case "$result" in
+        0|65|66|129|130|143) return "$result" ;;
+        *) fh_error "约束校验器未能运行（退出码 $result）；未切换项目绑定。"; return 66 ;;
+    esac
 }
 # 只解析数据，不将项目路径、远端 tag 或 JSON 字段拼进可执行源码。
 fh_data() {
@@ -2451,7 +2694,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -2545,14 +2788,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -2651,13 +2899,15 @@ fh_ensure_fvm() {
 }
 # 缓存路径各级必须为当前用户的真实目录，不沿软链接写入。
 fh_cache_boundaries() {
-    local component current="$HOME"
-    [[ -d "$HOME" && ! -L "$HOME" ]] || { fh_error 'HOME 不是普通目录。'; return 1; }
-    for component in Library Caches JobsFlutter fvm harmony versions .locks; do
-        case "$component" in
-            .locks) current="$FH_CACHE/.locks" ;;
-            *) current="$current/$component" ;;
-        esac
+    local current="$FH_CACHE" component
+    [[ "$current" == /* ]] || { fh_error '缓存路径必须是绝对路径。'; return 1; }
+    while [[ "$current" != / ]]; do
+        [[ ! -L "$current" && ( ! -e "$current" || -d "$current" ) ]] || { fh_error "缓存路径不是普通目录：$current"; return 1; }
+        [[ "$current" != "$HOME" ]] || break
+        current="${current:h}"
+    done
+    for component in versions .locks; do
+        current="$FH_CACHE/$component"
         [[ ! -L "$current" && ( ! -e "$current" || -d "$current" ) ]] || { fh_error "缓存路径不是普通目录：$current"; return 1; }
     done
 }
@@ -2926,4 +3176,5 @@ main() {
     fh_run_confirmed_request "$?" # 首屏成功后执行只读盘点或已确认的项目级变更。
 }
 
+[[ "$ZSH_EVAL_CONTEXT" != *:file ]] || return 0
 main "$@"

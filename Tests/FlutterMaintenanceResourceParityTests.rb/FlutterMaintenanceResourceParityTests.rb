@@ -241,11 +241,14 @@ end
 # JOBS_TERMINAL_STYLE_GUARD_V1_END
 
 require 'minitest/autorun'
+require 'open3'
+require 'tmpdir'
 
 require_relative '../SourceLayoutHelper.rb/SourceLayoutHelper'
 
 class FlutterMaintenanceResourceParityTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
+  SOURCE_REPO = File.expand_path('../../JobsCommand@SourceTree', ROOT)
   SOURCES = {
     '【MacOS】JobsFlutterDoctor/Scripts/InspectFlutterProject.zsh' => '【MacOS@SourceTree】🐦Flutter项目体检.command/【MacOS@SourceTree】🐦Flutter项目体检.command',
     '【MacOS】JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh' => '【MacOS@SourceTree】🐦Flutter自动化生产代码.command/【MacOS@SourceTree】🐦Flutter自动化生产代码.command'
@@ -271,11 +274,9 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
   end
 
   def test_packaged_resources_are_self_contained_copies_of_the_standard_source
-    source_root = File.expand_path('../../JobsCommand@SourceTree', ROOT)
-    skip '独立工程不要求同级存在 SourceTree 标准源' unless File.directory?(source_root)
-    source_root = File.join(source_root, 'MacOS') if File.directory?(File.join(source_root, 'MacOS'))
+    skip '独立工程不要求同级存在 SourceTree 标准源' unless File.directory?(SOURCE_REPO)
     SOURCES.each do |resource, source|
-      source_path = File.join(source_root, source)
+      source_path = File.join(SOURCE_REPO, 'SourceTree@MacOS', source)
       assert File.file?(source_path), source_path
       upstream = File.binread(source_path)
       packaged = File.binread(JobsSourceLayout.file(File.join(ROOT, resource)))
@@ -291,6 +292,46 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
       packaged = packaged.sub(/^  jobs_sdk_retry 'Flutter \/ Dart.*? run_flutter_step .*?--version \|\| return \$\?\n/, '')
       assert_equal upstream.sub(source_filter, '<local-streaming-ansi-filter>'),
                    packaged.sub(packaged_filter, '<local-streaming-ansi-filter>'), resource
+    end
+  end
+
+  def test_codegen_selects_project_with_multiple_font_families
+    resource = '【MacOS】JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh'
+    scripts = [resource, AGGREGATED.fetch(resource)].map { |name| JobsSourceLayout.file(File.join(ROOT, name)) }
+    scripts << File.join(SOURCE_REPO, 'SourceTree@MacOS', SOURCES.fetch(resource)) if File.directory?(SOURCE_REPO)
+    Dir.mktmpdir do |directory|
+      project = File.join(File.realpath(directory), 'Flutter 工程')
+      bin = File.join(project, '.fvm/flutter_sdk/bin')
+      FileUtils.mkdir_p(bin)
+      %w[flutter dart].each do |tool|
+        executable = File.join(bin, tool)
+        File.write(executable, "#!/bin/sh\nexit 91\n")
+        File.chmod(0o700, executable)
+      end
+      spec = File.join(project, 'pubspec.yaml')
+      File.write(spec, <<~YAML)
+        dependencies: {flutter: {sdk: flutter}}
+        dev_dependencies: {build_runner: any}
+        flutter:
+          fonts:
+            - family: First
+              fonts:
+                - asset: first.ttf
+            - family: Second
+              fonts:
+                - asset: second.ttf
+      YAML
+      %w[JobsByPubs/local .codex/staged/pkg].each do |child|
+        child = File.join(project, child)
+        FileUtils.mkdir_p(child)
+        File.write(File.join(child, 'pubspec.yaml'), "dependencies: {flutter: {sdk: flutter}}\n")
+      end
+      scripts.each do |script|
+        output, status = Open3.capture2e('/bin/zsh', '-f', script, '--check', project)
+        assert status.success?, "#{script}\n#{output}"
+        assert_includes output.lines.map(&:chomp), "ℹ 工程目录：#{project}"
+        assert_includes output, '计划：dart run build_runner build'
+      end
     end
   end
 end

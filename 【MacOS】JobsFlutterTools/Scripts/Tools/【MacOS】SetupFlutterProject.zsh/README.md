@@ -26,6 +26,8 @@
 
 运行提示：先自述回车；Enter选择、←返回、Esc取消；已完成阶段不自动撤销，原配置快照留在临时目录。
 
+面板右侧电源键负责启动和取消。选择器、回车提示等待输入期间暂停计时。鸿蒙 SDK 已核验但版本不满足工程时保留原绑定，跳过鸿蒙构建，仅继续其余目标。
+
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】SetupFlutterProject.zsh](./【MacOS】SetupFlutterProject.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。

@@ -1087,7 +1087,7 @@ read_project_path() {
     local NORMALIZED_PATH
 
     while true; do
-        jobs_prompt_output echo "请把 Xcode 工程目录拖到这里，然后按回车："
+        jobs_prompt_output --question echo "请把 Xcode 工程目录拖到这里，然后按回车："
         read -r RAW_PATH
 
         NORMALIZED_PATH="$(normalize_dragged_path "$RAW_PATH")"
@@ -1447,7 +1447,7 @@ ask_zip_output_dir() {
     local ZIP_FILE
 
     echo ""
-    jobs_prompt_output printf "${YELLOW}是否需要打包成 zip？直接回车 = 打包，输入任意字符 = 结束退出：${NC}"
+    jobs_prompt_output --question printf '%s' "是否需要打包成 zip？直接回车 = 打包，输入任意字符 = 结束退出："
     read -r USER_INPUT
 
     if [ -n "$USER_INPUT" ]; then

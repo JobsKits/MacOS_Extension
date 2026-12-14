@@ -1931,7 +1931,7 @@ class AppDeploymentTests < Minitest::Test
     home = File.join(@root, 'test-home')
     config = File.join(home, 'Library/Application Support/JobsFinderExtensions/frontend-tools-features.conf')
     FileUtils.mkdir_p(File.dirname(config))
-    File.write(config, 'frontend-rn-build,frontend-web-pull')
+    File.write(config, 'frontend-rn-build,frontend-harmony-open-deveco,frontend-web-pull')
     calls = File.join(@root, 'frontend-unregister')
     environment = { 'HOME' => home, 'LC_ALL' => 'C', 'LANG' => 'C',
                     'JOBS_FINDER_APPLICATIONS_DIR' => @applications,

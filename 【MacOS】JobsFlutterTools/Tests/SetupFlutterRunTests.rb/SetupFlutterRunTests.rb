@@ -456,6 +456,101 @@ class SetupFlutterRunTests < Minitest::Test
     assert_includes output, '实际运行验证未通过'
   end
 
+  def test_public_gem_transfer_fallback_preserves_explicit_sources_and_failures
+    gem = File.join(@bin, 'gem')
+    File.write(gem, <<~'SH')
+      #!/bin/zsh
+      [[ "$1" != sources ]] || { print -r -- "$GEM_FIXTURE_SOURCE"; exit 0; }
+      print -r -- "$*" >> "$TRACE"
+      [[ "$*" != *mirrors.tuna* ]] || exit 0
+      print -r -- "$FIXTURE_ERROR"
+      exit "${FIXTURE_CODE:-1}"
+    SH
+    File.chmod(0o755,gem)
+    trace = File.join(@run,'gem-calls')
+    base = {'TRACE'=>trace, 'GEM_FIXTURE_SOURCE'=>'https://rubygems.org/', 'FIXTURE_ERROR'=>'Unable to download data from https://rubygems.org/ - connection reset'}
+    direct="sf_run_diagnostic() { local tag=\"\$1\"; shift; \"\$@\" > \"\$PE_RUN_DIR/\$tag.log\" 2>&1; }"
+    code = "#{direct}; PE_RUN_DIR=#{@run.shellescape}; PE_LOG_FILE=#{File.join(@run,'log').shellescape}; SF_PROJECT=#{@project.shellescape}; sr_install_public_gem test #{gem.shellescape} install bundler --version 2.4.22"
+    _, err, status = shell(code,env:base)
+    assert status.success?, err
+    assert_match(/--version 2.4.22.*mirrors.tuna/,File.readlines(trace).last)
+    [{'GEM_FIXTURE_SOURCE'=>'https://private.invalid/specs'}, {'FIXTURE_ERROR'=>'gem native extension failed'}, {'FIXTURE_CODE'=>'130'}].each do |override|
+      File.write(trace,'')
+      _, _, status = shell(code,env:base.merge(override))
+      refute status.success?
+      assert_equal 1, File.readlines(trace).length
+    end
+  end
+
+  def test_bundle_mirror_is_process_scoped_and_explicit_configuration_wins
+    bundle=File.join(@bin,'bundle')
+    trace=File.join(@run,'bundle-calls')
+    File.write(bundle, <<~'FAKE')
+      #!/usr/bin/ruby
+      if ARGV.first == 'config'
+        print ENV['PERSONAL_MIRROR']
+        exit 0
+      end
+      key='BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/'
+      value=ENV[key]
+      File.open(ENV.fetch('TRACE'),'a') { |f| f.puts(value ? "#{key}=#{value}" : 'original') }
+      exit 0 if value
+      puts 'Connection reset by peer while fetching https://rubygems.org/versions'
+      exit 1
+    FAKE
+    File.chmod(0o755,bundle)
+    direct="sf_run_diagnostic() { local tag=\"\$1\"; shift; \"\$@\" > \"\$PE_RUN_DIR/\$tag.log\" 2>&1; }"
+    code="#{direct}; PE_RUN_DIR=#{@run.shellescape}; PE_LOG_FILE=#{File.join(@run,'log').shellescape}; SF_PROJECT=#{@project.shellescape}; SR_BUNDLE_COMMAND=(#{bundle.shellescape}); sr_install_project_bundle"
+    _, err, status=shell(code,env:{'TRACE'=>trace,'PERSONAL_MIRROR'=>''})
+    assert status.success?, err
+    assert_includes File.read(trace),'BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/=https://mirrors.tuna.tsinghua.edu.cn/rubygems/'
+    File.write(trace,'')
+    _, _, status=shell(code,env:{'TRACE'=>trace,'PERSONAL_MIRROR'=>'mirror.all=https://custom.invalid/'})
+    refute status.success?
+    assert_equal ["original\n"], File.readlines(trace)
+    ['BUNDLE_RUBYGEMS__ORG','BUNDLE_MIRROR__ALL','RUBYGEMS_HOST'].each do |key|
+      File.write(trace,'')
+      refute shell(code,env:{'TRACE'=>trace,'PERSONAL_MIRROR'=>'',key=>''}).last.success?
+      assert_equal ["original\n"],File.readlines(trace)
+    end
+  end
+
+  def test_public_pods_cdn_checks_identity_lock_and_preserves_existing_files
+    require 'digest'
+    repo=File.join(@root,'repos','trunk')
+    FileUtils.mkdir_p(repo)
+    File.write(File.join(repo,'.url'),'https://cdn.cocoapods.org/')
+    hash=Digest::MD5.hexdigest('Alamofire')[0,3].chars.join('/')
+    rel="Specs/#{hash}/Alamofire/5.0.0/Alamofire.podspec.json"
+    data='{"name":"Alamofire","version":"5.0.0"}'
+    log=File.join(@run,'pod.log')
+    File.write(log,"[!] CDN: trunk URL couldn't be downloaded: https://cdn.jsdelivr.net/cocoa/#{rel} Response: Timeout was reached\n")
+    curl=File.join(@bin,'curl')
+    File.write(curl, <<~'SH')
+      #!/bin/zsh
+      while [[ "$1" != --output ]]; do shift; done
+      print -rn -- "$SPEC" > "$2"
+    SH
+    File.chmod(0o755,curl)
+    worker=JobsSourceLayout.file(File.join(TOOLS,'RunFlutterProject.zsh'))
+    args=['/bin/zsh',worker,'--repair-public-pod-cdn',log,@project]
+    env={'CP_REPOS_DIR'=>File.dirname(repo),'PATH'=>"#{@bin}:/usr/bin:/bin",'SPEC'=>data}
+    doc=File.join(repo,rel)
+    File.write(File.join(@project,'Podfile.lock'),"PODS:\n  - Alamofire (5.0.0)\nSPEC CHECKSUMS:\n  Alamofire: #{'a'*40}\n")
+    refute Open3.capture3(env,*args).last.success?
+    refute File.exist?(doc)
+    File.write(File.join(@project,'Podfile.lock'),"PODS:\n  - Alamofire (5.0.0)\nSPEC CHECKSUMS:\n  Alamofire: #{Digest::SHA1.hexdigest(data)}\n")
+    refute Open3.capture3(env.merge('SPEC'=>'<html>wrong</html>'),*args).last.success?
+    out,err,status=Open3.capture3(env,*args)
+    assert status.success?, err
+    assert_includes out,'raw.githubusercontent.com/CocoaPods/Specs/master/'
+    assert_equal data,File.read(doc)
+    refute Open3.capture3(env,*args).last.success?
+    File.write(log,"[!] CDN: private URL couldn't be downloaded: https://cdn.cocoapods.org/all_pods.txt Response: Timeout\n")
+    refute Open3.capture3(env,*args).last.success?
+    refute File.exist?(File.join(repo,'all_pods.txt'))
+  end
+
   def test_fixed_bundler_healthy_reuse_passes_locked_selector
     gemfile = File.join(@project, 'Gemfile')
     File.write(gemfile, "gem 'cocoapods'\n")
@@ -495,6 +590,384 @@ class SetupFlutterRunTests < Minitest::Test
     assert_includes File.read(trace), '--user-install'
     assert_includes File.read(trace), '--clear-sources --source https://rubygems.org'
     assert_includes output, File.join(user_gem, 'bin/bundle')
+  end
+
+  def test_compatibility_menu_keeps_selected_release_and_falls_back_only_when_needed
+    sdk = File.join(@run, 'installed SDK')
+    File.write(File.join(@project, 'pubspec.yaml'), "name: fixture\nenvironment:\n  flutter: '>=3.50.0'\n  sdk: '>=3.14.0 <4.0.0'\n")
+    FileUtils.mkdir_p(File.join(sdk, 'bin'))
+    File.write(File.join(sdk, 'bin/flutter'), "#!/bin/sh\nexit 0\n")
+    FileUtils.chmod(0o755, File.join(sdk, 'bin/flutter'))
+    manager = File.join(@run, 'manager.zsh')
+    File.write(manager, <<~'ZSH')
+      source "$REAL_MANAGER"
+      fh_validate() { return 0; }
+      fh_setup_load_rows() { FH_ROWS=(a b); return 0; }
+      fh_setup_catalog() {
+        FH_NEWEST_TAG='3.44.9+ohos-1.0.0' FH_NEWEST_DART='3.12.2'
+        FH_COMPAT_ROWS=($'3.41.0+ohos-1.0.0\tone\tremote' $'3.40.1+ohos-1.0.1\ttwo\tremote')
+        FH_COMPAT_LABELS=('3.41.0+ohos-1.0.0  ·  Dart 3.11.0' '3.40.1+ohos-1.0.1  ·  Dart 3.10.1')
+        return "${CATALOG_EXIT:-0}"
+      }
+      jobs_fzf_menu() {
+        print 'fzf' >> "$TRACE"
+        [[ "$2" == root && $# == 4 ]] || return 1
+        JOBS_FZF_SELECTED="$4"
+        return "${MENU_EXIT:-0}"
+      }
+      fh_setup_install_attempt() {
+        print -r -- "$2:$FH_TAG:$FH_COMMIT:$FH_EXPECTED_DART" >> "$TRACE"
+        if [[ "$2" == fvm ]] && (( FVM_EXIT )); then return "$FVM_EXIT"; fi
+        print -r -- "$INSTALLED_SDK" > "$3"
+      }
+    ZSH
+    env = {'FIXTURE_MANAGER'=>manager, 'REAL_MANAGER'=>JobsSourceLayout.file(File.join(TOOLS, 'ManageHarmonyFlutterVersion.zsh')),
+           'INSTALLED_SDK'=>sdk, 'PROJECT_PATH'=>@project, 'JOBS_HARMONY_PREPARE_RUN'=>@run, 'TRACE'=>File.join(@run,'trace'),
+           'FLUTTER_BIN'=>File.join(sdk, 'bin/flutter'), 'JOBS_FLUTTER_SETUP_EVENTS'=>File.join(@run,'events')}
+    # 只需可执行种子，版本解析由本测试的 catalog 替身提供。
+    FileUtils.mkdir_p(File.join(sdk, 'bin/cache/dart-sdk/bin'))
+    FileUtils.cp(File.join(sdk,'bin/flutter'), File.join(sdk,'bin/cache/dart-sdk/bin/dart'))
+    command = <<~'ZSH'
+      sf_harmony_resolve_setup_sdk "$FIXTURE_MANAGER" "${FIRST_PROBE:-65}" <<< "${ANSWER:-}" || exit $?
+      [[ "$FLUTTER_BIN" == "$INSTALLED_SDK/bin/flutter" ]]
+    ZSH
+    [0, 1].each do |fallback|
+      File.write(env['TRACE'], '')
+      output, err, status = shell(command, env: env.merge('FVM_EXIT'=>fallback.to_s))
+      assert status.success?, output + err
+      selection = ':3.40.1+ohos-1.0.1:two:3.10.1'
+      expected = ['fzf', 'fvm' + selection]
+      expected << 'global' + selection if fallback == 1
+      assert_equal expected, File.readlines(env['TRACE'], chomp: true)
+    end
+    File.write(env['TRACE'], '')
+    report = File.join(@run, 'harmony-constraints.txt')
+    File.open(report, File::CREAT | File::WRONLY, 0o600) {}
+    cold = env.merge('FIRST_PROBE'=>'0', 'CATALOG_EXIT'=>'65', 'JOBS_HARMONY_CONSTRAINT_REPORT'=>report)
+    _, _, fresh = shell(command, env: cold)
+    assert_equal 65, fresh.exitstatus
+    assert_includes File.read(report), '工程要求：Flutter >=3.50.0 · Dart >=3.14.0 <4.0.0'
+    assert_includes File.read(report), '最新鸿蒙正式版：Flutter 3.44.9+ohos-1.0.0 · Dart 3.12.2'
+    original = '候选鸿蒙 SDK 不满足当前工程约束（Flutter）。诊断详情。'
+    File.write(report, original)
+    2.times { shell(command, env: cold) }
+    assert File.read(report).start_with?(original + "\n")
+    assert_equal 1, File.read(report).scan('最新鸿蒙正式版').count
+    File.write(report, '已有版本差异')
+    _, _, repeated = shell(command, env: cold.merge('FIRST_PROBE'=>'65'))
+    assert_equal 65, repeated.exitstatus
+    assert_equal '已有版本差异', File.read(report)
+    assert_empty File.read(env['TRACE']), 'A cold non-HAP project cannot start a download before selection'
+    [['CATALOG_EXIT','65',65], ['CATALOG_EXIT','69',69], ['ANSWER','stop',130], ['MENU_EXIT','130',130],
+     ['FVM_EXIT','130',130], ['FVM_EXIT','65',65]].each do |key,value,expected|
+      File.write(env['TRACE'], '')
+      _, _, result = shell(command, env: env.merge(key=>value))
+      assert_equal expected, result.exitstatus
+      refute_includes File.read(env['TRACE']), 'global:'
+    end
+    refute File.exist?(File.join(@project, '.fvmrc'))
+    events = File.readlines(env['JOBS_FLUTTER_SETUP_EVENTS']).map { |line| JSON.parse(line) }
+    assert events.any? { |e| e['id'] == 'flutter.harmony.compatibility' && e['title'] == '选择兼容 SDK' && e['state'] == 'attention' }
+    assert events.any? { |e| e['title'] == '选择安装版本' && e['state'] == 'attention' }
+    assert events.any? { |e| e['title'] == '安装兼容 SDK' && e['state'] == 'succeeded' }
+  end
+
+  def test_empty_harmony_catalog_offers_actions_and_requeries_in_the_same_terminal
+    manager = File.join(@run, 'manager.zsh')
+    trace = File.join(@run, 'queries')
+    File.write(manager, <<~'ZSH')
+      source "$REAL_MANAGER"
+      fh_validate() { return 0; }
+      fh_setup_load_rows() {
+        print query >> "$TRACE"
+        FH_ROWS=(row)
+        return 0
+      }
+      fh_setup_catalog() {
+        FH_NEWEST_TAG='3.44.9+ohos-1.0.0'
+        FH_NEWEST_ROW='highest'
+        FH_NEWEST_DART=''
+        if (( $(wc -l < "$TRACE") == 1 )); then return 65; fi
+        FH_COMPAT_ROWS=(compatible)
+        FH_COMPAT_LABELS=('兼容正式版 · Dart 3.14.0')
+      }
+      jobs_fzf_pick() {
+        [[ "$3" == '推荐安装 · 3.44.9+ohos-1.0.0'* && "$4" == '重新查询正式版' ]] || return 73
+        case "$ACTION" in
+          recommend) JOBS_FZF_SELECTED="$3" ;;
+          retry) JOBS_FZF_SELECTED="$4" ;;
+          cancel) return 130 ;;
+        esac
+      }
+      jobs_fzf_menu() { JOBS_FZF_SELECTED="$3"; }
+      fh_setup_install() { print -r -- "install $1" >> "$TRACE"; }
+    ZSH
+    prefix = %w[ProjectEnvironment.zsh SetupFlutterRun.zsh].map { |f| "source #{JobsSourceLayout.file(File.join(TOOLS, f)).shellescape}" }.join("\n")
+    env = {'REAL_MANAGER'=>JobsSourceLayout.file(File.join(TOOLS, 'ManageHarmonyFlutterVersion.zsh')),
+           'PROJECT_PATH'=>@project, 'MANAGER'=>manager, 'TRACE'=>trace, 'TMPDIR'=>@run, 'NO_COLOR'=>'1'}
+    code = prefix + "\nsf_harmony_setup_manager \"$MANAGER\" 0 /dev/null /missing/bin/flutter"
+    {'recommend'=>[0, ['query', 'install highest']], 'cancel'=>[130, %w[query]], 'retry'=>[0, ['query', 'query', 'install compatible']]}.each do |action, (expected, records)|
+      File.write(trace, '')
+      events = File.join(@run, "#{action}.jsonl")
+      output = +''
+      PTY.spawn(env.merge('ACTION'=>action, 'JOBS_FLUTTER_SETUP_EVENTS'=>events), '/bin/zsh', '-c', code) do |reader, writer, pid|
+        writer.puts
+        begin
+          loop { output << reader.readpartial(8192) }
+        rescue EOFError, Errno::EIO
+        end
+        _, status = Process.wait2(pid)
+        assert_equal expected, status.exitstatus, output
+      end
+      assert_includes output.force_encoding('UTF-8'), '3.44.9+ohos-1.0.0 · Dart 待核实'
+      refute_includes output, "\e["
+      assert_equal records, File.readlines(trace, chomp: true)
+      rows = File.readlines(events).map { |line| JSON.parse(line) }
+      transitions = rows.select { |e| e['id'] == 'setup.input' }
+      assert_equal %w[waiting running] * (action == 'retry' ? 3 : 2), transitions.map { |e| e['state'] }
+      rows.each_cons(2) do |before, after|
+        assert_equal 'setup.input', after['id'] if before['state'] == 'waiting'
+      end
+    end
+  end
+
+  def test_recommended_harmony_sdk_is_ready_only_after_verified_recheck
+    spec = File.join(@project, 'pubspec.yaml')
+    manifest = "name: fixture\nenvironment:\n  flutter: '>=3.50.0'\n  sdk: '>=3.14.0 <4.0.0'\n"
+    File.write(spec, manifest)
+    FileUtils.mkdir_p(File.join(@project, 'web'))
+    manager = File.join(@run, 'fixture.zsh')
+    File.write(manager, <<~'ZSH')
+      source "$REAL_MANAGER"
+      fh_validate() { return 0; }
+      fh_setup_load_rows() { return 0; }
+      fh_setup_catalog() {
+        FH_NEWEST_TAG='3.44.9+ohos-1.0.0' FH_NEWEST_DART='3.12.2' FH_NEWEST_ROW='highest'
+        return 65
+      }
+      jobs_fzf_pick() {
+        [[ "$3" == *'仅安装 SDK'* ]] || return 73
+        JOBS_FZF_SELECTED="$3"
+      }
+      fh_setup_install() {
+        case "$MODE" in
+          invalid) print invalid > "$2.ready" ;;
+          failure) return 66 ;;
+          *) print 3.12.2 > "$2.ready" ;;
+        esac
+        return 65
+      }
+    ZSH
+    prefix = %w[ProjectEnvironment.zsh SetupFlutterProject.zsh SetupFlutterRun.zsh].map { |f| "source #{JobsSourceLayout.file(File.join(TOOLS, f)).shellescape}" }.join("\n")
+    code = prefix + "\n" + <<~'ZSH'
+      SF_PROJECT="$PROJECT_PATH"
+      sf_initialize() { PE_RUN_DIR="$TMPDIR"; }
+      sf_prepare_harmony() { sf_harmony_setup_manager "$MANAGER" 0 "$PE_RUN_DIR/selected" /missing/bin/flutter; }
+      sf_prepare_native_environment() { print other-platform; return 41; }
+      sf_prepare_platform() { print unexpected-build; return 99; }
+      sf_run_requested
+    ZSH
+    env = {'REAL_MANAGER'=>JobsSourceLayout.file(File.join(TOOLS, 'ManageHarmonyFlutterVersion.zsh')),
+           'PROJECT_PATH'=>@project, 'MANAGER'=>manager, 'TERM'=>'xterm-256color', 'NO_COLOR'=>nil, 'PLAIN_OUTPUT'=>nil}
+    {'ready'=>0, 'failure'=>66, 'invalid'=>66, 'continue'=>41}.each do |mode, expected|
+      work = File.join(@run, mode)
+      Dir.mkdir(work)
+      events = File.join(work, 'events.jsonl')
+      targets = mode == 'continue' ? 'ohos,web' : 'ohos'
+      output = +''
+      PTY.spawn(env.merge('MODE'=>mode, 'TMPDIR'=>work, 'JOBS_FLUTTER_SETUP_EVENTS'=>events, 'JOBS_SETUP_TARGETS'=>targets),
+                '/bin/zsh', '-f', '-c', code) do |reader, writer, pid|
+        writer.puts
+        begin
+          loop { output << reader.readpartial(8192) }
+        rescue EOFError, Errno::EIO
+        end
+        _, status = Process.wait2(pid)
+        assert_equal expected, status.exitstatus, output
+      end
+      output.force_encoding('UTF-8')
+      assert_includes output, "\e[1;31m✖ 当前 Flutter SDK 缺少鸿蒙 HAP 构建能力。\e[0m"
+      assert_includes output, "\e[1;32m按回车查询推荐的鸿蒙正式版；其它输入取消：\e[0m"
+      assert_includes output, 'pubspec.yaml，Flutter 取自 environment.flutter，Dart 取自 environment.sdk'
+      refute_includes output, 'unexpected-build'
+      assert_equal manifest, File.read(spec)
+      refute File.exist?(File.join(@project, '.fvmrc'))
+      report = File.join(work, 'ohos/harmony-constraints.txt.ready')
+      rows = File.readlines(events).map { |line| JSON.parse(line) }
+      target = rows.reverse.find { |e| e['id'] == 'targets.ohos' }
+      if expected == 66
+        assert_equal 'failed', target['state']
+        refute File.exist?(report)
+      else
+        assert_equal 'attention', target['state']
+        assert_includes target['message'], '鸿蒙 SDK 已就绪'
+        assert_includes target['message'], '工程待适配'
+        assert_includes File.read(report), '工程要求：Flutter >=3.50.0 · Dart >=3.14.0 <4.0.0'
+        refute_includes File.read(report), "\e["
+        assert_includes output, 'other-platform' if mode == 'continue'
+      end
+    end
+  end
+
+  def test_remote_sdk_install_keeps_the_verified_tag_listing_in_the_install_transaction
+    out, err, result = shell(<<~'ZSH', env: {'FH_RUN'=>@run, 'FH_EXPECTED_DART'=>''})
+      print -r -- "expected tag" > "$FH_RUN/tags"
+      fh_start() { FH_RUN="$(mktemp -d "$TEST_WORK/install.XXXX")"; FH_LOG="$FH_RUN/action.log"; }
+      fh_finish() { exit "$1"; }
+      fh_log() { :; }
+      fh_sdk() { [[ -f "$FH_RUN/tags" && "$(<"$FH_RUN/tags")" == 'expected tag' ]]; }
+      TEST_WORK="$FH_RUN"
+      FH_VERSION=custom_jobs_ohos_example
+      fh_setup_install_attempt "$TEST_WORK/shared sdk" global "$TEST_WORK/receipt" || exit $?
+      [[ "$(<"$TEST_WORK/receipt")" == "$TEST_WORK/shared sdk/versions/$FH_VERSION" ]]
+    ZSH
+    assert result.success?, out + err
+  end
+
+  def test_harmony_catalog_filters_prereleases_upper_bound_and_both_project_constraints
+    output, err, status = shell(<<~'ZSH')
+      fh_setup_satisfies() {
+        [[ "$1" != sdk || "$2" != 3.0.0 ]] || return 65
+        [[ "$1" != flutter || "$2" != 3.10.0+ohos-1.0.0 ]] || return 65
+      }
+      jfs_route_candidates() { :; }
+      fh_setup_stable_ceiling() { print -r -- 3.50.2; }
+      fh_setup_release_dart() { [[ "$2" == 3.20.0+ohos-1.0.0 ]] && print 3.0.0 || print 3.13.0; }
+      fh_log() { :; }
+      local FH_SETUP_REMOTE_OK=1 sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      local -a FH_ROWS FH_COMPAT_ROWS FH_COMPAT_LABELS
+      for tag in 3.51.0+ohos-1.0.0 3.50.2+ohos-1.0.0-pre 3.50.1+ohos-1.0.0-debug 3.40.0+ohos-1.0.0 3.20.0+ohos-1.0.0 3.10.0+ohos-1.0.0; do
+        FH_ROWS+=("$tag"$'\t'"$sha"$'\tremote')
+      done
+      fh_setup_catalog || exit $?
+      [[ ${#FH_COMPAT_ROWS} == 1 && "$FH_COMPAT_LABELS[1]" == '3.40.0+ohos-1.0.0  ·  Dart 3.13.0' ]] || exit 3
+      FH_ROWS=($'3.10.0+ohos-1.0.0\t'$sha$'\tremote')
+      fh_setup_catalog; [[ $? == 65 ]] || exit 4
+      [[ "$FH_NEWEST_TAG" == '3.10.0+ohos-1.0.0' && "$FH_NEWEST_DART" == 3.13.0 ]] || exit 6
+      # 比上游更新的本机标签、预览、无法核实的 Dart 都不能充当最新正式发布。
+      FH_ROWS=($'3.49.0+ohos-1.0.0\t'$sha$'\tlocal' $'3.50.0+ohos-0.0.1-pre\t'$sha$'\tremote' "${FH_ROWS[@]}")
+      fh_setup_satisfies() { return 65; }
+      fh_setup_release_dart() { return 69; }
+      fh_setup_catalog; [[ $? == 65 && "$FH_NEWEST_TAG" == '3.10.0+ohos-1.0.0' && -z "$FH_NEWEST_DART" ]] || exit 7
+      [[ "$FH_NEWEST_ROW" == "$FH_ROWS[3]" ]] || exit 8
+      FH_SETUP_REMOTE_OK=0; fh_setup_catalog; [[ $? == 69 ]] || exit 5
+    ZSH
+    assert status.success?, output + err
+  end
+
+  def test_harmony_tool_status_reports_real_probes_and_missing_hdc
+    output, error, status = shell(<<~'ZSH', env: { 'RUN' => @run, 'PROJECT_PATH' => @project })
+      PE_RUN_DIR="$RUN"
+      JOBS_HARMONY_PREPARE_RUN="$RUN"
+      pe_event() { print -r -- "$1|$4|${5:-}|${6:-}"; }
+      sf_run_diagnostic() { local label="$1"; shift; "$@" > "$RUN/$label.log" 2>&1; }
+      for tool in node ohpm hvigor hdc; do
+        sf_harmony_run_diagnostic 4 "$RUN/harmony.harmony-prepare.$tool-version" /bin/echo v24.14.1 || exit 20
+      done
+      sf_harmony_run_diagnostic 4 "$RUN/harmony.harmony-prepare.hdc-version" /bin/sh -c 'echo private-tool-output >&2; exit 47'
+      [[ "$?" == 47 ]] || exit 21
+      TOOL_HOME="$RUN/studio" OHOS_SDK_HOME="$RUN/studio/sdk"
+      /bin/mkdir -p "$OHOS_SDK_HOME"
+      print -r -- "$TOOL_HOME" > "$RUN/toolchain-root"
+      sf_harmony_report_missing_tools
+    ZSH
+    assert status.success?, error + output
+    %w[node ohpm hvigor hdc].each do |tool|
+      assert_includes output, "flutter.harmony.#{tool}|running|"
+      assert_includes output, "flutter.harmony.#{tool}|succeeded||24.14.1"
+    end
+    assert_includes output, 'hdc|attention|版本探测退出码 47。日志：harmony.harmony-prepare.hdc-version.log。'
+    assert_includes output, 'hdc|attention|所选 OpenHarmony SDK 的 toolchains/hdc 缺失或不可执行。'
+    assert_includes output, 'Toolchains'
+    refute_includes output, 'private-tool-output'
+  end
+
+  def test_harmony_setup_preserves_native_binding_and_reuses_project_receipt
+    package = File.join(@root, 'Tools', '【MacOS】Flutter运行前体检.zsh')
+    module_dir = File.join(package, '【MacOS】鸿蒙运行环境准备.zsh')
+    flutter = File.join(@root, 'Harmony SDK', 'bin', 'flutter')
+    FileUtils.mkdir_p([module_dir, File.dirname(flutter), File.join(@root, 'Studio')])
+    File.write(flutter, "#!/bin/sh\nexit 0\n")
+    FileUtils.chmod(0o755, flutter)
+    File.write(File.join(@project, '.fvmrc'), '{"flutter":"3.50.3"}')
+    File.write(File.join(package, 'Flutter运行前体检.jxa'), '// packaged resource')
+    File.write(File.join(module_dir, File.basename(module_dir)), <<~'ZSH')
+      jobs_hpr_backup_project() { JOBS_HARMONY_PREPARE_RUN="$(mktemp -d "$PE_RUN_DIR/prepare.XXXX")"; }
+      jobs_hpr_prepare_sdk() {
+        [[ "$PROJECT_PATH" != "$SF_PROJECT" && -f "$PROJECT_PATH/pubspec.yaml" ]] || return 61
+        if [[ "$FLUTTER_BIN" != "$FIXTURE_SDK/bin/flutter" ]]; then print install >> "$PE_RUN_DIR/installs"; fi
+        FLUTTER_BIN="$FIXTURE_SDK/bin/flutter"
+      }
+      jobs_hpr_prepare_platform() { [[ "$PROJECT_PATH" == "$SF_PROJECT" ]]; }
+      jobs_hpr_prepare_tools() {
+        print -r -- "${TOOL_HOME:-choose}" >> "$PE_RUN_DIR/tool-selections"
+        export TOOL_HOME="$FIXTURE_STUDIO" DEVECO_SDK_HOME="$FIXTURE_STUDIO/sdk"
+        export OHOS_SDK_HOME="$DEVECO_SDK_HOME/default/openharmony" JAVA_HOME="$FIXTURE_STUDIO/jbr"
+        JOBS_HARMONY_PREPARE_HVIGOR="$FIXTURE_STUDIO/hvigorw"
+      }
+      jobs_hpr_command_in_ohos() { [[ "$1" == hvigor-version ]]; }
+    ZSH
+    env = {
+      'HOME' => @root, 'TEST_PROJECT' => @project, 'TEST_RUN' => @run,
+      'TEST_TOOLS' => File.dirname(package), 'FIXTURE_SDK' => File.dirname(File.dirname(flutter)),
+      'FIXTURE_STUDIO' => File.join(@root, 'Studio')
+    }
+    output, err, result = shell(<<~'ZSH', env: env)
+      SF_PROJECT="$TEST_PROJECT" PE_RUN_DIR="$TEST_RUN" PE_TOOLS_DIR="$TEST_TOOLS"
+      pe_log() { print -r -- "$*"; }
+      sf_probe_flutter() { [[ "$1" == "$FIXTURE_SDK/bin/flutter" ]]; }
+      sf_run_diagnostic() { [[ "$1" == harmony-plugins && -f "$5" && "$6" == ohos ]]; }
+      for pass in 1 2; do
+        unset TOOL_HOME DEVECO_STUDIO_HOME JOBS_HARMONY_TOOLCHAIN_RECORD
+        SF_FLUTTER="$SF_PROJECT/.fvm/flutter_sdk/bin/flutter"
+        sf_prepare_harmony && sf_verify_harmony_plugins || exit $?
+      done
+      cat "$JOBS_HARMONY_TOOLCHAIN_RECORD"
+    ZSH
+    assert result.success?, output + err
+    assert_equal ['install'], File.readlines(File.join(@run, 'installs'), chomp: true)
+    assert_equal ['choose', env['FIXTURE_STUDIO']], File.readlines(File.join(@run, 'tool-selections'), chomp: true)
+    assert_equal '{"flutter":"3.50.3"}', File.read(File.join(@project, '.fvmrc'))
+    refute File.exist?(File.join(@project, '.fvm'))
+    assert_includes output, env['FIXTURE_SDK']
+  end
+
+  def test_nested_simulator_choices_and_names_pair_wait_events_without_a_create_menu
+    JobsSourceLayout.copy(JobsSourceLayout.file(File.join(TOOLS, 'ProjectEnvironment.zsh')), File.join(@bin, 'ProjectEnvironment.zsh'))
+    {
+      'SetupCreateIOSSimulator.zsh' => <<~'ZSH',
+        sim_choose_row Model iPhone || exit $?
+        sim_prepare_unique_name() { SIM_NAME="$1"; }
+        sim_log() { :; }
+        SIM_NAME=iPhone
+        sim_confirm_creation && [[ "$SIM_NAME" == iPhone ]]
+      ZSH
+      'AndroidSdkSupport.zsh' => <<~'ZSH'
+        android_choose Model Pixel || exit $?
+        android_name_exists() { return 1; }
+        android_choose_name Pixel && [[ "$ANDROID_SIM_NEW_AVD" == Pixel ]]
+      ZSH
+    }.each do |name, body|
+      fixture = File.join(@bin, name)
+      events = File.join(@run, name + '.events')
+      source = File.read(JobsSourceLayout.file(File.join(TOOLS, name))).sub(/^main "\$@"\s*\z/, '')
+      File.write(fixture, source + "\n" + <<~'ZSH' + body)
+        jobs_fzf_menu() { JOBS_FZF_SELECTED="$3"; }
+        jobs_fzf_pick() { exit 92; }
+        jobs_simulator_read_name() { REPLY=''; }
+        jobs_simulator_name_on_create || exit 93
+      ZSH
+      env = {'NO_COLOR'=>'1', 'TERM'=>'dumb', 'JOBS_FLUTTER_SETUP_EVENTS'=>events, 'JOBS_FLUTTER_CREATE_AND_RUN'=>nil}
+      PTY.spawn(env, '/bin/zsh', fixture) do |reader, _, pid|
+        output = +''
+        begin
+          loop { output << reader.readpartial(8192) }
+        rescue EOFError, Errno::EIO
+        end
+        assert_equal 0, Process.wait2(pid).last.exitstatus, output
+      end
+      assert_equal %w[waiting running waiting running], File.readlines(events).map { |line| JSON.parse(line)['state'] }
+    end
   end
 
   def test_android_simulator_entry_executes_core_with_real_tty

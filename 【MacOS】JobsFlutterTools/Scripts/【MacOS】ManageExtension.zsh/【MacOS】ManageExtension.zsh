@@ -896,7 +896,7 @@ MANAGER_REQUESTED_FEATURES=""
 MANAGER_ENTRY_DIR=""
 MANAGER_GUI_SESSION=0
 MANAGER_GUI_LEAF_FEATURES=""
-MANAGER_UI_SCOPE="flutter-project-setup,flutter-run,flutter-pub-get,flutter-android-dependencies,flutter-pods-dependencies,flutter-spm-dependencies,flutter-ohos-dependencies,flutter-native-dependencies,flutter-flutter-precache,flutter-web-dependencies,flutter-upgrade-dependencies,flutter-upgrade-pub,flutter-upgrade-android,flutter-upgrade-ios,flutter-upgrade-macos,flutter-upgrade-harmony,flutter-upgrade-web,flutter-upgrade-linux,flutter-upgrade-windows,flutter-upgrade-native,flutter-export-all-dependencies,flutter-extract,flutter-export-private-dependencies,flutter-import-all-dependencies,flutter-import-dependencies,flutter-import-private-dependencies,flutter-export-gradle-dependencies,flutter-import-gradle-dependencies,flutter-export-pods-dependencies,flutter-import-pods-dependencies,flutter-export-spm-dependencies,flutter-import-spm-dependencies,flutter-export-ohos-dependencies,flutter-import-ohos-dependencies,flutter-export-native-dependencies,flutter-import-native-dependencies,flutter-export-precache-dependencies,flutter-import-precache-dependencies,flutter-export-web-dependencies,flutter-import-web-dependencies,flutter-sdk-version,flutter-sdk-manage,flutter-ohos-sdk-manage,flutter-java-manage,flutter-gradle-download,flutter-codegen,flutter-package-ios,flutter-package-android,flutter-package-ohos,flutter-native-doctor,flutter-harmony-doctor,flutter-repair-android,flutter-repair-imports,flutter-repair-namespace,flutter-repair-package-imports,flutter-clean-build-artifacts,flutter-maintenance"
+MANAGER_UI_SCOPE="flutter-project-setup,flutter-run,flutter-pub-get,flutter-android-dependencies,flutter-pods-dependencies,flutter-spm-dependencies,flutter-ohos-dependencies,flutter-native-dependencies,flutter-flutter-precache,flutter-web-dependencies,flutter-upgrade-dependencies,flutter-upgrade-pub,flutter-upgrade-android,flutter-upgrade-ios,flutter-upgrade-macos,flutter-upgrade-harmony,flutter-upgrade-web,flutter-upgrade-linux,flutter-upgrade-windows,flutter-upgrade-native,flutter-export-all-dependencies,flutter-extract,flutter-export-private-dependencies,flutter-import-all-dependencies,flutter-import-dependencies,flutter-import-private-dependencies,flutter-export-gradle-dependencies,flutter-import-gradle-dependencies,flutter-export-pods-dependencies,flutter-import-pods-dependencies,flutter-export-spm-dependencies,flutter-import-spm-dependencies,flutter-export-ohos-dependencies,flutter-import-ohos-dependencies,flutter-export-native-dependencies,flutter-import-native-dependencies,flutter-export-precache-dependencies,flutter-import-precache-dependencies,flutter-export-web-dependencies,flutter-import-web-dependencies,flutter-sdk-version,flutter-sdk-manage,flutter-ohos-sdk-manage,flutter-java-manage,flutter-gradle-download,flutter-codegen,flutter-package-ios,flutter-package-android,flutter-package-ohos,flutter-native-doctor,flutter-harmony-doctor,flutter-android-doctor,flutter-ios-doctor,flutter-web-doctor,flutter-macos-doctor,flutter-windows-doctor,flutter-linux-doctor,flutter-repair-android,flutter-repair-imports,flutter-repair-namespace,flutter-repair-package-imports,flutter-clean-build-artifacts,flutter-maintenance"
 # 支持上级面板在完成确认后调用；显式参数不会改变本目录的功能边界。
 manager_parse_options() {
   local install_location="${JOBS_FINDER_INSTALL_LOCATION:-}" cleanup_build_products="${JOBS_FINDER_CLEANUP_BUILD_PRODUCTS:-}"
@@ -943,7 +943,7 @@ manager_parse_options() {
   manager_prepare_gui_features || return $?
   [[ -z "$MANAGER_ACTION" || "$MANAGER_ACTION" == install || "$MANAGER_ACTION" == uninstall || "$MANAGER_ACTION" == cleanup ]] || return 2
   if [[ -n "$MANAGER_REQUESTED_FEATURES" ]]; then
-    local feature="" allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance) requested=("${(@s:,:)MANAGER_REQUESTED_FEATURES}")
+    local feature="" allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance) requested=("${(@s:,:)MANAGER_REQUESTED_FEATURES}")
     for feature in "${requested[@]}"; do
       (( ${allowed[(Ie)$feature]} )) || { print -u2 -r -- "✖ 未知功能动作：$feature"; return 2; }
     done
@@ -1215,7 +1215,7 @@ manager_execute_operation() {
 
 # 损坏的已有配置不能被安装覆盖或被卸载解释成空选择。
 manager_validate_existing_configuration() {
-  local config="${HOME}/Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf" configured="" feature="" allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance)
+  local config="${HOME}/Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf" configured="" feature="" allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance)
   [[ -e "$config" || -L "$config" ]] || return 0
   [[ -f "$config" && -r "$config" && ! -L "$config" && ! -L "${config:h}" ]] || { print -u2 '✖ 已有功能配置类型或权限异常，停止。'; return 1; }
   configured="$(<"$config")" || return 1
@@ -1225,17 +1225,28 @@ manager_validate_existing_configuration() {
   done
 }
 
+# 仅旧配置继承原生体检的六个平台；标记随同 CSV 一起原子发布。
+jobs_flutter_doctor_selection() {
+  local config="$1" value="$2" feature="" platform_actions=(android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor)
+  if [[ ",$value," == *,native-doctor,* ]] && ! /usr/bin/xattr -p com.jobs.flutter.platform-doctors "$config" >/dev/null 2>&1; then
+    for feature in "${platform_actions[@]}"; do
+      [[ ",$value," != *",$feature,"* ]] || { print -nr -- "$value"; return 0; }
+    done
+    value+=",${(j:,:)platform_actions}"
+  fi
+  print -nr -- "$value"
+}
 # 共享宿主只减去指定动作；仍有其它动作时保留完整 App 和配置。
 manager_plan_shared_removal() {
   MANAGER_PARTIAL_REMOVAL=0
   [[ -n "$MANAGER_REQUESTED_FEATURES" ]] || return 0
   local config="${HOME}/Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf" feature="" configured="" temporary=""
-  local allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance) requested=("${(@s:,:)MANAGER_REQUESTED_FEATURES}") enabled=() remaining=()
+  local allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance) requested=("${(@s:,:)MANAGER_REQUESTED_FEATURES}") enabled=() remaining=()
   for feature in "${requested[@]}"; do
     (( ${allowed[(Ie)$feature]} )) || { print -u2 -r -- "✖ 未知动作：$feature"; return 2; }
   done
   if [[ -f "$config" ]]; then
-    configured="$(<"$config")"
+    configured="$(jobs_flutter_doctor_selection "$config" "$(<"$config")")" || return 1
     enabled=(${(s:,:)configured})
   else
     local metadata=""
@@ -1254,7 +1265,8 @@ manager_plan_shared_removal() {
   [[ ! -L "$config" && ! -L "${config:h}" ]] || { print -u2 '✖ 配置路径是符号链接，停止。'; return 1; }
   /bin/mkdir -p "${config:h}" || return 1
   temporary="$(/usr/bin/mktemp "${config}.XXXXXX")" || return 1
-  if ! print -nr -- "${(j:,:)remaining}" > "$temporary" || ! /bin/chmod 600 "$temporary" || ! /bin/mv -f "$temporary" "$config"; then
+  if ! print -nr -- "${(j:,:)remaining}" > "$temporary" || ! /bin/chmod 600 "$temporary" ||
+     ! /usr/bin/xattr -w com.jobs.flutter.platform-doctors 1 "$temporary" || ! /bin/mv -f "$temporary" "$config"; then
     /bin/rm -f -- "$temporary"
     return 1
   fi
@@ -1266,11 +1278,13 @@ manager_plan_shared_removal() {
 manager_persist_flutter_selection() {
   manager_validate_install_configuration_snapshot || return $?
   local config="${HOME}/Library/Application Support/JobsFinderExtensions/flutter-tools-features.conf" feature="" temporary="" existing=""
-  local allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance) requested=() result=()
+  local allowed=(project-setup run pub-get android-dependencies pods-dependencies spm-dependencies ohos-dependencies native-dependencies flutter-precache web-dependencies upgrade-dependencies upgrade-pub upgrade-android upgrade-ios upgrade-macos upgrade-harmony upgrade-web upgrade-linux upgrade-windows upgrade-native export-all-dependencies extract export-private-dependencies import-all-dependencies import-dependencies import-private-dependencies export-gradle-dependencies import-gradle-dependencies export-pods-dependencies import-pods-dependencies export-spm-dependencies import-spm-dependencies export-ohos-dependencies import-ohos-dependencies export-native-dependencies import-native-dependencies export-precache-dependencies import-precache-dependencies export-web-dependencies import-web-dependencies sdk-version sdk-manage ohos-sdk-manage java-manage gradle-download package-ios package-android package-ohos codegen native-doctor harmony-doctor android-doctor ios-doctor web-doctor macos-doctor windows-doctor linux-doctor repair-android repair-imports repair-namespace repair-package-imports clean-build-artifacts maintenance) requested=() result=()
   typeset -U result
   if [[ -n "$MANAGER_REQUESTED_FEATURES" ]]; then
     requested=("${(@s:,:)MANAGER_REQUESTED_FEATURES}")
-    [[ ! -f "$config" ]] || existing="$(<"$config")"
+    if [[ -f "$config" ]]; then
+      existing="$(jobs_flutter_doctor_selection "$config" "$(<"$config")")" || return 1
+    fi
     result=(${(s:,:)existing})
   else
     requested=("${allowed[@]}")
@@ -1281,7 +1295,8 @@ manager_persist_flutter_selection() {
   done
   /bin/mkdir -p "${config:h}" || return 1
   temporary="$(/usr/bin/mktemp "${config}.XXXXXX")" || return 1
-  if ! print -nr -- "${(j:,:)result}" > "$temporary" || ! /bin/chmod 600 "$temporary" || ! /bin/mv -f "$temporary" "$config"; then
+  if ! print -nr -- "${(j:,:)result}" > "$temporary" || ! /bin/chmod 600 "$temporary" ||
+     ! /usr/bin/xattr -w com.jobs.flutter.platform-doctors 1 "$temporary" || ! /bin/mv -f "$temporary" "$config"; then
     /bin/rm -f -- "$temporary"
     return 1
   fi
@@ -1490,7 +1505,7 @@ manager_uninstall_selected_application() {
   configured="${(j:,:)allowed}"
   if [[ -e "$config" || -L "$config" ]]; then
     [[ -f "$config" && ! -L "$config" && -r "$config" && ! -L "${config:h}" ]] || return 1
-    configured="$(<"$config")"
+    configured="$(jobs_flutter_doctor_selection "$config" "$(<"$config")")" || return 1
   fi
   for entry in ${(s:,:)configured}; do
     [[ "$entry" != ios-clean-cache ]] || entry=ios-clean-build-artifacts
@@ -1501,7 +1516,8 @@ manager_uninstall_selected_application() {
     [[ ! -L "$config" && ! -L "${config:h}" ]] || return 1
     /bin/mkdir -p "${config:h}" || return 1
     temporary="$(/usr/bin/mktemp "${config}.XXXXXXXX")" || return 1
-    if ! print -nr -- "${(j:,:)remaining}" > "$temporary" || ! /bin/chmod 600 "$temporary" || ! /bin/mv -f "$temporary" "$config"; then
+    if ! print -nr -- "${(j:,:)remaining}" > "$temporary" || ! /bin/chmod 600 "$temporary" ||
+     ! /usr/bin/xattr -w com.jobs.flutter.platform-doctors 1 "$temporary" || ! /bin/mv -f "$temporary" "$config"; then
       /bin/rm -f -- "$temporary"
       return 1
     fi
@@ -1611,8 +1627,9 @@ persist_all_flutter_features() {
   local temporary_path=""
   /bin/mkdir -p "$config_dir" || return 1
   temporary_path="$(/usr/bin/mktemp "${config_path}.XXXXXX")" || return 1
-  if ! print -nr -- 'project-setup,run,pub-get,android-dependencies,pods-dependencies,spm-dependencies,ohos-dependencies,native-dependencies,flutter-precache,web-dependencies,upgrade-dependencies,upgrade-pub,upgrade-android,upgrade-ios,upgrade-macos,upgrade-harmony,upgrade-web,upgrade-linux,upgrade-windows,upgrade-native,export-all-dependencies,extract,export-private-dependencies,import-all-dependencies,import-dependencies,import-private-dependencies,export-gradle-dependencies,import-gradle-dependencies,export-pods-dependencies,import-pods-dependencies,export-spm-dependencies,import-spm-dependencies,export-ohos-dependencies,import-ohos-dependencies,export-native-dependencies,import-native-dependencies,export-precache-dependencies,import-precache-dependencies,export-web-dependencies,import-web-dependencies,sdk-version,sdk-manage,ohos-sdk-manage,java-manage,gradle-download,package-ios,package-android,package-ohos,codegen,native-doctor,harmony-doctor,repair-android,repair-imports,repair-namespace,repair-package-imports,clean-build-artifacts,maintenance' > "$temporary_path" ||
-     ! /bin/chmod 600 "$temporary_path" || ! /bin/mv -f "$temporary_path" "$config_path"; then
+  if ! print -nr -- 'project-setup,run,pub-get,android-dependencies,pods-dependencies,spm-dependencies,ohos-dependencies,native-dependencies,flutter-precache,web-dependencies,upgrade-dependencies,upgrade-pub,upgrade-android,upgrade-ios,upgrade-macos,upgrade-harmony,upgrade-web,upgrade-linux,upgrade-windows,upgrade-native,export-all-dependencies,extract,export-private-dependencies,import-all-dependencies,import-dependencies,import-private-dependencies,export-gradle-dependencies,import-gradle-dependencies,export-pods-dependencies,import-pods-dependencies,export-spm-dependencies,import-spm-dependencies,export-ohos-dependencies,import-ohos-dependencies,export-native-dependencies,import-native-dependencies,export-precache-dependencies,import-precache-dependencies,export-web-dependencies,import-web-dependencies,sdk-version,sdk-manage,ohos-sdk-manage,java-manage,gradle-download,package-ios,package-android,package-ohos,codegen,native-doctor,harmony-doctor,android-doctor,ios-doctor,web-doctor,macos-doctor,windows-doctor,linux-doctor,repair-android,repair-imports,repair-namespace,repair-package-imports,clean-build-artifacts,maintenance' > "$temporary_path" ||
+     ! /bin/chmod 600 "$temporary_path" || ! /usr/bin/xattr -w com.jobs.flutter.platform-doctors 1 "$temporary_path" ||
+     ! /bin/mv -f "$temporary_path" "$config_path"; then
     /bin/rm -f -- "$temporary_path"
     log '✖ 无法保存 Flutter 子功能选择。'
     return 1

@@ -9,6 +9,7 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var idleExit: DispatchWorkItem?
+    private var devEcoRequestsInFlight = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         scheduleExit()
@@ -20,6 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         idleExit?.cancel()
+        if request.action == .openDevEco {
+            openInDevEco(request.directory)
+            return
+        }
         do {
             try launch(request)
         } catch {
@@ -27,6 +32,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.runModal()
         }
         scheduleExit()
+    }
+
+    private func openInDevEco(_ directory: URL) {
+        let workspace = NSWorkspace.shared
+        guard let appURL = workspace.urlForApplication(withBundleIdentifier: "com.huawei.devecostudio.ds") else {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "找不到 DevEco Studio"
+            alert.informativeText = "安装 DevEco Studio 后，再从 Finder 右键打开该工程。"
+            alert.runModal()
+            scheduleExit()
+            return
+        }
+
+        devEcoRequestsInFlight += 1
+        workspace.open([directory], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            DispatchQueue.main.async {
+                self.devEcoRequestsInFlight -= 1
+                if let error {
+                    NSApp.activate(ignoringOtherApps: true)
+                    let alert = NSAlert(error: error)
+                    alert.runModal()
+                }
+                self.scheduleExit()
+            }
+        }
     }
 
     private func launch(_ request: FrontendRequest) throws {
@@ -61,6 +92,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func scheduleExit() {
         idleExit?.cancel()
+        guard devEcoRequestsInFlight == 0 else {
+            return
+        }
         let work = DispatchWorkItem {
             NSApp.terminate(nil)
         }

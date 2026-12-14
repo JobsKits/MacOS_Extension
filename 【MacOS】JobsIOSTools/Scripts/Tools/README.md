@@ -23,7 +23,7 @@
 
 ## 一、<span id="dispatch">分发与适用目录</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-`./【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh` 只接受一个固定动作和一个绝对路径目录，重新检查同层 iOS 工程标记；本地 Pod 编译检查额外要求同层 `*.podspec`，构建清理、新建模拟器、终端运行与打包另要求识别为原生 iOS 工程。`--plan` 只显示动作、目标与脚本映射，不运行业务，不写项目或用户配置。实际运行必须拥有交互终端，直接调用原业务副本，不用管道自动输入确认。
+`./【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh` 只接受一个固定动作和一个绝对路径目录，重新检查同层 iOS 工程标记；本地 Pod 编译检查额外要求同层 `*.podspec`，构建清理、PIF 解锁、新建模拟器、终端运行与打包另要求识别为原生 iOS 工程。`--plan` 只显示动作、目标与脚本映射，不运行业务，不写项目或用户配置。实际运行必须拥有交互终端，直接调用原业务副本，不用管道自动输入确认。
 
 旧 `ios-clean-cache` 请求归一为 `ios-clean-build-artifacts`，使用同一份白名单清理核心与 `CLEAN` 确认，不再随包携带删除 Pods、锁文件及全局 DerivedData 的缓存脚本。
 
@@ -42,6 +42,7 @@
 
 - [JobsIOSProject.zsh](./JobsIOSProject.zsh/README.md)、[JobsIOSDevices.zsh](./JobsIOSDevices.zsh/README.md) 和 [JobsIOSPackaging.zsh](./JobsIOSPackaging.zsh/README.md) 通过分发器进入原生工程入口，复用项目、Scheme 和设备选择。
 - [【MacOS】CreateIOSSimulator.zsh](./【MacOS】CreateIOSSimulator.zsh/README.md) 复用 MacOS 桌面创建器，既可作为单独项目菜单使用，也可在终端运行时创建选中的模拟器。
+- [【MacOS】UnlockXcodePIF.zsh](./【MacOS】UnlockXcodePIF.zsh/README.md) 是本包专用脚本。构建后位于宿主 `Contents/Resources/Tools/UnlockXcodePIF.zsh`，由固定动作 `ios-pif-unlock` 调用。
 
 ## 三、<span id="carrier">载体和依赖</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

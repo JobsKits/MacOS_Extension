@@ -22,6 +22,7 @@ select_operation() {
     esac
     print -r -- '输入项目类型和动作，例如 rn-run,web-build。只输入类型则包含其全部动作。回车取消。'
     print -r -- '类型：rn,android,harmony,web,uniapp。动作：configure,run,build,pull,export,import,upgrade,automation,doctor,clean。'
+    print -r -- '鸿蒙另可输入 harmony-open-deveco 安装或卸载「用 DevEco-Studio 打开」。'
     IFS= read -r selected || return 10
     [[ -n "$selected" ]] || return 10
     for selected in ${(s:,:)selected}; do requested+=("frontend-$selected"); done
@@ -66,14 +67,13 @@ validate_selection() {
 
 # 旧的类型 ID 仅作兼容输入，后续状态一律存储精确动作。
 expand_frontend_selection() {
-  local input="$1" mode="$2" token="" action="" feature=""
+  local input="$1" mode="$2" token="" feature=""
   local -a expanded=() items=()
   [[ "$input" != ,* && "$input" != *, && "$input" != *,,* ]] || return 1
   for token in ${(s:,:)input}; do
     items=("$token")
     if (( ${projects[(Ie)$token]} )); then
-      items=()
-      for action in "${actions[@]}"; do items+=("$token-$action"); done
+      items=("${(@M)allowed:#${token}-*}")
     fi
     for feature in "${items[@]}"; do
       (( ${allowed[(Ie)$feature]} )) || return 1
@@ -233,6 +233,9 @@ dispatch_operation() {
   local allowed=() project="" action=""
   for project in "${projects[@]}"; do
     for action in "${actions[@]}"; do allowed+=("$project-$action"); done
+    if [[ "$project" == frontend-harmony ]]; then
+      allowed+=(frontend-harmony-open-deveco)
+    fi
   done
   local requested=() enabled=()
   local previous_config="" previous_config_exists=0

@@ -974,7 +974,7 @@ show_script_intro_and_wait() {
         print -u2 -r -- '✖ 请在可交互终端中运行；没有确认，不进行授权。'
         exit 1
     fi
-    jobs_prompt_output print -n -r -- '已了解用途，直接回车继续；任意字符取消：'
+    jobs_prompt_output --question print -n -r -- '已了解用途，直接回车继续；任意字符取消：'
     if ! IFS= read -r answer; then
         print -r -- ''
         print -r -- '⚠ 输入已结束，停止授权。'

@@ -37,6 +37,7 @@ private let providers = [
     Provider("JobsSendTo"),
     Provider("JobsFileVisibility"),
     Provider("JobsFileHasher"),
+    Provider("JobsMermaidExporter"),
     Provider("JobsPathCopier", extensionName: "JobsPathCopyFinderSync"),
     Provider("JobsRunAuthorizer"),
     Provider("JobsRunAuthorizationRevoker"),

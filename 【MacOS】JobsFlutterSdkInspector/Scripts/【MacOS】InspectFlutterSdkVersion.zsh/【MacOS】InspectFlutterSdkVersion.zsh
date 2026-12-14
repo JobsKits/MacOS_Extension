@@ -997,6 +997,17 @@ function run(a) {
     function clean(v) { v=String(v===undefined?'':v); if(/[\x00-\x1f\x7f]/.test(v)) throw Error('字段含控制字符'); return v; }
     function sha(v) { return /^[0-9a-f]{40}$/i.test(v||'') ? v.toLowerCase() : ''; }
     function version(v) { return /^v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(v||'') ? v : ''; }
+    if(a[0]==='publish-checkout') {
+        if (!$.NSFileManager.defaultManager.moveItemAtPathToPathError(a[1],a[2],null)) throw Error('目标已存在或无法放入 FVM 缓存');
+        return 'installed';
+    }
+    if(a[0]==='stable-git-release') {
+        var m=json(a[1]), wanted=a[2], current=m.current_release && sha(m.current_release.stable);
+        var rows=m.releases.filter(function(r) {return r.channel==='stable' && /^\d+\.\d+\.\d+$/.test(r.version) && sha(r.hash) &&
+            (wanted==='stable' ? current && r.hash===current : r.version===wanted.replace(/^v/,''));});
+        if (!rows.length || rows.some(function(r){return r.hash!==rows[0].hash || r.version!==rows[0].version;})) throw Error('官方正式版标签和提交不唯一');
+        return rows[0].version+'\t'+rows[0].hash;
+    }
     if(a[0]==='json-valid') { json(a[1]); return 'valid'; }
     if(a[0]==='identity') {
         var root=a[1], wanted=a[2], engine=sha(a[4]) || (!a[4] ? sha(text(root+'/bin/internal/engine.version').trim()) : '');
@@ -1035,7 +1046,7 @@ function run(a) {
         return [m.size,hex].join('\t');
     }
     if(a[0]==='probe') {
-        var headers=text(a[1]), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
+        var headers=text(a[1]).replace(/\r\n/g,'\n').trim().split(/\n\n(?=HTTP\/)/i).pop(), metrics=text(a[3]).trim().split('\t'), body=$.NSData.dataWithContentsOfFile(a[2]);
         if(!body) throw Error('无样本');
         var size=Number(body.length),code=Number(metrics[0]),total=Number(a[4]),md5=a[5],kind=a[6];
         var ranges=headers.match(/content-range:\s*bytes\s+0-(\d+)\/(\d+)/ig)||[],range=ranges.length?/0-(\d+)\/(\d+)/.exec(ranges[ranges.length-1]):null;
@@ -1043,7 +1054,7 @@ function run(a) {
         else if(code!==206 || !range || Number(range[2])<=0 || Number(range[1])>=Number(range[2]) || (total&&Number(range[2])!==total)) throw Error('非匹配206/对象总长');
         if(!size || size>262144 || (kind!=='source'&&size<Math.min(4096,total||4096))) throw Error('样本长度无效');
         if(kind!=='source' && range && Number(a[8])===0 && size!==Number(range[1])+1) throw Error('完整样本与Range长度不一致');
-        var etags=headers.match(/etag:\s*(?:W\/)?"?([a-f0-9]{32})"?/ig)||[],etag=etags.length?/([a-f0-9]{32})/i.exec(etags[etags.length-1])[1].toLowerCase():'';
+        var etagMatch=/^etag:[ \t]*"([a-f0-9]{32})"[ \t]*$/im.exec(headers),etag=etagMatch?etagMatch[1].toLowerCase():'';
         if(md5 && etag!==md5) throw Error('ETag与官方对象MD5不一致');
         var preview=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(body,$.NSISOLatin1StringEncoding))||'';
         if(kind==='source') { if(/^\s*(?:<!doctype\s+html|<html|\{\s*"error")/i.test(preview)) throw Error('错误页面'); if(a[7] && preview.indexOf(a[7])<0) throw Error('原始来源正文未匹配预期'); }
@@ -1105,15 +1116,17 @@ jfs_route_curl() {
 }
 # 小型官方JSON通过原有网络候选获取，最终还需按具体对象身份解析。
 jfs_route_fetch_json() {
-    local url="$1" output="$2" index=0 task="" result=1
+    local url="$1" output="$2" index=0 result=1
     local -a tasks=()
     for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        ( jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
+        ( : > "$output.$index" && jfs_route_curl "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]" --max-filesize 2097152 --output "$output.$index" "$url" >/dev/null 2> "$output.$index.error" ) &
         tasks+=($!)
     done
-    for task in "${tasks[@]}"; do wait "$task" 2>/dev/null || true; done
-    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
-        if [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then /bin/cp "$output.$index" "$output"; return 0; fi
+    for (( index=1; index<=${#tasks}; index++ )); do
+        wait "$tasks[index]" 2>/dev/null || continue
+        if (( result )) && [[ -s "$output.$index" ]] && jfs_route_data json-valid "$output.$index" >/dev/null 2>&1; then
+            /bin/cp "$output.$index" "$output" && result=0
+        fi
     done
     return "$result"
 }
@@ -1127,7 +1140,7 @@ jfs_route_bases() {
     elif [[ -n "$JFS_SDK_DEFAULT_BASE" && "$JFS_SDK_DEFAULT_BASE" != https://storage.googleapis.com && "$JFS_SDK_DEFAULT_BASE" != https://storage.flutter-io.cn ]]; then
         JFS_BASES=("$JFS_SDK_DEFAULT_BASE")
     else
-        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn)
+        JFS_BASES=(https://storage.googleapis.com https://storage.flutter-io.cn https://mirror.sjtu.edu.cn)
     fi
 }
 # 只有真实官方origin或公开元数据证明，才把未显式授权的对象发给公共镜像。
@@ -1203,7 +1216,7 @@ jfs_route_target() {
         [[ -n "$details" ]] || return 1
         IFS=$'\t' read -r JFS_VERSION JFS_OBJECT JFS_SHA JFS_ENGINE <<< "$details"
         JFS_TRUST_NOTE="发布SHA来源：$manifest_source；具体版本/宿主架构已匹配。"
-        case "$manifest_source" in Google*|https://storage.googleapis.com*|https://storage.flutter-io.cn*) JFS_PUBLIC_EVIDENCE=1 ;; esac
+        case "$manifest_source" in 'Google官方发布清单'|'https://storage.googleapis.com 发布清单'|'https://storage.flutter-io.cn 发布清单'|'https://mirror.sjtu.edu.cn 发布清单') JFS_PUBLIC_EVIDENCE=1 ;; esac
     fi
     # 自定义显式源或fork源不向Google泄露其私有engine，也不宣称官方等价。
     if (( ${#JFS_BASES}==1 )) && [[ "$JFS_BASES[1]" != https://storage.googleapis.com && ( "$JFS_BASES[1]" != https://storage.flutter-io.cn || -n "$JFS_REALM" || -n "${FLUTTER_PREBUILT_ENGINE_VERSION:-}" ) ]]; then
@@ -1373,6 +1386,11 @@ jobs_flutter_route_prepare() {
                 jfs_route_apply_cache "$data"; return 0
             fi
         fi
+        if [[ "$mode" == git && "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 ]]; then
+            result=0
+            jfs_fvm_seed_verified_release "$sdk" "$version" "$JFS_SOURCE_URL" "$log_file" || result=$?
+            case "$result" in 0|129|130|131|137|143) return "$result" ;; esac
+        fi
         if [[ "${JOBS_FLUTTER_ROUTE_PREPARE_ONCE:-0}" == 1 ]]; then jfs_route_note "$log_file" "⚠ SDK网络不可达，本轮有界检测已结束；返回上层原有网络重试/双栈回退。"; return 75; fi
         jfs_route_note "$log_file" "⚠ SDK网络第${attempt}轮没有可验证可用路线；${delay}秒后自动重新检测，Ctrl+C结束；尚未进入SDK/业务。"
         /bin/sleep "$delay" || return 130
@@ -1477,14 +1495,15 @@ jobs_flutter_fvm_runtime() {
 
 # 小型只读命令必须有界；仅过滤后的上下文字段通过stdout，不落完整环境JSON。
 jfs_fvm_timed() (
-    local child_pid='' started=$SECONDS result=0
+    local child_pid='' started=$SECONDS result=0 seconds=10
+    if [[ "$1" == --download ]]; then shift; seconds=1800; fi
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 130' INT
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 143' TERM
     trap '[[ -z "$child_pid" ]] || jfs_route_stop_tree "$child_pid"; exit 129' HUP
     "$@" <&0 &
     child_pid=$!
     while /bin/kill -0 "$child_pid" 2>/dev/null; do
-        if (( SECONDS-started>=10 )); then
+        if (( SECONDS-started>=seconds )); then
             jfs_route_stop_tree "$child_pid"
             wait "$child_pid" 2>/dev/null
             return 124
@@ -1510,7 +1529,7 @@ jfs_fvm_context_fields() {
         end
         raise "missing fields" unless url.is_a?(String) && !url.empty? && cache.is_a?(String) && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,((c["config"]||{}).key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
@@ -1543,12 +1562,86 @@ jfs_fvm_legacy_fields() {
         end
         raise "unsafe fields" unless url.is_a?(String) && !url.empty? && cache.start_with?("/")
         raise "unsafe fields" if [url,cache].any?{|s|s.match?(/[\x00-\x1f\x7f]/)}
-        STDOUT.write([url,cache].join("\t"))
+        STDOUT.write([url,cache,(cfg.key?("flutterUrl") || ENV.key?("FVM_FLUTTER_URL")) ? "configured" : "default"].join("\t"))
       rescue StandardError
         exit 1
       end
     ' "$1"
 }
+# 只对固定公开镜像执行 Git。当前工程或用户的 credential、extraHeader、insteadOf 不随请求带出。
+jfs_fvm_public_git() (
+    local isolated_home="$1"
+    shift
+    cd -- "$isolated_home" || return 1
+    /usr/bin/env -u GIT_CONFIG -u GIT_CONFIG_PARAMETERS -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
+        -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_ASKPASS -u SSH_ASKPASS \
+        -u GIT_SSL_NO_VERIFY -u GIT_SSL_CERT -u GIT_SSL_KEY -u GIT_TEMPLATE_DIR \
+        HOME="$isolated_home" XDG_CONFIG_HOME="$isolated_home" GIT_CONFIG_COUNT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+        GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0 /usr/bin/git -c init.templateDir= -c core.hooksPath=/dev/null \
+        -c credential.helper= -c http.extraHeader= -c http.followRedirects=false "$@"
+)
+
+# GitHub 全部候选不可用时，只给尚未安装的官方正式版补齐源码。
+# 先用官方发布记录核验 Git 对象，再将完整 checkout 原子移入 FVM 版本目录。
+jfs_fvm_seed_verified_release() (
+    local sdk="$1" version="$2" source_url="$3" log_file="$4" manifest="" proof="" release="" tag="" commit=""
+    local mirror='https://mirrors.tuna.tsinghua.edu.cn/git/flutter-sdk.git' stage="" checkout="" ref="" result=0 index=0 actual=""
+    [[ "${JFS_FVM_MIRROR_ELIGIBLE:-0}" == 1 && ( "$source_url" == https://github.com/flutter/flutter.git || "$source_url" == https://github.com/flutter/flutter ) ]] || return 1
+    [[ "$version" == stable || "$version" =~ '^v?[0-9]+\.[0-9]+\.[0-9]+$' ]] || return 1
+    [[ ! -e "$sdk" && ! -L "$sdk" ]] || return 1
+    # 用户已有 Git URL 重写时，继续由原 FVM 来源负责下载。
+    [[ "$(GIT_TERMINAL_PROMPT=0 /usr/bin/git ls-remote --get-url "$source_url" 2>/dev/null)" == "$source_url" ]] || return 1
+    for manifest in 'https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json' \
+        'https://www.googleapis.com/storage/v1/b/flutter_infra_release/o/releases%2Freleases_macos.json?alt=media' \
+        'https://storage.flutter-io.cn/flutter_infra_release/releases/releases_macos.json' \
+        'https://mirror.sjtu.edu.cn/flutter_infra_release/releases/releases_macos.json'; do
+        if jfs_route_fetch_json "$manifest" "$JFS_PROBE_DIR/fvm-release.json"; then
+            release="$(jfs_route_data stable-git-release "$JFS_PROBE_DIR/fvm-release.json" "$version" 2>/dev/null)" && break
+            release=""
+        fi
+    done
+    [[ -n "$release" ]] || return 1
+    case "$manifest" in
+        https://storage.flutter-io.cn/*) proof='CFUG 镜像清单 + 清华 TUNA Git 标签核对' ;;
+        https://mirror.sjtu.edu.cn/*) proof='上海交大镜像清单 + 清华 TUNA Git 标签核对' ;;
+        *) proof='Google 官方发布清单 + 清华 TUNA Git 标签核对' ;;
+    esac
+    IFS=$'\t' read -r tag commit <<< "$release"
+    ref="refs/tags/$tag"
+    /bin/mkdir -p -- "${sdk:h}" || return 1
+    stage="$(/usr/bin/mktemp -d "${sdk:h}/.jobs-fvm-release.XXXXXX")" || return 1
+    trap '[[ -z "$stage" ]] || /bin/rm -rf -- "$stage"' EXIT
+    checkout="$stage/sdk"
+    jfs_fvm_public_git "$stage" init --quiet "$checkout" || return 1
+    for (( index=1; index<=${#JFS_PROXY_MODES}; index++ )); do
+        (
+            jfs_route_apply_proxy "$JFS_PROXY_MODES[index]" "$JFS_PROXY_URLS[index]"
+            jfs_fvm_timed jfs_fvm_public_git "$stage" ls-remote --exit-code "$mirror" "$ref" "$ref^{}" > "$stage/ref" 2> "$stage/error" || exit $?
+            # 附注标签以剥离后的提交为准，轻量标签直接比较 ref。
+            actual="$(/usr/bin/awk -v ref="$ref" '$2==ref {tag=$1} $2==ref "^{}" {peeled=$1} END {print peeled ? peeled : tag}' "$stage/ref")"
+            [[ "$actual" == "$commit" ]] || exit 1
+            jfs_route_note "$log_file" "➤ GitHub 暂不可达；$proof：$tag 对应提交 $commit。清单：$manifest；正在取得该 tag。"
+            jfs_fvm_timed --download jfs_fvm_public_git "$stage" -C "$checkout" fetch --depth=1 --no-tags --no-recurse-submodules "$mirror" "$ref:$ref"
+        )
+        result=$?
+        case "$result" in 0) break ;; 129|130|131|137|143) return "$result" ;; esac
+    done
+    (( index <= ${#JFS_PROXY_MODES} )) || return 1
+    actual="$(jfs_fvm_public_git "$stage" -C "$checkout" rev-parse "$ref^{commit}")" || return 1
+    [[ "$actual" == "$commit" ]] || { jfs_route_note "$log_file" '✖ 获取期间镜像标签已变化，未安装。'; return 1; }
+    jfs_fvm_public_git "$stage" -C "$checkout" remote add origin "$source_url" || return 1
+    if [[ "$version" == stable ]]; then
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet -b stable "$commit" || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.remote origin || return 1
+        jfs_fvm_public_git "$stage" -C "$checkout" config branch.stable.merge refs/heads/stable || return 1
+    else
+        jfs_fvm_public_git "$stage" -C "$checkout" checkout --quiet --detach "$commit" || return 1
+    fi
+    [[ -x "$checkout/bin/flutter" ]] || return 1
+    jfs_route_data publish-checkout "$checkout" "$sdk" >/dev/null || return 1
+    jfs_route_note "$log_file" "✓ 已校验并放入 FVM 版本目录：$sdk；新 checkout 保留官方 origin。"
+)
+
 # 把Git获取返回零但缺SDK入口的残缺安装继续留在获取阶段。
 jfs_fvm_install_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" code=0
@@ -1563,7 +1656,13 @@ jfs_fvm_combined_once() {
     local log_file="$1" sdk="$2" fvm_bin="$3" version="$4" url="$5" ref="$6" code=0
     shift 6
     jfs_fvm_timed /usr/bin/env GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 "${JOBS_FLUTTER_ROUTE_GIT:-/usr/bin/git}" -c protocol.version=2 ls-remote --exit-code "$url" "$ref" >/dev/null 2>&1 || code=$?
-    (( code==0 )) || { jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"; return "$code"; }
+    case "$code" in 129|130|131|137|143) return "$code" ;; esac
+    if (( code != 0 )); then
+        jfs_route_note "$log_file" "⚠ FVM组合通道的原Git源未通过有界检查（$code）。"
+        local fallback=0
+        jfs_fvm_seed_verified_release "$sdk" "$version" "$url" "$log_file" || fallback=$?
+        case "$fallback" in 0) ;; 129|130|131|137|143) return "$fallback" ;; *) return "$code" ;; esac
+    fi
     jfs_fvm_install_once "$log_file" "$sdk" "$fvm_bin" "$version" "$@"
 }
 # 先读FVM生效上下文，优先分离Git和SDK自举；原生附加参数及用户fork保持。
@@ -1571,7 +1670,7 @@ jobs_flutter_fvm_install() {
     setopt LOCAL_OPTIONS
     unsetopt NOUNSET
     local title="$1" log_file="$2" fvm_bin="$3" version="$4" fields='' source_url='' versions='' sdk='' help_text='' code=0
-    local no_setup=0 setup_flag='' ref='' token=''
+    local no_setup=0 setup_flag='' ref='' token='' provenance='' JFS_FVM_MIRROR_ELIGIBLE=0
     local -a install_args=()
     shift 4
     [[ -n "$version" && "$version" != -* && "$version" != /* && "$version" != *$'\n'* && "$version" != *$'\r'* && "/$version/" != */../* && "/$version/" != */./* ]] || { jfs_route_note "$log_file" '✖ FVM版本为空或路径无效。'; return 2; }
@@ -1579,8 +1678,10 @@ jobs_flutter_fvm_install() {
     fields="$(jfs_fvm_timed jfs_fvm_context_fields "$fvm_bin" "$version")" || code=$?
     case "$code" in 129|130|137|143) return "$code" ;; esac
     if [[ -z "$fields" ]]; then fields="$(jfs_fvm_legacy_fields "$version")" || { jfs_route_note "$log_file" '✖ 无法可靠取得FVM源/缓存配置，保留原配置并停止。'; return 2; }; fi
-    IFS=$'\t' read -r source_url versions <<< "$fields"
+    IFS=$'\t' read -r source_url versions provenance <<< "$fields"
     sdk="${versions%/}/$version"
+    if [[ "$provenance" == default && ${+FVM_FLUTTER_URL} == 0 && ${+JOBS_FLUTTER_ROUTE_SOURCE_URL} == 0 && ${+FLUTTER_GIT_URL} == 0 &&
+          ! -e "$sdk" && ! -L "$sdk" ]]; then JFS_FVM_MIRROR_ELIGIBLE=1; fi
     # 已存在的fork缓存以其真实origin为准，不将自定义仓库改为官方。
     if [[ -d "$sdk/.git" || -f "$sdk/.git" ]]; then
         token="$(/usr/bin/env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_COMMON_DIR /usr/bin/git --no-optional-locks -c core.fsmonitor=false -C "$sdk" remote get-url origin 2>/dev/null)" && source_url="$token"
@@ -1954,20 +2055,83 @@ fsi_initialize_runtime() {
     FSI_LOG_FILE="$FSI_RUN_DIR/InspectFlutterSdkVersion.log"
     FSI_MACHINE_FILE="$FSI_RUN_DIR/machine.json"
     : > "$FSI_LOG_FILE" || exit 1
-    export DART_SUPPRESS_ANALYTICS=true FLUTTER_SUPPRESS_ANALYTICS=true NO_COLOR=1
+    export DART_SUPPRESS_ANALYTICS=true FLUTTER_SUPPRESS_ANALYTICS=true
+    jobs_flutter_style_sdk_notes
     trap 'fsi_handle_signal INT 130' INT
     trap 'fsi_handle_signal TERM 143' TERM
     cd -P -- "$FSI_PROJECT" || { print -u2 -r -- '✖ 无法进入目标目录'; exit 1; }
     fsi_log "ℹ 目标：$FSI_PROJECT"
     fsi_log "ℹ 日志：$FSI_LOG_FILE"
 }
+# SDK 公共模块先脱敏并落盘。只装饰两种完整的状态通知，下载命令的进度保留原通道。
+jobs_flutter_style_sdk_notes() {
+    [[ -t 2 ]] && jobs_prompt_color_ready || return 0
+    (( ! ${+functions[jobs_flutter_plain_route_note]} )) || return 0
+    functions -c jfs_route_note jobs_flutter_plain_route_note || return 1
+    functions -c jobs_sdk_retry_note jobs_flutter_plain_retry_note || return 1
+    jfs_route_note() {
+        jobs_flutter_plain_route_note "$@" 2>&1 | jobs_url_stream >&2
+        return "${pipestatus[1]}"
+    }
+    jobs_sdk_retry_note() {
+        jobs_flutter_plain_retry_note "$@" 2>&1 | jobs_url_stream >&2
+        return "${pipestatus[1]}"
+    }
+}
+# fd 3 直达终端，首次初始化的普通文本与回车进度无需等待整个 JSON。
+jobs_flutter_machine_display() {
+    if [[ ! -t 1 ]] || ! jobs_prompt_color_ready; then
+        /bin/cat
+        return $?
+    fi
+    {
+        /usr/bin/ruby -rjson -e '
+            terminal = IO.new(3, "wb")
+            terminal.sync = true
+            input = STDIN.binmode
+            object = nil
+            line_start = true
+            begin
+                loop do
+                    chunk = input.readpartial(65536)
+                    if object
+                        object << chunk
+                        next
+                    end
+                    # Flutter 的机器对象从行首起始。JSON 之外的 SDK 进度立即显示。
+                    start = chunk.index(line_start ? /(?:\A|(?<=[\r\n]))[ \t]*\{/n : /(?<=[\r\n])[ \t]*\{/n)
+                    if start
+                        terminal.write(chunk.byteslice(0, start))
+                        object = chunk.byteslice(start..-1)
+                    else
+                        terminal.write(chunk)
+                        line_start = chunk.end_with?("\r", "\n")
+                    end
+                end
+            rescue EOFError
+            end
+            if object
+                begin
+                    formatted = JSON.pretty_generate(JSON.parse(object))
+                    puts formatted.gsub(/^([ ]*)("(?:\\.|[^"\\])*")(?=:)/) { "#{$1}\e[32m#{$2}\e[0m" }
+                rescue JSON::ParserError => error
+                    warn "⚠ Flutter 机器输出无法按 JSON 展示：#{error.class}。"
+                end
+            end
+        ' | jobs_prompt_filter
+    } 3>&1
+}
 # 同步写入终端与纯文本日志，不在日志中注入 ANSI。
 fsi_log() {
-    print -r -- "$*" | jobs_prompt_tee "$FSI_LOG_FILE"
+    local message="$*"
+    if [[ "$message" == '✔ '* && -t 1 ]] && jobs_prompt_color_ready; then
+        message=$'\033[1;32m✔\033[0m'"${message#✔}"
+    fi
+    print -r -- "$message" | jobs_prompt_tee "$FSI_LOG_FILE"
 }
 # 给出准确失败层级后退出，并始终保留本次日志路径。
 fsi_fail() {
-    print -r -- "✖ $1；日志：${FSI_LOG_FILE:-（未创建）}" | /usr/bin/tee -a "${FSI_LOG_FILE:-/dev/null}"
+    print -r -- "✖ $1；日志：${FSI_LOG_FILE:-（未创建）}" | jobs_prompt_tee "${FSI_LOG_FILE:-/dev/null}"
     exit "${2:-1}"
 }
 # 中断时保留日志，便于人工查看已完成的只读结果。
@@ -2063,24 +2227,22 @@ fsi_resolve_sdk_source() {
 fsi_stream_probe_output() {
     local chunk=""
     while sysread -i "$1" -s 65536 chunk; do
-        if [[ -n "${2:-}" ]]; then
-            print -rn -- "$chunk" | /usr/bin/tee -a "$2"
-        else
-            print -rn -- "$chunk"
-        fi
+        print -rn -- "$chunk" | /usr/bin/tee -a "$2"
     done
 }
 # 有界探测保留独立机器输出；冷启动补缓存时同步显示两路原始进度。
 fsi_probe_with_timeout() {
-    local executable="$1" seconds="$2" pid="" waited=0 result=0 output_fd="" error_fd=""
+    local executable="$1" seconds="$2" pid="" waited=0 result=0 error_fd=""
     zmodload zsh/system || return 1
     : > "$FSI_MACHINE_FILE.raw" && : > "$FSI_MACHINE_FILE.stderr" || return 1
-    exec {output_fd}< "$FSI_MACHINE_FILE.raw" || return 1
-    exec {error_fd}< "$FSI_MACHINE_FILE.stderr" || { exec {output_fd}<&-; return 1; }
-    ( exec "$executable" --version --machine ) > "$FSI_MACHINE_FILE.raw" 2> "$FSI_MACHINE_FILE.stderr" &
+    exec {error_fd}< "$FSI_MACHINE_FILE.stderr" || return 1
+    (
+        setopt PIPE_FAIL
+        NO_COLOR=1 "$executable" --version --machine |
+            /usr/bin/tee "$FSI_MACHINE_FILE.raw" | jobs_flutter_machine_display
+    ) 2> "$FSI_MACHINE_FILE.stderr" &
     pid=$!
     while (( waited < seconds )) && /bin/kill -0 "$pid" 2>/dev/null; do
-        fsi_stream_probe_output "$output_fd"
         fsi_stream_probe_output "$error_fd" "$FSI_LOG_FILE" >&2
         /bin/sleep 1
         waited=$(( waited + 1 ))
@@ -2093,9 +2255,7 @@ fsi_probe_with_timeout() {
     else
         wait "$pid" 2>> "$FSI_LOG_FILE" || result=$?
     fi
-    fsi_stream_probe_output "$output_fd"
     fsi_stream_probe_output "$error_fd" "$FSI_LOG_FILE" >&2
-    exec {output_fd}<&-
     exec {error_fd}<&-
     (( result != 124 )) || fsi_log "⚠ SDK 版本查询超时（${seconds}s），已停止候选：$executable"
     return "$result"

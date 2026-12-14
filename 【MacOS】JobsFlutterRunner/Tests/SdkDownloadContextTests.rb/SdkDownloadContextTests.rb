@@ -297,6 +297,8 @@ class SdkDownloadContextTests < Minitest::Test
       fetch_sdk_official_metadata() {
         print -r -- "$1 $3" >> #{@fetches.shellescape}
         [[ "${JOBS_TEST_OFFICIAL_FAILURE:-0}" == 0 ]] || return "$JOBS_TEST_OFFICIAL_FAILURE"
+        [[ "$1" != https://storage.googleapis.com/* || "${JOBS_TEST_STORAGE_FAILURE:-0}" == 0 ]] || return "$JOBS_TEST_STORAGE_FAILURE"
+        [[ "$1" != https://www.googleapis.com/* || "${JOBS_TEST_API_FAILURE:-0}" == 0 ]] || return "$JOBS_TEST_API_FAILURE"
         if [[ "$1" == *releases_macos.json* ]]; then
           /bin/cp #{@manifest.shellescape} "$2"
         else
@@ -304,7 +306,10 @@ class SdkDownloadContextTests < Minitest::Test
           print -r -- #{('d' * 40).shellescape} > "$2"
         fi
       }
-      show_sdk_download_context #{File.join(@sdk, 'bin/flutter').shellescape} ios
+      show_sdk_download_context #{File.join(@sdk, 'bin/flutter').shellescape} ios || exit $?
+      if [[ "${JOBS_TEST_SECOND_PHASE:-0}" == 1 ]]; then
+        show_sdk_download_context #{File.join(@sdk, 'bin/flutter').shellescape} android
+      fi
     SH
     Open3.capture3({ 'NO_COLOR' => '1' }.merge(overrides), '/bin/zsh', '-f', '-c', library + body)
   end
@@ -345,7 +350,7 @@ class SdkDownloadContextTests < Minitest::Test
       assert_equal '{"flutter":"3.38.4"}', File.read(File.join(@project, '.fvmrc'))
     end
     assert_equal 4, File.readlines(@fetches).length
-    assert_match(/releases_macos\.json\?alt=media 4/, File.readlines(@fetches).first)
+    assert_match(%r{storage\.googleapis\.com/.+/releases_macos\.json 6}, File.readlines(@fetches).first)
     assert_includes File.readlines(@fetches)[1], "#{@official_hash}/bin/internal/engine.version 3"
   end
 
@@ -360,6 +365,31 @@ class SdkDownloadContextTests < Minitest::Test
     refute File.exist?(@marker)
   end
 
+  def test_official_fallback_and_mirror_only_provenance_preserve_project_pin
+    out, err, result = context(0, 'JOBS_TEST_STORAGE_FAILURE' => '28', 'JOBS_TEST_SECOND_PHASE' => '1')
+    assert result.success?, err
+    assert_includes out, '官网当前最新 stable：Flutter 3.50.0'
+    assert_includes out, '官网来源：https://docs.flutter.dev/install/archive / https://www.googleapis.com/'
+    assert_equal 3, File.readlines(@fetches).length, 'two stages must share the same dated release lookup'
+    File.write(@fetches, '')
+    out, err, result = context(1, 'JOBS_TEST_STORAGE_FAILURE' => '28', 'JOBS_TEST_API_FAILURE' => '28')
+    assert result.success?, err
+    assert_includes out, '官网当前最新 stable：未知'
+    refute_includes out, '官网当前最新 stable：Flutter'
+    assert_includes out, 'CFUG 镜像记录：Flutter 3.50.0 / Dart 3.13.0'
+    assert_includes out, 'https://storage.flutter-io.cn/flutter_infra_release/releases/releases_macos.json'
+    assert_includes out, '项目声明：Flutter 3.38.4'
+    assert_equal 3, File.readlines(@fetches).length
+  end
+
+  def test_cancelled_release_lookup_stops_before_fallback_or_sdk_execution
+    out, err, result = context(0, 'JOBS_TEST_STORAGE_FAILURE' => '130')
+    assert_equal 130, result.exitstatus, err
+    assert_equal 1, File.readlines(@fetches).length
+    refute_includes out, '官网当前最新'
+    refute File.exist?(@marker)
+  end
+
   def test_malformed_official_current_pointer_is_unknown_not_the_last_release
     manifest = JSON.parse(File.read(@manifest))
     manifest['current_release']['stable'] = 'e' * 40
@@ -368,6 +398,21 @@ class SdkDownloadContextTests < Minitest::Test
     assert status.success?, err
     assert_includes out, '官网当前最新 stable：未知'
     refute_includes out, '官网当前最新 stable：Flutter 3.50.0'
+    assert_equal 3, File.readlines(@fetches).length
+  end
+
+  def test_official_engine_comes_from_the_manifest_commit_even_with_a_changed_worktree
+    git = ['/usr/bin/git', '-C', @sdk]
+    assert system(*git, 'init', '-q')
+    assert system(*git, 'add', 'bin/internal/engine.version')
+    assert system(*git, '-c', 'user.name=fixture', '-c', 'user.email=fixture@localhost', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'release')
+    revision = Open3.capture2(*git, 'rev-parse', 'HEAD').first.strip
+    File.write(@manifest, File.read(@manifest).gsub(@official_hash, revision))
+    File.write(File.join(@sdk, 'bin/internal/engine.version'), OLD_ENGINE + "\n")
+    out, err, result = context(0, 'JOBS_TEST_OFFICIAL_ENGINE_FAILURE' => '28')
+    assert result.success?, err
+    assert_includes out, '官网当前最新 stable：Flutter 3.50.0 / Dart 3.13.0 / Engine ' + ENGINE
+    assert_includes out, '目标Engine：' + OLD_ENGINE
     assert_equal 1, File.readlines(@fetches).length
   end
 

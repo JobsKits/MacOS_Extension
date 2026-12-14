@@ -50,15 +50,31 @@ usage() {
   print -r -- '将本轮操作状态记录到系统临时目录的私有日志。原生工具的交互输出保留在当前终端。'
 }
 
+terminal_colors_available() {
+  [[ -n ${TERM:-} && $TERM != dumb && ! -v NO_COLOR &&
+     ${PLAIN_OUTPUT:-0} != 1 && ${IS_SOURCETREE_RUNTIME:-0} != 1 ]] &&
+    ! /usr/bin/env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)'
+}
+
 prompt() {
   local answer
-  if [[ -t 1 && -n ${TERM:-} && $TERM != dumb && ! -v NO_COLOR ]]; then
+  if [[ -t 0 && -t 2 ]] && terminal_colors_available; then
     printf '\033[1;31m%s\033[0m ' "$1" >&2
   else
     printf '%s ' "$1" >&2
   fi
   IFS= read -r answer || return 130
   [[ "$answer" == "${2:-}" ]]
+}
+
+frontend_success() {
+  local message="✔ $1"
+  if [[ -t 1 ]] && terminal_colors_available; then
+    printf '\033[1;32m%s\033[0m\n' "$message"
+  else
+    print -r -- "$message"
+  fi
+  print -r -- "$message" >> "$LOG"
 }
 
 step() {
@@ -1399,9 +1415,12 @@ run_harmony_project() {
     IFS=$'\t' read -r device identity emulator <<< "$selected"
     [[ "$device" == 127.0.0.1:<-> ]] || { fail '鸿蒙模拟器未返回有效的 HDC 运行目标。'; return 1; }
   fi
-  if [[ -n "$HARMONY_TOOL_ROOT" ]] && has_file ./Tools/build.zsh && ! has_file ./hvigorw; then
+  local build_script='./Scripts/build.zsh'
+  has_file "$build_script" || build_script='./Scripts/Tools/build.zsh'
+  has_file "$build_script" || build_script='./Tools/build.zsh'
+  if [[ -n "$HARMONY_TOOL_ROOT" ]] && has_file "$build_script" && ! has_file ./hvigorw; then
     java_home="${JAVA_HOME:-$(/usr/libexec/java_home -v 17 2>/dev/null)}"
-    JAVA_HOME="$java_home" JOBS_HARMONY_CLT_HOME="$HARMONY_TOOL_ROOT" step /bin/zsh ./Tools/build.zsh || return
+    JAVA_HOME="$java_home" JOBS_HARMONY_CLT_HOME="$HARMONY_TOOL_ROOT" step /bin/zsh "$build_script" || return
   else
     step "${HVIGOR[@]}" assembleHap --mode module -p buildMode=debug --no-daemon || return
   fi
@@ -1612,7 +1631,7 @@ restore_snapshot() {
   fi
   printf '将恢复以下依赖锁文件\n'
   printf '  %s\n' "${restore[@]}"
-  prompt '输入 YES 恢复，其它输入取消。' YES || return 130
+  prompt '输入全大写 YES（区分大小写）恢复，其它输入取消。' YES || return 130
   backup="$(mktemp -d "${TMPDIR:-/tmp}/jobs-frontend-lock-backup.XXXXXXXX")" || return
   print -r -- "备份目录 $backup"
   for relative in "${restore[@]}"; do
@@ -1649,7 +1668,7 @@ restore_snapshot() {
     fail "锁文件恢复失败，备份位于 $backup"
     return 1
   fi
-  print -r -- '锁文件已恢复。需要在本机重新解析时，选择“拉取依赖”。'
+  frontend_success '锁文件已恢复。需要在本机重新解析时，选择“拉取依赖”。'
 }
 
 clean_project() {
@@ -1675,7 +1694,7 @@ clean_project() {
   (( ${#safe} > 0 )) || { print -r -- '当前没有可清理的构建输出。'; return; }
   printf '清理以下本工程生成目录\n'
   printf '  %s\n' "${safe[@]}"
-  prompt '输入 YES 永久清理，其它输入取消。' YES || return 130
+  prompt '输入全大写 YES（区分大小写）永久清理，其它输入取消。' YES || return 130
   for relative in "${safe[@]}"; do
     local full="$PROJECT/$relative"
     [[ -d "$full" && ! -L "$full" && "${full:A}" == "$PROJECT/$relative" ]] ||
@@ -1686,12 +1705,18 @@ clean_project() {
       return 1
     fi
     /bin/rm -r -- "$full" || return
+    frontend_success "已清理：$relative"
   done
 }
 
 android_upgrade_status() {
-  print -u2 -r -- "$1"
-  print -r -- "$1" >> "$LOG"
+  local message="$1"
+  if [[ "${2:-}" == success && -t 2 ]] && terminal_colors_available; then
+    printf '\033[1;32m%s\033[0m\n' "$message" >&2
+  else
+    print -u2 -r -- "$message"
+  fi
+  print -r -- "$message" >> "$LOG"
 }
 
 # Gradle 留在前台接收 Ctrl+C，等待提示独立于它的输出。
@@ -1738,7 +1763,7 @@ refresh_android_dependencies() (
     fi
   fi
   if (( result == 0 )); then
-    android_upgrade_status "${stage}完成，用时 $((SECONDS - started)) 秒。"
+    android_upgrade_status "✔ ${stage}完成，用时 $((SECONDS - started)) 秒。" success
   elif (( result != 130 && result != 143 )); then
     if /usr/bin/grep -Eiq 'Remote host terminated the handshake|SSLHandshakeException|Read timed out|Connect timed out|Connection timed out|UnknownHostException|Connection reset' "$output"; then
       android_upgrade_status 'Gradle 访问依赖仓库时发生连接错误。请根据上方域名和错误检查网络及 Gradle 的 HTTPS 代理配置，再重试。'
@@ -1776,7 +1801,7 @@ upgrade_dependencies() {
     fi
   fi
   printf '%s\n' '按当前工程声明范围更新依赖和锁文件。' '升级结束后检查版本控制差异，并运行工程验证。'
-  prompt '输入 YES 执行依赖升级，其它输入取消。' YES || return 130
+  prompt '输入全大写 YES（区分大小写）执行依赖升级，其它输入取消。' YES || return 130
   SNAPSHOT="${TMPDIR:-/tmp}" write_snapshot || return
   case "$KIND" in
     rn|web|uniapp)
@@ -1790,16 +1815,21 @@ upgrade_dependencies() {
             step "$JS_MANAGER" up -R '*'
           fi
           ;;
-      esac
+      esac || return $?
+      frontend_success 'JavaScript 依赖升级完成。'
       ;;
     android)
       if [[ "$chosen" == 刷新依赖锁 ]]; then
         refresh_android_dependencies "$chosen" "${reports[@]}" --write-locks
       else
-        step "${GRADLE[@]}" "$chosen"
+        step "${GRADLE[@]}" "$chosen" || return $?
+        frontend_success 'Gradle 依赖升级完成。'
       fi
       ;;
-    harmony) step "$OHPM" update ;;
+    harmony)
+      step "$OHPM" update || return $?
+      frontend_success 'OHPM 依赖升级完成。'
+      ;;
   esac
 }
 

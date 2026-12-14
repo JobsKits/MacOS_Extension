@@ -484,7 +484,7 @@ pt_prepare_node() {
         choice="$PE_SELECTION"
         case "$choice" in
             manual)
-                IFS= read -r "candidate?$(jobs_prompt_render 'Node 可执行文件绝对路径（空输入取消）：')" || return 130
+                IFS= pe_await_input read -r "candidate?$(jobs_prompt_render 'Node 可执行文件绝对路径（空输入取消）：')" || return 130
                 [[ -n "$candidate" ]] || return 130
                 [[ "$candidate" == /* ]] || return 2
                 pt_probe_node "$candidate" "$directory" && return 0 ;;
@@ -627,10 +627,10 @@ pt_prepare_ohos_toolchain() {
             official)
                 pe_log '📥 来源：https://developer.huawei.com/consumer/cn/download/；请本人安装 DevEco / CLT 并在 SDK Manager 完成工程要求组件与许可。'
                 /usr/bin/open 'https://developer.huawei.com/consumer/cn/download/' || return $?
-                IFS= read -r "candidate?$(jobs_prompt_render '安装与许可完成后按回车复检；Ctrl+C 取消：')" || return 130
+                IFS= pe_await_input read -r "candidate?$(jobs_prompt_render '安装与许可完成后按回车复检；Ctrl+C 取消：')" || return 130
                 pt_find_ohos_root && pt_try_ohos_root && return 0 ;;
             manual)
-                IFS= read -r "candidate?$(jobs_prompt_render 'DevEco.app 或 CLT 目录绝对路径（空输入取消）：')" || return 130
+                IFS= pe_await_input read -r "candidate?$(jobs_prompt_render 'DevEco.app 或 CLT 目录绝对路径（空输入取消）：')" || return 130
                 [[ -n "$candidate" ]] || return 130
                 [[ "$candidate" == /* && -d "$candidate" && ! -L "$candidate" ]] || { pe_log '✖ 目录不存在或不是普通绝对路径。'; continue; }
                 [[ ! -d "$candidate/Contents" ]] || candidate="$candidate/Contents"

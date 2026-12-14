@@ -384,7 +384,7 @@ class FileContentViewerTests < Minitest::Test
     File.binwrite(@file, "BIN\x00\e[31m".b)
     output, status = in_terminal(env: { 'JOBS_FILE_VIEWER_MAX_BYTES' => '1' }, inputs: ['YES', 'YES'])
     assert_equal 0, status, output
-    assert_equal 2, output.scan('输入 YES 继续').length
+    assert_equal 2, output.scan('输入全大写 YES（区分大小写）继续').length
     assert_includes output, '42 49 4e 00 1b'
     refute_includes output, "\e[31m"
   end
@@ -495,8 +495,8 @@ class FileContentViewerTests < Minitest::Test
       PTY.spawn(@env.merge(env), '/bin/zsh', SCRIPT, @file) do |reader, writer, pid|
         decisions = inputs.map { |answer| "#{answer}\n" } + controls
         decisions.each do |answer|
-          target_count = output.scan('输入 YES 继续'.b).length + 1
-          output << reader.readpartial(4096) until output.scan('输入 YES 继续'.b).length >= target_count
+          target_count = output.scan('输入全大写 YES（区分大小写）继续'.b).length + 1
+          output << reader.readpartial(4096) until output.scan('输入全大写 YES（区分大小写）继续'.b).length >= target_count
           yield if block_given?
           writer.write(answer)
         end

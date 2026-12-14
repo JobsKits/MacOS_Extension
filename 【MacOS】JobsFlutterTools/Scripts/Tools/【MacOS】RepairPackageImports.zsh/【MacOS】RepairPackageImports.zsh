@@ -996,7 +996,7 @@ prepare_run_log() {
 }
 # 内嵌词法与文件处理引擎，使独立脚本和菜单资源使用同一实现。
 run_import_engine() {
-  /usr/bin/perl - "$PROJECT_PATH" "$READ_ONLY" "$RUN_DIR" 3<&0 <<'PERL'
+  /usr/bin/perl - "$PROJECT_PATH" "$READ_ONLY" "$RUN_DIR" "${1:-0}" 3<&0 <<'PERL'
 use strict;
 use warnings;
 use Encode qw(decode FB_CROAK);
@@ -1009,7 +1009,11 @@ use File::Path qw(make_path);
 use File::Temp qw(tempfile);
 use Fcntl qw(O_RDONLY O_WRONLY O_CREAT O_EXCL);
 
-my ($project, $read_only, $run_dir) = @ARGV;
+my ($project, $read_only, $run_dir, $display_color) = @ARGV;
+sub display_status {
+    my ($color, $message) = @_;
+    print($display_color ? "\033[1;${color}m$message\033[0m\n" : "$message\n");
+}
 my (@plans, @stages, @committed);
 my ($scanned, $protected, $changes) = (0, 0, 0);
 # 让路径与源码片段保持单行纯文本，不把控制字符带进终端或日志。
@@ -1488,7 +1492,7 @@ sub apply_plan {
     }
     unlink $_ for grep { -f $_ && !-l $_ } @stages;
     die $failure unless $ok;
-    print "✔ 已转换 ", scalar(@plans), " 个文件、$changes 处 import。\n";
+    display_status(32, "✔ 已转换 " . scalar(@plans) . " 个文件、$changes 处 import。");
     print '备份：', display("$run_dir/backup"), "\n";
 }
 # 编排只读计划、精确确认与持久化，异常统一返回失败状态。
@@ -1498,13 +1502,12 @@ sub run {
     build_plan($root, $name);
     print "摘要：扫描 $scanned 个 Dart 文件；保护 $protected 项；待转换 ", scalar(@plans), " 个文件、$changes 处 import。\n";
     if ($read_only) { print "只读检查结束，未创建日志、备份或改写文件。\n"; return; }
-    if (!@plans) { print "✔ 无需转换。\n"; return; }
+    if (!@plans) { display_status(32, "✔ 无需转换。"); return; }
     print "确认范围：仅应用以上计划；备份保存在本次日志目录。\n";
-    print "输入 YES 后回车执行；其它输入或输入结束取消：";
+    display_status(31, "输入全大写 YES（区分大小写）后回车执行；其它输入或输入结束取消：");
     open my $confirmation, '<&=3' or die "无法读取确认输入。\n";
     my $answer = <$confirmation>;
     if (!defined $answer || $answer !~ /^YES\r?\n\z/) { print "\n已取消，未写入源码或备份。\n"; return; }
-    print "\n";
     local $SIG{INT} = sub { die "用户中断，停止写入。\n" };
     local $SIG{TERM} = sub { die "进程终止，停止写入。\n" };
     local $SIG{HUP} = sub { die "终端关闭，停止写入。\n" };
@@ -1516,12 +1519,13 @@ PERL
 }
 # 统一传递引擎退出码，正常模式同时保存终端业务输出。
 run_business() {
-  local result=0
+  local result=0 display_color=0
+  if [[ -t 0 && -t 1 ]] && jobs_prompt_color_ready; then display_color=1; fi
   if (( READ_ONLY )); then
-    run_import_engine
+    run_import_engine "$display_color"
     result=$?
   else
-    run_import_engine 2>&1 | jobs_prompt_tee "$LOG_FILE"
+    run_import_engine "$display_color" 2>&1 | jobs_prompt_tee "$LOG_FILE"
     result=$?
     print -r -- "日志：$LOG_FILE"
   fi

@@ -15,10 +15,10 @@
 在当前脚本包目录运行，保留完整功能目录以定位被测源码：
 
 ```shell
-ruby "./NativeFlutterReturnTests.rb"
+ruby "./NativeFlutterReturnTests.rb" --name '/NativeFlutterReturnTests#/'
 ```
 
-使用已有 Ruby 与文件声明的测试库，不因目录包装安装或升级环境。各平台、GUI、SDK和网络分支的依赖及取消条件以用例声明为准；未满足的条件不能当作测试通过。
+限定测试类以运行随包管理器的 5 项专用用例和 27 项继承用例。临时 FVM 与私有终端隔离下载和设备交互。使用已有 Ruby 与文件声明的测试库，不因目录包装安装或升级环境。各平台、GUI、SDK和网络分支的依赖及取消条件以用例声明为准；未满足的条件不能当作测试通过。
 
 ## 二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

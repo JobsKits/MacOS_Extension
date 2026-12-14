@@ -1093,13 +1093,52 @@ discover_project_folder() {
   PROJECT_FOLDER="$candidate"
   print -r -- "$matched" > "$WORK_ROOT/projects.txt"
 }
+# 左方向键结束当前编辑，并将返回动作与字符串输入分开。
+jobs_config_back_widget() {
+  config_back=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+# 仅读取配置页；专用键位不改动用户的默认绑定。
+jobs_read_config_line() {
+  local KEYTIMEOUT=30 sequence=''
+  local prompt="$1" answer='' config_back=0 read_result=0
+  if [[ -t 0 ]]; then
+    zle -N jobs_config_back_widget
+    bindkey -N jobs-config-line emacs
+    for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+      bindkey -M jobs-config-line "$sequence" jobs_config_back_widget || { read_result=1; break; }
+    done
+    (( read_result != 0 )) || vared -e -M jobs-config-line -m jobs-config-line -p "${prompt//\%/%%}" answer || read_result=$?
+    bindkey -D jobs-config-line
+    (( config_back == 0 )) || return 10
+    (( read_result == 0 )) || return 1
+  else
+    IFS= read -r "answer?$prompt" || return 1
+  fi
+  REPLY="$answer"
+}
 # 关联工程根目录；回车每次重新自动查找，失败后保持输入循环。
 select_project_folder() {
-  local input matched
+  local input matched allow_back="$1" result=0
+  local prompt='拖入对应工程文件夹；直接回车从 IPA 向上查找（q 退出）'
   read_ipa_identity
   log '── 关联 IPA 对应工程 ──'
   while true; do
-    read -r "input?$(jobs_prompt_render '拖入对应工程文件夹；直接回车从 IPA 向上查找（q 退出）：')" < /dev/tty || fail '输入已取消。'
+    if (( allow_back )); then
+      result=0
+      jobs_read_config_line "$(jobs_prompt_render "${prompt}；← 返回 IPA 路径：")" < /dev/tty || result=$?
+      (( result != 10 )) || return 10
+      (( result == 0 )) || fail '输入已取消。'
+      input="$REPLY"
+    else
+      read -r "input?$(jobs_prompt_render "${prompt}：")" < /dev/tty || fail '输入已取消。'
+    fi
     if [[ -z "${input//[[:space:]]/}" ]]; then
       log "ℹ 从 IPA 所在目录向上查找并验证：${IPA_PATH:h}"
       discover_project_folder || { log '✖ 未找到可验证的对应 iOS 工程根目录。请手动拖入；再次回车将重新查找。'; continue; }
@@ -1176,24 +1215,58 @@ read_file_path() {
     normalize_file_path "$input" && return 0
   done
 }
-# 接收 IPA 和实际目标设备，避免沿用固定项目或固定手机。
+# 收集 IPA、关联工程和目标设备，待完成计划后才开始重签。
 select_input() {
+  local stage=ipa result=0 allow_back=0 specified_udid="$TARGET_UDID"
+  [[ -n "$IPA_PATH" ]] || allow_back=1
   log '── 选择 IPA 与目标设备 ──'
-  if [[ -z "$IPA_PATH" ]]; then
-    read_file_path '请拖入目标 IPA 或输入路径（q 退出）'
-    IPA_PATH="$REPLY"
-  fi
-  [[ -f "$IPA_PATH" && "${IPA_PATH:e:l}" == ipa ]] || fail "不是有效 IPA 文件路径：$IPA_PATH"
-  IPA_PATH="${IPA_PATH:A}"
-  select_project_folder
-  if [[ -z "$TARGET_UDID" ]]; then
-    detect_target_device || return $?
-  fi
-  if [[ -z "$TARGET_UDID" ]]; then
-    log 'ℹ 请从爱思设备信息复制 UDID；不要填写序列号、IMEI 或 devicectl 的内部 UUID。'
-    read -r "TARGET_UDID?$(jobs_prompt_render '目标 iPhone / iPad 的 UDID（q 退出）：')" || fail '输入已取消。'
-    [[ "$TARGET_UDID" == q ]] && exit 0
-  fi
+  while true; do
+    result=0
+    case "$stage" in
+      ipa)
+        if (( allow_back )); then
+          read_file_path '请拖入目标 IPA 或输入路径（q 退出）'
+          IPA_PATH="$REPLY"
+        fi
+        [[ -f "$IPA_PATH" && "${IPA_PATH:e:l}" == ipa ]] || fail "不是有效 IPA 文件路径：$IPA_PATH"
+        IPA_PATH="${IPA_PATH:A}"
+        stage=project
+        ;;
+      project)
+        select_project_folder "$allow_back" || result=$?
+        if (( result == 10 )); then
+          stage=ipa
+          continue
+        fi
+        (( result == 0 )) || return "$result"
+        TARGET_UDID="$specified_udid"
+        [[ -z "$TARGET_UDID" ]] || break
+        stage=device
+        ;;
+      device)
+        detect_target_device || result=$?
+        if (( result == 10 )); then
+          stage=project
+          continue
+        fi
+        (( result == 0 )) || return "$result"
+        [[ -z "$TARGET_UDID" ]] || break
+        stage=manual
+        ;;
+      manual)
+        log 'ℹ 请从爱思设备信息复制 UDID；不要填写序列号、IMEI 或 devicectl 的内部 UUID。'
+        jobs_read_config_line "$(jobs_prompt_render '目标 iPhone / iPad 的 UDID（q 退出）；← 返回设备列表：')" || result=$?
+        if (( result == 10 )); then
+          stage=device
+          continue
+        fi
+        (( result == 0 )) || fail '输入已取消。'
+        TARGET_UDID="$REPLY"
+        [[ "$TARGET_UDID" != q ]] || exit 0
+        break
+        ;;
+    esac
+  done
   [[ "$TARGET_UDID" =~ '^[A-Fa-f0-9-]{16,64}$' ]] || fail '设备 UDID 格式不正确。'
   log "ℹ 输入：$IPA_PATH"
   log "ℹ 目标设备：$TARGET_UDID"
@@ -1615,7 +1688,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -1704,14 +1777,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -1779,7 +1857,8 @@ detect_target_device() {
     fi
     choices+=('刷新设备')
     result=0
-    jobs_fzf_menu '目标设备（UDID · 名称 · 型号 · 连接方式）' root "${choices[@]}" || result=$?
+    jobs_fzf_menu '目标设备（UDID · 名称 · 型号 · 连接方式）' child "${choices[@]}" || result=$?
+    (( result != 20 )) || return 10
     if (( result == 130 )); then
       log 'ℹ 已取消设备选择。'
       exit 0

@@ -173,7 +173,7 @@ class XcodeCleanupTests < Minitest::Test
     }, '/bin/zsh', '-c', harness, '--', definitions)
   end
 
-  def test_both_mac_entries_show_their_process_policy_with_shared_read_only_intro
+  def test_both_mac_entries_share_their_read_only_intro_and_process_policy
     outputs = [SCRIPT, ORIGINAL].map do |script|
       out, err, status = complete_intro(script)
       assert status.success?, "#{script}\n#{out}#{err}"
@@ -187,14 +187,18 @@ class XcodeCleanupTests < Minitest::Test
       refute File.exist?(File.join(@work, 'intro.log')), '展示自述不得提前建立业务日志'
       out
     end
-    assert_includes outputs.first, 'DerivedData 可在 Xcode 和 iOS 模拟器打开时清理'
-    assert_includes outputs.first, '任意字符后回车跳过其它组，仍按确认范围清理 DerivedData'
-    assert_includes outputs.last, 'Xcode 扫描及清理前检查 Xcode 和 xcodebuild'
+    outputs.each do |output|
+      assert_includes output, 'Xcode 六组可在 Xcode 和 iOS 模拟器打开时清理'
+      assert_includes output, '正在运行或状态未稳定的设备保留，手动关机后可按 R 再回车重新扫描。'
+    end
     assert_includes outputs.first.lines[1], '｜磁盘空间清理'
     assert_equal "clean - 磁盘空间清理\n", outputs.last.lines[1]
-    finder_shared = outputs.first.lines.drop(3).reject { |line| line.match?(/DerivedData 可在|所选其它组清理前/) }
-    terminal_shared = outputs.last.lines.drop(3).reject { |line| line.include?('Xcode 扫描及清理前检查') }
-    assert_equal finder_shared, terminal_shared
+    assert_includes outputs.first, '回车可扫描和选择开发构建产物与可重建依赖缓存'
+    assert_includes outputs.last, '输入 s 后回车可扫描和选择开发构建产物与可重建依赖缓存'
+    shared_intro = outputs.map do |output|
+      output.lines.drop(3).reject { |line| line.include?('可扫描和选择开发构建产物与可重建依赖缓存') }
+    end
+    assert_equal(*shared_intro)
   end
 
   # 保留两入口真实自述及读取，只替换已确认后的准备和清理动作。
@@ -209,6 +213,8 @@ class XcodeCleanupTests < Minitest::Test
       LOG_FILE="$JOBS_TEST_WORK/intro.log"
       clear() { return 0; }
       jobs_clean_xcode_stage() { print INTRO_TEST_XCODE; }
+      jobs_clean_emulator_stage() { return 0; }
+      jobs_clean_developer_stage() { return 0; }
       jobs_clean_prepare_runtime() { print INTRO_TEST_PREPARED; }
       clean() { print INTRO_TEST_CLEANED; }
       main
@@ -220,10 +226,25 @@ class XcodeCleanupTests < Minitest::Test
       'JOBS_TEST_WORK' => @work
     }
     PTY.spawn(environment.merge(extra_environment), '/bin/zsh', '-c', harness, '--', definitions) do |reader, writer, pid|
-      writer.write(answer.nil? ? "\u0004" : answer.empty? ? "\n\n" : answer + "\n")
-      writer.flush
       begin
-        Timeout.timeout(5) { loop { transcript << reader.readpartial(8192) } }
+        Timeout.timeout(5) do
+          from_list = extra_environment['JOBS_LIST_PARENT_MENU'] == 'list'
+          list_prompt = '按回车继续；← 返回功能菜单'.b
+          intro_prompts = from_list ? [list_prompt] : ['阅读自述后按回车继续'.b, '已阅读清理自述，按回车继续'.b]
+          until intro_prompts.any? { |prompt| transcript.include?(prompt) }
+            transcript << reader.readpartial(8192)
+          end
+          regular_offset = transcript.bytesize
+          writer.write(answer.nil? ? "\u0004" : answer + "\n")
+          if answer == ''
+            regular_prompts = from_list ? [list_prompt] : ['确认执行上述常规清理？'.b, '是否继续常规清理？'.b]
+            until regular_prompts.any? { |prompt| transcript.b.index(prompt, regular_offset) }
+              transcript << reader.readpartial(8192)
+            end
+            writer.write("\n")
+          end
+          loop { transcript << reader.readpartial(8192) }
+        end
       rescue EOFError, Errno::EIO
         # 真实确认结束后仅由命令替身输出执行标记。
       rescue Timeout::Error
@@ -291,14 +312,13 @@ class XcodeCleanupTests < Minitest::Test
       : > "$LOG_FILE"
       functions -c jobs_clean_xcode_stage jobs_test_actual_xcode_stage
       functions -c clean jobs_test_actual_clean
-      functions -c jobs_xcode_probe_running jobs_test_actual_xcode_probe_running
-      jobs_xcode_probe_running() { return 1; }
-      jobs_xcode_send_term() { return 99; }
       jobs_clean_xcode_stage() {
         print -r -- xcode >> "$JOBS_TEST_WORK/calls"
         return "$JOBS_TEST_XCODE_CODE"
       }
       jobs_clean_confirm_start() { return 0; }
+      jobs_clean_emulator_stage() { return 0; }
+      jobs_clean_developer_stage() { return 0; }
       show_script_intro_and_wait() {
         print -r -- intro >> "$JOBS_TEST_WORK/calls"
         return "$JOBS_TEST_INTRO_CODE"
@@ -318,7 +338,10 @@ class XcodeCleanupTests < Minitest::Test
       'JOBS_TEST_INTRO_CODE' => '0', 'JOBS_TEST_PREPARE_CODE' => '0',
       'JOBS_TEST_REGULAR_CODE' => '0'
     }.merge(environment)
-    Open3.capture3(environment, '/bin/zsh', '-c', harness + overrides + "\n#{entrypoint}\n", '--', definitions, stdin_data: stdin_data)
+    command = ['/bin/zsh', '-c', harness + overrides + "\n#{entrypoint}\n", '--', definitions]
+    return yield(environment, command) if block_given?
+
+    Open3.capture3(environment, *command, stdin_data: stdin_data)
   end
 
   # 两种独立入口和终端 source 入口共用同一组行为断言。
@@ -406,11 +429,12 @@ class XcodeCleanupTests < Minitest::Test
       jobs_xcode_scan() {
         print -r -- scan >> "$JOBS_TEST_WORK/calls"
         xpaths[1]="$HOME/Library/Developer/Xcode/DerivedData/fixture"
-        xgroups[1]=DerivedData
+        xgroups[1]="${JOBS_TEST_GROUP:-DerivedData}"
         xsizes[1]=1
         xlabels[1]=fixture
         xkinds[1]=directory
       }
+      jobs_xcode_snapshot() { return 0; }
       jobs_xcode_pick_group() { xselected[1]=1; return 0; }
       jobs_xcode_execute_path() {
         print -r -- xcode-delete >> "$JOBS_TEST_WORK/calls"
@@ -471,267 +495,36 @@ class XcodeCleanupTests < Minitest::Test
     end
   end
 
-  def run_xcode_wait_case(script, entrypoint, probe_codes, input, term_code = 0, stage_overrides: selected_stage_overrides)
-    FileUtils.rm_f(File.join(@work, 'calls'))
-    overrides = stage_overrides + <<~'ZSH'
-      functions -c jobs_test_actual_xcode_probe_running jobs_xcode_probe_running
-      functions -c jobs_xcode_read jobs_test_actual_xcode_read
-      typeset -a test_probe_codes=(${=JOBS_TEST_PROBE_CODES})
-      jobs_xcode_read() {
-        print -u2 -r -- "$1"
-        jobs_test_actual_xcode_read "$@"
-      }
-      jobs_xcode_read_process_table() {
-        local call_count=0 test_code="" test_pid=41001 test_owner="$EUID"
-        case "$1" in
-          -ax)
-            if [[ -f "$JOBS_TEST_WORK/calls" ]]; then
-              call_count=$(/usr/bin/grep -c '^probe:' "$JOBS_TEST_WORK/calls" || :)
-            fi
-            test_code="${test_probe_codes[call_count + 1]}"
-            [[ -n "$test_code" ]] || return 99
-            print -r -- "probe:$test_code" >> "$JOBS_TEST_WORK/calls"
-            case "$test_code" in
-              0) ;;
-              1) return 0 ;;
-              replacement) test_pid=41002 ;;
-              foreign) test_owner=$(( EUID + 1 )) ;;
-              *) return "$test_code" ;;
-            esac
-            ;;
-          -p) test_pid="$2" ;;
-          *) return 99 ;;
-        esac
-        print -r -- "$test_pid $test_owner Ss Tue Nov 24 21:55:23 2026 /Applications/Xcode Beta.app/Contents/Developer/usr/bin/xcodebuild"
-      }
-      jobs_xcode_send_term() {
-        print -r -- "term:$1" >> "$JOBS_TEST_WORK/calls"
-        return "$JOBS_TEST_TERM_CODE"
-      }
-      jobs_xcode_pause() {
-        print -r -- pause >> "$JOBS_TEST_WORK/calls"
-      }
-    ZSH
-    environment = { 'JOBS_TEST_PROBE_CODES' => probe_codes, 'JOBS_TEST_TERM_CODE' => term_code.to_s }
-    run_entrypoint(script, entrypoint, overrides, environment, input)
-  end
-
-  def test_return_ends_listed_process_and_waits_before_scanning
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      out, err, status = run_xcode_wait_case(script, entrypoint, '0 0 1 1', "\n\n\n")
-      assert status.success?, "#{script}:#{entrypoint}\n#{out}#{err}"
-      assert_includes out + err, 'PID 41001 | /Applications/Xcode Beta.app/Contents/Developer/usr/bin/xcodebuild'
-      assert_includes out + err, '回车 = 主动结束；任意字符后回车 = 跳过 Xcode 清理'
-      assert_equal %w[probe:0 term:41001 probe:0 pause probe:1 scan probe:1 xcode-delete intro prepare clean], flow_calls
-    end
-  end
-
-  def test_return_ends_reopened_build_before_deletion
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      out, err, status = run_xcode_wait_case(script, entrypoint, '1 0 0 1', "\n\n\n")
-      assert status.success?, "#{script}:#{entrypoint}\n#{out}#{err}"
-      assert_equal %w[probe:1 scan probe:0 term:41001 probe:0 pause probe:1 xcode-delete intro prepare clean], flow_calls
-    end
-  end
-
-  def test_new_process_after_confirmation_stays_untouched_if_user_skips
-    codes = (['0'] + ['replacement'] * 11).join(' ')
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      out, err, status = run_xcode_wait_case(script, entrypoint, codes, "\n\nskip\n")
-      assert status.success?, "#{script}:#{entrypoint}\n#{out}#{err}"
-      assert_includes out + err, 'PID 41002 |'
-      expected = %w[probe:0 term:41001] + %w[probe:replacement pause] * 10
-      assert_equal expected + %w[probe:replacement intro prepare clean], flow_calls
-    end
-  end
-
-  def test_failed_term_and_failed_recheck_preserve_candidates
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      out, err, status = run_xcode_wait_case(script, entrypoint, '0 2', "\n\n", 1)
-      refute status.success?, "#{script}:#{entrypoint}\n#{out}#{err}"
-      assert_includes out + err, '无法结束 PID 41001'
-      assert_equal %w[probe:0 term:41001 probe:2 intro prepare clean], flow_calls
-    end
-  end
-
-  def test_other_users_process_is_reported_and_never_signalled
-    codes = Array.new(12, 'foreign').join(' ')
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      out, err, status = run_xcode_wait_case(script, entrypoint, codes, "\n\nskip\n")
-      assert status.success?, "#{script}:#{entrypoint}\n#{out}#{err}"
-      assert_includes out + err, '其他用户'
-      refute flow_calls.any? { |record| record.start_with?('term:') }, flow_calls.inspect
-      assert_equal %w[intro prepare clean], flow_calls.last(3)
-      refute_includes flow_calls, 'scan'
-    end
-  end
-
-  def test_process_snapshot_uses_exact_executable_and_excludes_zombies
-    out, err, status = run_zsh(<<~'ZSH')
-      jobs_xcode_read_process_table() {
-        print -r -- "  41001 $EUID Ss  Tue Nov 24 21:55:23 2026 /Applications/Xcode Beta.app/Contents/MacOS/Xcode"
-        print -r -- "  41002 $EUID S   Tue Nov 24 21:55:24 2026 /usr/bin/xcodebuild"
-        print -r -- "  41003 $EUID Z+  Tue Nov 24 21:55:25 2026 /usr/bin/xcodebuild"
-        print -r -- "  41004 $EUID S   Tue Nov 24 21:55:26 2026 /usr/bin/xcodebuilder"
-        print -r -- "  41005 $EUID S   Tue Nov 24 21:55:27 2026 /Applications/Xcode Beta.app/Contents/MacOS/debugger"
-      }
-      jobs_xcode_process_snapshot -ax
-    ZSH
-    assert status.success?, out + err
-    matches = out.lines.map { |line| line.chomp.split("\t", 4) }
-    assert_equal %w[41001 41002], matches.map(&:first)
-    assert_equal ['Tue Nov 24 21:55:23 2026', 'Tue Nov 24 21:55:24 2026'], matches.map { |match| match[2] }
-    assert_equal ['/Applications/Xcode Beta.app/Contents/MacOS/Xcode', '/usr/bin/xcodebuild'], matches.map(&:last)
-  end
-
-  def test_term_rechecks_pid_start_time_owner_and_executable
-    out, err, status = run_zsh(<<~'ZSH')
-      foreign_owner=$(( EUID + 1 ))
-      jobs_xcode_read_process_table() {
-        local pid="$2" owner="$EUID" started='21:55:23' executable='/usr/bin/xcodebuild' state=S
-        [[ "$1" == -p ]] || return 99
-        case "$pid" in
-          41001) ;;
-          41002) started='21:55:24' ;;
-          41003) return 1 ;;
-          41004) executable='/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild' ;;
-          41005) owner="$foreign_owner" ;;
-          41006) state=Z ;;
-          41008) executable='/Applications/Xcode Beta.app/Contents/MacOS/Xcode' ;;
-          *) return 99 ;;
-        esac
-        print -r -- "$pid $owner $state Tue Nov 24 $started 2026 $executable"
-      }
-      jobs_xcode_send_term() { print -r -- "term:$1"; }
-      confirmed="$(
-        for pid in 41001 41002 41003 41004 41005 41006; do
-          printf '%s\t%s\tTue Nov 24 21:55:23 2026\t/usr/bin/xcodebuild\n' "$pid" "$EUID"
-        done
-        printf '41007\t%s\tTue Nov 24 21:55:23 2026\t/usr/bin/xcodebuild\n' "$foreign_owner"
-        printf '41008\t%s\tTue Nov 24 21:55:23 2026\t/Applications/Xcode Beta.app/Contents/MacOS/Xcode\n' "$EUID"
-      )"
-      jobs_xcode_end_confirmed_processes "$confirmed"
-    ZSH
-    assert status.success?, out + err
-    assert_equal ["term:41001\n", "term:41008\n"], out.lines
-  end
-
-  def test_nonempty_wait_answer_skips_xcode_before_scanning_or_deletion
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      [
-        ['0', "\n \n", %w[probe:0]],
-        ['1 0', "\n\nskip\n", %w[probe:1 scan probe:0]]
-      ].each do |codes, input, expected|
-        out, err, status = run_xcode_wait_case(script, entrypoint, codes, input)
-        assert status.success?, "#{script}:#{entrypoint}\n#{out}#{err}"
-        assert_equal expected + %w[intro prepare clean], flow_calls
-      end
-    end
-  end
-
-  def test_wait_eof_cancels_entire_run_before_scanning_or_deletion
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      [
-        ['0', "\n", %w[probe:0]],
-        ['1 0', "\n\n", %w[probe:1 scan probe:0]]
-      ].each do |codes, input, expected|
-        out, err, status = run_xcode_wait_case(script, entrypoint, codes, input)
-        assert_equal 130, status.exitstatus, "#{script}:#{entrypoint}\n#{out}#{err}"
-        assert_equal expected, flow_calls
-      end
-    end
-  end
-
-  def test_xcode_probe_error_preserves_candidates_and_regular_cleanup_still_runs
-    terminal_entrypoint_cases.each do |script, entrypoint|
-      [
-        ['2', "\n", %w[probe:2]],
-        ['1 2', "\n\n", %w[probe:1 scan probe:2]]
-      ].each do |codes, input, expected|
-        out, err, status = run_xcode_wait_case(script, entrypoint, codes, input)
-        refute status.success?, "#{script}:#{entrypoint}\n#{out}#{err}"
-        assert_equal expected + %w[intro prepare clean], flow_calls
-      end
-    end
-  end
-
-  # Finder 覆盖真实扫描、确认和文件处理。只替换 fzf 选择、系统进程表与信号。
-  def run_finder_xcode_wait_case(probe_codes, input, pick_archives: true)
-    overrides = "test_pick_archives=#{pick_archives ? 1 : 0}\n" + <<~'ZSH'
+  def test_both_entries_clean_a_mixed_xcode_plan_with_the_ide_open
+    overrides = <<~'ZSH'
       functions -c jobs_test_actual_xcode_stage jobs_clean_xcode_stage
-      functions -c jobs_xcode_scan jobs_test_actual_xcode_scan
-      functions -c jobs_clean_read_selection_review jobs_test_actual_selection_review
       fzf() { return 0; }
       jobs_xcode_interactive() { return 0; }
-      jobs_xcode_scan() {
-        print -r -- scan >> "$JOBS_TEST_WORK/calls"
-        jobs_test_actual_xcode_scan "$@"
-      }
+      jobs_xcode_wait_for_exit() { print -r -- unexpected-process-wait >> "$JOBS_TEST_WORK/calls"; return 99; }
       jobs_xcode_pick_group() {
         local index=""
         for index in "${(@k)xpaths}"; do
           [[ "$1" == "${xgroups[$index]}" ]] || continue
           case "$1:${xpaths[$index]:t}" in
-            'DerivedData:Project-picked 甲') xselected[$index]=1 ;;
-            Archives:*.xcarchive) (( test_pick_archives )) && xselected[$index]=1 ;;
+            'DerivedData:Project-picked 甲'|Archives:*.xcarchive) xselected[$index]=1 ;;
           esac
         done
         return 0
       }
-      jobs_clean_read_selection_review() {
-        jobs_test_actual_selection_review "$@" || return $?
-        print -r -- confirmed >> "$JOBS_TEST_WORK/calls"
-      }
     ZSH
-    run_xcode_wait_case(SCRIPT, 'main', probe_codes, input, stage_overrides: overrides)
-  end
-
-  def test_finder_derived_data_only_preserves_running_xcode_and_unselected_paths
-    target = directory('Library/Developer/Xcode/DerivedData/Project-picked 甲')
-    unselected = directory('Library/Developer/Xcode/DerivedData/Project-keep')
-    archive = directory('Library/Developer/Xcode/Archives/2026-11-25/App.xcarchive')
-    out, err, status = run_finder_xcode_wait_case('0', "\n\n", pick_archives: false)
-    assert status.success?, out + err
-    assert_equal %w[scan confirmed intro prepare clean], flow_calls
-    refute_includes out + err, '主动结束'
-    refute File.exist?(target)
-    assert File.file?(File.join(unselected, 'data'))
-    assert File.file?(File.join(archive, 'data'))
-  end
-
-  def test_finder_mixed_plan_checks_processes_once_after_confirmation
-    target = directory('Library/Developer/Xcode/DerivedData/Project-picked 甲')
-    archive = directory('Library/Developer/Xcode/Archives/2026-11-25/App.xcarchive')
-    second_archive = directory('Library/Developer/Xcode/Archives/2026-11-25/Second.xcarchive')
-    out, err, status = run_finder_xcode_wait_case('0 0 1', "\n\n\n")
-    assert status.success?, out + err
-    assert_equal %w[scan confirmed probe:0 term:41001 probe:0 pause probe:1 intro prepare clean], flow_calls
-    assert_includes out + err, '回车 = 主动结束；任意字符后回车 = 跳过所选其它 Xcode 组'
-    refute File.exist?(target)
-    refute File.exist?(archive)
-    refute File.exist?(second_archive)
-    recovered = Dir.glob(File.join(@home, '.Trash/JobsXcodeClean-Archives.*/*/data'))
-    recovered_names = recovered.map { |path| File.basename(File.dirname(path)).sub(/^\d+-/, '') }
-    assert_equal %w[App.xcarchive Second.xcarchive], recovered_names.sort
-  end
-
-  def test_finder_mixed_plan_preserves_other_groups_on_skip_probe_failure_or_eof
-    archive = directory('Library/Developer/Xcode/Archives/2026-11-25/App.xcarchive')
-    [
-      ['0', "skip\n", 0, false, '已跳过所选其它 Xcode 组'],
-      ['2', '', 1, false, '保留所选其它 Xcode 组'],
-      ['0', '', 130, true, '跳过所选其它 Xcode 组']
-    ].each do |probe_code, response, exit_code, target_preserved, notice|
+    entrypoint_cases.each_with_index do |(script, entrypoint), run|
       target = directory('Library/Developer/Xcode/DerivedData/Project-picked 甲')
-      out, err, status = run_finder_xcode_wait_case(probe_code, "\n\n#{response}")
-      assert_equal exit_code, status.exitstatus, out + err
-      assert_includes out + err, notice
-      expected = ['scan', 'confirmed', "probe:#{probe_code}"]
-      expected.concat(%w[intro prepare clean]) unless exit_code == 130
-      assert_equal expected, flow_calls
-      assert_equal target_preserved, File.exist?(target)
-      assert File.file?(File.join(archive, 'data'))
-      assert_empty Dir.glob(File.join(@home, '.Trash/*'))
+      unselected = directory('Library/Developer/Xcode/DerivedData/Project-keep')
+      archive = directory("Library/Developer/Xcode/Archives/2026-11-25/App-#{run}.xcarchive")
+      FileUtils.rm_f(File.join(@work, 'calls'))
+      out, err, status = run_entrypoint(script, entrypoint, overrides, {}, "\n\n")
+      assert status.success?, out + err
+      assert_includes out, 'Xcode 和 iOS 模拟器可以保持打开'
+      assert_equal %w[intro prepare clean], flow_calls
+      refute File.exist?(target)
+      refute File.exist?(archive)
+      assert File.file?(File.join(unselected, 'data'))
+      assert_equal 1, Dir.glob(File.join(@home, ".Trash/JobsXcodeClean-Archives.*/*-App-#{run}.xcarchive/data")).size
     end
   end
 
@@ -760,7 +553,7 @@ class XcodeCleanupTests < Minitest::Test
       assert_equal %w[xcode prepare], flow_calls.first(2)
       refute_includes out + err, "\e[2J"
       refute_includes out + err, 'ClearScrollback'
-      assert_includes File.read(File.join(@work, 'flow.log')), 'Xcode'
+      assert_includes File.read(File.join(@work, 'flow.log')), '清理阶段退出码：Xcode 1，Android／鸿蒙模拟器 0'
     end
   end
 
@@ -782,10 +575,12 @@ class XcodeCleanupTests < Minitest::Test
         'JOBS_TEST_XCODE_CODE' => xcode_code.to_s
       }
       PTY.spawn(environment, '/bin/zsh', '-c', harness, '--', ORIGINAL) do |reader, writer, pid|
-        writer.write("\n")
-        writer.flush
         begin
-          Timeout.timeout(5) { loop { transcript << reader.readpartial(8192) } }
+          Timeout.timeout(5) do
+            transcript << reader.readpartial(8192) until transcript.include?('是否继续常规清理？'.b)
+            writer.write("\n")
+            loop { transcript << reader.readpartial(8192) }
+          end
         rescue EOFError, Errno::EIO
           # 隔离终端在真实自述完成后关闭。
         rescue Timeout::Error
@@ -819,21 +614,26 @@ class XcodeCleanupTests < Minitest::Test
     end
   end
 
-  def test_exact_six_roots_without_unrelated_caches_or_runtime
+  def test_six_groups_find_services_and_logs_and_keep_unrelated_caches_and_runtime
     directory('Library/Developer/Xcode/iOS DeviceSupport/18.0')
     directory('Library/Developer/Xcode/DerivedData/Project-abc')
     directory('Library/Developer/Xcode/Archives/2026-01-01/App.xcarchive')
     directory('Library/Developer/CoreSimulator/Caches/dyld/arm64/runtime-hash')
-    directory('Library/Caches/com.apple.dt.Xcode')
+    directory('Library/Caches/com.apple.dt.Xcode/TestReport')
+    directory('Library/Caches/com.apple.dt.Xcode.ITunesSoftwareService/fsCachedData')
+    directory('Library/Logs/CoreSimulator')
+    directory('Library/Caches/UnrelatedApp')
     directory('Library/Developer/CoreSimulator/Profiles/Runtimes/iOS.simruntime')
     out, err, status = run_zsh(<<~'ZSH')
       jobs_xcode_scan || exit $?
-      (( xcounter == 4 )) || exit 80
+      (( xcounter == 7 )) || exit 80
       for index in ${(on)${(k)xpaths}}; do print -r -- "${xgroups[$index]}|${xpaths[$index]}"; done
     ZSH
     assert status.success?, out + err
     %w[Device\ Support DerivedData Archives Caches].each { |name| assert_includes out, name }
-    refute_includes out, 'Library/Caches'
+    assert_includes out, 'Library/Caches/com.apple.dt.Xcode'
+    assert_includes out, 'Library/Logs/CoreSimulator'
+    refute_includes out, 'UnrelatedApp'
     refute_includes out, '.simruntime'
   end
 
@@ -845,6 +645,8 @@ class XcodeCleanupTests < Minitest::Test
     out, err, status = run_zsh(<<~'ZSH', 'JOBS_TEST_TARGET' => target)
       jobs_xcode_safe_path "$HOME/link/folder" && exit 81
       jobs_xcode_add DerivedData directory "$JOBS_TEST_TARGET" || exit $?
+      [[ ! -e "$xwork/manifest-1" ]] || exit 84
+      jobs_xcode_snapshot 1 || exit $?
       print changed > "$JOBS_TEST_TARGET/data"
       jobs_xcode_execute_path 1 && exit 82
       [[ -d "$JOBS_TEST_TARGET" ]] || exit 83
@@ -853,72 +655,147 @@ class XcodeCleanupTests < Minitest::Test
     assert_equal "changed\n", File.read(File.join(target, 'data'))
   end
 
-  def test_changed_derived_data_requires_fresh_confirmation_and_reports_final_result
-    overrides = <<~'ZSH'
+  def derived_data_retry_overrides
+    <<~'ZSH'
       functions -c jobs_test_actual_xcode_stage jobs_clean_xcode_stage
       functions -c jobs_clean_read_selection_review jobs_test_actual_selection_review
-      functions -c jobs_xcode_read jobs_test_actual_xcode_read
+      functions -c jobs_xcode_retry_changed_derived_data jobs_test_actual_retry
       fzf() { return 0; }
       jobs_xcode_interactive() { return 0; }
       jobs_xcode_pick_group() {
         [[ "$1" != DerivedData ]] || xselected[1]=1
         return 0
       }
-      jobs_xcode_read() {
-        if [[ "$1" == '是否重新扫描以上保留项？'* && "$JOBS_TEST_MODE" == replace ]]; then
-          /bin/mv "$JOBS_TEST_TARGET" "$JOBS_TEST_WORK/original" || return 1
-          /bin/mkdir "$JOBS_TEST_TARGET" || return 1
-          print -r -- 'replacement' > "$JOBS_TEST_TARGET/data" || return 1
+      jobs_test_replace_target() {
+        /bin/mv "$JOBS_TEST_TARGET" "$JOBS_TEST_WORK/original" || return 1
+        /bin/mkdir "$JOBS_TEST_TARGET" || return 1
+        print -r -- 'replacement' > "$JOBS_TEST_TARGET/data"
+      }
+      jobs_xcode_retry_changed_derived_data() {
+        if [[ "$JOBS_TEST_MODE" == replace-before-retry ]]; then
+          jobs_test_replace_target || return 1
         fi
-        jobs_test_actual_xcode_read "$@"
+        jobs_test_actual_retry "$@"
       }
       jobs_clean_read_selection_review() {
         case "$1" in
           '确认仅执行以上 Xcode 范围？'*)
-            /bin/chmod 600 "$JOBS_TEST_TARGET/data" || return 1
-            /bin/chmod 644 "$JOBS_TEST_TARGET/data" || return 1
+            case "$JOBS_TEST_MODE" in
+              root-change)
+                /bin/mkdir "$JOBS_TEST_TARGET/new-entry" "$JOBS_TEST_LATE_CANDIDATE" || return 1
+                /usr/bin/touch -t 202401010000 "$JOBS_TEST_TARGET" || return 1
+                ;;
+              replace-before-cleanup) jobs_test_replace_target || return 1 ;;
+              *)
+                /bin/chmod 600 "$JOBS_TEST_TARGET/data" || return 1
+                /bin/chmod 644 "$JOBS_TEST_TARGET/data" || return 1
+                ;;
+            esac
             ;;
-          '确认仅重试以上 DerivedData？'*)
+          '继续清理以上 DerivedData？'*)
             [[ -f "$JOBS_TEST_TARGET/data" ]] || return 99
             if [[ "$JOBS_TEST_MODE" == change-again ]]; then
-              print -r -- 'second change' > "$JOBS_TEST_TARGET/data"
+              print -r -- 'second change' > "$JOBS_TEST_TARGET/data" || return 1
             fi
             ;;
         esac
         jobs_test_actual_selection_review "$@"
       }
     ZSH
+  end
+
+  def test_changed_derived_data_requires_fresh_confirmation_and_reports_final_result
     scenarios = [
-      ['confirm', "\n\n\n\n", 0],
-      ['keep', "\n\n\nkeep\n", 1],
-      ['change-again', "\n\n\n\n", 1],
-      ['cancel', "\n\n\n", 130],
-      ['replace', "\n\n\n", 1]
+      ['confirm', "\n\n\n", 0, '内容或元数据已变化，保留'],
+      ['root-change', "\n\n\n", 0, '目录元数据已变化，暂缓清理'],
+      ['keep', "\n\nkeep\n", 1, '内容或元数据已变化，保留'],
+      ['change-again', "\n\n\n", 1, '再次复检时仍有变化'],
+      ['cancel-eof', "\n\n", 130, '终端输入已结束'],
+      ['cancel-esc', "\n\n\e", 130, '收到 Esc'],
+      ['cancel-interrupt', "\n\n\u0003", 130, '收到 Ctrl+C'],
+      ['replace-before-cleanup', "\n\n", 1, '候选已变化，保留'],
+      ['replace-before-retry', "\n\n", 1, '目录身份变化或无法重新核验']
     ]
     [[SCRIPT, 'main'], [ORIGINAL, 'main']].each do |script, entrypoint|
-      scenarios.each do |mode, input, expected|
+      scenarios.each do |mode, input, expected, diagnostic|
         FileUtils.rm_f(File.join(@work, 'calls'))
         target = directory('Library/Developer/Xcode/DerivedData/a-picked')
         unselected = directory('Library/Developer/Xcode/DerivedData/z-unselected')
-        out, err, status = run_entrypoint(script, entrypoint, overrides,
-                                         { 'JOBS_TEST_TARGET' => target, 'JOBS_TEST_MODE' => mode }, input)
+        late_candidate = File.join(File.dirname(unselected), 'z-added-during-confirmation')
+        environment = {
+          'JOBS_TEST_TARGET' => target,
+          'JOBS_TEST_MODE' => mode,
+          'JOBS_TEST_LATE_CANDIDATE' => late_candidate
+        }
+        out, err, status = run_entrypoint(script, entrypoint, derived_data_retry_overrides, environment, input)
         assert_equal expected, status.exitstatus, "#{script}: #{mode}\n#{out}#{err}"
-        assert_includes err, '内容或元数据已变化，保留'
-        if mode == 'replace'
-          assert_includes err, '目录身份变化或无法重新核验'
-          refute_includes err, '确认仅重试以上 DerivedData'
+        assert_includes err, diagnostic
+        refute_includes err, '是否重新扫描以上保留项？'
+        replaced = mode.start_with?('replace-')
+        assert_equal (replaced ? 0 : 1), err.scan('继续清理以上 DerivedData？').size
+        refute_includes out, unselected
+        if replaced
           assert_equal "replacement\n", File.read(File.join(target, 'data'))
           assert_equal 'fixture', File.read(File.join(@work, 'original', 'data'))
           FileUtils.remove_entry(File.join(@work, 'original'))
-        else
-          assert_includes err, '确认仅重试以上 DerivedData'
+        end
+        if mode == 'root-change'
+          assert File.directory?(late_candidate)
+          refute_includes out, late_candidate
+          FileUtils.remove_entry(late_candidate)
         end
         assert_equal (expected != 0), File.directory?(target)
         assert File.file?(File.join(unselected, 'data'))
         assert_equal (expected == 130 ? [] : %w[intro prepare clean]), flow_calls
-        assert_includes err, '再次复检时仍有变化' if mode == 'change-again'
         FileUtils.remove_entry(target) if File.exist?(target)
       end
+    end
+  end
+
+  def test_retry_ignores_enter_typed_before_the_derived_data_review
+    overrides = derived_data_retry_overrides + <<~'ZSH'
+      functions -c jobs_xcode_retry_changed_derived_data jobs_test_retry_after_wait
+      jobs_xcode_retry_changed_derived_data() {
+        print JOBS_TEST_RETRY_WAITING
+        until [[ -f "$JOBS_TEST_WORK/allow-retry" ]]; do
+          /bin/sleep 0.01
+        done
+        jobs_test_retry_after_wait "$@"
+      }
+    ZSH
+    [[SCRIPT, 'main'], [ORIGINAL, 'main']].each do |script, entrypoint|
+      target = directory('Library/Developer/Xcode/DerivedData/a-picked')
+      marker = File.join(@work, 'allow-retry')
+      transcript = +''
+      result = nil
+      run_entrypoint(script, entrypoint, overrides, 'JOBS_TEST_TARGET' => target) do |environment, command|
+        PTY.spawn(environment, *command) do |reader, writer, pid|
+          begin
+            Timeout.timeout(8) do
+              transcript << reader.readpartial(8192) until transcript.include?('是否进入 Xcode 清理？'.b)
+              writer.write("\n")
+              transcript << reader.readpartial(8192) until transcript.include?('确认仅执行以上 Xcode 范围？'.b)
+              writer.write("\n")
+              transcript << reader.readpartial(8192) until transcript.include?('JOBS_TEST_RETRY_WAITING')
+              writer.write("\n")
+              File.write(marker, '')
+              transcript << reader.readpartial(8192) until transcript.include?('继续清理以上 DerivedData？'.b)
+              writer.write("keep\n")
+              loop { transcript << reader.readpartial(8192) }
+            end
+          rescue EOFError, Errno::EIO
+            # 当前确认完成后，隔离终端关闭。
+          rescue Timeout::Error
+            Process.kill('TERM', pid) rescue nil
+            flunk transcript.force_encoding(Encoding::UTF_8)
+          ensure
+            _, result = Process.wait2(pid)
+          end
+        end
+      end
+      assert_equal 1, result.exitstatus, transcript.force_encoding(Encoding::UTF_8)
+      assert File.file?(File.join(target, 'data'))
+      FileUtils.rm_f(marker)
     end
   end
 
@@ -928,6 +805,7 @@ class XcodeCleanupTests < Minitest::Test
     out, err, status = run_zsh(<<~'ZSH', 'JOBS_TEST_DERIVED' => derived, 'JOBS_TEST_ARCHIVE' => archive)
       jobs_xcode_add DerivedData directory "$JOBS_TEST_DERIVED" || exit $?
       jobs_xcode_add Archives archive "$JOBS_TEST_ARCHIVE" || exit $?
+      jobs_xcode_snapshot 1 && jobs_xcode_snapshot 2 || exit $?
       jobs_xcode_execute_path 1 || exit $?
       jobs_xcode_execute_path 2 || exit $?
       [[ -f "$xrecovery/2-App.xcarchive/data" ]] || exit 84
@@ -944,6 +822,7 @@ class XcodeCleanupTests < Minitest::Test
     File.symlink(@work, File.join(@home, '.Trash'))
     out, err, status = run_zsh(<<~'ZSH', 'JOBS_TEST_ARCHIVE' => archive)
       jobs_xcode_add Archives archive "$JOBS_TEST_ARCHIVE" || exit $?
+      jobs_xcode_snapshot 1 || exit $?
       jobs_xcode_execute_path 1 && exit 85
       [[ -f "$JOBS_TEST_ARCHIVE/data" ]] || exit 86
     ZSH
@@ -955,6 +834,7 @@ class XcodeCleanupTests < Minitest::Test
     target = directory('Library/Developer/Xcode/DerivedData/Project-abc')
     out, err, status = run_zsh(<<~'ZSH', 'JOBS_TEST_TARGET' => target)
       jobs_xcode_add DerivedData directory "$JOBS_TEST_TARGET" || exit $?
+      jobs_xcode_snapshot 1 || exit $?
       functions[jobs_test_manifest]="${functions[jobs_xcode_manifest]}"
       jobs_xcode_manifest() {
         [[ "$1" != */payload ]] || print late-change > "$1/data"
@@ -967,11 +847,101 @@ class XcodeCleanupTests < Minitest::Test
     assert_equal "late-change\n", File.read(File.join(target, 'data'))
   end
 
-  def test_simulator_shutdown_and_delete_are_limited_to_selected_uuid
+  # 用会从 Booted 转为 Shutdown 的夹具模拟用户在脚本外关闭设备。
+  def protected_simulator_overrides
+    <<~'ZSH'
+      functions -c jobs_test_actual_xcode_stage jobs_clean_xcode_stage
+      functions -c jobs_xcode_scan jobs_test_scan
+      fzf() {
+        [[ "$1" == --version ]] && return 0
+        print -r -- pick >> "$JOBS_TEST_WORK/calls"
+        /usr/bin/head -n 1
+      }
+      jobs_xcode_interactive() { return 0; }
+      jobs_xcode_scan() {
+        xsimctl=/bin/true
+        jobs_test_scan
+      }
+      list_calls=0
+      device_deleted=0
+      jobs_xcode_simctl() {
+        local set_path="$1" action="$2" state=Booted
+        shift 2
+        [[ "$set_path" == "$HOME/Library/Developer/CoreSimulator/Devices" ]] || return 92
+        print -r -- "$action${1:+:$1}" >> "$JOBS_TEST_WORK/calls"
+        case "$action" in
+          list)
+            (( list_calls += 1 ))
+            (( list_calls < 2 )) || state="$JOBS_TEST_RESCANNED_STATE"
+            if (( device_deleted )); then
+              print -r -- '{"devices":{}}'
+            else
+              printf '{"devices":{"fixture":[{"udid":"%s","state":"%s","name":"Jobs Flutter 验收"}]}}\n' "$JOBS_TEST_UUID" "$state"
+            fi
+            ;;
+          delete)
+            (( list_calls == 3 )) && [[ "$JOBS_TEST_RESCANNED_STATE" == Shutdown && "$1" == "$JOBS_TEST_UUID" && $# == 1 ]] || return 91
+            device_deleted=1
+            ;;
+          *) return 90 ;;
+        esac
+      }
+    ZSH
+  end
+
+  def test_xcode_keeps_and_reports_running_simulators_without_cleanup
+    uuid = '11111111-2222-3333-4444-555555555555'
+    data_path = directory("Library/Developer/CoreSimulator/Devices/#{uuid}/data")
+    environment = { 'JOBS_TEST_UUID' => uuid, 'JOBS_TEST_RESCANNED_STATE' => 'Shutting Down' }
+
+    entrypoint_cases.each do |script, entrypoint|
+      {
+        "\n\n" => [0, %w[list:devices intro prepare clean]],
+        "\nr\n\n" => [0, %w[list:devices list:devices intro prepare clean]],
+        "\n" => [130, ['list:devices']]
+      }.each do |input, (expected_code, expected_calls)|
+        FileUtils.rm_f(File.join(@work, 'calls'))
+        out, err, status = run_entrypoint(script, entrypoint, protected_simulator_overrides, environment, input)
+        assert_equal expected_code, status.exitstatus, out + err
+        assert_equal expected_calls, flow_calls
+        assert_includes out + err, "保留正在运行或状态未稳定的设备：Jobs Flutter 验收 / #{uuid} [Booted] · Simulators"
+        assert_includes out + err, '扫描时保留 1 个正在运行或状态未稳定的模拟器设备。'
+        assert_includes out + err, '[Shutting Down]' if input.include?('r')
+        refute_includes out, '确认仅执行以上 Xcode 范围？'
+        assert_equal expected_code.zero?, (out + err).include?('Xcode：本轮保留了扫描时正在运行或状态未稳定的设备。')
+        assert File.file?(File.join(data_path, 'data'))
+      end
+    end
+  end
+
+  def test_xcode_rescan_offers_shutdown_simulator_and_requires_fresh_confirmation
+    uuid = '11111111-2222-3333-4444-555555555555'
+    path = File.dirname(directory("Library/Developer/CoreSimulator/Devices/#{uuid}/data"))
+    File.write(File.join(path, 'device.plist'), 'fixture')
+    environment = { 'JOBS_TEST_UUID' => uuid, 'JOBS_TEST_RESCANNED_STATE' => 'Shutdown' }
+
+    entrypoint_cases.each do |script, entrypoint|
+      { "\nR\n\n" => true, "\nr\nkeep\n" => false }.each do |input, confirmed|
+        FileUtils.rm_f(File.join(@work, 'calls'))
+        out, err, status = run_entrypoint(script, entrypoint, protected_simulator_overrides, environment, input)
+        assert status.success?, out + err
+        expected_calls = %w[list:devices list:devices pick]
+        expected_calls.concat(['list:devices', "delete:#{uuid}", 'list:devices']) if confirmed
+        assert_equal expected_calls + %w[intro prepare clean], flow_calls, out + err
+        assert_equal 1, (out + err).scan('保留正在运行或状态未稳定的设备').length
+        refute_includes out + err, 'Xcode：本轮保留了扫描时正在运行或状态未稳定的设备。'
+        assert_includes out, path
+        assert_equal 2, out.scan('Xcode 预览完成').length
+      end
+    end
+  end
+
+  def test_simulator_deletes_only_the_selected_shutdown_device_and_never_stops_booted_one
     uuid = '11111111-2222-3333-4444-555555555555'
     path = directory("Library/Developer/CoreSimulator/Devices/#{uuid}")
     out, err, status = run_zsh(<<~'ZSH', 'JOBS_TEST_TARGET' => path, 'JOBS_TEST_UUID' => uuid)
       jobs_xcode_add Simulators simulator "$JOBS_TEST_TARGET" "$JOBS_TEST_UUID" fixture || exit $?
+      jobs_xcode_snapshot 1 || exit $?
       JOBS_TEST_DEVICE_STATE=Booted
       jobs_xcode_simctl() {
         local set_path="$1" action="$2"
@@ -979,9 +949,8 @@ class XcodeCleanupTests < Minitest::Test
         case "$action" in
           list) print '{}';;
           shutdown)
-            [[ "$1" == "$JOBS_TEST_UUID" && $# == 1 ]] || return 90
-            JOBS_TEST_DEVICE_STATE=Shutdown
-            print -r -- "shutdown:$1" >> "$JOBS_TEST_WORK/calls";;
+            print -r -- "unexpected-shutdown:$1" >> "$JOBS_TEST_WORK/calls"
+            return 90 ;;
           delete)
             [[ "$1" == "$JOBS_TEST_UUID" && $# == 1 && "$JOBS_TEST_DEVICE_STATE" == Shutdown ]] || return 91
             JOBS_TEST_DEVICE_STATE=Deleted
@@ -992,10 +961,13 @@ class XcodeCleanupTests < Minitest::Test
       jobs_xcode_device_rows() {
         [[ "$JOBS_TEST_DEVICE_STATE" == Deleted ]] || print -r -- "$JOBS_TEST_UUID"$'\t'"$JOBS_TEST_DEVICE_STATE"$'\tfixture'
       }
+      jobs_xcode_execute_simulator 1 && exit 89
+      [[ ! -e "$JOBS_TEST_WORK/calls" ]] || exit 88
+      JOBS_TEST_DEVICE_STATE=Shutdown
       jobs_xcode_execute_simulator 1 || exit $?
     ZSH
     assert status.success?, out + err
-    assert_equal ["shutdown:#{uuid}", "delete:#{uuid}"], File.readlines(File.join(@work, 'calls'), chomp: true)
+    assert_equal ["delete:#{uuid}"], File.readlines(File.join(@work, 'calls'), chomp: true)
   end
 
   def test_missing_orphan_is_filtered_to_selected_uuid_and_recreated_directory_is_preserved
@@ -1085,7 +1057,6 @@ class XcodeCleanupTests < Minitest::Test
     FileUtils.chmod(0700, picker)
     out, err, status = run_zsh(<<~'ZSH', 'PATH' => bin + ':' + ENV.fetch('PATH'), 'FZF_DEFAULT_OPTS' => '--filter=unsafe', 'FZF_DEFAULT_OPTS_FILE' => '/does/not/exist')
       jobs_xcode_interactive() { return 0; }
-      jobs_xcode_probe_running() { return 1; }
       jobs_xcode_read() { REPLY=''; }
       jobs_clean_read_selection_review() { return 2; }
       jobs_clean_xcode_stage

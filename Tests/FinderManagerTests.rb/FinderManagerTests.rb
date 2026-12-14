@@ -298,7 +298,21 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n18|151\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n19|163\n", output
+    end
+  end
+
+  def test_mermaid_export_scope_deduplicates_and_maps_the_independent_project
+    %w[install uninstall].each do |operation|
+      output, errors, status = run_definitions(<<~'ZSH', operation)
+        parse_management_options --action "$1" --scope mermaid-export --features mermaid-export,mermaid-export --non-interactive || exit $?
+        parse_feature_selection "$CLI_FEATURES" || exit $?
+        print -r -- "$MANAGEMENT_ACTION|${(j:,:)SELECTED_KEYS}|${(j:,:)SELECTED_FUNCTION_IDS}"
+        print -r -- "${FEATURE_PROJECT_DIR[mermaid-export]}|${FEATURE_SCHEME[mermaid-export]}|${FEATURE_APP_ID[mermaid-export]}|${FEATURE_EXTENSION_ID[mermaid-export]}"
+        print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
+      ZSH
+      assert status.success?, output + errors
+      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n19|163\n", output
     end
   end
 
@@ -364,10 +378,15 @@ class FinderManagerTests < Minitest::Test
       parse_feature_selection frontend-rn,frontend-rn-run || exit $?
       print -r -- "${#SELECTED_KEYS}|${#SELECTED_FUNCTION_IDS}"
       expand_frontend_feature_tokens frontend-rn,frontend-rn-run configuration && exit 97
+      validate_feature_scope frontend-harmony-open-deveco 2>/dev/null && exit 98
+      harmony="$(expand_frontend_feature_tokens frontend-harmony configuration)" || exit $?
+      print -r -- "${#${(s:,:)harmony}}|${harmony##*,}"
+      print -r -- "${SELECTABLE_FUNCTION_TITLE[frontend-harmony-open-deveco]}"
+      expand_frontend_feature_tokens frontend-web-open-deveco configuration && exit 99
       exit 0
     ZSH
     assert status.success?, output + errors
-    assert_equal "10\n1|10\n", output
+    assert_equal "10\n1|10\n11|frontend-harmony-open-deveco\n鸿蒙 · 用 DevEco-Studio 打开\n", output
   end
 
   def test_frontend_install_adds_only_the_requested_action
@@ -376,14 +395,14 @@ class FinderManagerTests < Minitest::Test
       File.write(config, 'frontend-rn-build,frontend-web-pull')
       output, errors, status = run_definitions(<<~'ZSH', config)
         FRONTEND_FEATURE_CONFIG_PATH="$1"
-        parse_feature_selection frontend-rn-run || exit $?
+        parse_feature_selection frontend-harmony-open-deveco || exit $?
         build_feature() { return 0; }
         deploy_feature_to_applications() { ROOT_DEPLOYMENT_ACTIVE=0; return 0; }
         register_and_enable_feature() { return 0; }
         with_frontend_configuration_lock install_feature frontend-tools
       ZSH
       assert status.success?, output + errors
-      assert_equal 'frontend-rn-build,frontend-web-pull,frontend-rn-run', File.read(config)
+      assert_equal 'frontend-rn-build,frontend-web-pull,frontend-harmony-open-deveco', File.read(config)
     end
   end
 

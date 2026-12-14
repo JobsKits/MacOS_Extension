@@ -198,7 +198,7 @@ class GitPullCommandTests < Minitest::Test
     first_target = remote_change
     latest = nil
     out, status = invoke("\n\n2\n") do |output, writer|
-      next if latest || !output.include?('输入 YES 确认：')
+      next if latest || !output.include?('输入全大写 YES（区分大小写）确认，其它输入取消：')
       latest = remote_change('late-remote.txt', "remote advanced while confirming\n")
       writer.write("YES\n")
     end
@@ -306,7 +306,7 @@ class GitPullCommandTests < Minitest::Test
     target = remote_change
     edited = false
     out, status = invoke("\n\n2\n") do |output, writer|
-      next if edited || !output.include?('输入 YES 确认：')
+      next if edited || !output.include?('输入全大写 YES（区分大小写）确认，其它输入取消：')
       edited = true
       File.write(File.join(@repo, 'other.txt'), "external edit while confirming\n")
       writer.write("NO\n")

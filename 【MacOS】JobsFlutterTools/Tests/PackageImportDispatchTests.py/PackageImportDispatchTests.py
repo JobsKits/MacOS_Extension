@@ -683,7 +683,7 @@ shell_library = _layout["shell_library"]
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "Scripts/Tools"
 SOURCE_NAME = "【MacOS】⚙️import =＞package💣.command"
-SOURCE = ROOT.parents[2] / "JobsCommand@Flutter/Flutter@MacOS/小工具" / SOURCE_NAME / SOURCE_NAME
+SOURCE = ROOT.parents[2] / "JobsCommand@Flutter/Flutter@MacOS/【MacOS】小工具" / SOURCE_NAME / SOURCE_NAME
 
 
 class PackageImportDispatchTests(unittest.TestCase):

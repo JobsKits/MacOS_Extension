@@ -37,6 +37,11 @@ ruby "./SetupFlutterRunTests.rb"
 - `test_build_failure_preserves_real_exit_code`
 - `test_fixed_bundler_healthy_reuse_passes_locked_selector`
 - `test_missing_fixed_bundler_installs_user_gem_and_rechecks`
+- `test_compatibility_menu_keeps_selected_release_and_falls_back_only_when_needed` 核对版本选择、FVM 回退和无匹配时的工程约束回执。
+- `test_empty_harmony_catalog_offers_actions_and_requeries_in_the_same_terminal` 在 PTY 中覆盖首项推荐安装、取消整轮，以及重新查询后发现兼容版本的分支。
+- `test_recommended_harmony_sdk_is_ready_only_after_verified_recheck` 核对 HAP 提示配色、工程约束来源和 SDK 复检结果。
+- `test_harmony_catalog_filters_prereleases_upper_bound_and_both_project_constraints` 区分正式标签、本机缓存、预览版本与缺失的 Dart 发布资料。
+- `test_nested_simulator_choices_and_names_pair_wait_events_without_a_create_menu` 检查 iOS、Android 创建器的菜单与命名各发送一对等待和恢复事件。
 - `test_android_simulator_entry_executes_core_with_real_tty`
 - `test_bundler_26_rejects_old_path_ruby_and_reuses_compatible_brew_ruby`
 - `test_real_ruby_gate_checks_version_not_just_executability`

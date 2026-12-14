@@ -385,10 +385,31 @@ pe_event() {
     else version="${PE_EVENT_VERSIONS[$identifier]:-}"; fi
     [[ -n "$event_file" ]] || return 0
     [[ "$event_file" == /* && -d "${event_file:h}" && ! -L "${event_file:h}" && ! -L "$event_file" && ( ! -e "$event_file" || -f "$event_file" ) ]] || { pe_log '⚠ GUI事件文件身份异常，未写入里程碑。'; return 1; }
+    if [[ "$identifier" == setup.input ]]; then
+        # 输入控制事件不携带用户输入。直接写一行，避免每次按键确认后等待 JXA 冷启动。
+        case "$state" in waiting|running) ;; *) return 2 ;; esac
+        printf '{"id":"setup.input","title":"","state":"%s"}\n' "$state" >> "$event_file"
+        return $?
+    fi
     case "$state" in pending|running|succeeded|failed|attention) ;; *) return 2 ;; esac
     /usr/bin/osascript -l JavaScript - "$identifier" "$parent" "$title" "$state" "$message" "$version" >> "$event_file" <<'JXA'
 function run(a) { return JSON.stringify({id:a[0],parent:a[1],title:a[2],state:a[3],message:a[4],version:a[5]}); }
 JXA
+}
+# 只包住终端抉择。返回上层、取消和 EOF 也要交还计时，保留原命令的结果与退出码。
+pe_await_input() {
+    if [[ -z "${JOBS_FLUTTER_SETUP_EVENTS:-}" || ! -t 0 || "${PE_AWAITING_INPUT:-0}" == 1 ]]; then
+        "$@"
+        return $?
+    fi
+    local PE_AWAITING_INPUT=1 pe_input_result=0
+    pe_event setup.input '' '' waiting || return 1
+    {
+        "$@" || pe_input_result=$?
+    } always {
+        pe_event setup.input '' '' running || print -u2 -r -- '⚠ 无法通知配置窗口恢复计时。'
+    }
+    return "$pe_input_result"
 }
 # 按工具输出格式读取真实版本，跳过Gem/Ruby警告中的其它组件版本。
 pe_semantic_version() {
@@ -494,7 +515,7 @@ jobs_brew_choose_installation() {
   jobs_prompt_output print -u2 -r -- "2、其它输入或直接回车：选择用户目录 ${JOBS_HOMEBREW_INSTALL_PREFIX:-$HOME/.local/homebrew}，不使用 sudo；有管理员权限也可选此路径。"
   print -u2 -r -- "本步骤只选择路径，不收集或验证密码；选定路径失败就停止，不自动切换。按 Ctrl+C 取消整个任务。"
   print -u2 -n -r -- "$(jobs_prompt_render "➤ 安装路径选择：")"
-  if ! IFS= read -r answer; then
+  if ! IFS= pe_await_input read -r answer; then
     jobs_brew_note "输入已取消或结束，停止安装。"
     return 1
   fi
@@ -838,7 +859,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -932,14 +953,19 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key=''
+    # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+    if [[ -t 0 || -t 2 ]]; then
+      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+    fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -979,6 +1005,18 @@ jobs_fzf_choose() {
 # JOBS_FZF_REQUIRED_END
 
 pe_ensure_fzf() {
+    if [[ -t 0 && -t 2 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] && ! jobs_fzf_find; then
+        # 一键配置的第一项依赖也使用相同的 Homebrew 下载候选和健康复检。
+        if (( ! $+functions[hb_package_install] )); then
+            source "$(jobs_layout_file "$PE_TOOLS_DIR/SetupHomebrew.zsh")" || return $?
+        fi
+        pe_prepare_homebrew || return $?
+        local action=install
+        HOMEBREW_NO_AUTO_UPDATE=1 "$PJ_BREW" list --versions fzf >/dev/null 2>&1 && action=reinstall
+        HOMEBREW_NO_INSTALL_CLEANUP=1 pe_run_logged hb_package_install "$PJ_BREW" --formula fzf "$action" || return $?
+        rehash
+        jobs_fzf_find || { pe_log '✖ fzf 下载与安装后未通过版本及菜单能力检查。'; return 1; }
+    fi
     jobs_fzf_ensure || return $?
     PE_FZF="$JOBS_FZF_BIN"
 }
@@ -988,7 +1026,7 @@ pe_select() {
     local -a rows=("${(@f)content}")
     PE_SELECTION=""
     [[ -n "$content" ]] || return 2
-    jobs_fzf_menu "$title" child "${rows[@]}" || result=$?
+    pe_await_input jobs_fzf_menu "$title" child "${rows[@]}" || result=$?
     (( result != 20 )) || return 10
     (( result == 0 )) || return "$result"
     PE_SELECTION="${JOBS_FZF_SELECTED%%$'\t'*}"

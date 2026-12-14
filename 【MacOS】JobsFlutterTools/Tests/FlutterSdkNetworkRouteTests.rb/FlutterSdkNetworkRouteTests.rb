@@ -286,6 +286,7 @@ class FlutterSdkNetworkRouteTests < Minitest::Test
       print -r -- "$url" >> "$FIXTURE_CURL_CALLS"
       [[ "${FIXTURE_OFFLINE:-0}" != 1 ]] || exit 35
       if [[ "${FIXTURE_GOOGLE_OFFLINE:-0}" == 1 && ( "$url" == *www.googleapis.com* || "$url" == *storage.googleapis.com* ) ]]; then exit 35; fi
+      if [[ "${FIXTURE_CFUG_MANIFEST_OFFLINE:-0}" == 1 && "$url" == https://storage.flutter-io.cn/*releases_macos.json* ]]; then exit 28; fi
       if [[ "$url" == *releases_macos.json* ]]; then /bin/cp "$FIXTURE_ROOT/releases.json" "$output"; exit 0; fi
       if [[ "$url" == https://www.googleapis.com/* && "$url" == *releases%2Fstable* ]]; then /bin/cp "$FIXTURE_ROOT/archive_metadata.json" "$output"; exit 0; fi
       if [[ "$url" == https://www.googleapis.com/* ]]; then
@@ -300,6 +301,13 @@ class FlutterSdkNetworkRouteTests < Minitest::Test
       fi
       /bin/cp "$FIXTURE_ROOT/sample" "$output"
       printf 'HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-262143/1000000\r\nETag: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"\r\n\r\n' > "$headers"
+      if [[ "${FIXTURE_SJTU_ONLY:-0}" == 1 ]]; then
+        [[ "$url" != https://storage.googleapis.com/* ]] || exit 28
+        if [[ "$url" == https://storage.flutter-io.cn/* ]]; then
+          # 跳转页的 ETag 不能代替最终 206 响应的对象身份。
+          printf 'HTTP/1.1 302 Found\r\nETag: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"\r\n\r\nHTTP/2 206\r\nContent-Range: bytes 0-262143/1000000\r\n\r\n' > "$headers"
+        fi
+      fi
       if [[ "${FIXTURE_BAD_MIRROR:-0}" == 1 && "$url" == *storage.flutter-io.cn* ]]; then
         printf '<html>wrong SDK</html>' > "$output"
       fi
@@ -474,6 +482,72 @@ class FlutterSdkNetworkRouteTests < Minitest::Test
     assert_includes out, 'NOUNSET=on'
   end
 
+  def test_official_fvm_mirror_seed_checks_an_actual_git_tag_before_install
+    git = ['/usr/bin/git', '-C', @sdk]
+    assert system(*git, 'init', '-q')
+    assert system(*git, 'add', 'bin')
+    assert system(*git, '-c', 'user.name=fixture', '-c', 'user.email=fixture@localhost', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'release')
+    revision = Open3.capture2(*git, 'rev-parse', 'HEAD').first.strip
+    assert system(*git, '-c', 'user.name=fixture', '-c', 'user.email=fixture@localhost', '-c', 'tag.gpgsign=false', 'tag', '-a', '3.50.3', '-m', 'release')
+    version_root = File.join(@tmp, 'fvm', 'versions')
+    manifest = File.join(@tmp, 'releases.json')
+    save_release = lambda do |hash|
+      File.write(manifest, JSON.generate(current_release: {stable: hash}, releases: [{channel: 'stable', version: '3.50.3', hash: hash}]))
+    end
+    save_release.call(revision)
+    fvm = File.join(@tmp, 'fixture-fvm')
+    File.write(fvm, <<~ZSH)
+      #!/bin/zsh
+      if [[ "$1 $2" == 'api context' ]]; then
+        print -r -- '#{JSON.generate(context: {config: {}, flutterUrl: 'https://github.com/flutter/flutter.git', versionsCachePath: version_root})}'
+      elif [[ "$1 $2" == 'install --help' ]]; then
+        print -- --no-setup
+      elif [[ "$1" == install ]]; then
+        [[ -x #{version_root.shellescape}/"$2"/bin/flutter ]] || exit 9
+        print -r -- "$*" >> "$FIXTURE_ROOT/fvm-install"
+      fi
+    ZSH
+    File.chmod(0o700, fvm)
+    bridge = <<~ZSH
+      functions[fixture_public_git]=$functions[jfs_fvm_public_git]
+      jfs_fvm_public_git() {
+        local value=""
+        local -a args=()
+        for value in "$@"; do
+          [[ "$value" != https://mirrors.tuna.tsinghua.edu.cn/git/flutter-sdk.git ]] || value="file://$FIXTURE_ROOT/sdk"
+          args+=("$value")
+        done
+        fixture_public_git "${args[@]}"
+      }
+      jfs_route_candidates() { JFS_PROXY_MODES=(direct); JFS_PROXY_URLS=(''); JFS_CURL_CONFIG=0; }
+      jobs_flutter_fvm_install SDK "$FIXTURE_LOG" #{fvm.shellescape} "$FIXTURE_VERSION" --no-setup
+    ZSH
+    args = {'JOBS_FLUTTER_ROUTE_GIT' => '/usr/bin/false', 'JOBS_FLUTTER_ROUTE_PREPARE_ONCE' => '1', 'FIXTURE_VERSION' => 'stable'}
+    # 官方 Git 与两条官方发布清单都中断时仍用两个独立镜像核对同一提交。
+    args['FIXTURE_GOOGLE_OFFLINE'] = '1'
+    out, err, status = run_code(bridge, args)
+    assert status.success?, out + err
+    assert_includes err, "CFUG 镜像清单 + 清华 TUNA Git 标签核对：3.50.3 对应提交 #{revision}"
+    refute_includes err, 'Google 官方发布清单 +'
+    actual = File.join(version_root, 'stable')
+    assert_equal revision, Open3.capture2('/usr/bin/git', '-C', actual, 'rev-parse', 'HEAD').first.strip
+    assert_equal 'https://github.com/flutter/flutter.git', Open3.capture2('/usr/bin/git', '-C', actual, 'config', '--get', 'remote.origin.url').first.strip
+    assert_equal 'stable', Open3.capture2('/usr/bin/git', '-C', actual, 'branch', '--show-current').first.strip
+    save_release.call('c' * 40)
+    out, err, status = run_code(bridge, args.merge('FIXTURE_VERSION' => '3.50.3'))
+    assert_equal 75, status.exitstatus, out + err
+    refute File.exist?(File.join(version_root, '3.50.3'))
+    save_release.call(revision)
+    out, err, status = run_code(bridge, args.merge('FIXTURE_VERSION' => '3.50.3', 'FVM_FLUTTER_URL' => ''))
+    assert_equal 75, status.exitstatus, out + err
+    refute File.exist?(File.join(version_root, '3.50.3'))
+    out, err, status = run_code(bridge, args.merge('FIXTURE_VERSION' => '3.50.3', 'FIXTURE_CFUG_MANIFEST_OFFLINE' => '1'))
+    assert status.success?, out + err
+    assert_includes err, "上海交大镜像清单 + 清华 TUNA Git 标签核对：3.50.3 对应提交 #{revision}"
+    assert_equal revision, Open3.capture2('/usr/bin/git', '-C', File.join(version_root, '3.50.3'), 'rev-parse', 'HEAD').first.strip
+    assert_equal ["install stable --no-setup", "install 3.50.3 --no-setup"], File.readlines(File.join(@tmp, 'fvm-install')).map(&:strip)
+  end
+
   def test_legacy_private_fvm_starts_with_original_git_instead_of_nonexistent_public_archive
     manager = File.join(@tmp, 'fvm')
     File.write(manager, "#!/bin/zsh\nprint -- 'legacy install options'\n")
@@ -550,6 +624,23 @@ class FlutterSdkNetworkRouteTests < Minitest::Test
     refute_equal out[/KEY=(.*)/, 1], changed[/KEY=(.*)/, 1]
   end
 
+  def test_sjtu_recovers_when_official_transfer_fails_and_cfug_has_no_final_etag
+    out, err, status = run_code(call_body, 'FIXTURE_SJTU_ONLY' => '1')
+    assert status.success?, err + out
+    assert_includes File.read(@source), 'https://mirror.sjtu.edu.cn'
+  end
+
+  def test_failed_json_fetch_cannot_reuse_an_earlier_valid_response
+    out, err, status = run_code(<<~'SH')
+      JFS_PROXY_MODES=(direct); JFS_PROXY_URLS=(''); JFS_CURL_CONFIG=0
+      output="$FIXTURE_ROOT/manifest-out"
+      jfs_route_fetch_json 'https://storage.googleapis.com/releases_macos.json' "$output" || exit 9
+      export FIXTURE_OFFLINE=1
+      if jfs_route_fetch_json 'https://mirror.sjtu.edu.cn/releases_macos.json' "$output"; then exit 8; fi
+    SH
+    assert status.success?, err + out
+  end
+
   def test_fast_verified_mirror_is_selected_without_parent_environment_changes
     out, err, status = run_code(call_body + 'print -r -- "PARENT_SOURCE_SET=${+FLUTTER_STORAGE_BASE_URL}"')
     assert status.success?, err
@@ -587,7 +678,7 @@ class FlutterSdkNetworkRouteTests < Minitest::Test
   def test_same_task_cache_avoids_new_metadata_and_range_requests
     out, err, status = run_code(call_body + call_body)
     assert status.success?, "exit=#{status.exitstatus} #{err} #{out} #{File.exist?(@log) ? File.read(@log) : 'no log'}"
-    assert_equal 3, File.readlines(@calls).length
+    assert_equal 4, File.readlines(@calls).length
     assert_equal '2', File.read(@count).strip
     assert_includes err, '无需重复联网测速'
   end
@@ -596,7 +687,7 @@ class FlutterSdkNetworkRouteTests < Minitest::Test
     out, err, status = run_code(call_body, 'FIXTURE_FAIL_ONCE' => '1')
     assert status.success?, "exit=#{status.exitstatus} #{err} #{out} #{File.exist?(@log) ? File.read(@log) : 'no log'}"
     assert_equal '2', File.read(@count).strip
-    assert_equal 6, File.readlines(@calls).length
+    assert_equal 8, File.readlines(@calls).length
     assert_includes err, '路线缓存失效'
   end
 

@@ -24,7 +24,7 @@
 
 **侧边栏：** 右键收藏的真实本地 iOS 工程文件夹也提供本组工具，沿用各动作的工程与功能开关条件。菜单和点击均操作该侧边栏目标，主区域选中项不参与解析；无有效目录时隐藏。
 
-在 [**Finder**](https://support.apple.com/zh-cn/102339) 中右键一个 iOS 项目文件夹，打开「iOS 开发辅助工具」子菜单，在 [**Terminal**](https://support.apple.com/guide/terminal/welcome/mac) 执行下表十四项工具。十四项可在[总管理面板](../【MacOS】🧩管理Finder扩展.command)分别勾选，共用一个 App 与 Finder Sync Extension；安装菜单不会执行工具业务。
+在 [**Finder**](https://support.apple.com/zh-cn/102339) 中右键一个 iOS 项目文件夹，打开「iOS 开发辅助工具」子菜单，在 [**Terminal**](https://support.apple.com/guide/terminal/welcome/mac) 执行下表十五项工具。每项可在[总管理面板](../【MacOS】🧩管理Finder扩展.command)分别勾选，共用一个 App 与 Finder Sync Extension；安装菜单不会执行工具业务。
 
 | 菜单 | 功能标识 | 当前功能 |
 | --- | --- | --- |
@@ -39,6 +39,7 @@
 | 自检当前本地 Pod 能否编译 | `ios-pod-build-check` | 只对同层普通 `*.podspec` 文件显示；多个时选择一个，从父目录发现兄弟依赖，保留智能依赖 / 兼容重试及源码编译与 lint 结果区分。 |
 | 安装 / 升级 JobsCodeSnippets | `ios-code-snippets` | 对齐当前用户 Xcode 代码片段目录，首次安装或保护本地内容后升级。 |
 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | 只对识别为 iOS 的工程显示；预览白名单产物，精确输入 `CLEAN` 后清理当前工程 `build/`、`DerivedData/` 与归属明确的默认 DerivedData `Build/`。保留 Pods、锁文件、源码及其它工程产物。 |
+| 🔓 PIF解锁 | `ios-pif-unlock` | PIF 传输会话持续卡住时，列出当前用户、所选 Xcode 的 GUI 构建服务。停止 Xcode 内的构建任务并核对范围后直接按回车，脚本复核进程身份并尝试结束该服务，随后可在 Xcode 重试原操作。 |
 | 新建 iOS 模拟器 | `ios-create-simulator` | 选择本机已装的 iOS 运行时和兼容机型，确认后创建模拟器。 |
 | 从终端运行 iOS 项目 | `ios-run-project` | 从主工程选择 App Scheme，再选具体真机、已有模拟器或新建模拟器，构建、安装并启动应用。 |
 | 打包 iOS 项目 | `ios-package-project` | 按具体真机导出签名 `.ipa`，或构建所选模拟器的 `.app.zip`。产物目录可输入、拖入或回车使用系统桌面。 |
@@ -67,7 +68,9 @@
 
 只接受一个普通本地项目文件夹，或该文件夹内部空白处；当前层须直接存在 `*.xcodeproj`、`*.xcworkspace`、`Podfile`、`Package.swift` 或普通 `*.podspec` 文件之一。系统桌面空白、普通文件、目录包、符号链接、多选和不匹配目录不显示本包菜单。目录识别不递归查找父子工程。
 
-本地 Pod 编译自检另要求同层普通 `*.podspec` 文件；子目录中的 `.podspec` 与 `.podspec.json` 不满足该项条件。`Pod Install` 要求同层普通 `Podfile` 和至少一个 `*.xcodeproj` 目录包，不要求已有 workspace；构建清理、新建模拟器、终端运行与打包要求同层 `.xcodeproj` 声明 iPhone SDK。若同时存在对应 `.xcworkspace`，运行和打包优先使用工作区。Flutter 根目录由 Flutter 工具处理。其余八项按一般 iOS 工程条件显示。Finder 菜单、宿主和 Terminal 分发器分别复核目标，菜单打开后项目变化时停止。
+本地 Pod 编译自检另要求同层普通 `*.podspec` 文件；子目录中的 `.podspec` 与 `.podspec.json` 不满足该项条件。`Pod Install` 要求同层普通 `Podfile` 和至少一个 `*.xcodeproj` 目录包，不要求已有 workspace；构建清理、PIF 解锁、新建模拟器、终端运行与打包要求同层 `.xcodeproj` 声明 iPhone SDK。若同时存在对应 `.xcworkspace`，运行和打包优先使用工作区。Flutter 根目录由 Flutter 工具处理。其余八项按一般 iOS 工程条件显示。Finder 菜单、宿主和 Terminal 分发器分别复核目标，菜单打开后项目变化时停止。
+
+PIF 解锁作用于同一 Xcode 界面进程的构建服务，可能影响它的多个工作区。脚本识别 `SWBBuildService` 与 `XCBBuildService`，保护正在运行的独立 `xcodebuild`、缓存和工程数据。直接按回车确认。输入任意字符（包括空格）再回车、遇到 EOF 或按 `Ctrl+C` 均取消。[确认、日志与退出状态](./Scripts/Tools/【MacOS】UnlockXcodePIF.zsh/README.md)
 
 工程标记扩展按表中大小写精确匹配；隐藏的 `.Current.podspec` 普通文件同样有效，名称以 `.podspec` 结尾的目录不算 Pod 定义。菜单出现后，每个原脚本继续核验自身所需的 Podfile、工具链及配置。本地 Pod 自检从 Finder 启动时不修补其它仓库的 `x.command` 文案。
 
@@ -107,7 +110,7 @@ Finder 安装、项目操作与验证状态见[资产盘点](../../项目相关�
 
 每项失败后，点击红色带下划线的“失败，见日志”，会新建 Terminal 会话并用 `cat` 显示本次完整会话日志；现有任务继续，已有终端保留。“日志文件”按钮仍用于在 Finder 中定位原始日志。
 
-需要完整 Xcode、macOS SDK、当前用户图形桌面与本工程源码。优先使用 [总管理面板](../【MacOS】🧩管理Finder扩展.command) 在「iOS 开发辅助工具」分组勾选一项或多项，切换安装 / 更新或卸载；本目录管理入口也支持按 `--features` 指定范围。省略范围时处理全部十四项，未知标识停止。
+需要完整 Xcode、macOS SDK、当前用户图形桌面与本工程源码。优先使用 [总管理面板](../【MacOS】🧩管理Finder扩展.command) 在「iOS 开发辅助工具」分组勾选一项或多项，切换安装 / 更新或卸载；已启用联合 App 固定菜单顺序时，从总面板安装「PIF解锁」，一并刷新固定菜单扩展。本目录管理入口也支持按 `--features` 指定范围。省略范围时处理全部十五项，未知标识停止。
 
 在本 README 所在目录执行，只安装代码片段菜单，或仅卸载该菜单：
 

@@ -667,42 +667,107 @@ pj_default_major() {
     [[ "$major" == <-> && ${#major} -le 2 && "$major" -ge 8 ]] || major=17
     print -r -- "$major"
 }
-# 编号选择本机 JDK 或新增主版本，所有输入只作数据处理。
+# 左方向键结束当前编辑，并将返回动作与字符串输入分开。
+pj_config_back_widget() {
+  config_back=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+# 仅读取配置页；专用键位不改动用户的默认绑定。
+pj_read_config_line() {
+  local KEYTIMEOUT=30 sequence=''
+  local prompt="$1" answer='' config_back=0 read_result=0
+  if [[ -t 0 ]]; then
+    zle -N pj_config_back_widget
+    bindkey -N jobs-java-config-line emacs
+    for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+      bindkey -M jobs-java-config-line "$sequence" pj_config_back_widget || { read_result=1; break; }
+    done
+    (( read_result != 0 )) || vared -e -M jobs-java-config-line -m jobs-java-config-line -p "${prompt//\%/%%}" answer || read_result=$?
+    bindkey -D jobs-java-config-line
+    (( config_back == 0 )) || return 10
+    (( read_result == 0 )) || return 1
+  else
+    IFS= read -r "answer?$prompt" || return 1
+  fi
+  REPLY="$answer"
+}
+# 编号选择本机 JDK，或逐页输入主版本并确认。
 pj_choose_jdk() {
     local answer="" requested="" candidate="" index=0 default_major="$(pj_default_major)"
-    pj_log "➤ 当前 .java-version：${PJ_CONFIG:-未配置}"
-    for (( index=1; index<=${#PJ_HOMES}; index++ )); do
-        pj_log "${index}、本机 Java ${PJ_VERSIONS[index]} · ${PJ_HOMES[index]}"
+    local stage=menu confirm_back="" result=0
+    while true; do
+        result=0
+        case "$stage" in
+            menu)
+                pj_log "➤ 当前 .java-version：${PJ_CONFIG:-未配置}"
+                for (( index=1; index<=${#PJ_HOMES}; index++ )); do
+                    pj_log "${index}、本机 Java ${PJ_VERSIONS[index]} · ${PJ_HOMES[index]}"
+                done
+                pj_log 'n、安装 / 复用指定 Java 主版本；q、取消'
+                IFS= read -r "answer?$(jobs_prompt_render "选择编号（回车进入 Java ${default_major} 安装 / 复用；q 取消）：")" || return 130
+                [[ "$answer" != [qQ] ]] || return 130
+                if [[ -z "$answer" || "$answer" == [nN] ]]; then
+                    stage=major
+                elif [[ "$answer" == <-> && ${#answer} -le 5 ]] && (( 10#$answer >= 1 && 10#$answer <= ${#PJ_HOMES} )); then
+                    PJ_SELECTED_HOME="${PJ_HOMES[$(( 10#$answer ))]}"
+                    pj_probe_jdk "$PJ_SELECTED_HOME" || return 1
+                    PJ_SELECTED_MAJOR="$PJ_JAVA_MAJOR"
+                    confirm_back=menu
+                    stage=confirm
+                else
+                    pj_log '✖ 请输入本机 JDK 编号或 n / q。'
+                    return 2
+                fi
+                ;;
+            major)
+                pj_read_config_line "$(jobs_prompt_render "Java 主版本（回车 ${default_major}；← 返回 JDK 选择；q 取消）：")" || result=$?
+                if (( result == 10 )); then
+                    stage=menu
+                    continue
+                fi
+                (( result == 0 )) || return 130
+                requested="$REPLY"
+                [[ "$requested" != [qQ] ]] || return 130
+                [[ -n "$requested" ]] || requested="$default_major"
+                [[ "$requested" == <-> && ${#requested} -le 2 && "$requested" -ge 8 && "$requested" -le 99 ]] || { pj_log '✖ 主版本须为 8–99 之间的整数。'; return 2; }
+                PJ_SELECTED_MAJOR="$(( 10#$requested ))"
+                PJ_SELECTED_HOME=""
+                for candidate in "${PJ_HOMES[@]}"; do
+                    pj_probe_jdk "$candidate" || continue
+                    if [[ "$PJ_JAVA_MAJOR" == "$PJ_SELECTED_MAJOR" ]]; then PJ_SELECTED_HOME="$PJ_JAVA_HOME"; break; fi
+                done
+                confirm_back=major
+                stage=confirm
+                ;;
+            confirm)
+                pj_confirm_selection "$confirm_back" || result=$?
+                if (( result == 10 )); then
+                    stage="$confirm_back"
+                    continue
+                fi
+                return "$result"
+                ;;
+        esac
     done
-    pj_log 'n、安装 / 复用指定 Java 主版本；q、取消'
-    IFS= read -r "answer?$(jobs_prompt_render "选择编号（回车进入 Java ${default_major} 安装 / 复用；q 取消）：")" || return 130
-    [[ "$answer" != [qQ] ]] || return 130
-    if [[ -z "$answer" || "$answer" == [nN] ]]; then
-        IFS= read -r "requested?$(jobs_prompt_render "Java 主版本（回车 ${default_major}；q 取消）：")" || return 130
-        [[ "$requested" != [qQ] ]] || return 130
-        [[ -n "$requested" ]] || requested="$default_major"
-        [[ "$requested" == <-> && ${#requested} -le 2 && "$requested" -ge 8 && "$requested" -le 99 ]] || { pj_log '✖ 主版本须为 8–99 之间的整数。'; return 2; }
-        PJ_SELECTED_MAJOR="$(( 10#$requested ))"
-        PJ_SELECTED_HOME=""
-        for candidate in "${PJ_HOMES[@]}"; do
-            pj_probe_jdk "$candidate" || continue
-            if [[ "$PJ_JAVA_MAJOR" == "$PJ_SELECTED_MAJOR" ]]; then PJ_SELECTED_HOME="$PJ_JAVA_HOME"; break; fi
-        done
-    elif [[ "$answer" == <-> && ${#answer} -le 5 ]] && (( 10#$answer >= 1 && 10#$answer <= ${#PJ_HOMES} )); then
-        PJ_SELECTED_HOME="${PJ_HOMES[$(( 10#$answer ))]}"
-        pj_probe_jdk "$PJ_SELECTED_HOME" || return 1
-        PJ_SELECTED_MAJOR="$PJ_JAVA_MAJOR"
-    else
-        pj_log '✖ 请输入本机 JDK 编号或 n / q。'
-        return 2
-    fi
 }
 # 具体版本再次确认，安装和项目写入都排在此门禁之后。
 pj_confirm_selection() {
-    local answer=""
+    local back_target='JDK 选择'
+    [[ "${1:-}" != major ]] || back_target='主版本输入'
     pj_log "➤ 即将绑定 Java ${PJ_SELECTED_MAJOR}：${PJ_SELECTED_HOME:-将从 Homebrew 安装 openjdk@${PJ_SELECTED_MAJOR}}"
     pj_log "➤ 项目声明：$PJ_PROJECT/.java-version；缺少 jEnv 时安装 jenv。"
-    if ! IFS= read -r "answer?$(jobs_prompt_render '按回车安装 / 切换；任意非空输入取消：')" || [[ -n "$answer" ]]; then return 130; fi
+    pj_read_config_line "$(jobs_prompt_render "按回车安装 / 切换；← 返回${back_target}；任意非空输入取消：")" || {
+        local result=$?
+        (( result != 10 )) || return 10
+        return 130
+    }
+    [[ -z "$REPLY" ]] || return 130
 }
 # 在已有 Homebrew 上验证真实前缀；缺失时停止，不自动安装包管理器。
 pj_find_brew() {
@@ -726,7 +791,7 @@ pj_find_brew() {
     return 1
 }
 # 来源先于真实安装展示，完整保留 brew 的失败退出码。
-pj_brew_install_once() {
+pj_brew_install() {
     local formula="$1" result=0
     pj_log '━━━━━━━━━━ 来源｜安装 ━━━━━━━━━━'
     pj_log "📦 对象：${formula}"
@@ -734,14 +799,13 @@ pj_brew_install_once() {
     pj_log "📥 配方地址：https://formulae.brew.sh/formula/${formula}"
     pj_log "📂 目标：$PJ_BREW_PREFIX 的本机共享安装目录；不创建系统 Java 链接。"
     pj_log '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
-    HOMEBREW_NO_AUTO_UPDATE=1 "$PJ_BREW" install --formula "$formula" 2>&1 | pj_strip_ansi | /usr/bin/tee -a "$PJ_LOG_FILE"
+    if (( ! $+functions[hb_package_install] )); then
+        source "$(jobs_layout_file "$(jobs_layout_directory "${(%):-%x}")/SetupHomebrew.zsh")" || return $?
+    fi
+    hb_package_install "$PJ_BREW" --formula "$formula" 2>&1 | pj_strip_ansi | /usr/bin/tee -a "$PJ_LOG_FILE"
     result=${pipestatus[1]}
     if (( result )); then pj_log "✖ brew install --formula ${formula} 失败（${result}），已停止；请检查上方来源和 Homebrew 输出。"; fi
     return "$result"
-}
-# 必需JDK获取失败自动重试，健康版本不升级；保留原有版本选择。
-pj_brew_install() {
-    jobs_sdk_retry "JDK / 工具 $1" "$PJ_LOG_FILE" pj_brew_install_once "$@"
 }
 # 健康的 jEnv / JDK 直接复用，缺失时持续获取。
 pj_ensure_dependencies() {
@@ -894,7 +958,7 @@ pj_run_requested_action() {
     local result=0
     pj_initialize_runtime || return $?
     if [[ "$PJ_MODE" == check ]]; then pj_check_project; return $?; fi
-    pj_read_config && pj_check_gradle_criteria && pj_discover_jdks && pj_choose_jdk && pj_confirm_selection && pj_ensure_dependencies && pj_register_jdk && pj_write_project_config || result=$?
+    pj_read_config && pj_check_gradle_criteria && pj_discover_jdks && pj_choose_jdk && pj_ensure_dependencies && pj_register_jdk && pj_write_project_config || result=$?
     if (( result == 130 )); then pj_log '➤ 已取消 Java 环境切换。'; fi
     if (( result != 0 && result != 130 )); then pj_log "✖ 操作失败（${result}）；日志与快照：$PJ_RUN_DIR"; fi
     pj_cleanup_transaction

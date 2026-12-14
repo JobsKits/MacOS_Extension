@@ -1,6 +1,6 @@
 #!/bin/zsh
 # 脚本自述：
-# - 只供 source：复用 CocoaPods 独立脚本的 Homebrew 检测、系统/用户安装及复检流程。
+# - 配置流程与平台体检复用：复用 CocoaPods 独立脚本的 Homebrew 检测、系统/用户安装及复检流程。
 # - 缺失时由本人选择安装路径：精确YES为系统目录，其它输入为用户目录；不写任何Shell启动文件。
 # - CLT或Apple许可由本人处理；安装失败不自动改用另一位置，不继续下游。
 
@@ -365,6 +365,62 @@ jobs_prompt_tee() {
 # JOBS_INPUT_CHOICE_STYLE_END
 
 typeset -g HB_SETUP_BREW="" HB_SETUP_PREFIX="" HB_SETUP_MODE=""
+# 与 brew 本身保持相同的系统、前缀与用户配置读取路径，显式空值也保留。
+hb_custom_download_sources() {
+    local prefix="$1" variable="" config="" user_dir="$HOME/.homebrew"
+    if [[ -n "${XDG_CONFIG_HOME:-}" ]]; then
+        user_dir="$XDG_CONFIG_HOME/homebrew"
+    elif [[ -n "${HOMEBREW_XDG_CONFIG_HOME:-}" ]]; then
+        user_dir="$HOMEBREW_XDG_CONFIG_HOME/homebrew"
+    fi
+    for variable in HOMEBREW_API_DOMAIN HOMEBREW_BOTTLE_DOMAIN HOMEBREW_ARTIFACT_DOMAIN HOMEBREW_BREW_GIT_REMOTE HOMEBREW_CORE_GIT_REMOTE HOMEBREW_NO_INSTALL_FROM_API HOMEBREW_CURLRC; do
+        (( ${+parameters[$variable]} )) && return 0
+    done
+    for config in /etc/homebrew/brew.env "$prefix/etc/homebrew/brew.env" "$user_dir/brew.env"; do
+        if [[ -r "$config" ]] && /usr/bin/grep -Eq '^[[:space:]]*(export[[:space:]]+)?HOMEBREW_(API_DOMAIN|BOTTLE_DOMAIN|ARTIFACT_DOMAIN|BREW_GIT_REMOTE|CORE_GIT_REMOTE|NO_INSTALL_FROM_API|CURLRC)[[:space:]]*=' "$config"; then return 0; fi
+    done
+    return 1
+}
+
+# 只在包获取阶段换源。成功下载由 Homebrew 验证签名与摘要，安装阶段只执行一次。
+hb_package_install() (
+    setopt localoptions pipefail
+    local brew="$1" kind="$2" package="$3" action="${4:-install}" route="" result=0
+    [[ "$action" == install || "$action" == reinstall ]] || return 2
+    local file="" prefix=""
+    local -a fetch_flags routes=(official)
+    [[ "$brew" == /* && -x "$brew" ]] || return 2
+    case "$kind" in
+        --formula) fetch_flags=(--deps --formula) ;;
+        --cask) fetch_flags=(--cask) ;;
+        *) return 2 ;;
+    esac
+    [[ -n "$package" && "$package" != -* ]] || return 2
+    export HOMEBREW_NO_AUTO_UPDATE=1
+    # 私有 tap、显式源和 brew.env 均由 brew 自行解释，空的显式值同样保留。
+    prefix="$("$brew" --prefix 2>/dev/null)" || return $?
+    if [[ "$package" =~ '^[A-Za-z0-9+_.@-]+$' ]] && ! hb_custom_download_sources "$prefix"; then
+        routes+=(https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles https://mirrors.ustc.edu.cn/homebrew-bottles)
+    fi
+    file="$(umask 077; /usr/bin/mktemp "${TMPDIR:-/tmp}/JobsBrewFetch.XXXXXX")" || return 1
+    trap '/bin/rm -f -- "$file"' EXIT
+    for route in "${routes[@]}"; do
+        if [[ "$route" != official ]]; then
+            export HOMEBREW_API_DOMAIN="$route/api" HOMEBREW_BOTTLE_DOMAIN="$route"
+            print -u2 -r -- "➤ Homebrew 官方下载未完成，本次下载改用：$route"
+        fi
+        "$brew" fetch "${fetch_flags[@]}" "$package" 2>&1 | /usr/bin/tee "$file"
+        result=${pipestatus[1]}
+        (( result )) || break
+        case "$result" in 10|20|126|127|129|130|131|137|143) return "$result" ;; esac
+        # 磁盘/权限、配方、签名或校验错误不是网络故障。
+        /usr/bin/grep -Eiq 'checksum|signature|sha-?256 mismatch|permission denied|no space left|operation not permitted|no available formula|is unavailable' "$file" && return "$result"
+        /usr/bin/grep -Eiq 'failed to download|download failed|curl: \((5|6|7|18|22|28|35|52|55|56|92)\)|could not resolve|couldn.t connect|connection (reset|refused)|timed out|HTTP[^[:alnum:]]+(403|404|408|429|5[0-9]{2})' "$file" || return "$result"
+    done
+    (( result == 0 )) || return "$result"
+    "$brew" "$action" "$kind" "$package"
+)
+
 # 检查真实可执行性及安装前缀，存在坏shim按不可用处理。
 hb_setup_probe() {
     local candidate="$1" prefix=""
@@ -405,19 +461,135 @@ hb_setup_choose_mode() {
     [[ "$(/usr/bin/uname -m)" != arm64 ]] || system_prefix=/opt/homebrew
     pe_log "⚠ Homebrew缺失。精确输入YES安装到系统标准目录$system_prefix，官方安装器可能要求管理员授权。"
     jobs_prompt_output pe_log "➤ 其它输入或直接回车安装到用户目录${JOBS_HOMEBREW_INSTALL_PREFIX:-$HOME/.local/homebrew}；失败不切换位置。Ctrl+C取消。"
-    IFS= read -r "answer?$(jobs_prompt_render 'Homebrew安装位置：')" || return 130
+    IFS= pe_await_input read -r "answer?$(jobs_prompt_render 'Homebrew安装位置：')" || return 130
     if [[ "$answer" == YES ]]; then HB_SETUP_MODE=system; else HB_SETUP_MODE=user; fi
 }
+hb_network_git() {
+    GIT_TERMINAL_PROMPT=0 /usr/bin/git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=30 "$@"
+}
+
+# 国内动态脚本另与已核实的官方摘要或独立的 Homebrew/install Git 镜像交叉确认。
+hb_setup_installer() {
+    local target="$1" url="" rc=0 got="" reference="$PE_RUN_DIR/homebrew-installer-source"
+    local -a headers
+    for url in https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh \
+        'https://api.github.com/repos/Homebrew/install/contents/install.sh?ref=HEAD' \
+        https://mirrors.ustc.edu.cn/misc/brew-install.sh; do
+        headers=()
+        [[ "$url" != https://api.github.com/* ]] || headers=(-H 'Accept: application/vnd.github.raw+json')
+        rc=0
+        pe_run_logged /usr/bin/curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 5 --max-time 30 "${headers[@]}" "$url" -o "$target" || rc=$?
+        case "$rc" in 0) ;; 5|6|7|18|22|28|35|52|55|56|92) continue ;; *) return "$rc" ;; esac
+        [[ -s "$target" && "$(/usr/bin/head -n1 "$target")" == '#!/bin/bash' ]] && /bin/bash -n "$target" || { pe_log '✖ Homebrew 安装脚本内容无效。'; return 1; }
+        if [[ "$url" == https://mirrors.ustc.edu.cn/* ]]; then
+            got="$(/usr/bin/shasum -a 256 "$target")" || return 1
+            if [[ "${got%% *}" != 1a3e980f037257256f665a6dd3a67091d6f760e62459ea73c1bbd2e454c6530b ]]; then
+                /usr/bin/git init -q "$reference" && pe_run_logged hb_network_git -C "$reference" fetch --depth 1 https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/install.git HEAD || return $?
+                /usr/bin/git -C "$reference" show FETCH_HEAD:install.sh > "$reference/verified-install.sh" &&
+                    /usr/bin/cmp -s "$reference/verified-install.sh" "$target" || { pe_log '✖ 镜像安装器与独立来源不一致。'; return 1; }
+            fi
+        fi
+        pe_log "✔ Homebrew 安装器来源：$url"
+        return 0
+    done
+    return "$rc"
+}
+
+# 在安装前获取完整 Git 对象；临时 Git 重写仅用于安装进程，origin 由原安装器按原地址保存。
+hb_setup_run_installer() (
+    local installer="$1" url="" rc=0 pinned="" expected="" local_repo=""
+    local official=https://github.com/Homebrew/brew
+    if hb_custom_download_sources "${2:-/usr/local}" || (( ${+GIT_CONFIG_PARAMETERS} || ${+GIT_CONFIG_COUNT} )) ||
+       /usr/bin/git config --get-regexp '^url\..*\.insteadof$' >/dev/null 2>&1; then
+        pe_run_logged /bin/bash "$installer"
+        return $?
+    fi
+    local_repo="$(/usr/bin/mktemp -d "$PE_RUN_DIR/homebrew-git.XXXXXX")" || return 1
+    /usr/bin/git init --bare --quiet "$local_repo" || return $?
+    for url in "$official" https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git https://mirrors.ustc.edu.cn/brew.git; do
+        pe_log "➤ 正在获取 Homebrew Git 对象：$url"
+        rc=0
+        expected="$(hb_network_git ls-remote --exit-code "$url" HEAD)" || rc=$?
+        case "$rc" in 129|130|131|137|143) return "$rc" ;; esac
+        (( rc == 0 )) || continue
+        expected="${expected%%[[:space:]]*}"
+        [[ "$expected" =~ '^[0-9a-f]{40}$' ]] || { rc=1; continue; }
+        [[ -n "$pinned" ]] || pinned="$expected"
+        pe_run_logged hb_network_git -C "$local_repo" fetch --force --tags "$url" '+refs/heads/*:refs/heads/*' || rc=$?
+        case "$rc" in 129|130|131|137|143) return "$rc" ;; esac
+        (( rc == 0 )) || continue
+        /usr/bin/git -C "$local_repo" cat-file -e "$pinned^{commit}" || { rc=1; continue; }
+        local main_branch=""
+        main_branch="$(/usr/bin/git -C "$local_repo" for-each-ref --format='%(refname)' --points-at "$expected" refs/heads | /usr/bin/awk '$0=="refs/heads/main" || $0=="refs/heads/master" {print;exit}')" || return 1
+        [[ -n "$main_branch" ]] || { rc=1; continue; }
+        /usr/bin/git -C "$local_repo" symbolic-ref HEAD "$main_branch" && /usr/bin/git -C "$local_repo" fsck --connectivity-only --no-dangling || return $?
+        if [[ "$url" != "$official" ]] && (( ! ${+HOMEBREW_API_DOMAIN} && ! ${+HOMEBREW_BOTTLE_DOMAIN} && ! ${+HOMEBREW_ARTIFACT_DOMAIN} )); then
+            local bottle=https://mirrors.ustc.edu.cn/homebrew-bottles
+            [[ "$url" != *tuna.tsinghua.edu.cn* ]] || bottle=https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles
+            export HOMEBREW_API_DOMAIN="$bottle/api" HOMEBREW_BOTTLE_DOMAIN="$bottle"
+        fi
+        export GIT_CONFIG_COUNT=2
+        export GIT_CONFIG_KEY_0="url.$local_repo.insteadOf" GIT_CONFIG_VALUE_0="$official"
+        export GIT_CONFIG_KEY_1="url.$local_repo.insteadOf" GIT_CONFIG_VALUE_1="$official.git"
+        pe_run_logged /bin/bash "$installer"
+        return $?
+    done
+    return "$rc"
+)
+
 # 系统路线仅执行Homebrew官方安装器，由官方处理权限和交互。
 hb_setup_install_system() {
     local installer="$PE_RUN_DIR/homebrew-install.sh" prefix=/usr/local
     [[ "$(/usr/bin/uname -m)" != arm64 ]] || prefix=/opt/homebrew
     pe_log "📥 来源：https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh；目标：$prefix。"
-    pe_run_logged /usr/bin/curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh --output "$installer" || return $?
-    pe_run_logged /bin/bash "$installer" || return $?
+    hb_setup_installer "$installer" && hb_setup_run_installer "$installer" "$prefix" || return $?
     hb_setup_probe "$prefix/bin/brew"
 }
 # 用户路线固定官方稳定tag，先完整下载再发布，不覆盖已有非空安装。
+# 先确认稳定标签与提交；抓取中断时可在同一暂存仓库从下一镜像继续。
+hb_setup_fetch_stable() {
+    local stage="$1" tag="" pinned="" candidate="" origin=https://github.com/Homebrew/brew.git
+    local list="$stage/brew-tags" row="" declared="" result=1 code=0 actual=""
+    local -a repositories=("$origin" https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git https://mirrors.ustc.edu.cn/brew.git)
+    if (( ${+HOMEBREW_BREW_GIT_REMOTE} )); then
+        origin="${HOMEBREW_BREW_GIT_REMOTE:-$origin}"
+        repositories=("$origin")
+    else
+        # release API 的 tag 是首选；API 不通时从受信仓库的正式标签读取。
+        if pe_run_logged /usr/bin/curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 5 --max-time 15 https://api.github.com/repos/Homebrew/brew/releases/latest --output "$stage/release.json"; then
+            declared="$(/usr/bin/plutil -extract tag_name raw -o - "$stage/release.json" 2>/dev/null)" || return 1
+            [[ "$declared" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { pe_log '✖ 官方稳定版本元数据无效。'; return 1; }
+        else
+            code=$?
+            case "$code" in 5|6|7|18|22|28|35|52|55|56|92) ;; *) return "$code" ;; esac
+        fi
+    fi
+    pe_run_logged /usr/bin/git init -q "$stage/brew" || return $?
+    for candidate in "${repositories[@]}"; do
+        result=0
+        hb_network_git ls-remote --tags --sort=-version:refname "$candidate" "refs/tags/${declared:-[0-9]*}" "refs/tags/${declared:-[0-9]*}^{}" > "$list" || result=$?
+        case "$result" in 129|130|131|137|143) return "$result" ;; esac
+        (( result == 0 )) || continue
+        if [[ -z "$tag" ]]; then
+            tag="${declared:-$(/usr/bin/awk '$2 ~ /^refs\/tags\/[0-9]+\.[0-9]+\.[0-9]+$/ {sub(/^refs\/tags\//,"",$2);print $2;exit}' "$list")}"
+        fi
+        [[ "$tag" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { result=1; continue; }
+        row="$(/usr/bin/awk -v ref="refs/tags/$tag" '$2==ref {tag=$1} $2==ref "^{}" {peeled=$1} END {print (peeled ? peeled : tag)}' "$list")"
+        [[ "$row" =~ '^[a-fA-F0-9]{40}$' ]] || { result=1; continue; }
+        [[ -z "$pinned" ]] && pinned="$row"
+        [[ "$row" == "$pinned" ]] || { pe_log "⚠ 镜像上标签 $tag 的提交与已确认的版本不同。"; result=1; continue; }
+        pe_log "➤ 获取 Homebrew 稳定标签 $tag · ${pinned[1,12]}。"
+        pe_run_logged hb_network_git -C "$stage/brew" fetch --depth 1 --no-tags "$candidate" "refs/tags/$tag" || result=$?
+        case "$result" in 129|130|131|137|143) return "$result" ;; esac
+        (( result == 0 )) || continue
+        actual="$(/usr/bin/git -C "$stage/brew" rev-parse --verify 'FETCH_HEAD^{commit}')" || return 1
+        [[ "$actual" == "$pinned" ]] || { pe_log '✖ 下载内容与确认提交不一致。'; return 1; }
+        /usr/bin/git -C "$stage/brew" checkout --detach "$actual" && /usr/bin/git -C "$stage/brew" remote add origin "$origin" || return $?
+        return 0
+    done
+    return "$result"
+}
+
 hb_setup_install_user() {
     local prefix="${JOBS_HOMEBREW_INSTALL_PREFIX:-$HOME/.local/homebrew}" stage="" tag="" result=0
     [[ "$prefix" == /* && "$prefix" != / && "$prefix" != *[[:space:]:]* && ! -L "$prefix" ]] || { pe_log '✖ 用户Homebrew前缀须为不含空白/冒号的普通绝对目录。'; return 1; }
@@ -426,11 +598,7 @@ hb_setup_install_user() {
     /bin/mkdir -p "${prefix:h}" || return 1
     stage="$(/usr/bin/mktemp -d "${prefix:h}/.jobs-homebrew.XXXXXX")" || return 1
     pe_log "📥 来源：https://api.github.com/repos/Homebrew/brew/releases/latest → https://github.com/Homebrew/brew.git；目标：$prefix。"
-    pe_run_logged /usr/bin/curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 https://api.github.com/repos/Homebrew/brew/releases/latest --output "$stage/release.json" || return $?
-    tag="$(/usr/bin/plutil -extract tag_name raw -o - "$stage/release.json" 2>/dev/null)" || return 1
-    [[ "$tag" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { pe_log '✖ 官方稳定版本元数据无效；保留下载现场。'; return 1; }
-    pe_log "➤ Homebrew官方固定tag：$tag；用户路径安装可能需要本机编译依赖。"
-    pe_run_logged /usr/bin/env GIT_TERMINAL_PROMPT=0 /usr/bin/git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=60 clone --progress --depth 1 --branch "$tag" --single-branch https://github.com/Homebrew/brew.git "$stage/brew" || return $?
+    hb_setup_fetch_stable "$stage" || return $?
     pe_run_logged /usr/bin/git -C "$stage/brew" checkout -b stable || return $?
     pe_run_logged /usr/bin/git -C "$stage/brew" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' || return $?
     /bin/mkdir -p "$stage/brew/Cellar" "$stage/brew/Caskroom" "$stage/brew/etc" "$stage/brew/var" || return 1
@@ -466,3 +634,14 @@ pe_prepare_homebrew() {
     actual_version="$(HOMEBREW_NO_AUTO_UPDATE=1 "$PJ_BREW" --version 2>/dev/null | /usr/bin/head -1)"
     pe_event flutter.bootstrap flutter 'Homebrew基础工具' succeeded "$PJ_BREW" "${actual_version:-版本未读取}"
 }
+
+# 体检完成后，只安装确认清单内的组件，并沿用已有 Homebrew 安装位置选择。
+if [[ "$ZSH_EVAL_CONTEXT" == toplevel && "${1:-}" == --doctor-install ]]; then
+    [[ $# == 3 && ( "$3" == cocoapods || "$3" == google-chrome ) ]] || exit 2
+    doctor_tools="$(jobs_layout_directory "${(%):-%x}")"
+    source "$(jobs_layout_file "$doctor_tools/ProjectEnvironment.zsh")" || exit $?
+    pe_validate_project "$2" && pe_initialize_runtime && pe_prepare_homebrew || exit $?
+    doctor_kind=--formula
+    [[ "$3" != google-chrome ]] || doctor_kind=--cask
+    pe_run_logged hb_package_install "$PJ_BREW" "$doctor_kind" "$3"
+fi

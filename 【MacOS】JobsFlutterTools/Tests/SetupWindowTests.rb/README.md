@@ -22,7 +22,7 @@ ruby "./SetupWindowTests.rb"
 
 ## 二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-- `test_real_embedded_terminal_fzf_input_resize_events_and_complete_private_log`
+- `test_real_embedded_terminal_fzf_input_resize_events_and_complete_private_log` 在真实 WKWebView 和 PTY 中验证圆形电源键启停、等待暂停与恢复、固定计时位置、选区复制和控制键传递。复制测试使用独立剪贴板。
 
 终端输出通过、失败和跳过；非零退出表示失败。临时夹具、日志及子进程按用例输出定位。目录迁移与语法检查不代表真实安装、设备、GUI或目标系统业务已验收。
 

@@ -108,6 +108,19 @@ ap_reuse_sdk_location() {
             export ANDROID_HOME="$candidate"
         fi
     fi
+    [[ "${AP_WITH_EMULATOR:-0}" == 1 ]] || return 0
+    # Flutter 的显式 android-sdk 比 ANDROID_HOME 优先；只读取显式值，保留空 SDK 的引导路径。
+    local settings="" override=""
+    settings="$(android_timed 60 "$AP_FLUTTER" config --list)" || { pe_log '✖ 无法读取所选 Flutter 的 Android SDK 配置。'; return 1; }
+    override="$(print -r -- "$settings" | /usr/bin/sed -n 's/^  android-sdk: //p')"
+    if [[ -n "$override" && "$override" != '(Not set)' ]]; then
+        [[ "$override" == /* ]] || { pe_log "✖ Flutter 配置的 Android SDK 不是绝对路径：$override"; return 1; }
+        if [[ -n "$candidate" && "${candidate:A}" != "${override:A}" ]]; then
+            pe_log "✖ 工程 sdk.dir 为 $candidate，Flutter 配置的 Android SDK 为 $override。请统一二者后重新配置。"
+            return 1
+        fi
+        export ANDROID_HOME="$override"
+    fi
 }
 # 复用原内核的SDK与官方CLT引导，限定为子进程，不切换项目Java配置。
 ap_prepare_tools() {
@@ -131,6 +144,9 @@ ap_resolve_packages() {
     local catalog="" rows="" result=0
     ap_event platforms 'platform / build-tools' running '读取官方稳定组件清单和工程要求'
     catalog="$(jobs_sdk_retry 'Android远程SDK组件清单' "$LOG_FILE" android_remote_images_once 2> >(pe_filter_log >&2))" || return $?
+    if [[ "${AP_WITH_EMULATOR:-0}" == 1 ]]; then
+        AP_REMOTE_PLAY_IMAGE="$(print -r -- "$catalog" | ap_preferred_play_image)" || return 1
+    fi
     if [[ -z "$AP_API" ]]; then
         rows="$(print -r -- "$catalog" | /usr/bin/sed -nE 's/^[[:space:]]*platforms;android-([0-9]+)[[:space:]]*\|.*/\1/p' | /usr/bin/sort -nu | /usr/bin/awk '{ print $0 "\tAndroid API " $0 }')"
         [[ -n "$rows" ]] || { pe_log '✖ 没有可选稳定Android平台；请检查SDK官方清单。'; return 1; }
@@ -215,6 +231,58 @@ ap_install_packages() {
     [[ -z "$AP_CMAKE" ]] || native_version="${native_version:+$native_version · }CMake ${actual_cmake:-版本未读取}"
     ap_event native 'NDK / CMake' succeeded "工程要求NDK ${AP_NDK:-未声明} / CMake ${AP_CMAKE:-未声明}" "${native_version:-工程未声明}"
 }
+# Flutter 的创建入口只匹配整数 API 的 Google Play 镜像。接受官方清单行和本地包 ID。
+ap_preferred_play_image() {
+    /usr/bin/awk -F '|' -v abi="$ANDROID_SIM_ABI" '
+        {
+            id=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", id)
+            if (id !~ ("^system-images;android-[0-9]+;google_apis_playstore;" abi "$")) next
+            split(id, parts, ";"); sub(/^android-/, "", parts[2])
+            if (parts[2]+0 > api) { api=parts[2]+0; selected=id }
+        }
+        END { if (selected != "") print selected }
+    '
+}
+# Flutter 优先 latest，再按版本倒序查找，最后回退旧 tools/bin；Jobs 私有引导目录用于安装。
+ap_flutter_avdmanager() {
+    setopt localoptions numericglobsort
+    local tool
+    for tool in "$ANDROID_SIM_SDK/cmdline-tools/latest/bin/avdmanager" \
+                "$ANDROID_SIM_SDK"/cmdline-tools/[0-9]*/bin/avdmanager(NOn) \
+                "$ANDROID_SIM_SDK/tools/bin/avdmanager"; do
+        [[ -f "$tool" ]] || continue
+        print -r -- "$tool"
+        return 0
+    done
+    return 1
+}
+ap_prepare_emulator() {
+    local manager="" devices="" image="" installed=""
+    ap_event emulator 'Android 模拟器' running "检查 avdmanager、emulator 和 $ANDROID_SIM_ABI Google Play 系统镜像"
+    if ! manager="$(ap_flutter_avdmanager)"; then
+        android_install_package 'cmdline-tools;latest' || return $?
+        manager="$(ap_flutter_avdmanager)" || { pe_log '✖ 安装后 Flutter 仍找不到 avdmanager。'; return 1; }
+    fi
+    devices="$(android_timed 20 "$manager" list device -c)" || { pe_log "✖ Flutter 使用的 avdmanager 无法列出机型：$manager"; return 1; }
+    if ! print -r -- "$devices" | /usr/bin/grep -Ex 'pixel|pixel_xl' >/dev/null; then
+        pe_log "✖ $manager 未列出 Flutter 创建入口需要的 Pixel 机型。"
+        return 1
+    fi
+    android_ensure_emulator || return $?
+    installed="$(android_installed_images)" || return $?
+    image="$(print -r -- "$installed" | ap_preferred_play_image)" || return 1
+    if [[ -z "$image" ]]; then
+        image="$AP_REMOTE_PLAY_IMAGE"
+        [[ -n "$image" ]] || { pe_log "✖ 官方稳定清单中没有适配 $ANDROID_SIM_ABI 的整数 API Google Play 系统镜像。"; return 1; }
+        android_install_package "$image" || return $?
+        installed="$(android_installed_images)" || return $?
+        if ! print -r -- "$installed" | /usr/bin/grep -Fx -- "$image" >/dev/null; then
+            pe_log "✖ 安装后未检测到完整的系统镜像：$image"
+            return 1
+        fi
+    fi
+    ap_event emulator 'Android 模拟器' succeeded "已验证 $manager、模拟器本体与镜像" "$image"
+}
 # 原子合并sdk.dir，保留其他键，并检查选择期间的并发编辑。
 ap_write_sdk_config() {
     local config="$AP_PROJECT/android/local.properties" before="" after="" staging=""
@@ -239,11 +307,14 @@ ap_write_sdk_config() {
 }
 # 在隔离子Shell中组合现有工具内核，失败保留真实节点与原始日志。
 ap_prepare_android() {
-    local result=0
+    local result=0 AP_WITH_EMULATOR=0 AP_REMOTE_PLAY_IMAGE=""
+    [[ "${4:-}" != --with-emulator ]] || AP_WITH_EMULATOR=1
     AP_PROJECT="$1" AP_FLUTTER="$2" AP_SELECTED_JAVA="$3"
     source "$(jobs_layout_file "$PE_TOOLS_DIR/AndroidSdkSupport.zsh")" || return $?
     pe_event platforms.android platforms 'Android工具链' running '复用现有SDK引导和组件安装内核'
-    ap_check_project && ap_read_requirements && ap_prepare_tools && ap_resolve_packages && ap_review_licenses && ap_install_packages && ap_write_sdk_config || result=$?
+    ap_check_project && ap_read_requirements && ap_prepare_tools && ap_resolve_packages && ap_review_licenses && ap_install_packages || result=$?
+    if (( result == 0 && AP_WITH_EMULATOR )); then ap_prepare_emulator || result=$?; fi
+    if (( result == 0 )); then ap_write_sdk_config || result=$?; fi
     if (( result != 0 )); then
         local state=failed
         (( result != 3 && result != 130 )) || state=attention
