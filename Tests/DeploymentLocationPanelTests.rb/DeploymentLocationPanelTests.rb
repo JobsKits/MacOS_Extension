@@ -418,7 +418,7 @@ class DeploymentLocationPanelTests < Minitest::Test
               pump { !isRunning }
               expect(lastExitStatus == 0 && statusLabels["path_copier"]!.stringValue == "已清理", "cleanup has its own completion state")
               expect(installationTiming.elapsed == 12 && uninstallationTiming.elapsed == 34 && cleanupTiming.elapsed > 0, "cleanup preserves both installation and uninstallation clocks")
-              expect(executionLabel!.stringValue.contains("清理总用时") && installButton!.title == "安装 / 更新", "cleanup completion restores the original tab action")
+              expect(elapsedTitleLabel.stringValue == "清理总用时" && elapsedValueLabel.stringValue == formattedElapsedTime(cleanupTiming.elapsed) && !executionLabel!.stringValue.contains("用时") && installButton!.title == "安装 / 更新", "cleanup completion restores the original tab action")
               let capture = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JOBS_TEST_ARGUMENTS"]!)
               var arguments = try Data(contentsOf: capture).split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
               expect(arguments == ["--non-interactive", "--action", "cleanup", "--features", "path_copier", "--install-location", "applications"], "independent cleanup sends no install or post-install cleanup request")

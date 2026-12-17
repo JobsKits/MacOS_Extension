@@ -535,18 +535,20 @@ class ManagerLogInteractionTests < Minitest::Test
               }
               let logApplication = NSApplication.shared
               let oldApplicationAppearance = logApplication.appearance
-              preferences.theme = "system"
-              logApplication.appearance = NSAppearance(named: .aqua)
-              applyPanelPreferences()
-              pump()
-              expect(text.backgroundColor.isEqual(ManagerLogPalette(dark: false).background), "system mode starts with application light appearance")
-              logApplication.appearance = NSAppearance(named: .darkAqua)
-              pump()
-              let systemErrorColor = storage.attribute(.foregroundColor, at: errorRange.location, effectiveRange: nil) as! NSColor
-              expect(text.backgroundColor.isEqual(ManagerLogPalette(dark: true).background), "system appearance callback updates existing background automatically")
-              expect(systemErrorColor.isEqual(ManagerLogPalette(dark: true).foreground(.error)), "system appearance callback updates existing semantic colors automatically")
-              expect(text.string == savedText && text.selectedRanges == savedSelection, "system appearance change preserves diagnostic and selection")
-              expect(samePoint(savedOrigin, scroll.contentView.bounds.origin), "system appearance change preserves viewport")
+              for mode in ["system", "liquidGlass"] {
+                  preferences.theme = mode
+                  logApplication.appearance = NSAppearance(named: .aqua)
+                  applyPanelPreferences()
+                  pump()
+                  expect(text.backgroundColor.isEqual(ManagerLogPalette(dark: false).background), "system mode starts with application light appearance")
+                  logApplication.appearance = NSAppearance(named: .darkAqua)
+                  pump()
+                  let systemErrorColor = storage.attribute(.foregroundColor, at: errorRange.location, effectiveRange: nil) as! NSColor
+                  expect(text.backgroundColor.isEqual(ManagerLogPalette(dark: true).background), "system appearance callback updates existing background automatically")
+                  expect(systemErrorColor.isEqual(ManagerLogPalette(dark: true).foreground(.error)), "system appearance callback updates existing semantic colors automatically")
+                  expect(text.string == savedText && text.selectedRanges == savedSelection, "system appearance change preserves diagnostic and selection")
+                  expect(samePoint(savedOrigin, scroll.contentView.bounds.origin), "system appearance change preserves viewport")
+              }
               logApplication.appearance = oldApplicationAppearance
               try logHandle!.synchronize()
               let disk = try String(contentsOf: path, encoding: .utf8)

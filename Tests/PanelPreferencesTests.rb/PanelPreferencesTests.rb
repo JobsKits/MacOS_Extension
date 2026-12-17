@@ -455,6 +455,23 @@ class PanelPreferencesTests < Minitest::Test
                       preferences.language = language
                       applyPanelPreferences()
                       expect(window === originalWindow, "internationalization updates existing controls")
+                      installationTiming.hasStarted = true
+                      for blocked in [true, false] {
+                          appManagementBlocked = blocked
+                          refreshCleanupBuildProductsOption()
+                          for seconds in [9, 1889, 35_999_999] {
+                              installationTiming.elapsed = TimeInterval(seconds)
+                              refreshElapsedTime()
+                              expect(elapsedValueLabel.superview === headerView && !elapsedValueLabel.isHidden, "elapsed time belongs to the header")
+                              expect(elapsedValueLabel.font!.pointSize >= (size.width >= 1440 ? 50 : 20), "elapsed time remains prominent")
+                              for label in [elapsedTitleLabel, elapsedValueLabel] {
+                                  verifyLocalizedBounds(label, context: "\(language) header clock")
+                                  for other in headerView!.subviews where other !== label && !other.isHidden {
+                                      expect(!other.frame.intersects(label.frame), "\(language) clock clears \(other) at \(size)")
+                                  }
+                              }
+                          }
+                      }
                       let availableContent = NSWindow.contentRect(forFrameRect: NSRect(origin: .zero, size: size), styleMask: window!.styleMask)
                       expect(window!.frame.width <= size.width && window!.frame.height <= size.height, "each localized window fits the display after layout")
                       expect(window!.contentMinSize.width <= availableContent.width && window!.contentMinSize.height <= availableContent.height,
@@ -505,7 +522,7 @@ class PanelPreferencesTests < Minitest::Test
               let originalTrailing = statusLabels.mapValues { $0.frame.maxX }
               for language in ManagerPanelPreferences.languages where language != "system" {
                   preferences.language = language
-                  for theme in ["light", "dark", "system"] {
+                  for theme in ManagerPanelPreferences.themes {
                       preferences.theme = theme
                       for state in ["idle", "selected", "waiting", "running", "succeeded", "failed", "not-installed", "skipped"] {
                           featureStates = Dictionary(uniqueKeysWithValues: checkboxes.map { ($0.option.identifier, state) })
@@ -653,7 +670,7 @@ class PanelPreferencesTests < Minitest::Test
               expect(visibleHeader(for: ios) === iosHeader, "scrolling within a card reuses its pinned header")
               for language in ManagerPanelPreferences.languages where language != "system" {
                   preferences.language = language
-                  for theme in ["light", "dark", "system"] {
+                  for theme in ManagerPanelPreferences.themes {
                       preferences.theme = theme
                       applyPanelPreferences()
                       let groupHeader = ios.groupHeader!
@@ -742,7 +759,7 @@ class PanelPreferencesTests < Minitest::Test
               expect(defaultColumns == expectedColumns, "the default displays uni-app as the last group in the left column")
               let groupIdentifiers = defaultColumns.flatMap { $0 }
               expect(defaultColumns.count == 2 && groupIdentifiers.count == featureBoxes.count && Set(groupIdentifiers) == Set(featureBoxes.keys), "each whole group appears in the two-column layout")
-              expect(checkboxes.count == 163, "the complete catalog displays 163 feature rows")
+              expect(checkboxes.count == 164, "the complete catalog displays 164 feature rows")
               let uniappBox = featureBoxes["frontend-uniapp"]!
               let uniappRows = checkboxes.filter { $0.button.superview === uniappBox.contentView }
               expect(uniappRows.count == 10 && uniappRows.allSatisfy { $0.option.identifier.hasPrefix("frontend-uniapp-") }, "all ten uni-app rows remain inside their original group")
@@ -840,7 +857,7 @@ class PanelPreferencesTests < Minitest::Test
               scoped.buildWindow(screenSize: NSSize(width: 1440, height: 900))
               expect(scoped.displayedGroupColumns.count == 1 && preferences.featureGroupColumns == saved, "single-group panels have no empty right column and never reset global placement")
               buildWindow(screenSize: NSSize(width: 800, height: 600))
-              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 163, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
+              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 164, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
               verifyGroupHeadersAboveCards()
               preferences.featureGroupColumns = [["unknown", "general", "general"], ["git", "flutter", "general"]]
               expect(preferences.featureGroupColumns == defaultColumns, "invalid and duplicate saved ids are removed and missing groups restored")
@@ -865,7 +882,7 @@ class PanelPreferencesTests < Minitest::Test
           func verifyFeatureRowIcons() {
               for size in [NSSize(width: 1440, height: 900), NSSize(width: 800, height: 600)] {
                   buildWindow(screenSize: size)
-                  expect(checkboxes.count == 163, "every selectable menu row is covered")
+                  expect(checkboxes.count == 164, "every selectable menu row is covered")
                   let selected = checkboxes.first { $0.option.identifier == "path_copier" }!.button
                   selected.performClick(nil)
                   for language in ManagerPanelPreferences.languages where language != "system" {
@@ -953,7 +970,7 @@ class PanelPreferencesTests < Minitest::Test
                   expect(toolbar.frame.maxY + 7.5 <= title.frame.minY, "narrow windows place a right-aligned toolbar below the title")
                   expect(header.bounds.height == headerBaseHeight + toolbar.frame.height + 8, "narrow fallback adds exactly one toolbar row")
               } else {
-                  expect(abs(toolbar.frame.midY - title.frame.midY) < 0.5, "toolbar shares the title's top row")
+                  expect(abs(toolbar.frame.midY - title.frame.midY) < 0.5, "toolbar shares the title's top row: \(toolbar.frame), title \(title.frame), header \(header.frame), lang \(interfaceLanguage), min \(window!.contentMinSize)")
                   expect(header.bounds.height == headerBaseHeight, "wide windows do not add a preferences row")
               }
               let controls = toolbar.subviews.compactMap { $0 as? NSControl }
@@ -965,7 +982,10 @@ class PanelPreferencesTests < Minitest::Test
                   }
               }
               expect(themeControl!.frame.height == 28 && languageControl!.frame.height == 28, "both native dropdowns reserve complete Tibetan glyph height")
-              expect((100...132).contains(themeControl!.frame.width) && (100...132).contains(languageControl!.frame.width), "dropdowns use compact widths for their current labels")
+              for popup in [themeControl!, languageControl!] {
+                  let textWidth = (popup.title as NSString).size(withAttributes: [.font: popup.font!]).width
+                  expect(popup.frame.width == max(100, ceil(textWidth) + 32), "dropdown reserves its current localized title and arrow")
+              }
               expect(themeControl!.alignment == .center && languageControl!.alignment == .center, "dropdown display text is centered")
           }
 
@@ -996,7 +1016,9 @@ class PanelPreferencesTests < Minitest::Test
               featureStates["path_copier"] = "failed"
               logURL = directory.appendingPathComponent("原始日志 中文.log")
               lastExitStatus = 3
-              executionLabel!.stringValue = "任务失败：成功 0，失败 1；退出码 3；进度 100.0%；安装总用时 00:00:12"
+              installationTiming.hasStarted = true
+              installationTiming.elapsed = 12
+              executionLabel!.stringValue = "任务失败：成功 0，失败 1；退出码 3；进度 100.0%"
               refreshExecutionState()
               let failure = statusLabels["path_copier"]!
               for language in ManagerPanelPreferences.languages.filter({ $0 != "system" }) + ["en"] {
@@ -1010,7 +1032,9 @@ class PanelPreferencesTests < Minitest::Test
                   expect(failure.stringValue == preferences.text("失败，见日志"), "failure status changes language")
                   expect(failure.toolTip!.contains("原始日志 中文.log"), "tooltip retains original path")
                   expect(failure.attributedStringValue.attribute(.underlineStyle, at: 0, effectiveRange: nil) as? Int == 1, "localized error remains an underlined link")
-                  expect(executionLabel!.stringValue == preferences.text("任务失败：成功 0，失败 1；退出码 3；进度 100.0%；安装总用时 00:00:12"), "completed summary changes language")
+                  expect(executionLabel!.stringValue == preferences.text("任务失败：成功 0，失败 1；退出码 3；进度 100.0%"), "completed summary changes language")
+                  expect(elapsedTitleLabel.stringValue == preferences.text("安装总用时") && elapsedValueLabel.stringValue == "12", "localized time stays separate from the result")
+                  expect(themeControl!.itemTitles.contains(preferences.text("液态玻璃")), "the glass option follows the selected language")
                   expect(NSApplication.shared.mainMenu!.items[1].title == preferences.text("编辑"), "edit menu changes language")
                   expect(languageControl!.itemTitles.contains("简体中文") && languageControl!.itemTitles.contains("繁體中文"), "language names remain readable endonyms")
                   expect(selectAllButton?.title == preferences.text("全选"), "global selection checkbox title changes language")
@@ -1025,6 +1049,24 @@ class PanelPreferencesTests < Minitest::Test
                   themeChanged()
                   let expected: NSAppearance.Name? = theme == "dark" ? .darkAqua : (theme == "light" ? .aqua : nil)
                   expect(window!.appearance?.name == expected, "each theme applies native window appearance")
+                  expect(ManagerPanelPreferences(defaults: preferences.defaults).theme == theme, "a new panel restores the selected theme")
+                  if theme == "liquidGlass" {
+                      applyGlassAppearance(reduceTransparency: false, increaseContrast: false)
+                      expect(!window!.isOpaque && glassBackdrop?.isHidden == false, "glass material is visible")
+                      expect(glassBackdrop?.hitTest(.zero) == nil, "material never intercepts control events")
+                      #if compiler(>=6.2)
+                      if #available(macOS 26.0, *) {
+                          expect(glassBackdrop?.panel is NSGlassEffectView, "supported AppKit uses native glass")
+                      }
+                      #endif
+                      for flags in [(true, false), (false, true)] {
+                          applyGlassAppearance(reduceTransparency: flags.0, increaseContrast: flags.1)
+                          expect(window!.isOpaque && glassBackdrop?.isHidden == true, "contrast and transparency preferences override glass")
+                      }
+                      applyPanelPreferences()
+                  } else {
+                      expect(window!.isOpaque && glassBackdrop?.isHidden != false, "regular modes have no glass")
+                  }
                   expect(logTextView!.string == originalLog && first.state == .on, "theme changes preserve raw log and selection")
                   let darkLog = window!.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                   let logColors = ManagerLogPalette(dark: darkLog)
@@ -1101,6 +1143,7 @@ class PanelPreferencesTests < Minitest::Test
           exit(0)
       }
       expect(preferences.theme == "system" && preferences.language == "system", "new users follow system")
+      expect(Set(ManagerPanelPreferences.themes) == ["system", "light", "dark", "liquidGlass"], "all four themes are offered")
       for (identifier, expected) in [("zh-TW", "zh-Hant"), ("zh-HK", "zh-Hant"), ("zh-MO", "zh-Hant"), ("zh-Hant-US", "zh-Hant"), ("zh-Hans-HK", "zh-Hans"), ("zh-SG", "zh-Hans"), ("zh_CN", "zh-Hans"), ("fr-FR", "fr"), ("bo-CN", "bo"), ("ja-JP", "ja"), ("es-ES", "es"), ("de-DE", "de"), ("ru-RU", "ru"), ("ko-KR", "ko"), ("en-US", "en")] {
           expect(ManagerPanelPreferences.resolveLanguage(identifier) == expected, "system UI language resolution: \(identifier)")
       }
@@ -1155,14 +1198,31 @@ class PanelPreferencesTests < Minitest::Test
     end
   end
 
-  def test_all_standalone_panels_and_manager_snapshots_match_the_current_source
-    source = File.binread(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+  def test_all_standalone_panels_and_manager_snapshots_share_the_clock_and_theme
+    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
     panels = Dir[File.join(ROOT, '*/Scripts/ManagementPanel.swift')]
     snapshots = Dir[File.join(ROOT, '{,*/}Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt')]
-    assert_equal 14, panels.length
-    assert_equal 36, snapshots.length
+    assert_equal 19, panels.length
+    assert_equal 41, snapshots.length
+    assert_equal source, File.read(File.join(ROOT, 'Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt'))
+    # 独立包的功能清单和工具栏不同，逐段比对共用的时钟、进度与外观。
+    shared = [
+      /private final class ManagerGlassBackdrop:.*?\n\}/m,
+      /    func makeExecutionRow.*?(?=    func makeLogPanel)/m,
+      /    func finishWorker.*?(?=    func refreshExecutionState)/m,
+      /    func refreshExecutionSummary.*?(?=    @objc func actionChanged)/m,
+      /    func applyGlassAppearance.*?(?=    func applyLogPalette)/m,
+      /    static let themes = .*$/,
+      /    液态玻璃\|Liquid Glass.*?清理总用时\|Total cleanup time/m
+    ]
     (panels + snapshots).each do |path|
-      assert_equal source, File.binread(path), path
+      copy = File.read(path)
+      shared.each do |pattern|
+        refute_nil source[pattern]
+        assert_equal source[pattern], copy[pattern], path
+      end
+      assert_includes copy, 'zip(ManagerPanelPreferences.themes, ["跟随系统", "黑夜", "白天", "液态玻璃"])', path
+      assert_equal 7, copy.scan(/"Liquid Glass":/).length, path
     end
   end
 
@@ -1176,7 +1236,7 @@ class PanelPreferencesTests < Minitest::Test
     assert_equal catalog, JSON.parse(embedded[1])
     tokens = ->(value) { value.scan(/\{\d+\}/).sort }
     catalog.each do |language, entries|
-      assert_equal 395, entries.length, "complete shared catalog: #{language}"
+      assert_equal 409, entries.length, "complete shared catalog: #{language}"
       entries.each do |english, translated|
         refute_empty translated, "nonempty translation: #{language} / #{english}"
         assert_equal tokens.call(english), tokens.call(translated), "preserved tokens: #{language} / #{english}"

@@ -274,9 +274,9 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     lines = output.lines.map(&:strip)
     assert_equal [IDS.join(','), 'ios-tools', IDS.join(','), 'terminal:'], lines.first(4)
     option_count, project_count = lines.last.split(':').map(&:to_i)
-    assert_equal 163, option_count
+    assert_equal 164, option_count
     assert_operator option_count, :>=, 29
-    assert_equal 19, project_count
+    assert_equal 20, project_count
   end
 
   def test_codesnippets_can_be_installed_alone_without_disabling_existing_ios_tools
@@ -321,12 +321,12 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
       parse_feature_selection "$2" || exit 1
       uninstall_feature project-tools || exit 1
     ZSH
-    assert_equal ["delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsProjectTools/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh'))}|uninstall|#{ids.join('|')}|--install-location|build"], output.lines.map(&:strip)
+    assert_equal ["delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】IDE 项目工具 ／ Git操作/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh'))}|uninstall|#{ids.join('|')}|--install-location|build"], output.lines.map(&:strip)
   end
 
   def test_independent_install_and_uninstall_share_the_complete_fixed_action_list
     %i[install uninstall].each do |operation|
-      path = JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
+      path = JobsSourceLayout.file(File.join(ROOT, '【MacOS】iOS 开发辅助工具/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
       output = run_definitions(path, <<~'ZSH', operation: operation)
         parse_feature_options --features ios-pif-unlock || exit 1
         print -r -- "${(j:,:)ALL_FEATURES}"
@@ -451,7 +451,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
       parse_feature_selection ios-pif-unlock || exit 1
       uninstall_feature ios-tools || exit 1
     ZSH
-    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsIOSTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--install-location|build|--features|ios-pif-unlock"
+    assert_includes output, "delegate:#{JobsSourceLayout.file(File.join(ROOT, '【MacOS】iOS 开发辅助工具/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))}|--action|uninstall|--non-interactive|--skip-finder-restart|--install-location|build|--features|ios-pif-unlock"
     refute_includes output, 'phase:remove_local_deriveddata_dir:ios-tools'
     refute_includes output, 'phase:reset_election_and_unregister_extension:ios-tools'
   end

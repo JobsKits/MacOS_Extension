@@ -58,6 +58,9 @@ struct FeatureOption {
         FeatureOption(identifier: "mermaid-export",
                       title: "导出 Mermaid 图",
                       icon: "🧜"),
+        FeatureOption(identifier: "open-readme",
+                      title: "打开 README.md",
+                      icon: "📖"),
         FeatureOption(identifier: "file-visibility", title: "隐藏 / 显示所选项目", icon: "🙈"),
         FeatureOption(identifier: "permanent-delete", title: "永久删除所选项目", icon: "🗑️"),
         FeatureOption(identifier: "send-to", title: "发送到外部磁盘或网络卷", icon: "💾"),
@@ -244,7 +247,7 @@ struct FeatureGroup {
             "git-pull", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"
         ], icon: "🔀"),
         FeatureGroup(identifier: "general", title: "文件与通用工具", identifiers: [
-            "path_copier", "command-shortcut-create", "file-create", "file-hash", "mermaid-export", "file-visibility", "permanent-delete", "send-to", "disk-space-info", "environment-update", "run-authorize", "run-revoke", "hidden-files-toggle", "terminal_open", "file_content", "file_merge", "file_split",
+            "path_copier", "command-shortcut-create", "file-create", "file-hash", "mermaid-export", "open-readme", "file-visibility", "permanent-delete", "send-to", "disk-space-info", "environment-update", "run-authorize", "run-revoke", "hidden-files-toggle", "terminal_open", "file_content", "file_merge", "file_split",
             "clean_build_artifacts", "codegraph_bootstrap"
         ], icon: "📁"),
         FeatureGroup(identifier: "flutter", title: "Flutter 工具",
@@ -1376,6 +1379,11 @@ private struct ManagerLogPalette {
         return color(0xF5F7FA, 0x141922)
     }
 
+    var elapsedTime: NSColor {
+        return color(0x08783E,
+                     0x56E895)
+    }
+
     func foreground(_ kind: ManagerLogKind) -> NSColor {
         switch kind {
         case .normal:
@@ -1478,6 +1486,51 @@ private final class ManagerLogTextView: NSTextView {
     }
 }
 
+/// 材质位于控件下方。切换外观时不移动输入框、列表或日志。
+private final class ManagerGlassBackdrop: NSVisualEffectView {
+
+    let panel: NSView
+
+    override init(frame frameRect: NSRect) {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = 16
+            panel = glass
+        } else {
+            panel = Self.frostedPanel()
+        }
+        #else
+        panel = Self.frostedPanel()
+        #endif
+        super.init(frame: frameRect)
+        autoresizingMask = [.width, .height]
+        material = .sidebar
+        blendingMode = .behindWindow
+        state = .active
+        addSubview(panel)
+        setAccessibilityElement(false)
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    private static func frostedPanel() -> NSView {
+        let panel = NSVisualEffectView()
+        panel.material = .popover
+        panel.blendingMode = .withinWindow
+        panel.wantsLayer = true
+        panel.layer?.cornerRadius = 16
+        panel.layer?.masksToBounds = true
+        return panel
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        return nil
+    }
+}
+
 /// 面板持有后台任务；兼容未传管理器路径时只返回选择计划的调用方。
 final class FeatureSelectionController: NSObject,
                                         NSWindowDelegate,
@@ -1562,6 +1615,9 @@ final class FeatureSelectionController: NSObject,
     private var activityIndicators: [String: NSProgressIndicator] = [:]
     private var progressIndicator: NSProgressIndicator?
     private var executionLabel: NSTextField?
+    private lazy var elapsedTitleLabel = NSTextField(labelWithString: "")
+    private lazy var elapsedValueLabel = NSTextField(labelWithString: "")
+    private var glassBackdrop: ManagerGlassBackdrop?
     private var executionTimer: Timer?
     private struct ExecutionTiming {
 
@@ -1575,7 +1631,8 @@ final class FeatureSelectionController: NSObject,
 
     // 刷新事件共用，安装与卸载的起点和最终耗时分别保存。
     private var executionAction: String {
-        return activeWorkerAction ?? managementAction
+        // 独立清理完成后沿用本次结果，切换操作或目标时清除 lastWorkerAction。
+        return activeWorkerAction ?? lastWorkerAction ?? managementAction
     }
 
     private var executionTiming: ExecutionTiming {
@@ -1651,11 +1708,16 @@ final class FeatureSelectionController: NSObject,
         self.installLocation = installLocation
         scopeIdentifiers = Set(scope ?? FeatureOption.all.map { $0.identifier })
         super.init()
+        NSWorkspace.shared.notificationCenter.addObserver(self,
+                                                          selector: #selector(systemPreferencesChanged),
+                                                          name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+                                                          object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(systemPreferencesChanged), name: NSLocale.currentLocaleDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(systemPreferencesChanged), name: NSApplication.didBecomeActiveNotification, object: nil)
     }
 
     deinit {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
         if let backgroundStatusItem {
             NSStatusBar.system.removeStatusItem(backgroundStatusItem)
@@ -2121,7 +2183,10 @@ final class FeatureSelectionController: NSObject,
         guard let item = backgroundStatusItem else {
             return
         }
-        let state = executionLabel?.stringValue ?? preferences.text("安装 / 更新就绪")
+        var state = executionLabel?.stringValue ?? preferences.text("安装 / 更新就绪")
+        if !elapsedValueLabel.isHidden {
+            state += " · \(elapsedTitleLabel.stringValue) \(elapsedValueLabel.stringValue)"
+        }
         backgroundStateItem?.title = preferences.text("状态：{0}").replacingOccurrences(of: "{0}", with: state)
         backgroundShowItem?.title = preferences.text("显示管理面板")
         backgroundQuitItem?.title = preferences.text("完全退出")
@@ -2348,6 +2413,7 @@ private extension FeatureSelectionController {
             privacyButton.bezelStyle = .rounded
             privacyButton.font = .systemFont(ofSize: 12)
             privacyButton.toolTip = "在“隐私与安全性 → App 管理”中添加并启用 Jobs右键菜单管理面板.app；此按钮只打开设置。"
+            privacyButton.isHidden = !appManagementBlocked
             privacySettingsButton = privacyButton
             header.addSubview(privacyButton)
             let locationLabel = NSTextField(labelWithString: installLocationDescription)
@@ -2358,6 +2424,14 @@ private extension FeatureSelectionController {
         }
         headerControls += [subtitleLabel, actionControl, titleLabel]
 
+        elapsedValueLabel.textColor = NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return ManagerLogPalette(dark: dark).elapsedTime
+        }
+        for label in [elapsedTitleLabel, elapsedValueLabel] {
+            label.isHidden = true
+            header.addSubview(label)
+        }
         header.addSubview(preferencesRow)
         var headerHeight: CGFloat = 0
         var headerWidth: CGFloat = 0
@@ -2424,7 +2498,14 @@ private extension FeatureSelectionController {
             reservedHeight: header.frame.height + 32 + verticalPadding + 32 + logHeight + executionHeight
         )
         let logPanel = makeLogPanel(width: 0, height: logHeight)
-        let contentWidth = max(featureList.frame.width, headerWidth, logPanel.frame.width, executionRow.frame.width)
+        // 单功能面板的进度文字较短，仍为标题、搜索和偏好入口预留同排空间。
+        let toolbarWidth = min(maximumTextWidth,
+                               headerTitleFrame.width + 24 + preferencesRow.frame.width)
+        let contentWidth = max(featureList.frame.width,
+                               headerWidth,
+                               toolbarWidth,
+                               logPanel.frame.width,
+                               executionRow.frame.width)
         logPanel.setFrameSize(NSSize(width: contentWidth, height: logHeight))
         executionRow.setFrameSize(NSSize(width: contentWidth, height: executionHeight))
         let buttonRow = makeButtonRow(width: contentWidth)
@@ -2998,19 +3079,18 @@ private extension FeatureSelectionController {
         let count = scopeIdentifiers.count
         var messages = [label.stringValue, "任务仍在执行，请等待结束后关闭，避免中断安装。"]
         for action in ["安装 / 更新", "卸载", "清除构建产物"] {
-            let timing = action == "卸载" ? "卸载" : (action == "清除构建产物" ? "清理" : "安装")
             messages += (0...count).map { completed in
-                "\(action)中；已处理 \(completed) / \(count) 项（\(completionPercentage(completed: completed, total: count))，按完成项计数）；\(timing)用时 9999:59:59"
+                "\(action)中；已处理 \(completed) / \(count) 项（\(completionPercentage(completed: completed, total: count))，按完成项计数）"
             }
         }
         for failed in 0...count {
-            messages.append("任务失败：成功 \(count - failed)，失败 \(failed)；退出码 \(Int32.min)；进度 100.0%；安装总用时 9999:59:59")
+            messages.append("任务失败：成功 \(count - failed)，失败 \(failed)；退出码 \(Int32.min)；进度 100.0%")
         }
-        messages.append("已完成：成功 \(count)，失败 0；退出码 0；进度 100.0%；安装总用时 9999:59:59")
-        messages.append("已完成：成功 \(count)，失败 \(count)，无需卸载 \(count)，未执行 \(count)；退出码 \(Int32.min)；进度 100.0%；卸载总用时 9999:59:59")
-        messages.append("已停止：成功 \(count)，失败 \(count)，未执行 \(count)；退出码 \(Int32.min)；进度 100.0%；安装总用时 9999:59:59")
-        messages.append("正在完成当前功能，随后停止；安装用时 9999:59:59")
-        messages.append("需要权限检查：成功 \(count)，失败 \(count)，无需卸载 \(count)，未执行 \(count)；退出码 77；进度 100.0%；卸载总用时 9999:59:59")
+        messages.append("已完成：成功 \(count)，失败 0；退出码 0；进度 100.0%")
+        messages.append("已完成：成功 \(count)，失败 \(count)，无需卸载 \(count)，未执行 \(count)；退出码 \(Int32.min)；进度 100.0%")
+        messages.append("已停止：成功 \(count)，失败 \(count)，未执行 \(count)；退出码 \(Int32.min)；进度 100.0%")
+        messages.append("正在完成当前功能，随后停止")
+        messages.append("需要权限检查：成功 \(count)，失败 \(count)，无需卸载 \(count)，未执行 \(count)；退出码 77；进度 100.0%")
         fitLabel(label, reserving: messages, maximumWidth: maximumTextWidth - 152)
         let rowWidth = max(width, 152 + label.frame.width)
         let rowHeight = max(height, label.frame.height + 12)
@@ -3071,7 +3151,7 @@ private extension FeatureSelectionController {
             self?.pauseLogFollowing()
         }
         scroll.appearanceChanged = { [weak self] in
-            guard let self, self.preferences.theme == "system" else {
+            guard let self, self.preferences.followsSystemAppearance else {
                 return
             }
             self.applyLogPalette()
@@ -3330,7 +3410,8 @@ private extension FeatureSelectionController {
         refreshSelectionState()
         refreshExecutionState()
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            self?.refreshExecutionSummary()
+            self?.refreshElapsedTime()
+            self?.updateBackgroundStatus()
         }
         executionTimer = timer
         RunLoop.main.add(timer, forMode: .common)
@@ -3378,12 +3459,10 @@ private extension FeatureSelectionController {
             localizeInterface()
         }
         let completedAction = executionAction
-        let completedTimingTitle = timingTitle
         if let startedAt = executionTiming.startedAt {
             executionTiming.elapsed = max(0, ProcessInfo.processInfo.systemUptime - startedAt)
         }
         executionTiming.startedAt = nil
-        let completedElapsed = executionTiming.elapsed
         executionTimer?.invalidate()
         executionTimer = nil
         lastExitStatus = exitStatus
@@ -3404,7 +3483,7 @@ private extension FeatureSelectionController {
         let percentage = completionPercentage(completed: succeeded + failed + notInstalled, total: runningIdentifiers.count)
         let notInstalledDescription = notInstalled > 0 ? "，无需卸载 \(notInstalled)" : ""
         let skippedDescription = skipped > 0 ? "，未执行 \(skipped)" : ""
-        executionLabel?.stringValue = "\(result)：成功 \(succeeded)，失败 \(failed)\(notInstalledDescription)\(skippedDescription)；退出码 \(exitStatus)；进度 \(percentage)；\(completedTimingTitle)总用时 \(formattedElapsedTime(completedElapsed))"
+        executionLabel?.stringValue = "\(result)：成功 \(succeeded)，失败 \(failed)\(notInstalledDescription)\(skippedDescription)；退出码 \(exitStatus)；进度 \(percentage)"
         let summaryKind: ManagerLogKind
         if appManagementBlocked {
             summaryKind = .error
@@ -3413,7 +3492,9 @@ private extension FeatureSelectionController {
         } else {
             summaryKind = exitStatus == 0 && failed == 0 ? .success : .error
         }
-        appendLog("\n\(executionLabel?.stringValue ?? "")\n", kind: summaryKind)
+        let duration = "\(timingTitle)总用时 \(formattedElapsedTime(executionTiming.elapsed))"
+        appendLog("\n\(executionLabel?.stringValue ?? "")；\(duration)\n",
+                  kind: summaryKind)
         try? logHandle?.synchronize()
         try? logHandle?.close()
         logHandle = nil
@@ -3504,24 +3585,20 @@ private extension FeatureSelectionController {
         refreshExecutionSummary()
     }
 
-    /// 计时独立于日志输出刷新，长时间编译无输出时仍显示实际等待时间。
     func refreshExecutionSummary() {
         defer {
             localizeInterface()
         }
         if isRunning {
             let completed = runningIdentifiers.filter { ["succeeded", "failed", "not-installed"].contains(featureStates[$0] ?? "") }.count
-            let elapsed = executionTiming.startedAt.map { max(0, ProcessInfo.processInfo.systemUptime - $0) } ?? executionTiming.elapsed
             let percentage = completionPercentage(completed: completed, total: runningIdentifiers.count)
             if stopRequested && activeWorkerAction == "install" {
-                executionLabel?.stringValue = "正在完成当前功能，随后停止；安装用时 \(formattedElapsedTime(elapsed))"
+                executionLabel?.stringValue = "正在完成当前功能，随后停止"
                 return
             }
-            executionLabel?.stringValue = "\(executionActionTitle)中；已处理 \(completed) / \(runningIdentifiers.count) 项（\(percentage)，按完成项计数）；\(timingTitle)用时 \(formattedElapsedTime(elapsed))"
+            executionLabel?.stringValue = "\(executionActionTitle)中；已处理 \(completed) / \(runningIdentifiers.count) 项（\(percentage)，按完成项计数）"
         } else if lastExitStatus == nil {
-            executionLabel?.stringValue = executionTiming.hasStarted
-                ? "\(actionTitle)就绪；\(timingTitle)用时 \(formattedElapsedTime(executionTiming.elapsed))"
-                : "\(actionTitle)就绪"
+            executionLabel?.stringValue = "\(actionTitle)就绪"
         }
     }
 
@@ -3533,7 +3610,85 @@ private extension FeatureSelectionController {
     /// 小时持续累加，超过一天也不会回到零。
     func formattedElapsedTime(_ elapsed: TimeInterval) -> String {
         let seconds = Int(max(0, elapsed))
-        return String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        if seconds < 60 {
+            return String(seconds)
+        }
+        let remainder = String(format: "%02d",
+                               seconds % 60)
+        if seconds < 3600 {
+            return "\(seconds / 60):\(remainder)"
+        }
+        let minutes = String(format: "%02d",
+                             seconds / 60 % 60)
+        return "\(seconds / 3600):\(minutes):\(remainder)"
+    }
+
+    /// 静默阶段只更新时钟与状态栏，保留选区、搜索和正在浏览的日志。
+    func refreshElapsedTime() {
+        let timing = executionTiming
+        elapsedTitleLabel.isHidden = !timing.hasStarted
+        elapsedValueLabel.isHidden = !timing.hasStarted
+        guard timing.hasStarted else {
+            return
+        }
+        let elapsed = timing.startedAt.map { ProcessInfo.processInfo.systemUptime - $0 } ?? timing.elapsed
+        let title = timingTitle + (isRunning ? "用时" : "总用时")
+        elapsedTitleLabel.stringValue = preferences.text(title,
+                                                         language: interfaceLanguage)
+        elapsedValueLabel.stringValue = formattedElapsedTime(elapsed)
+        elapsedValueLabel.setAccessibilityLabel(elapsedTitleLabel.stringValue)
+        layoutElapsedTime()
+    }
+
+    /// 宽窗沿右侧空白居中，窄窗与操作选择器同行。授权按钮占用该行时借用换行后的标题行。
+    func layoutElapsedTime() {
+        guard !elapsedValueLabel.isHidden,
+              let header = headerView,
+              let action = actionControl,
+              let title = headerTitleLabel else {
+            return
+        }
+        let right = header.bounds.maxX
+        let occupied = header.subviews.filter {
+            !$0.isHidden && $0 !== title && $0 !== preferencesToolbar &&
+                $0 !== elapsedTitleLabel && $0 !== elapsedValueLabel
+        }.map { $0.frame.maxX }.max() ?? 0
+        let available = right - occupied - 20
+        let stacked = available >= 240 && action.frame.maxY >= 100
+        let baseFont = NSFont.systemFont(ofSize: stacked ? 15 : 12,
+                                        weight: .semibold)
+        elapsedTitleLabel.font = ManagerPanelPreferences.scriptFont(baseFont,
+                                                                    language: interfaceLanguage)
+        elapsedTitleLabel.sizeToFit()
+        let caption = elapsedTitleLabel.frame.size
+        let row = appManagementBlocked && title.frame.minY > headerTitleFrame.minY ? title : action
+        let start = row === action && appManagementBlocked ? privacySettingsButton?.frame.maxX ?? row.frame.maxX : row.frame.maxX
+        let room = stacked ? available : right - start - caption.width - 26
+        let size: CGFloat = stacked ? 54 : 24
+        elapsedValueLabel.font = NSFont.monospacedDigitSystemFont(ofSize: size,
+                                                                   weight: .bold)
+        elapsedValueLabel.sizeToFit()
+        if elapsedValueLabel.frame.width > room {
+            let scaled = floor(size * (room - 4) / elapsedValueLabel.frame.width)
+            elapsedValueLabel.font = NSFont.monospacedDigitSystemFont(ofSize: max(16, scaled),
+                                                                       weight: .bold)
+            elapsedValueLabel.sizeToFit()
+        }
+        let digits = elapsedValueLabel.frame.size
+        if stacked {
+            let halfWidth = max(digits.width, caption.width) / 2
+            let center = min(right - halfWidth, max(right * 0.8, occupied + 20 + halfWidth))
+            let bottom = floor((action.frame.maxY - digits.height - caption.height) / 2)
+            elapsedTitleLabel.setFrameOrigin(NSPoint(x: round(center - caption.width / 2),
+                                                     y: bottom + digits.height))
+            elapsedValueLabel.setFrameOrigin(NSPoint(x: round(center - digits.width / 2),
+                                                     y: bottom))
+        } else {
+            elapsedTitleLabel.setFrameOrigin(NSPoint(x: right - digits.width - 10 - caption.width,
+                                                     y: round(row.frame.midY - caption.height / 2)))
+            elapsedValueLabel.setFrameOrigin(NSPoint(x: right - digits.width,
+                                                     y: round(row.frame.midY - digits.height / 2)))
+        }
     }
 
     @objc func actionChanged() {
@@ -3578,7 +3733,10 @@ private extension FeatureSelectionController {
             ? "只清理当前勾选功能的构建产物，不执行安装或卸载。"
             : installLocationDescription
         cleanupNowButton?.layer?.opacity = cleanupNowButton?.isEnabled == true ? 1 : 0.55
-        privacySettingsButton?.isHidden = !appManagementBlocked
+        if let privacy = privacySettingsButton, privacy.isHidden == appManagementBlocked {
+            privacy.isHidden = !appManagementBlocked
+            layoutPreferencesHeader()
+        }
         privacySettingsButton?.isEnabled = appManagementBlocked && !isRunning
         if let row = buttonRow {
             layoutButtonRow(row)
@@ -3770,7 +3928,7 @@ final class ManagerPanelPreferences {
 
     static let shared = ManagerPanelPreferences()
     static let domain = "com.jobs.finderextensions.managementpanel.preferences"
-    static let themes = ["system", "dark", "light"]
+    static let themes = ["system", "dark", "light", "liquidGlass"]
     static let languages = ["system", "zh-Hans", "zh-Hant", "bo", "en", "ja", "fr", "es", "de", "ru", "ko"]
     static let languageNames = ["跟随系统", "简体中文", "繁體中文", "བོད་ཡིག", "English", "日本語", "Français", "Español", "Deutsch", "Русский", "한국어"]
     let defaults: UserDefaults
@@ -3783,6 +3941,10 @@ final class ManagerPanelPreferences {
          }) {
         self.defaults = defaults
         self.systemLanguages = systemLanguages
+    }
+
+    var followsSystemAppearance: Bool {
+        return theme == "system" || theme == "liquidGlass"
     }
 
     var theme: String {
@@ -4010,6 +4172,7 @@ final class ManagerPanelPreferences {
         "Follow system": "མ་ལག་དང་བསྟུན་པ།",
         "Dark": "མཚན་མོ།",
         "Light": "ཉིན་མོ།",
+        "Liquid Glass": "གཤེར་གཟུགས་ཤེལ།",
         "Jobs Finder Extension Manager": "Jobs Finder རྒྱ་སྐྱེད་དོ་དམ་ཆས།",
         "Customize Finder Context Menu": "Finder གཡས་མཐེབ་འདེམས་ཐོ་སྒྲིག་འགོད།",
         "Close Manager": "དོ་དམ་ཆས་ཁ་རྒྱག",
@@ -4073,14 +4236,13 @@ final class ManagerPanelPreferences {
         "Stopped": "མཚམས་བཞག་ཟིན།",
         "Completed": "ལེགས་འགྲུབ་ཟིན།",
         "Task failed": "ལས་འགན་ཕམ་པ།",
-        "{0}: processed {1} / {2} ({3}, completed items); {4} time {5}": "{0} བྱེད་བཞིན་པ། {1} / {2} སྒྲུབ་ཟིན། ({3}། ཚར་བའི་གྲངས་ལྟར།) {4} ཡི་དུས་ཡུན། {5}",
+        "{0}: processed {1} / {2} ({3}, completed items)": "{0} བྱེད་བཞིན་པ། {1} / {2} སྒྲུབ་ཟིན། ({3}། ཚར་བའི་གྲངས་ལྟར།)",
         "{0} ready": "{0} གྲ་སྒྲིག་ཚར།",
-        "{0} ready; {1} time {2}": "{0} གྲ་སྒྲིག་ཚར། {1} ཡི་དུས་ཡུན། {2}",
-        "Finishing the current feature, then stopping; install time {0}": "མིག་སྔའི་བྱེད་ནུས་ཚར་རྗེས་མཚམས་འཇོག་རྒྱུ་ཡིན། སྒྲིག་འཇུག་དུས་ཡུན། {0}",
-        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། ལག་བསྟར་མ་བྱས་ {3}། ཕྱིར་ཐོན་ཨང་ {4}། {5}། {6} ཡི་དུས་ཡུན་བསྡོམས་ {7}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། སྒྲིག་འཇུག་མ་བྱས་ {3}། ལག་བསྟར་མ་བྱས་ {4}། ཕྱིར་ཐོན་ཨང་ {5}། {6}། {7} ཡི་དུས་ཡུན་བསྡོམས་ {8}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། སྒྲིག་འཇུག་མ་བྱས་ {3}། ཕྱིར་ཐོན་ཨང་ {4}། {5}། {6} ཡི་དུས་ཡུན་བསྡོམས་ {7}",
-        "{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། ཕྱིར་ཐོན་ཨང་ {3}། {4}། {5} ཡི་དུས་ཡུན་བསྡོམས་ {6}",
+        "Finishing the current feature, then stopping": "མིག་སྔའི་བྱེད་ནུས་ཚར་རྗེས་མཚམས་འཇོག་རྒྱུ་ཡིན།",
+        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། ལག་བསྟར་མ་བྱས་ {3}། ཕྱིར་ཐོན་ཨང་ {4}། {5}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། སྒྲིག་འཇུག་མ་བྱས་ {3}། ལག་བསྟར་མ་བྱས་ {4}། ཕྱིར་ཐོན་ཨང་ {5}། {6}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། སྒྲིག་འཇུག་མ་བྱས་ {3}། ཕྱིར་ཐོན་ཨང་ {4}། {5}",
+        "{0}: {1} succeeded, {2} failed; exit {3}; {4}": "{0}། ལེགས་འགྲུབ་ {1}། ཕམ་པ་ {2}། ཕྱིར་ཐོན་ཨང་ {3}། {4}",
         "Open projects in IDEs": "IDE ནང་ལས་གཞི་ཁ་ཕྱེ་བ།",
         "Git tools": "Git ལག་ཆ།",
         "Files and general tools": "ཡིག་ཆ་དང་སྤྱི་སྤྱོད་ལག་ཆ།",
@@ -4128,6 +4290,7 @@ final class ManagerPanelPreferences {
         "Create file": "ཡིག་ཆ་གསར་བཟོ།",
         "View file fingerprint Hash (SHA-256)": "ཡིག་ཆའི་མཛུབ་རྗེས་ཨང་ (SHA-256) སྟོན།",
         "Export Mermaid diagrams": "Mermaid རི་མོ་ཕྱིར་འདོན།",
+        "Open README.md": "README.md ཁ་ཕྱེ།",
         "Grant execute permission (chmod +x)": "ལག་བསྟར་ཆོག་མཆན་སྤྲོད། (chmod +x)",
         "Remove execute permission (chmod -x)": "ལག་བསྟར་ཆོག་མཆན་ཕྱིར་འཐེན། (chmod -x)",
         "Re-sign IPA without building": "སྒྲིག་སྒྱུར་མ་བྱས་པར་ IPA ལ་སླར་མིང་རྟགས་འགོད།",
@@ -4420,6 +4583,7 @@ final class ManagerPanelPreferences {
         "Follow system": "システムに従う",
         "Dark": "ダーク",
         "Light": "ライト",
+        "Liquid Glass": "リキッドグラス",
         "Jobs Finder Extension Manager": "Jobs Finder 拡張機能マネージャー",
         "Customize Finder Context Menu": "Finder コンテキストメニューをカスタマイズ",
         "Close Manager": "マネージャーを閉じる",
@@ -4483,14 +4647,13 @@ final class ManagerPanelPreferences {
         "Stopped": "停止済み",
         "Completed": "完了",
         "Task failed": "タスク失敗",
-        "{0}: processed {1} / {2} ({3}, completed items); {4} time {5}": "{0}：処理済み {1} / {2}（{3}、完了項目基準）；{4}時間 {5}",
+        "{0}: processed {1} / {2} ({3}, completed items)": "{0}：処理済み {1} / {2}（{3}、完了項目基準）",
         "{0} ready": "{0}の準備完了",
-        "{0} ready; {1} time {2}": "{0}の準備完了；{1}時間 {2}",
-        "Finishing the current feature, then stopping; install time {0}": "現在の機能を完了してから停止します；インストール時間 {0}",
-        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}": "{0}：成功 {1}、失敗 {2}、未実行 {3}；終了 {4}；{5}；{6}時間 {7}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}": "{0}：成功 {1}、失敗 {2}、削除不要 {3}、未実行 {4}；終了 {5}；{6}；{7}時間 {8}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}": "{0}：成功 {1}、失敗 {2}、削除不要 {3}；終了 {4}；{5}；{6}時間 {7}",
-        "{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}": "{0}：成功 {1}、失敗 {2}；終了 {3}；{4}；{5}時間 {6}",
+        "Finishing the current feature, then stopping": "現在の機能を完了してから停止します",
+        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}": "{0}：成功 {1}、失敗 {2}、未実行 {3}；終了 {4}；{5}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}": "{0}：成功 {1}、失敗 {2}、削除不要 {3}、未実行 {4}；終了 {5}；{6}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}": "{0}：成功 {1}、失敗 {2}、削除不要 {3}；終了 {4}；{5}",
+        "{0}: {1} succeeded, {2} failed; exit {3}; {4}": "{0}：成功 {1}、失敗 {2}；終了 {3}；{4}",
         "Open projects in IDEs": "IDE でプロジェクトを開く",
         "Git tools": "Git ツール",
         "Files and general tools": "ファイルと共通ツール",
@@ -4538,6 +4701,7 @@ final class ManagerPanelPreferences {
         "Create file": "ファイルを作成",
         "View file fingerprint Hash (SHA-256)": "ファイルのハッシュを表示（SHA-256）",
         "Export Mermaid diagrams": "Mermaid 図を書き出す",
+        "Open README.md": "README.md を開く",
         "Grant execute permission (chmod +x)": "実行権限を付与（chmod +x）",
         "Remove execute permission (chmod -x)": "実行権限を削除（chmod -x）",
         "Re-sign IPA without building": "ビルドせずに IPA を再署名",
@@ -4830,6 +4994,7 @@ final class ManagerPanelPreferences {
         "Follow system": "Suivre le système",
         "Dark": "Sombre",
         "Light": "Clair",
+        "Liquid Glass": "Verre liquide",
         "Jobs Finder Extension Manager": "Gestionnaire d’extensions Finder Jobs",
         "Customize Finder Context Menu": "Personnaliser le menu contextuel du Finder",
         "Close Manager": "Fermer le gestionnaire",
@@ -4893,14 +5058,13 @@ final class ManagerPanelPreferences {
         "Stopped": "Arrêté",
         "Completed": "Terminé",
         "Task failed": "Échec de la tâche",
-        "{0}: processed {1} / {2} ({3}, completed items); {4} time {5}": "{0} : traité {1} / {2} ({3}, éléments terminés) ; durée de {4} : {5}",
+        "{0}: processed {1} / {2} ({3}, completed items)": "{0} : traité {1} / {2} ({3}, éléments terminés)",
         "{0} ready": "{0} prêt",
-        "{0} ready; {1} time {2}": "{0} prêt ; durée de {1} : {2}",
-        "Finishing the current feature, then stopping; install time {0}": "Fin de la fonction en cours, puis arrêt ; durée d’installation : {0}",
-        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}": "{0} : {1} réussis, {2} échoués, {3} ignorés ; code {4} ; {5} ; durée de {6} : {7}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}": "{0} : {1} réussis, {2} échoués, {3} non installés, {4} ignorés ; code {5} ; {6} ; durée de {7} : {8}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}": "{0} : {1} réussis, {2} échoués, {3} non installés ; code {4} ; {5} ; durée de {6} : {7}",
-        "{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}": "{0} : {1} réussis, {2} échoués ; code {3} ; {4} ; durée de {5} : {6}",
+        "Finishing the current feature, then stopping": "Fin de la fonction en cours, puis arrêt",
+        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}": "{0} : {1} réussis, {2} échoués, {3} ignorés ; code {4} ; {5}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}": "{0} : {1} réussis, {2} échoués, {3} non installés, {4} ignorés ; code {5} ; {6}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}": "{0} : {1} réussis, {2} échoués, {3} non installés ; code {4} ; {5}",
+        "{0}: {1} succeeded, {2} failed; exit {3}; {4}": "{0} : {1} réussis, {2} échoués ; code {3} ; {4}",
         "Open projects in IDEs": "Ouvrir les projets dans les IDE",
         "Git tools": "Outils Git",
         "Files and general tools": "Fichiers et outils généraux",
@@ -4948,6 +5112,7 @@ final class ManagerPanelPreferences {
         "Create file": "Créer un fichier",
         "View file fingerprint Hash (SHA-256)": "Afficher l’empreinte du fichier (SHA-256)",
         "Export Mermaid diagrams": "Exporter les diagrammes Mermaid",
+        "Open README.md": "Ouvrir README.md",
         "Grant execute permission (chmod +x)": "Accorder le droit d’exécution (chmod +x)",
         "Remove execute permission (chmod -x)": "Retirer le droit d’exécution (chmod -x)",
         "Re-sign IPA without building": "Signer à nouveau l’IPA sans compiler",
@@ -5240,6 +5405,7 @@ final class ManagerPanelPreferences {
         "Follow system": "Seguir el sistema",
         "Dark": "Oscuro",
         "Light": "Claro",
+        "Liquid Glass": "Vidrio líquido",
         "Jobs Finder Extension Manager": "Gestor de extensiones de Finder de Jobs",
         "Customize Finder Context Menu": "Personalizar el menú contextual de Finder",
         "Close Manager": "Cerrar el gestor",
@@ -5303,14 +5469,13 @@ final class ManagerPanelPreferences {
         "Stopped": "Detenido",
         "Completed": "Completado",
         "Task failed": "La tarea ha fallado",
-        "{0}: processed {1} / {2} ({3}, completed items); {4} time {5}": "{0}: procesados {1} / {2} ({3}, elementos completados); tiempo de {4}: {5}",
+        "{0}: processed {1} / {2} ({3}, completed items)": "{0}: procesados {1} / {2} ({3}, elementos completados)",
         "{0} ready": "{0} listo",
-        "{0} ready; {1} time {2}": "{0} listo; tiempo de {1}: {2}",
-        "Finishing the current feature, then stopping; install time {0}": "Terminando la función actual antes de detenerse; tiempo de instalación: {0}",
-        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}": "{0}: {1} correctos, {2} fallidos, {3} omitidos; código {4}; {5}; tiempo de {6}: {7}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}": "{0}: {1} correctos, {2} fallidos, {3} no instalados, {4} omitidos; código {5}; {6}; tiempo de {7}: {8}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}": "{0}: {1} correctos, {2} fallidos, {3} no instalados; código {4}; {5}; tiempo de {6}: {7}",
-        "{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}": "{0}: {1} correctos, {2} fallidos; código {3}; {4}; tiempo de {5}: {6}",
+        "Finishing the current feature, then stopping": "Terminando la función actual antes de detenerse",
+        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}": "{0}: {1} correctos, {2} fallidos, {3} omitidos; código {4}; {5}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}": "{0}: {1} correctos, {2} fallidos, {3} no instalados, {4} omitidos; código {5}; {6}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}": "{0}: {1} correctos, {2} fallidos, {3} no instalados; código {4}; {5}",
+        "{0}: {1} succeeded, {2} failed; exit {3}; {4}": "{0}: {1} correctos, {2} fallidos; código {3}; {4}",
         "Open projects in IDEs": "Abrir proyectos en los IDE",
         "Git tools": "Herramientas Git",
         "Files and general tools": "Archivos y herramientas generales",
@@ -5358,6 +5523,7 @@ final class ManagerPanelPreferences {
         "Create file": "Crear archivo",
         "View file fingerprint Hash (SHA-256)": "Ver la huella del archivo (SHA-256)",
         "Export Mermaid diagrams": "Exportar diagramas Mermaid",
+        "Open README.md": "Abrir README.md",
         "Grant execute permission (chmod +x)": "Conceder permiso de ejecución (chmod +x)",
         "Remove execute permission (chmod -x)": "Quitar permiso de ejecución (chmod -x)",
         "Re-sign IPA without building": "Volver a firmar el IPA sin compilar",
@@ -5650,6 +5816,7 @@ final class ManagerPanelPreferences {
         "Follow system": "Systemeinstellung",
         "Dark": "Dunkel",
         "Light": "Hell",
+        "Liquid Glass": "Flüssigglas",
         "Jobs Finder Extension Manager": "Jobs Finder-Erweiterungsverwaltung",
         "Customize Finder Context Menu": "Finder-Kontextmenü anpassen",
         "Close Manager": "Verwaltung schließen",
@@ -5713,14 +5880,13 @@ final class ManagerPanelPreferences {
         "Stopped": "Gestoppt",
         "Completed": "Abgeschlossen",
         "Task failed": "Aufgabe fehlgeschlagen",
-        "{0}: processed {1} / {2} ({3}, completed items); {4} time {5}": "{0}: {1} / {2} bearbeitet ({3}, abgeschlossene Einträge); Zeit für {4}: {5}",
+        "{0}: processed {1} / {2} ({3}, completed items)": "{0}: {1} / {2} bearbeitet ({3}, abgeschlossene Einträge)",
         "{0} ready": "{0} bereit",
-        "{0} ready; {1} time {2}": "{0} bereit; Zeit für {1}: {2}",
-        "Finishing the current feature, then stopping; install time {0}": "Aktuelle Funktion wird abgeschlossen, danach Stopp; Installationszeit: {0}",
-        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}": "{0}: {1} erfolgreich, {2} fehlgeschlagen, {3} übersprungen; Exit-Code {4}; {5}; Zeit für {6}: {7}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}": "{0}: {1} erfolgreich, {2} fehlgeschlagen, {3} nicht installiert, {4} übersprungen; Exit-Code {5}; {6}; Zeit für {7}: {8}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}": "{0}: {1} erfolgreich, {2} fehlgeschlagen, {3} nicht installiert; Exit-Code {4}; {5}; Zeit für {6}: {7}",
-        "{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}": "{0}: {1} erfolgreich, {2} fehlgeschlagen; Exit-Code {3}; {4}; Zeit für {5}: {6}",
+        "Finishing the current feature, then stopping": "Aktuelle Funktion wird abgeschlossen, danach Stopp",
+        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}": "{0}: {1} erfolgreich, {2} fehlgeschlagen, {3} übersprungen; Exit-Code {4}; {5}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}": "{0}: {1} erfolgreich, {2} fehlgeschlagen, {3} nicht installiert, {4} übersprungen; Exit-Code {5}; {6}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}": "{0}: {1} erfolgreich, {2} fehlgeschlagen, {3} nicht installiert; Exit-Code {4}; {5}",
+        "{0}: {1} succeeded, {2} failed; exit {3}; {4}": "{0}: {1} erfolgreich, {2} fehlgeschlagen; Exit-Code {3}; {4}",
         "Open projects in IDEs": "Projekte in Entwicklungsumgebungen öffnen",
         "Git tools": "Git-Werkzeuge",
         "Files and general tools": "Dateien und allgemeine Werkzeuge",
@@ -5768,6 +5934,7 @@ final class ManagerPanelPreferences {
         "Create file": "Datei erstellen",
         "View file fingerprint Hash (SHA-256)": "Dateiprüfsumme anzeigen (SHA-256)",
         "Export Mermaid diagrams": "Mermaid-Diagramme exportieren",
+        "Open README.md": "README.md öffnen",
         "Grant execute permission (chmod +x)": "Ausführungsrecht erteilen (chmod +x)",
         "Remove execute permission (chmod -x)": "Ausführungsrecht entziehen (chmod -x)",
         "Re-sign IPA without building": "IPA ohne Build erneut signieren",
@@ -6060,6 +6227,7 @@ final class ManagerPanelPreferences {
         "Follow system": "Как в системе",
         "Dark": "Тёмная",
         "Light": "Светлая",
+        "Liquid Glass": "Жидкое стекло",
         "Jobs Finder Extension Manager": "Диспетчер расширений Finder Jobs",
         "Customize Finder Context Menu": "Настройка контекстного меню Finder",
         "Close Manager": "Закрыть диспетчер",
@@ -6123,14 +6291,13 @@ final class ManagerPanelPreferences {
         "Stopped": "Остановлено",
         "Completed": "Завершено",
         "Task failed": "Задача завершилась ошибкой",
-        "{0}: processed {1} / {2} ({3}, completed items); {4} time {5}": "{0}: обработано {1} из {2} ({3}, по завершённым пунктам); время операции «{4}»: {5}",
+        "{0}: processed {1} / {2} ({3}, completed items)": "{0}: обработано {1} из {2} ({3}, по завершённым пунктам)",
         "{0} ready": "{0}: готово",
-        "{0} ready; {1} time {2}": "{0}: готово; время операции «{1}»: {2}",
-        "Finishing the current feature, then stopping; install time {0}": "Завершается текущая функция, затем установка остановится; время установки: {0}",
-        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}": "{0}: успешно {1}, ошибок {2}, не выполнено {3}; код завершения {4}; {5}; общее время операции «{6}»: {7}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}": "{0}: успешно {1}, ошибок {2}, не установлено {3}, не выполнено {4}; код завершения {5}; {6}; общее время операции «{7}»: {8}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}": "{0}: успешно {1}, ошибок {2}, не установлено {3}; код завершения {4}; {5}; общее время операции «{6}»: {7}",
-        "{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}": "{0}: успешно {1}, ошибок {2}; код завершения {3}; {4}; общее время операции «{5}»: {6}",
+        "Finishing the current feature, then stopping": "Завершается текущая функция, затем установка остановится",
+        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}": "{0}: успешно {1}, ошибок {2}, не выполнено {3}; код завершения {4}; {5}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}": "{0}: успешно {1}, ошибок {2}, не установлено {3}, не выполнено {4}; код завершения {5}; {6}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}": "{0}: успешно {1}, ошибок {2}, не установлено {3}; код завершения {4}; {5}",
+        "{0}: {1} succeeded, {2} failed; exit {3}; {4}": "{0}: успешно {1}, ошибок {2}; код завершения {3}; {4}",
         "Open projects in IDEs": "Открытие проектов в IDE",
         "Git tools": "Инструменты Git",
         "Files and general tools": "Файлы и общие инструменты",
@@ -6178,6 +6345,7 @@ final class ManagerPanelPreferences {
         "Create file": "Создать файл",
         "View file fingerprint Hash (SHA-256)": "Показать хеш файла (SHA-256)",
         "Export Mermaid diagrams": "Экспортировать диаграммы Mermaid",
+        "Open README.md": "Открыть README.md",
         "Grant execute permission (chmod +x)": "Разрешить выполнение (chmod +x)",
         "Remove execute permission (chmod -x)": "Запретить выполнение (chmod -x)",
         "Re-sign IPA without building": "Повторно подписать IPA без сборки",
@@ -6470,6 +6638,7 @@ final class ManagerPanelPreferences {
         "Follow system": "시스템 설정 따름",
         "Dark": "어둡게",
         "Light": "밝게",
+        "Liquid Glass": "리퀴드 글라스",
         "Jobs Finder Extension Manager": "Jobs Finder 확장 관리자",
         "Customize Finder Context Menu": "Finder 오른쪽 클릭 메뉴 사용자화",
         "Close Manager": "관리자 닫기",
@@ -6533,14 +6702,13 @@ final class ManagerPanelPreferences {
         "Stopped": "중지됨",
         "Completed": "완료",
         "Task failed": "작업 실패",
-        "{0}: processed {1} / {2} ({3}, completed items); {4} time {5}": "{0}: 처리됨 {1} / {2} ({3}, 완료 항목 기준); {4} 시간 {5}",
+        "{0}: processed {1} / {2} ({3}, completed items)": "{0}: 처리됨 {1} / {2} ({3}, 완료 항목 기준)",
         "{0} ready": "{0} 준비됨",
-        "{0} ready; {1} time {2}": "{0} 준비됨; {1} 시간 {2}",
-        "Finishing the current feature, then stopping; install time {0}": "현재 기능을 완료한 후 중지합니다; 설치 시간 {0}",
-        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}": "{0}: 성공 {1}, 실패 {2}, 실행 안 함 {3}; 종료 {4}; {5}; {6} 시간 {7}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}": "{0}: 성공 {1}, 실패 {2}, 제거 불필요 {3}, 실행 안 함 {4}; 종료 {5}; {6}; {7} 시간 {8}",
-        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}": "{0}: 성공 {1}, 실패 {2}, 제거 불필요 {3}; 종료 {4}; {5}; {6} 시간 {7}",
-        "{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}": "{0}: 성공 {1}, 실패 {2}; 종료 {3}; {4}; {5} 시간 {6}",
+        "Finishing the current feature, then stopping": "현재 기능을 완료한 후 중지합니다",
+        "{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}": "{0}: 성공 {1}, 실패 {2}, 실행 안 함 {3}; 종료 {4}; {5}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}": "{0}: 성공 {1}, 실패 {2}, 제거 불필요 {3}, 실행 안 함 {4}; 종료 {5}; {6}",
+        "{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}": "{0}: 성공 {1}, 실패 {2}, 제거 불필요 {3}; 종료 {4}; {5}",
+        "{0}: {1} succeeded, {2} failed; exit {3}; {4}": "{0}: 성공 {1}, 실패 {2}; 종료 {3}; {4}",
         "Open projects in IDEs": "IDE에서 프로젝트 열기",
         "Git tools": "Git 도구",
         "Files and general tools": "파일 및 일반 도구",
@@ -6588,6 +6756,7 @@ final class ManagerPanelPreferences {
         "Create file": "파일 만들기",
         "View file fingerprint Hash (SHA-256)": "파일 해시 보기 (SHA-256)",
         "Export Mermaid diagrams": "Mermaid 다이어그램 내보내기",
+        "Open README.md": "README.md 열기",
         "Grant execute permission (chmod +x)": "실행 권한 부여 (chmod +x)",
         "Remove execute permission (chmod -x)": "실행 권한 제거 (chmod -x)",
         "Re-sign IPA without building": "빌드 없이 IPA 다시 서명",
@@ -6881,6 +7050,13 @@ final class ManagerPanelPreferences {
     跟随系统|Follow system
     黑夜|Dark
     白天|Light
+    液态玻璃|Liquid Glass
+    安装用时|Install time
+    安装总用时|Total install time
+    卸载用时|Uninstall time
+    卸载总用时|Total uninstall time
+    清理用时|Cleanup time
+    清理总用时|Total cleanup time
     Jobs Finder 扩展管理|Jobs Finder Extension Manager
     自定义Finder右键菜单|Customize Finder Context Menu
     关闭管理器|Close Manager
@@ -6952,14 +7128,13 @@ final class ManagerPanelPreferences {
     已停止|Stopped
     已完成|Completed
     任务失败|Task failed
-    {0}中；已处理 {1} / {2} 项（{3}，按完成项计数）；{4}用时 {5}|{0}: processed {1} / {2} ({3}, completed items); {4} time {5}
+    {0}中；已处理 {1} / {2} 项（{3}，按完成项计数）|{0}: processed {1} / {2} ({3}, completed items)
     {0}就绪|{0} ready
-    {0}就绪；{1}用时 {2}|{0} ready; {1} time {2}
-    正在完成当前功能，随后停止；安装用时 {0}|Finishing the current feature, then stopping; install time {0}
-    {0}：成功 {1}，失败 {2}，未执行 {3}；退出码 {4}；进度 {5}；{6}总用时 {7}|{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}; {6} time {7}
-    {0}：成功 {1}，失败 {2}，无需卸载 {3}，未执行 {4}；退出码 {5}；进度 {6}；{7}总用时 {8}|{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}; {7} time {8}
-    {0}：成功 {1}，失败 {2}，无需卸载 {3}；退出码 {4}；进度 {5}；{6}总用时 {7}|{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}; {6} time {7}
-    {0}：成功 {1}，失败 {2}；退出码 {3}；进度 {4}；{5}总用时 {6}|{0}: {1} succeeded, {2} failed; exit {3}; {4}; {5} time {6}
+    正在完成当前功能，随后停止|Finishing the current feature, then stopping
+    {0}：成功 {1}，失败 {2}，未执行 {3}；退出码 {4}；进度 {5}|{0}: {1} succeeded, {2} failed, {3} skipped; exit {4}; {5}
+    {0}：成功 {1}，失败 {2}，无需卸载 {3}，未执行 {4}；退出码 {5}；进度 {6}|{0}: {1} succeeded, {2} failed, {3} not installed, {4} skipped; exit {5}; {6}
+    {0}：成功 {1}，失败 {2}，无需卸载 {3}；退出码 {4}；进度 {5}|{0}: {1} succeeded, {2} failed, {3} not installed; exit {4}; {5}
+    {0}：成功 {1}，失败 {2}；退出码 {3}；进度 {4}|{0}: {1} succeeded, {2} failed; exit {3}; {4}
     IDE 项目打开|Open projects in IDEs
     Git 工具|Git tools
     文件与通用工具|Files and general tools
@@ -6996,6 +7171,7 @@ final class ManagerPanelPreferences {
     新建文件|Create file
     查看文件指纹 Hash（SHA-256）|View file fingerprint Hash (SHA-256)
     导出 Mermaid 图|Export Mermaid diagrams
+    打开 README.md|Open README.md
     隐藏 / 显示所选项目|Hide / show selected items
     永久删除所选项目|Permanently delete selected items
     发送到外部磁盘或网络卷|Send to external disk or network volume
@@ -7185,7 +7361,7 @@ private extension FeatureSelectionController {
         featureSearchField = search
         let theme = NSPopUpButton(frame: .zero, pullsDown: false)
         let language = NSPopUpButton(frame: .zero, pullsDown: false)
-        for (value, title) in zip(ManagerPanelPreferences.themes, ["跟随系统", "黑夜", "白天"]) {
+        for (value, title) in zip(ManagerPanelPreferences.themes, ["跟随系统", "黑夜", "白天", "液态玻璃"]) {
             theme.addItem(withTitle: title)
             theme.lastItem?.representedObject = value
         }
@@ -7235,7 +7411,8 @@ private extension FeatureSelectionController {
                 let title = popup.title
                 let font = popup.font ?? NSFont.systemFont(ofSize: 12)
                 let width = ceil((title as NSString).size(withAttributes: [.font: font]).width) + 32
-                popup.setFrameSize(NSSize(width: min(132, max(100, width)), height: 28))
+                popup.setFrameSize(NSSize(width: max(100, width),
+                                          height: 28))
                 popup.alignment = .center
             }
             reservedWidth += spacing(after: control)
@@ -7318,7 +7495,8 @@ private extension FeatureSelectionController {
         }
         let titleSpace = headerTitleFrame.width + 24
         layoutPreferencesRow(toolbar, maximumWidth: header.bounds.width, titleSpace: titleSpace)
-        let wraps = header.bounds.width < titleSpace + toolbar.frame.width
+        let needsTitleRow = appManagementBlocked && header.bounds.width - (privacySettingsButton?.frame.maxX ?? 0) < 380
+        let wraps = needsTitleRow || header.bounds.width < titleSpace + toolbar.frame.width
         let extraHeight = wraps ? toolbar.frame.height + 8 : 0
         let height = headerBaseHeight + extraHeight
         header.frame = NSRect(x: header.frame.minX,
@@ -7328,12 +7506,21 @@ private extension FeatureSelectionController {
         title.frame = headerTitleFrame.offsetBy(dx: 0, dy: extraHeight)
         toolbar.setFrameOrigin(NSPoint(x: header.bounds.width - toolbar.frame.width,
                                        y: wraps ? headerTitleFrame.minY : title.frame.midY - toolbar.frame.height / 2))
+        glassBackdrop?.panel.frame = header.frame.insetBy(dx: -12,
+                                                         dy: -7)
+        layoutElapsedTime()
         split.setFrameSize(NSSize(width: split.frame.width,
                                   height: max(0, header.frame.minY - headerListGap - split.frame.minY)))
         split.adjustSubviews()
         let minimumHeight = minimumWindowHeightWithoutWrap + extraHeight
         if window.contentMinSize.height != minimumHeight {
-            window.contentMinSize = NSSize(width: window.contentMinSize.width, height: minimumHeight)
+            window.contentMinSize = NSSize(width: window.contentMinSize.width,
+                                           height: minimumHeight)
+            // 缩窗与工具栏换行可能同帧发生，AppKit 不会追补刚增加的最小高度。
+            if content.bounds.height < minimumHeight {
+                window.setContentSize(NSSize(width: content.bounds.width,
+                                             height: minimumHeight))
+            }
         }
         layoutFeatureSearchResults()
     }
@@ -7367,12 +7554,33 @@ private extension FeatureSelectionController {
             window?.appearance = nil
         }
         applyCloseChoiceAppearance()
+        applyGlassAppearance()
         themeControl?.selectItem(at: ManagerPanelPreferences.themes.firstIndex(of: preferences.theme) ?? 0)
         languageControl?.selectItem(at: ManagerPanelPreferences.languages.firstIndex(of: preferences.language) ?? 0)
         localizeInterface()
         layoutPreferencesHeader()
         applyLogPalette()
         window?.contentView?.needsDisplay = true
+    }
+
+    func applyGlassAppearance(
+        reduceTransparency: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+        increaseContrast: Bool = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    ) {
+        guard let window, let content = window.contentView else {
+            return
+        }
+        let enabled = preferences.theme == "liquidGlass" && !reduceTransparency && !increaseContrast
+        if enabled && glassBackdrop?.superview !== content {
+            let backdrop = ManagerGlassBackdrop(frame: content.bounds)
+            content.addSubview(backdrop,
+                               positioned: .below,
+                               relativeTo: nil)
+            glassBackdrop = backdrop
+        }
+        glassBackdrop?.isHidden = !enabled
+        window.isOpaque = !enabled
+        window.backgroundColor = enabled ? .clear : .windowBackgroundColor
     }
 
     func applyLogPalette() {
@@ -7421,6 +7629,9 @@ private extension FeatureSelectionController {
     }
 
     func localizeView(_ view: NSView) {
+        if view === elapsedTitleLabel || view === elapsedValueLabel || view === glassBackdrop {
+            return
+        }
         if view is ManagerFeatureSearchResults {
             return
         }
@@ -7513,6 +7724,7 @@ private extension FeatureSelectionController {
             refreshFeatureSearch(showResults: featureSearchResults?.isHidden == false)
         }
         featureDocument?.updatePinnedHeaders()
+        refreshElapsedTime()
         updateBackgroundStatus()
     }
 }

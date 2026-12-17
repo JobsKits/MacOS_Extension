@@ -263,18 +263,23 @@ class FlutterInstallerIntegrationTests < Minitest::Test
     assert_operator mapped_projects.length, :>, 0
     assert_equal mapped_projects.uniq, mapped_projects
     mapped_projects.each do |project|
-      entries = Dir.glob(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{project}", 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')))
+      folder = File.join(ROOT, JobsSourceLayout.package_directory(project))
+      manager = project == 'JobsFrontendTools' ? 'ManageFrontendTools' : 'ManageExtension'
+      entries = Dir.glob(File.join(folder, 'Scripts', "【MacOS】#{manager}.zsh", "【MacOS】#{manager}.zsh"))
       assert_equal 1, entries.length, project
       source = File.read(entries.first)
-      if project == 'JobsFileCreator'
+      if project == 'JobsFrontendTools'
+        assert_includes source, 'install_frontend()'
+        assert_includes source, 'uninstall_frontend()'
+      elsif source.include?('install_extension()')
         assert_includes source, 'install_extension()'
         assert_includes source, 'uninstall_extension()'
       else
         assert_includes source, 'run_install_operation()'
         assert_includes source, 'run_uninstall_operation()'
       end
-      assert_empty Dir.glob(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{project}", '【MacOS】安装*Finder扩展.command')))
-      assert_empty Dir.glob(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{project}", '【MacOS】卸载*Finder扩展.command')))
+      assert_empty Dir.glob(JobsSourceLayout.file(File.join(ROOT, JobsSourceLayout.package_directory(project), '【MacOS】安装*Finder扩展.command')))
+      assert_empty Dir.glob(JobsSourceLayout.file(File.join(ROOT, JobsSourceLayout.package_directory(project), '【MacOS】卸载*Finder扩展.command')))
     end
   end
 
@@ -344,7 +349,7 @@ class FlutterInstallerIntegrationTests < Minitest::Test
       print -r -- "${SELECTABLE_FUNCTION_TITLE[git-sourcetree]}"
     ZSH
     assert_equal ['0', 'project-tools', '用 Sourcetree 打开'], output.lines.map(&:strip)
-    legacy = File.read(JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsProjectTools/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh')))
+    legacy = File.read(JobsSourceLayout.file(File.join(ROOT, '【MacOS】IDE 项目工具 ／ Git操作/Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh')))
     assert_includes legacy, '旧配置仅支持卸载'
   end
 
@@ -423,14 +428,14 @@ class FlutterInstallerIntegrationTests < Minitest::Test
 
   def test_bundled_management_panels_and_independent_scope_include_all_flutter_leaves
     selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
-    expected_rows = selector[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"/)
+    expected_rows = selector[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title(?:WithIcon)?: "([^"]+)"/)
     expected = expected_rows.map(&:first)
     Dir.glob(JobsSourceLayout.file(File.join(ROOT, '*/Scripts/ManagementPanel.swift'))).each do |panel|
       source = File.read(panel)
-      actual = source[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"/)
+      actual = source[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title(?:WithIcon)?: "([^"]+)"/)
       assert_equal expected_rows, actual, panel
     end
-    manager = File.read(JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsFlutterTools/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')))
+    manager = File.read(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Flutter 工具/Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')))
     scope = manager[/^MANAGER_UI_SCOPE="([^"]+)"/, 1].split(',')
     assert_equal expected.sort, scope.sort
   end
@@ -454,7 +459,7 @@ class FlutterInstallerIntegrationTests < Minitest::Test
     ZSH
     assert_equal expected.flat_map { |identifier, label| [label, identifier.delete_prefix('flutter-')] }, output.lines.map(&:strip)
     selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
-    rows = selector[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"/).to_h
+    rows = selector[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title(?:WithIcon)?: "([^"]+)"/).to_h
     expected.each { |identifier, label| assert_equal label, rows.fetch(identifier), identifier }
   end
 
@@ -854,10 +859,10 @@ end
       project_file_for_key run-authorize
       print -r -- "$TERMINAL_OPENER_ENABLED_FEATURES"
     ZSH
-    assert_equal ['run-authorize,terminal_opener', '运行授权', 'JobsRunAuthorizer', 'JobsRunAuthorizer',
+    assert_equal ['run-authorize,terminal_opener', '授予执行权限（chmod +x）', 'JobsRunAuthorizer', 'JobsRunAuthorizer',
                   'com.jobs.JobsRunAuthorizer', 'JobsRunAuthorizerFinderSync.appex',
                   'com.jobs.JobsRunAuthorizer.FinderSyncExtension',
-                  JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsRunAuthorizer/JobsRunAuthorizer.xcodeproj')), 'open'], output.lines.map(&:strip)
+                  JobsSourceLayout.file(File.join(ROOT, '【MacOS】授予执行权限（chmod +x）/JobsRunAuthorizer.xcodeproj')), 'open'], output.lines.map(&:strip)
   end
 
   def test_run_authorization_uninstall_uses_the_matching_process_and_paths

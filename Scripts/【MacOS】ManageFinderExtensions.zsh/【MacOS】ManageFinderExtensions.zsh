@@ -562,26 +562,26 @@ jobs_terminal_style_bootstrap "$0" "$@"
 # 1、面板来源：Scripts/SelectFinderExtensionFeatures.swift 的 FeatureOption.all 与 FeatureGroup.all。
 # 2、下方 SELECTABLE_FUNCTION_TITLE/PROJECT_KEY 将面板 leaf ID 映射到唯一安装单元；
 #    parse_feature_selection 保留逐叶选择并去重工程，install_feature 负责分发。
-# 3、IDE/Git：project-tools → 【MacOS】JobsProjectTools/Shared/ProjectMenuAction.swift →
+# 3、IDE/Git：project-tools → 【MacOS】IDE 项目工具 ／ Git操作/Shared/ProjectMenuAction.swift →
 #    JobsProjectToolsFinderSync/FinderSync.swift → AppDelegate.swift；配置在真实账户 Home
 #    的 Library/Application Support/JobsProjectTools/EnabledFeatures.txt。
 #    git-sourcetree 已移除；旧 ID 只保留卸载兼容，不在管理面板或右键菜单显示。
-# 4、桌面：desktop-tools → 【MacOS】JobsDesktopTools/Shared/DesktopMenuAction/DesktopMenuAction.swift。
+# 4、桌面：desktop-tools → 【MacOS】桌面模拟器与文件显示工具/Shared/DesktopMenuAction/DesktopMenuAction.swift。
 #    固定顺序：ios-simulator-create → android-simulator-create → harmony-simulator-create →
 #    android-simulator-repair → harmony-simulator-repair → hidden-files-toggle。
 #    JobsDesktopToolsFinderSync/FinderSync.swift 一次生成同一 NSMenu，前三项因此始终相邻；
 #    普通目录背景仅保留隐藏开关，不显示模拟器；不控制本仓以外的菜单插入位置。
-#    【MacOS】JobsDesktopTools/AppDelegate.swift → DesktopActionExecutor → Core 中的原功能启动器，
+#    【MacOS】桌面模拟器与文件显示工具/AppDelegate.swift → DesktopActionExecutor → Core 中的原功能启动器，
 #    Resource/ 的五份完整脚本逐字节来源见 SourceManifest.json；隐藏开关使用本包 CFPreferences。
 #    六个旧 leaf ID 和独立安装/卸载入口保持兼容，统一转交 Scripts/ManageDesktopTools.zsh。
 #    配置：真实账户 Home/Library/Application Support/JobsDesktopTools/EnabledFeatures.txt；
 #    首次迁移仅带入 PlugInKit 明确启用的旧叶，安装取并集、卸载只去掉指定项。
-#    产物：【MacOS】JobsDesktopTools/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app，
+#    产物：【MacOS】桌面模拟器与文件显示工具/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app，
 #    内嵌 JobsDesktopToolsFinderSync.appex；每次仅构建注册一次，失败恢复配置和旧状态。
 # 5、Flutter：flutter-tools → JobsFlutterToolsFinderSync/FinderSync.swift，按共享动作表分发；
 #    精确选择写 JobsFinderExtensions/flutter-tools-features.conf，不依赖原脚本仓运行。
 # 6、iOS：ios-tools → JobsIOSToolsFinderSync/FinderSync.swift → AppDelegate/IOSToolsLauncher；
-#    脚本位于 【MacOS】JobsIOSTools/Scripts/Tools；Terminal 仍由 terminal_opener 单元承接通用动作。
+#    脚本位于 【MacOS】iOS 开发辅助工具/Scripts/Tools；Terminal 仍由 terminal_opener 单元承接通用动作。
 #    file_content → file-content → JobsTerminalOpener 的 FinderSync / TerminalOpener →
 #    file_merge/file_split → file-merge/file-split → 同一宿主 Scripts/FileVolumes.zsh；
 #    多选完整组才合并，单个普通文件才拆分；两动作各自开关且保留兄弟配置。
@@ -592,7 +592,7 @@ jobs_terminal_style_bootstrap "$0" "$@"
 #    file-create → JobsFileCreator，FinderSync 仅接收桌面/普通目录背景，点击时复核目录；
 #    Shared/FileCreationRequest → 宿主 AppDelegate/FileCreationController → FileCreationService；
 #    原生输入文件名，排他创建空文件后 Finder 定位，不覆盖已有文件；无额外持久配置。
-#    产物：【MacOS】JobsFileCreator/work/DerivedData/Build/Products/Debug/JobsFileCreator.app，
+#    产物：【MacOS】新建文件/work/DerivedData/Build/Products/Debug/JobsFileCreator.app，
 #    宿主 com.jobs.filecreator，扩展 com.jobs.filecreator.findersync；独立管理器仅处理该项。
 #    同项目 FinderSync 是菜单文字/资格/置灰入口，宿主 Model/Launcher 与 Scripts 是执行入口。
 #    图标改菜单显示标题，不改 leaf ID/URL/资源名；增加功能同时核对选择器、安装、卸载和测试。
@@ -685,7 +685,7 @@ JOBS_FINDER_STOP_REQUEST_FILE=""
 JOBS_FINDER_BLOCKED_FILE=""
 MANAGER_CONTROL_DIRECTORY=""
 
-FEATURE_KEYS=(project-tools path_copier command-shortcut-create file-create file-hash mermaid-export file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools frontend-tools terminal_opener ios-tools)
+FEATURE_KEYS=(project-tools path_copier command-shortcut-create file-create file-hash mermaid-export open-readme file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools frontend-tools terminal_opener ios-tools)
 typeset -A FEATURE_TITLE
 typeset -A FEATURE_PROJECT_DIR
 typeset -A FEATURE_SCHEME
@@ -782,6 +782,14 @@ FEATURE_EXTENSION_NAME[mermaid-export]="JobsMermaidExporterFinderSync.appex"
 FEATURE_EXTENSION_ID[file-hash]="com.jobs.filehasher.findersync"
 FEATURE_EXTENSION_ID[mermaid-export]="com.jobs.mermaidexporter.findersync"
 
+FEATURE_TITLE[open-readme]="打开 README.md"
+FEATURE_PROJECT_DIR[open-readme]="JobsReadmeOpener"
+FEATURE_SCHEME[open-readme]="JobsReadmeOpener"
+FEATURE_APP_NAME[open-readme]="JobsReadmeOpener"
+FEATURE_APP_ID[open-readme]="com.jobs.readmeopener"
+FEATURE_EXTENSION_NAME[open-readme]="JobsReadmeOpenerFinderSync.appex"
+FEATURE_EXTENSION_ID[open-readme]="com.jobs.readmeopener.findersync"
+
 FEATURE_TITLE[file-visibility]="隐藏 / 显示所选项目"
 FEATURE_PROJECT_DIR[file-visibility]="JobsFileVisibility"
 FEATURE_SCHEME[file-visibility]="JobsFileVisibility"
@@ -851,14 +859,14 @@ FEATURE_APP_NAME[android_studio_opener]="JobsAndroidStudioOpener"
 FEATURE_EXTENSION_NAME[android_studio_opener]="JobsAndroidStudioFinderSync.appex"
 FEATURE_EXTENSION_ID[android_studio_opener]="com.jobs.JobsAndroidStudioOpener.FinderSyncExtension"
 
-FEATURE_TITLE[flutter_version_manager]="安装/切换 Flutter SDK（FVM）"
+FEATURE_TITLE[flutter_version_manager]="安装/切换Flutter SDK"
 FEATURE_PROJECT_DIR[flutter_version_manager]="JobsFlutterVersionMgr"
 FEATURE_SCHEME[flutter_version_manager]="JobsFlutterVersionMgr"
 FEATURE_APP_NAME[flutter_version_manager]="JobsFlutterVersionMgr"
 FEATURE_EXTENSION_NAME[flutter_version_manager]="JobsFlutterVersionFinderSync.appex"
 FEATURE_EXTENSION_ID[flutter_version_manager]="com.jobs.JobsFlutterVersionMgr.FinderSyncExtension"
 
-FEATURE_TITLE[flutter_sdk_version]="查看当前 Flutter SDK 版本"
+FEATURE_TITLE[flutter_sdk_version]="查看当前Flutter项目工程的SDK版本"
 FEATURE_PROJECT_DIR[flutter_sdk_version]="JobsFlutterSdkInspector"
 FEATURE_SCHEME[flutter_sdk_version]="JobsFlutterSdkInspector"
 FEATURE_APP_NAME[flutter_sdk_version]="JobsFlutterSdkInspector"
@@ -872,7 +880,7 @@ FEATURE_APP_NAME[git-pull]="JobsGitPuller"
 FEATURE_EXTENSION_NAME[git-pull]="JobsGitPullFinderSync.appex"
 FEATURE_EXTENSION_ID[git-pull]="com.jobs.JobsGitPuller.FinderSyncExtension"
 
-FEATURE_TITLE[flutter-dependency-extract]="提取 Flutter 第三方依赖"
+FEATURE_TITLE[flutter-dependency-extract]="提取 Flutter Pub 依赖"
 FEATURE_PROJECT_DIR[flutter-dependency-extract]="JobsFlutterDependencyExtractor"
 FEATURE_SCHEME[flutter-dependency-extract]="JobsFlutterDependencyExtractor"
 FEATURE_APP_NAME[flutter-dependency-extract]="JobsFlutterDependencyExtractor"
@@ -963,7 +971,7 @@ FEATURE_APP_ID[hidden-files-toggle]="com.jobs.hiddenfilestoggler"
 FEATURE_EXTENSION_NAME[hidden-files-toggle]="JobsHiddenFilesFinderSync.appex"
 FEATURE_EXTENSION_ID[hidden-files-toggle]="com.jobs.hiddenfilestoggler.findersync"
 
-FEATURE_TITLE[flutter-tools]="Flutter开发相关辅助工具 / Flutter项目修复"
+FEATURE_TITLE[flutter-tools]="Flutter 工具"
 FEATURE_PROJECT_DIR[flutter-tools]="JobsFlutterTools"
 FEATURE_SCHEME[flutter-tools]="JobsFlutterTools"
 FEATURE_APP_NAME[flutter-tools]="JobsFlutterTools"
@@ -993,7 +1001,7 @@ for frontend_project_id in "${FRONTEND_PROJECT_IDS[@]}"; do
 done
 unset frontend_project_id frontend_action_id
 
-FEATURE_TITLE[terminal_opener]="JobsTerminalOpener"
+FEATURE_TITLE[terminal_opener]="用终端打开"
 FEATURE_PROJECT_DIR[terminal_opener]="JobsTerminalOpener"
 FEATURE_SCHEME[terminal_opener]="JobsTerminalOpener"
 FEATURE_APP_NAME[terminal_opener]="JobsTerminalOpener"
@@ -1009,7 +1017,7 @@ FEATURE_EXTENSION_NAME[ios-tools]="JobsIOSToolsFinderSync.appex"
 FEATURE_EXTENSION_ID[ios-tools]="com.jobs.JobsIOSTools.FinderSyncExtension"
 
 IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock)
-SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash mermaid-export file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-android-doctor flutter-ios-doctor flutter-web-doctor flutter-macos-doctor flutter-windows-doctor flutter-linux-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance "${FRONTEND_FUNCTION_IDS[@]}")
+SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-pull git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash mermaid-export open-readme file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-android-doctor flutter-ios-doctor flutter-web-doctor flutter-macos-doctor flutter-windows-doctor flutter-linux-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance "${FRONTEND_FUNCTION_IDS[@]}")
 SELECTABLE_FUNCTION_TITLE[git_remote]="打开 Git 远程地址"
 SELECTABLE_FUNCTION_PROJECT_KEY[git_remote]="project-tools"
 SELECTABLE_FUNCTION_TITLE[git_remote_copier]="复制 Git 远程地址"
@@ -1028,6 +1036,8 @@ SELECTABLE_FUNCTION_TITLE[file-hash]="查看文件指纹 Hash（SHA-256）"
 SELECTABLE_FUNCTION_TITLE[mermaid-export]="导出 Mermaid 图"
 SELECTABLE_FUNCTION_PROJECT_KEY[file-hash]="file-hash"
 SELECTABLE_FUNCTION_PROJECT_KEY[mermaid-export]="mermaid-export"
+SELECTABLE_FUNCTION_TITLE[open-readme]="打开 README.md"
+SELECTABLE_FUNCTION_PROJECT_KEY[open-readme]="open-readme"
 SELECTABLE_FUNCTION_TITLE[file-visibility]="隐藏 / 显示所选项目"
 SELECTABLE_FUNCTION_PROJECT_KEY[file-visibility]="file-visibility"
 SELECTABLE_FUNCTION_TITLE[permanent-delete]="永久删除所选项目"
@@ -1489,7 +1499,7 @@ lsregister_path() {
 
   [[ -x "$tool_path" ]] && print -r -- "$tool_path"
 }
-# 源码目录带平台前缀；联合 App 的随包管理资源继续使用原有目录名。
+# 源码使用面板中文名，路径中的斜线写作全角；联合 App 按固定工程名寻址。
 feature_package_directory() {
   local package="$1"
   local manager_marker="$WORKSPACE_DIR/.jobs-combined-manager"
@@ -1497,7 +1507,10 @@ feature_package_directory() {
         "$(<"$manager_marker")" == com.jobs.finderextensions.manager ]]; then
     print -r -- "$WORKSPACE_DIR/$package"
   else
-    print -r -- "$WORKSPACE_DIR/【MacOS】$package"
+    local key="${(k)FEATURE_PROJECT_DIR[(re)$package]}" title=""
+    [[ -n "$key" ]] || return 1
+    title="${FEATURE_TITLE[$key]}"
+    print -r -- "$WORKSPACE_DIR/【MacOS】${title//\//／}"
   fi
 }
 # 返回指定 Finder 扩展功能对应的 Xcode 工程路径。
@@ -2061,7 +2074,7 @@ open_host_for_extension_registration() {
   local app_path="$2"
   local open_arguments=(-gj "$app_path")
 
-  if [[ "$key" == command-shortcut-create || "$key" == file-create || "$key" == file-hash || "$key" == mermaid-export || "$key" == file-visibility || "$key" == permanent-delete || "$key" == send-to || "$key" == disk-space-info || "$key" == environment-update ]]; then
+  if [[ "$key" == command-shortcut-create || "$key" == file-create || "$key" == file-hash || "$key" == mermaid-export || "$key" == open-readme || "$key" == file-visibility || "$key" == permanent-delete || "$key" == send-to || "$key" == disk-space-info || "$key" == environment-update ]]; then
     open_arguments+=(--args --initialize-finder-extension)
   fi
   if [[ "$key" == "run-authorize" || "$key" == "run-revoke" || "$key" == "ipa-resign" || "$key" == "hidden-files-toggle" || "$key" == "ios-tools" || "$key" == "ios-simulator-create" || "$key" == "android-simulator-create" || "$key" == "android-simulator-repair" || "$key" == "harmony-simulator-create" || "$key" == "harmony-simulator-repair" || "$key" == "git-proxy-configure" ]]; then

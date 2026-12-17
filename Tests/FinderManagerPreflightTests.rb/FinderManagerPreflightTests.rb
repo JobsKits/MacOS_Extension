@@ -240,6 +240,7 @@ end
 # JOBS_TERMINAL_STYLE_GUARD_V1_END
 
 require 'minitest/autorun'
+require_relative '../SourceLayoutHelper.rb/SourceLayoutHelper'
 require 'open3'
 require 'tmpdir'
 require 'fileutils'
@@ -252,6 +253,29 @@ class FinderManagerPreflightTests < Minitest::Test
   SOURCE = File.read(MANAGER)
   KEYS = SOURCE[/^FEATURE_KEYS=\(([^)]+)\)/, 1].split.freeze
   PROJECTS = SOURCE.scan(/^FEATURE_PROJECT_DIR\[([^\]]+)\]="([^"]+)"/).to_h.freeze
+
+  def test_chinese_source_folders_and_stable_packaged_project_names
+    checks = <<~'ZSH'
+      for key in "${(@k)FEATURE_PROJECT_DIR}"; do
+        project="$(project_file_for_key "$key")" || exit 31
+        [[ -f "$project/project.pbxproj" ]] || exit 32
+        print -r -- "$key|${project:h:t}|${project:t}"
+      done
+      print -r -- com.jobs.finderextensions.manager > "$WORKSPACE_DIR/.jobs-combined-manager"
+      for key in "${FEATURE_KEYS[@]}"; do
+        project="${FEATURE_PROJECT_DIR[$key]}"
+        [[ "$(feature_package_directory "$project")" == "$WORKSPACE_DIR/$project" ]] || exit 33
+      done
+    ZSH
+    output, errors, result = run_fixture('all', available: PROJECTS.keys, checks: checks)
+    assert result.success?, output + errors
+    expected = PROJECTS.map do |key, project|
+      folder = JobsSourceLayout.package_directory(project)
+      assert_match(/\A【MacOS】.*\p{Han}/, folder)
+      "#{key}|#{folder}|#{project}.xcodeproj"
+    end
+    assert_equal expected.sort, output.lines.map(&:chomp).sort
+  end
 
   def test_missing_unselected_project_does_not_block_selected_project
     output, errors, result = run_fixture('path_copier', available: ['path_copier'])
@@ -277,7 +301,7 @@ class FinderManagerPreflightTests < Minitest::Test
     installs = output.lines.grep(/^INSTALL=/).map { |line| line.chomp.delete_prefix('INSTALL=') }
     assert_equal available.sort, installs.sort
     assert_includes output, "SUMMARY=1|#{leaves.length - 1}|1"
-    assert_includes output, 'JobsFileCreator/JobsFileCreator.xcodeproj/project.pbxproj'
+    assert_includes output, '【MacOS】新建文件/JobsFileCreator.xcodeproj/project.pbxproj'
     events = output.lines.grep(/^JOBS_MANAGER_EVENT\t/).map { |line| line.split("\t")[1, 2] }
     assert_equal [['file-create', 'failed']], events.select { |_, state| state == 'failed' }
     assert_equal (leaves - ['file-create']).sort, events.select { |_, state| state == 'succeeded' }.map(&:first).sort
@@ -290,7 +314,7 @@ class FinderManagerPreflightTests < Minitest::Test
     assert_equal 1, result.exitstatus, output + errors
     assert_equal ['INSTALL=path_copier'], output.lines.map(&:chomp).grep(/^INSTALL=/)
     assert_includes output, 'SUMMARY=1|1|2'
-    assert_includes output, 'JobsProjectTools/JobsProjectTools.xcodeproj/project.pbxproj'
+    assert_includes output, '【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools.xcodeproj/project.pbxproj'
     assert_includes output, "JOBS_MANAGER_EVENT\tgit-pull\tfailed"
     assert_includes output, "JOBS_MANAGER_EVENT\tgit-rollback\tfailed"
     refute_includes output, 'JobsFileCreator.xcodeproj'
@@ -324,7 +348,7 @@ class FinderManagerPreflightTests < Minitest::Test
     output, errors, result = run_fixture('file-create', available: [])
     assert_equal 1, result.exitstatus, output + errors
     assert_includes output, 'SUMMARY=1|0|1'
-    assert_match(%r{jobs-finder-preflight-[^\n]+/搬迁后的源码 中文/【MacOS】JobsFileCreator/JobsFileCreator\.xcodeproj/project\.pbxproj}, output)
+    assert_match(%r{jobs-finder-preflight-[^\n]+/搬迁后的源码 中文/【MacOS】新建文件/JobsFileCreator\.xcodeproj/project\.pbxproj}, output)
     refute_match(/^(?:INSTALL|UNINSTALL)=/, output)
     refute_includes errors, 'blocked unexpected system operation'
   end
@@ -365,7 +389,7 @@ class FinderManagerPreflightTests < Minitest::Test
       workspace = File.join(File.realpath(temporary), '搬迁后的源码 中文')
       FileUtils.mkdir_p(workspace)
       available.each do |key|
-        project = File.join(workspace, "【MacOS】#{PROJECTS.fetch(key)}", "#{PROJECTS.fetch(key)}.xcodeproj")
+        project = File.join(workspace, JobsSourceLayout.package_directory(PROJECTS.fetch(key)), "#{PROJECTS.fetch(key)}.xcodeproj")
         FileUtils.mkdir_p(project)
         File.write(File.join(project, 'project.pbxproj'), '// isolated source-presence fixture; never built')
       end

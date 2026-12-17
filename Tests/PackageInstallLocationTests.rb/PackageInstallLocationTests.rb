@@ -252,7 +252,7 @@ class PackageInstallLocationTests < Minitest::Test
   REAL_PACKAGES = %w[JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsPathCopier JobsTerminalOpener JobsFlutterTools JobsIOSTools JobsFileCreator].freeze
 
   def definitions(package)
-    File.read(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{package}", 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).sub(/^(?:manager_)?main "\$@"\s*\z/, '')
+    File.read(JobsSourceLayout.file(File.join(ROOT, JobsSourceLayout.package_directory(package), 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).sub(/^(?:manager_)?main "\$@"\s*\z/, '')
   end
 
   def execute(source, *args, env: {})
@@ -290,8 +290,8 @@ class PackageInstallLocationTests < Minitest::Test
   end
 
   def test_all_package_parsers_accept_both_locations_and_reject_unknown_before_dispatch
-    Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
-      package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
+    Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
+      package = JobsSourceLayout.package_identifier(File.dirname(File.dirname(File.dirname(path))))
       source = definitions(package) + <<~'ZSH'
         manager_open_gui() { print -r -- "GUI=$JOBS_FINDER_INSTALL_LOCATION"; }
         open_management_panel() { print -r -- "GUI=$JOBS_FINDER_INSTALL_LOCATION"; }
@@ -439,7 +439,7 @@ class PackageInstallLocationTests < Minitest::Test
           jobs_deployment_enabled_extension_paths() { return 0; }
           jobs_deployment_rollback() { return 0; }
         ZSH
-        source = File.read(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{package}", 'Scripts', operation))).sub(/^main "\$@"\s*\z/, '')
+        source = File.read(JobsSourceLayout.file(File.join(ROOT, JobsSourceLayout.package_directory(package), 'Scripts', operation))).sub(/^main "\$@"\s*\z/, '')
         # 所有非文件操作均使用替身；实际rm也只能作用于上面创建的App夹具。
         source += <<~'ZSH'
           retire_legacy() { return 0; }
@@ -574,8 +574,8 @@ class PackageInstallLocationTests < Minitest::Test
 
   def test_cleanup_option_requires_applications_install_before_any_business_in_every_package
     Dir.mktmpdir('jobs-package-cleanup-options-') do |dir|
-      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
-        package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
+      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
+        package = JobsSourceLayout.package_identifier(File.dirname(File.dirname(File.dirname(path))))
         source = definitions(package) + <<~'ZSH'
           manager_open_gui() { print -r -- "GUI_CLEANUP=$JOBS_FINDER_CLEANUP_BUILD_PRODUCTS"; }
           open_management_panel() { print -r -- "GUI_CLEANUP=$JOBS_FINDER_CLEANUP_BUILD_PRODUCTS"; }
@@ -632,7 +632,7 @@ class PackageInstallLocationTests < Minitest::Test
     %w[JobsProjectTools JobsDesktopTools].each do |package|
       project = package == 'JobsProjectTools'
       filename = project ? 'ManageProjectTools.zsh' : 'ManageDesktopTools.zsh'
-      source = File.read(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{package}", 'Scripts', "【MacOS】#{filename}", "【MacOS】#{filename}"))).sub(/^main "\$@"\s*\z/, '')
+      source = File.read(JobsSourceLayout.file(File.join(ROOT, JobsSourceLayout.package_directory(package), 'Scripts', "【MacOS】#{filename}", "【MacOS】#{filename}"))).sub(/^main "\$@"\s*\z/, '')
       parser = project ? 'parse_operation' : 'prepare_context'
       source += "\n#{parser} \"$@\"\n"
       leaf = project ? 'vscode_opener' : 'hidden-files-toggle'
@@ -663,6 +663,14 @@ class PackageInstallLocationTests < Minitest::Test
       JobsSourceLayout.copy(binary, File.join(host, 'Contents/MacOS/JobsFinderManager'))
       # Native host signing/icon identity has its own suite; this case isolates cache placement and arguments.
       helper += "\njobs_manager_gui_icon_is_valid() { return 0; }\njobs_manager_prepare_gui_app() { print -r -- \"$JOBS_FIXTURE_HOST\"; }\njobs_manager_launch_error() { print -u2 -r -- \"$1 $2\"; return 1; }\n"
+      # 外置缓存夹具只检查参数转发，禁止调用真实 LaunchServices。
+      helper += <<~'ZSH'
+        jobs_manager_open_gui_app() {
+          local host="$1"
+          shift 2
+          "$host/Contents/MacOS/JobsFinderManager" "$@"
+        }
+      ZSH
       output, error, result = execute(helper + "\njobs_launch_finder_manager_gui \"$1\" file-create install 1\n", entry,
                                       env: fixture_environment(dir).merge('JOBS_FIXTURE_HOST' => host, 'JOBS_FINDER_MANAGER_CACHE_DIR' => cache, 'JOBS_FINDER_INSTALL_LOCATION' => 'applications', 'JOBS_FINDER_CLEANUP_BUILD_PRODUCTS' => '1'))
       assert result.success?, error
@@ -675,7 +683,7 @@ class PackageInstallLocationTests < Minitest::Test
   def test_aggregate_cleanup_failure_is_a_warning_and_keeps_committed_install_success
     %w[JobsProjectTools JobsDesktopTools].each do |package|
       filename = package == 'JobsProjectTools' ? 'ManageProjectTools.zsh' : 'ManageDesktopTools.zsh'
-      source = File.read(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{package}", 'Scripts', "【MacOS】#{filename}", "【MacOS】#{filename}"))).sub(/^main "\$@"\s*\z/, '')
+      source = File.read(JobsSourceLayout.file(File.join(ROOT, JobsSourceLayout.package_directory(package), 'Scripts', "【MacOS】#{filename}", "【MacOS】#{filename}"))).sub(/^main "\$@"\s*\z/, '')
       source += <<~'ZSH'
         PROJECT_ROOT="$HOME/Package"
         BUILT_APP_PATH="$PROJECT_ROOT/work/DerivedData/Build/Products/Debug/$1.app"
@@ -734,8 +742,8 @@ class PackageInstallLocationTests < Minitest::Test
     Dir.mktmpdir('jobs-package-independent-cleanup-') do |dir|
       stop = File.join(dir, '停止 this batch.request')
       File.write(stop, 'stop')
-      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
-        package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
+      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
+        package = JobsSourceLayout.package_identifier(File.dirname(File.dirname(File.dirname(path))))
         source = definitions(package) + <<~'ZSH'
           manager_choose_action() { return 0; }
           manager_validate_existing_configuration() { print -u2 unexpected-config; return 97; }
@@ -764,8 +772,8 @@ class PackageInstallLocationTests < Minitest::Test
   end
 
   def test_all_entry_parsers_reject_missing_or_relative_stop_files_before_business
-    Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
-      package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
+    Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
+      package = JobsSourceLayout.package_identifier(File.dirname(File.dirname(File.dirname(path))))
       source = definitions(package)
       source += source.match?(/^parse_options\(\)/) ? "\nparse_options \"$@\"\n" : "\nmanager_parse_options \"$@\"\n"
       %w[install uninstall cleanup].each do |action|
@@ -818,16 +826,16 @@ class PackageInstallLocationTests < Minitest::Test
   def test_forwarding_entries_preserve_cleanup_scope_stop_file_and_blocked_result
     Dir.mktmpdir('jobs-package-forward-cleanup-') do |dir|
       stop = File.join(dir, '停止 batch.request')
-      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
-        package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
+      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
+        package = JobsSourceLayout.package_identifier(File.dirname(File.dirname(File.dirname(path))))
         source = definitions(package)
         next unless source.include?('run_feature_operation() {') || source.include?('run_flutter_operation() {')
         target = if source.include?('run_flutter_operation() {')
-                   File.join(dir, '【MacOS】JobsFlutterTools/Scripts/ManageExtension.zsh')
+                   File.join(dir, '【MacOS】Flutter 工具/Scripts/ManageExtension.zsh')
                  elsif source.include?('ManageDesktopTools.zsh')
-                   File.join(dir, '【MacOS】JobsDesktopTools/Scripts/ManageDesktopTools.zsh')
+                   File.join(dir, '【MacOS】桌面模拟器与文件显示工具/Scripts/ManageDesktopTools.zsh')
                  else
-                   File.join(dir, '【MacOS】JobsProjectTools/Scripts/ManageProjectTools.zsh')
+                   File.join(dir, '【MacOS】IDE 项目工具 ／ Git操作/Scripts/ManageProjectTools.zsh')
                  end
         FileUtils.mkdir_p(File.dirname(target))
         File.write(target, <<~'ZSH')
@@ -837,10 +845,10 @@ class PackageInstallLocationTests < Minitest::Test
         ZSH
         source += <<~'ZSH'
           manager_parse_options --action cleanup --install-location applications --stop-request-file "$2" --non-interactive || exit $?
-          MANAGER_ENTRY_DIR="$HOME/【MacOS】$1"
+          MANAGER_ENTRY_DIR="$HOME/$1"
           run_cleanup_operation
         ZSH
-        output, error, result = execute(source, package, stop, env: fixture_environment(dir))
+        output, error, result = execute(source, JobsSourceLayout.package_directory(package), stop, env: fixture_environment(dir))
         assert_equal 77, result.exitstatus, "#{package}: #{error}"
         assert_includes output, "LOCATION=applications|#{stop}", package
         arguments = output.scan(/^ARG=(.*)$/).flatten
@@ -863,8 +871,8 @@ class PackageInstallLocationTests < Minitest::Test
       manager = File.join(dir, 'Scripts/ManageFinderExtensions.zsh')
       FileUtils.mkdir_p(File.dirname(manager))
       File.write(manager, "printf 'ARG=%s\\n' \"$@\"\nprint -r -- \"STOP_ENV=$JOBS_FINDER_STOP_REQUEST_FILE\"\n")
-      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Jobs*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
-        package = File.basename(File.dirname(File.dirname(File.dirname(path)))).delete_prefix('【MacOS】')
+      Dir.glob(JobsSourceLayout.file(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))).each do |path|
+        package = JobsSourceLayout.package_identifier(File.dirname(File.dirname(File.dirname(path))))
         source = definitions(package)
         source += if source.match?(/^parse_options\(\)/)
                     <<~'ZSH'
@@ -913,7 +921,7 @@ class PackageInstallLocationTests < Minitest::Test
             jobs_deployment_rollback() { print -u2 unexpected-rollback; return 97; }
             jobs_deployment_install() { print -u2 unexpected-install; return 97; }
           ZSH
-          source = File.read(JobsSourceLayout.file(File.join(ROOT, "【MacOS】#{package}", 'Scripts', "【MacOS】#{filename}", "【MacOS】#{filename}"))).sub(/^main "\$@"\s*\z/, '')
+          source = File.read(JobsSourceLayout.file(File.join(ROOT, JobsSourceLayout.package_directory(package), 'Scripts', "【MacOS】#{filename}", "【MacOS】#{filename}"))).sub(/^main "\$@"\s*\z/, '')
           source += <<~'ZSH'
             read_configuration() { print -u2 unexpected-config; return 97; }
             install_features() { print -u2 unexpected-install; return 97; }

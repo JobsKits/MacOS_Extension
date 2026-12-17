@@ -43,7 +43,7 @@ ruby './AppDeploymentTests.rb'
 
 ```shell
 ruby './AppDeploymentTests.rb' --name '/registration_postcheck|registration_repair|previous_transaction|exact_previous_transaction/'
-JOBS_APP_DEPLOYMENT_TEST_LIBRARY='../../【MacOS】JobsDiskSpaceInfo/Scripts/【MacOS】AppDeployment.zsh/【MacOS】AppDeployment.zsh' \
+JOBS_APP_DEPLOYMENT_TEST_LIBRARY='../../【MacOS】磁盘空间总览（附：磁盘清理）/Scripts/【MacOS】AppDeployment.zsh/【MacOS】AppDeployment.zsh' \
   ruby './AppDeploymentTests.rb' --name '/registration_postcheck|registration_repair|previous_transaction|exact_previous_transaction/'
 ```
 

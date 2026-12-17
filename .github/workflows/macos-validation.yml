@@ -26,8 +26,8 @@ jobs:
           /bin/zsh --version
       - name: Test Finder extension launch and frontend actions
         run: |
-          /bin/zsh -n '【MacOS】JobsFrontendTools/Support/JobsFrontendTools.sh'
-          /bin/zsh '【MacOS】JobsFrontendTools/Tests/JobsFrontendActionsTests.sh'
+          /bin/zsh -n '【MacOS】前端开发相关辅助工具/Support/JobsFrontendTools.sh'
+          /bin/zsh '【MacOS】前端开发相关辅助工具/Tests/JobsFrontendActionsTests.sh'
       - name: Test combined management resources and Finder preflight
         run: |
           /usr/bin/ruby Tests/CombinedManagerResourcesTests.rb/CombinedManagerResourcesTests.rb
@@ -41,10 +41,10 @@ jobs:
           "$RUNNER_TEMP/OrderedFinderMenuTests"
       - name: Build and verify the frontend Finder extension
         run: |
-          xcodebuild -project '【MacOS】JobsFrontendTools/JobsFrontendTools.xcodeproj' \
+          xcodebuild -project '【MacOS】前端开发相关辅助工具/JobsFrontendTools.xcodeproj' \
             -scheme JobsFrontendTools -configuration Debug \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "$RUNNER_TEMP/FrontendDerivedData" build
           app="$RUNNER_TEMP/FrontendDerivedData/Build/Products/Debug/JobsFrontendTools.app"
-          cmp '【MacOS】JobsFrontendTools/Support/JobsFrontendTools.sh' "$app/Contents/Resources/Support/JobsFrontendTools.sh"
+          cmp '【MacOS】前端开发相关辅助工具/Support/JobsFrontendTools.sh' "$app/Contents/Resources/Support/JobsFrontendTools.sh"
           codesign --verify --deep --strict "$app"

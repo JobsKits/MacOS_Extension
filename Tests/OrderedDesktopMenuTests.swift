@@ -34,13 +34,22 @@ struct OrderedDesktopMenuTests {
 
     static func main() throws {
         let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let coordinatorSource = try Data(contentsOf: sourceRoot.appendingPathComponent("【MacOS】JobsDesktopTools/Shared/OrderedDesktopMenu/OrderedDesktopMenuCoordinator.swift"))
-        let diskSource = try Data(contentsOf: sourceRoot.appendingPathComponent("【MacOS】JobsDiskSpaceInfo/Shared/DiskSpaceSummary.swift"))
+        let coordinatorSource = try Data(contentsOf: sourceRoot.appendingPathComponent("【MacOS】桌面模拟器与文件显示工具/Shared/OrderedDesktopMenu/OrderedDesktopMenuCoordinator.swift"))
+        let diskSource = try Data(contentsOf: sourceRoot.appendingPathComponent("【MacOS】磁盘空间总览（附：磁盘清理）/Shared/DiskSpaceSummary.swift"))
+        let folders = [
+            "JobsFileCreator": "【MacOS】新建文件",
+            "JobsDesktopTools": "【MacOS】桌面模拟器与文件显示工具",
+            "JobsDiskSpaceInfo": "【MacOS】磁盘空间总览（附：磁盘清理）",
+            "JobsEnvironmentUpdater": "【MacOS】更新开发环境（update）"
+        ]
         for provider in providers {
-            let ownSource = try Data(contentsOf: sourceRoot.appendingPathComponent(provider + "/Shared/OrderedDesktopMenu/OrderedDesktopMenuCoordinator.swift"))
+            guard let folder = folders[provider] else {
+                preconditionFailure(provider)
+            }
+            let ownSource = try Data(contentsOf: sourceRoot.appendingPathComponent(folder + "/Shared/OrderedDesktopMenu/OrderedDesktopMenuCoordinator.swift"))
             expect(ownSource == coordinatorSource, "all standalone packages ship identical menu coordination")
             if provider != "JobsDiskSpaceInfo" {
-                let copy = try Data(contentsOf: sourceRoot.appendingPathComponent(provider + "/Shared/OrderedDesktopMenu/DiskSpaceSummary.swift"))
+                let copy = try Data(contentsOf: sourceRoot.appendingPathComponent(folder + "/Shared/OrderedDesktopMenu/DiskSpaceSummary.swift"))
                 expect(copy == diskSource, "disk capacity fixes must reach every elected renderer")
             }
         }

@@ -18,6 +18,8 @@
     <string>1</string>
     <key>JobsSupportsMermaidExport</key>
     <true/>
+    <key>JobsSupportsReadmeOpener</key>
+    <true/>
     <key>JobsOrderedFinderMenuVersion</key>
     <integer>1</integer>
     <key>JobsFrontendToolsProvider</key>

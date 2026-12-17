@@ -298,7 +298,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n19|163\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n20|164\n", output
     end
   end
 
@@ -312,7 +312,25 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n19|163\n", output
+      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n20|164\n", output
+    end
+  end
+
+  def test_open_readme_maps_to_its_own_host_and_folder
+    %w[install uninstall].each do |operation|
+      output, errors, status = run_definitions(<<~'ZSH', operation, ROOT)
+        WORKSPACE_DIR="$2"
+        parse_management_options --action "$1" --scope open-readme --features open-readme,open-readme --non-interactive || exit $?
+        select_management_features || exit $?
+        feature_projects_ready || exit 1
+        print -r -- "$MANAGEMENT_ACTION|${(j:,:)SELECTED_KEYS}|${(j:,:)SELECTED_FUNCTION_IDS}"
+        print -r -- "${FEATURE_SCHEME[open-readme]}|${FEATURE_APP_ID[open-readme]}|${FEATURE_EXTENSION_ID[open-readme]}"
+        project_file_for_key open-readme
+      ZSH
+      assert status.success?, output + errors
+      assert_equal ["#{operation}|open-readme|open-readme",
+                    'JobsReadmeOpener|com.jobs.readmeopener|com.jobs.readmeopener.findersync',
+                    File.join(ROOT, '【MacOS】打开 README.md/JobsReadmeOpener.xcodeproj')], output.lines.map(&:chomp)
     end
   end
 
@@ -1195,8 +1213,8 @@ class FinderManagerTests < Minitest::Test
       app_path_for_key project-tools
     ZSH
     assert status.success?, errors
-    assert_includes output, '/temporary/源码 中文/【MacOS】JobsProjectTools/work/DerivedData/Build/Products/Debug/JobsProjectTools.app'
-    assert_includes output, '/temporary/源码 中文/【MacOS】JobsDesktopTools/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app'
+    assert_includes output, '/temporary/源码 中文/【MacOS】IDE 项目工具 ／ Git操作/work/DerivedData/Build/Products/Debug/JobsProjectTools.app'
+    assert_includes output, '/temporary/源码 中文/【MacOS】桌面模拟器与文件显示工具/work/DerivedData/Build/Products/Debug/JobsDesktopTools.app'
     assert_includes output, '/temporary/应用程序/Jobs自定义右键菜单.app/Contents/Applications/JobsProjectTools.app'
   end
 

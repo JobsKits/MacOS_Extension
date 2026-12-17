@@ -34,7 +34,7 @@
 
 管理入口、原生面板和已安装联合 App 复用仓库现有 `icon.png`。多尺寸图标位于 [JobsFinderManager.icns](./【MacOS】AppDeployment.zsh/Resources/JobsFinderManager.icns)，随部署库交付并在 App 中配置 `CFBundleIconFile`；面板单独校验图标内容，图标变化时更新缓存 App，签名失败保留旧版本。运行无需图片外链，也不依赖源码目录中的原 PNG。资源从管理脚本和部署库的实际位置定位，兼容中文、空格、目录搬迁及非 UTF-8 语言环境；不修改现有语言环境。图标缺失或含链接时，日志同时列出准确的源图标与目标资源路径并停止部署。
 
-**总面板有 163 个可选功能，按用途分为 11 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
+**总面板有 164 个可选功能，按用途分为 11 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
 
 导航：[目录与调用关系](#directory-and-caller) · [功能标识](#feature-identifiers) · [运行方式](#run-and-check) · [返回结果](#return-contract) · [日志与排查](#logs-and-troubleshooting)
 
@@ -43,7 +43,11 @@
 
 **功能搜索与分组标题**　右上角的搜索框按当前界面语言查找标题中的连续文字。结果列表在搜索框下方 10 点展开，两侧对齐，下拉和原条目同步显示黄底标记。点击结果或按方向键和回车会定位到原条目，查询随窗口保留，清空输入即移除高亮。蓝色标题条与功能卡片等宽。点击标题条或复选框全选或清空本组时，文件夹开合、显示器白屏点亮或黑屏熄灭、Flutter 蝴蝶和鸿蒙鸟扇翅、RN 标志和 Web 地球旋转。六点手柄负责拖动并与下方状态圆右侧对齐。[面板资产盘点](../../项目相关报告/管理面板日志资产盘点.md#panel-feature-search)
 
-**主题与语言：** 面板右上角可选择“黑夜 / 白天 / 跟随系统”和“简体中文 / 繁体中文 / 藏文 / 英文 / 日文 / 法文 / 西班牙文 / 德文 / 俄罗斯文 / 韩文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。系统主题变化随原生外观更新，跟随系统语言在系统区域通知或窗口重新激活时重新读取。 偏好保存在当前用户的 `com.jobs.finderextensions.managementpanel.preferences` 域：`theme` 为 `system` / `dark` / `light`，`language` 为 `system` / `zh-Hans` / `zh-Hant` / `bo` / `en` / `ja` / `fr` / `es` / `de` / `ru` / `ko`；不会写入工程或修改系统主题与语言。藏文使用系统 Kailasa / Kokonor 字体；长状态与执行汇总按窗口宽度换行，保留完整字符。七种新增语言的标准目录为 `ManagerPanelTranslations.json`，同内容嵌入 Swift 及随包快照，分发产物不依赖源码绝对路径。
+**主题与语言：** 面板右上角可选择“跟随系统 / 黑夜 / 白天 / 液态玻璃”和“简体中文 / 繁体中文 / 藏文 / 英文 / 日文 / 法文 / 西班牙文 / 德文 / 俄罗斯文 / 韩文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。选择“跟随系统”语言时，面板在收到系统区域变更通知或窗口重新激活时重新读取语言。 偏好保存在当前用户的 `com.jobs.finderextensions.managementpanel.preferences` 域：`theme` 为 `system` / `dark` / `light` / `liquidGlass`，`language` 为 `system` / `zh-Hans` / `zh-Hant` / `bo` / `en` / `ja` / `fr` / `es` / `de` / `ru` / `ko`；不会写入工程或修改系统主题与语言。藏文使用系统 Kailasa / Kokonor 字体；长状态与执行汇总按窗口宽度换行，保留完整字符。七种新增语言的标准目录为 `ManagerPanelTranslations.json`，同内容嵌入 Swift 及随包快照，分发产物不依赖源码绝对路径。
+
+“跟随系统”和“液态玻璃”随系统明暗变化，“白天”和“黑夜”固定外观。当编译工具链支持时，[**MacOS**](https://www.apple.com/macos/) 26 及以上使用 `NSGlassEffectView`，其他环境使用 `NSVisualEffectView` 毛玻璃。开启“降低透明度”或“增强对比度”时，面板改用不透明背景。
+
+**任务用时**　右上角以绿色大号数字显示用时，每秒刷新。计时从 `0` 开始，不足一分钟只显示秒，如 `9`。满一分钟显示分秒，如 `1:05`、`31:29`。满一小时显示时分秒，如 `1:00:05`，超过一天仍累计小时，如 `25:01:01`。窄窗自动调整布局。底部显示进度和结果，不重复显示用时。详见[计时与液态玻璃主题的实现及验证](../../项目相关报告/管理面板日志资产盘点.md#panel-elapsed-glass)。
 
 **安装位置参数：** 总 worker 与单功能 worker 接受 `--install-location build|applications`，非交互调用默认 `build`。GUI 首次打开默认使用应用程序中的联合 App，并勾选安装成功后清理；显式参数或环境设置优先，用户可在面板手动取消。GUI 将“使用「应用程序」文件夹安装 / 卸载”的勾选状态作为明确参数传入，执行期间锁定该选择。不勾选时登记本地构建目录，勾选后通过[部署库](./【MacOS】AppDeployment.zsh/README.md)将完整签名功能模块收进 `/Applications/Jobs自定义右键菜单.app` 再登记；构建器始终写原来的构建目录。缺少目录写权限、同名 App 身份不符、复制或签名校验失败均报告失败，不隐式切回另一位置。
 
@@ -88,7 +92,7 @@
 | --- | --- |
 | IDE 项目打开 | 3 |
 | Git 工具 | 6 |
-| 文件与通用工具 | 19 |
+| 文件与通用工具 | 20 |
 | Flutter 工具 | 63 |
 | 前端工具（5 组） | 51 |
 | iOS 开发辅助工具 | 16 |
@@ -99,15 +103,16 @@
 | 项目工具 | 打开 [**Git**](https://git-scm.com/) 远程地址 | `git_remote` | `JobsProjectTools` |
 | 项目工具 | 复制 Git 远程地址 | `git_remote_copier` | `JobsProjectTools` |
 | 独立扩展 | 复制绝对路径 | `path_copier` | `JobsPathCopier` |
-| 独立扩展 | 更新开发环境（update） | `environment-update` | [JobsEnvironmentUpdater](../【MacOS】JobsEnvironmentUpdater/README.md) |
-| 独立扩展 | 磁盘空间总览（附：磁盘清理） | `disk-space-info` | [JobsDiskSpaceInfo](../【MacOS】JobsDiskSpaceInfo/README.md) |
-| 独立扩展 | 导出 Mermaid 图 | `mermaid-export` | [JobsMermaidExporter](../【MacOS】JobsMermaidExporter/README.md) |
-| 独立扩展 | 查看文件指纹 Hash（SHA-256） | `file-hash` | [JobsFileHasher](../【MacOS】JobsFileHasher/README.md) |
-| 独立扩展 | 隐藏 / 显示所选项目 | `file-visibility` | [JobsFileVisibility](../【MacOS】JobsFileVisibility/README.md) |
-| 独立扩展 | 永久删除所选项目 | `permanent-delete` | [JobsPermanentDeleter](../【MacOS】JobsPermanentDeleter/README.md) |
-| 独立扩展 | 发送到外部磁盘或网络卷 | `send-to` | [JobsSendTo](../【MacOS】JobsSendTo/README.md) |
-| 独立扩展 | 创建脚本快捷入口 | `command-shortcut-create` | [JobsCommandShortcutCreator](../【MacOS】JobsCommandShortcutCreator/README.md) |
-| 独立扩展 | 新建文件 | `file-create` | [JobsFileCreator](../【MacOS】JobsFileCreator/README.md) |
+| 独立扩展 | 更新开发环境（update） | `environment-update` | [JobsEnvironmentUpdater](../【MacOS】更新开发环境（update）/README.md) |
+| 独立扩展 | 磁盘空间总览（附：磁盘清理） | `disk-space-info` | [JobsDiskSpaceInfo](../【MacOS】磁盘空间总览（附：磁盘清理）/README.md) |
+| 独立扩展 | 导出 Mermaid 图 | `mermaid-export` | [JobsMermaidExporter](<../【MacOS】导出 Mermaid 图/README.md>) |
+| 独立扩展 | 打开 README.md | `open-readme` | [JobsReadmeOpener](<../【MacOS】打开 README.md/README.md>) |
+| 独立扩展 | 查看文件指纹 Hash（SHA-256） | `file-hash` | [JobsFileHasher](<../【MacOS】查看文件指纹 Hash（SHA-256）/README.md>) |
+| 独立扩展 | 隐藏 / 显示所选项目 | `file-visibility` | [JobsFileVisibility](<../【MacOS】隐藏 ／ 显示所选项目/README.md>) |
+| 独立扩展 | 永久删除所选项目 | `permanent-delete` | [JobsPermanentDeleter](../【MacOS】永久删除所选项目/README.md) |
+| 独立扩展 | 发送到外部磁盘或网络卷 | `send-to` | [JobsSendTo](../【MacOS】发送到外部磁盘或网络卷/README.md) |
+| 独立扩展 | 创建脚本快捷入口 | `command-shortcut-create` | [JobsCommandShortcutCreator](../【MacOS】创建脚本快捷入口/README.md) |
+| 独立扩展 | 新建文件 | `file-create` | [JobsFileCreator](../【MacOS】新建文件/README.md) |
 | 独立扩展 | 授予执行权限（chmod +x） | `run-authorize` | `JobsRunAuthorizer` |
 | 独立扩展 | 移除执行权限（chmod -x） | `run-revoke` | `JobsRunAuthorizationRevoker` |
 | 桌面工具 | 显示 / 隐藏文件 | `hidden-files-toggle` | `JobsDesktopTools` |
@@ -181,23 +186,25 @@ Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去
 | 清理当前 Flutter 项目构建产物 | `flutter-clean-build-artifacts` | `clean-build-artifacts` |
 | 依赖与缓存维护 | `flutter-maintenance` | `maintenance` |
 
-选择器不判断目标项目是否满足各项右键功能的条件，也不会执行 Pod、Flutter、代码地图、Git 推送、运行授权、代理配置或模拟器创建。各工程负责运行时检查与实际动作；模拟器检测修复只处理模拟器，安装菜单不运行诊断、卸载或容量修改。Finder 右键单个普通文件时，无执行位显示“添加执行权限（chmod +x）”，有任意执行位显示“移除执行权限（chmod -x）”。点击时复核状态，Terminal 确认后执行，权限变更范围受 `umask` 影响。目录、目录包、符号链接、多选、空白处或权限无法读取时隐藏这两项。“新建 iOS 模拟器”“新建 Android 模拟器”“Android 模拟器检测与修复”“新建 Harmony 模拟器”和“Harmony 模拟器检测与修复”由同一个 `JobsDesktopTools` 聚合扩展承载、按叶启停，仅在系统桌面空白处使用，无须 Flutter 项目。Git 代理配置现行入口位于“Git操作”，点击后才打开配置流程，菜单安装和登记不执行代理业务。Android 入口使用本机 SDK、Java / JBR 与架构匹配系统映像，安装选择器不安装或接受这些组件的许可证。Harmony 创建入口要求 Mac ARM 与官方 Emulator 创建能力，缺工具从 SDL 补齐，缺镜像由官方 CLI 下载，许可原文展示后由本人回车同意；安装选择器不创建实例或接受许可。Harmony 检测修复入口只使用已有工具，按实例启动或冷启动；失效 SDK 路径先完整备份再修复，操作均在业务终端确认。详见[仓库功能说明](../README.md)与 [Android 工程依赖](../【MacOS】JobsAndroidSimulatorCreator/README.md)。
+选择器不判断目标项目是否满足各项右键功能的条件，也不会执行 Pod、Flutter、代码地图、Git 推送、运行授权、代理配置或模拟器创建。各工程负责运行时检查与实际动作；模拟器检测修复只处理模拟器，安装菜单不运行诊断、卸载或容量修改。Finder 右键单个普通文件时，无执行位显示“添加执行权限（chmod +x）”，有任意执行位显示“移除执行权限（chmod -x）”。点击时复核状态，Terminal 确认后执行，权限变更范围受 `umask` 影响。目录、目录包、符号链接、多选、空白处或权限无法读取时隐藏这两项。“新建 iOS 模拟器”“新建 Android 模拟器”“Android 模拟器检测与修复”“新建 Harmony 模拟器”和“Harmony 模拟器检测与修复”由同一个 `JobsDesktopTools` 聚合扩展承载、按叶启停，仅在系统桌面空白处使用，无须 Flutter 项目。Git 代理配置现行入口位于“Git操作”，点击后才打开配置流程，菜单安装和登记不执行代理业务。Android 入口使用本机 SDK、Java / JBR 与架构匹配系统映像，安装选择器不安装或接受这些组件的许可证。Harmony 创建入口要求 Mac ARM 与官方 Emulator 创建能力，缺工具从 SDL 补齐，缺镜像由官方 CLI 下载，许可原文展示后由本人回车同意；安装选择器不创建实例或接受许可。Harmony 检测修复入口只使用已有工具，按实例启动或冷启动；失效 SDK 路径先完整备份再修复，操作均在业务终端确认。详见[仓库功能说明](../README.md)与 [Android 工程依赖](<../【MacOS】新建 Android 模拟器/README.md>)。
 
-“Flutter打包”已归入统一的 `JobsFlutterTools` 安装单元，仅在真实 Flutter 项目根目录显示；Finder 子菜单选择 iOS / Android / OpenHarmony，Terminal 仅选择 Android APK / AAB 或鸿蒙 HAP / APP。安装选择器不检查或安装鸿蒙 SDK，工具链与平台检查由[打包业务脚本](../【MacOS】JobsFlutterPackager/Scripts/README.md)负责。
+“Flutter打包”已归入统一的 `JobsFlutterTools` 安装单元，仅在真实 Flutter 项目根目录显示；Finder 子菜单选择 iOS / Android / OpenHarmony，Terminal 仅选择 Android APK / AAB 或鸿蒙 HAP / APP。安装选择器不检查或安装鸿蒙 SDK，工具链与平台检查由[打包业务脚本](../【MacOS】Flutter打包/Scripts/README.md)负责。
 
-“显示 / 隐藏文件”是 `JobsDesktopTools` 聚合包中的独立叶，标识为 `hidden-files-toggle`，仅在系统桌面和任意文件夹空白处出现；点击直接反转当前用户 Finder 的显示偏好并刷新 Finder，不打开 Terminal。安装器通过 `--initialize-finder-extension` 初始化宿主，不切换显示状态；卸载仅移除菜单。详见 [独立功能说明](../【MacOS】JobsHiddenFilesToggler/README.md)。
+“显示 / 隐藏文件”是 `JobsDesktopTools` 聚合包中的独立叶，标识为 `hidden-files-toggle`，仅在系统桌面和任意文件夹空白处出现；点击直接反转当前用户 Finder 的显示偏好并刷新 Finder，不打开 Terminal。安装器通过 `--initialize-finder-extension` 初始化宿主，不切换显示状态；卸载仅移除菜单。详见 [独立功能说明](<../【MacOS】显示 ／ 隐藏文件/README.md>)。
 
-“更新开发环境（update）”由独立 [JobsEnvironmentUpdater](../【MacOS】JobsEnvironmentUpdater/README.md) 承载，标识 `environment-update`，位于“文件与通用工具”。仅系统桌面空白右键显示“🔄 更新开发环境（update）”；点击新建 Terminal 会话运行 App 内完整原脚本及 `_lib/` 依赖，不追加 `-t`，显示自述后自动维护，收尾汇总未完成项。总面板与单项面板均默认空选，安装／更新和卸载只管理菜单，不执行升级或删除已有工具。来源副本及验证边界见[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
+“更新开发环境（update）”由独立 [JobsEnvironmentUpdater](../【MacOS】更新开发环境（update）/README.md) 承载，标识 `environment-update`，位于“文件与通用工具”。仅系统桌面空白右键显示“🔄 更新开发环境（update）”；点击新建 Terminal 会话运行 App 内完整原脚本及 `_lib/` 依赖，不追加 `-t`，显示自述后自动维护，收尾汇总未完成项。总面板与单项面板均默认空选，安装／更新和卸载只管理菜单，不执行升级或删除已有工具。来源副本及验证边界见[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
-“磁盘空间总览（附：磁盘清理）”由独立 [JobsDiskSpaceInfo](../【MacOS】JobsDiskSpaceInfo/README.md) 承载，标识 `disk-space-info`；在文件、文件夹、多选、背景及侧边栏右键中显示汇总容量和两位小数百分比；点击经宿主打开独立 Terminal 的随包清理脚本。Xcode 六组先行选择，随后旧 clean 六类仅大写 YES 执行；菜单生成和安装初始化不清理。
+“磁盘空间总览（附：磁盘清理）”由独立 [JobsDiskSpaceInfo](../【MacOS】磁盘空间总览（附：磁盘清理）/README.md) 承载，标识 `disk-space-info`；在文件、文件夹、多选、背景及侧边栏右键中显示汇总容量和两位小数百分比；点击经宿主打开独立 Terminal 的随包清理脚本。Xcode 六组先行选择，随后旧 clean 六类仅大写 YES 执行；菜单生成和安装初始化不清理。
 
-「🧜 导出 Mermaid 图」由 [JobsMermaidExporter](../【MacOS】JobsMermaidExporter/README.md) 提供。系统桌面空白处打开终端选择文件或目录，右键一个或多个 Markdown 文件直接带入全部路径。普通文件夹背景和混选隐藏。输出位置默认为系统桌面。
+「🧜 导出 Mermaid 图」由 [JobsMermaidExporter](<../【MacOS】导出 Mermaid 图/README.md>) 提供。系统桌面空白处打开终端选择文件或目录，右键一个或多个 Markdown 文件直接带入全部路径。普通文件夹背景和混选隐藏。输出位置默认为系统桌面。
 
-“🔎 查看文件指纹 Hash（SHA-256）”由独立 [JobsFileHasher](../【MacOS】JobsFileHasher/README.md) 承载，标识 `file-hash`；任意单个普通文件可用，新 Terminal 显示 SHA-256 并复制纯摘要，失败不改剪贴板；目录、符号链接、多选与空白隐藏。总面板及单项入口均可独立安装 / 卸载。
+「📖 打开 README.md」由独立 [JobsReadmeOpener](<../【MacOS】打开 README.md/README.md>) 提供。在「文件与通用工具」勾选此项即可安装或卸载。对单个文件夹、侧边栏文件夹或普通文件夹背景，仅检查直属的普通文件 `README.md`，点击后用默认应用打开。
 
-“创建脚本快捷入口”由独立 `JobsCommandShortcutCreator` 承载，标识 `command-shortcut-create`，位于“文件与通用工具”。仅合法 `.command` 同名脚本包显示，名称确认后在同级排他创建相对路径转发脚本并由 Finder 定位；不执行源脚本，不覆盖已有对象。安装及卸载只管理本项扩展，业务窗口与面板支持十语及三种主题。详见[功能说明](../【MacOS】JobsCommandShortcutCreator/README.md)。
+“🔎 查看文件指纹 Hash（SHA-256）”由独立 [JobsFileHasher](<../【MacOS】查看文件指纹 Hash（SHA-256）/README.md>) 承载，标识 `file-hash`；任意单个普通文件可用，新 Terminal 显示 SHA-256 并复制纯摘要，失败不改剪贴板；目录、符号链接、多选与空白隐藏。总面板及单项入口均可独立安装 / 卸载。
 
-“📃 新建文件…”由独立 `JobsFileCreator` 承载，标识 `file-create`，在“文件与通用工具”分组单独勾选；桌面和普通文件夹背景提供菜单，选中项、工具栏和侧边栏不显示。宿主弹出原生文件名输入框，默认 `未命名.txt`；确认后排他创建零字节文件并由 Finder 定位，取消不写入，遇到同名文件、目录或符号链接不覆盖。安装和初始化仅登记菜单，不创建文件；Windows 不增加该功能。详见[新建文件说明](../【MacOS】JobsFileCreator/README.md)。
+“创建脚本快捷入口”由独立 `JobsCommandShortcutCreator` 承载，标识 `command-shortcut-create`，位于“文件与通用工具”。仅合法 `.command` 同名脚本包显示，名称确认后在同级排他创建相对路径转发脚本并由 Finder 定位；不执行源脚本，不覆盖已有对象。安装及卸载只管理本项扩展，业务窗口与管理面板支持十语，业务窗口沿用原有三种主题，管理面板提供四种主题。详见[功能说明](../【MacOS】创建脚本快捷入口/README.md)。
+
+“📃 新建文件…”由独立 `JobsFileCreator` 承载，标识 `file-create`，在“文件与通用工具”分组单独勾选；桌面和普通文件夹背景提供菜单，选中项、工具栏和侧边栏不显示。宿主弹出原生文件名输入框，默认 `未命名.txt`；确认后排他创建零字节文件并由 Finder 定位，取消不写入，遇到同名文件、目录或符号链接不覆盖。安装和初始化仅登记菜单，不创建文件；Windows 不增加该功能。详见[新建文件说明](../【MacOS】新建文件/README.md)。
 
 该功能首次安装若出现“构建成功，但扩展一直未登记”，总管理器在后台初始化宿主后最多补一次精确路径的 PlugInKit 登记，再核验启用状态；仅重新发送启用命令不能补回缺失的记录。恢复失败仍标记本项失败，其它已成功的功能保留。
 
@@ -209,7 +216,7 @@ Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去
 
 2、选择安装／更新或卸载，再勾选一项或多项。总面板勾选组名左侧复选框即可选中本组，取消勾选即清空本组。底部「全选」同样操作当前范围内的所有功能。部分选中时显示短横线，点击会全选。计数即时更新，执行期间锁定选择，空选时禁用执行。切换操作保留全部已勾选功能。
 
-3、点击操作按钮后留在面板内后台执行，不要求二次确认。每项显示等待中、安装中 / 卸载中、成功、失败或“未安装，无需卸载”；同工程叶子共同执行、工程只构建一次。总进度按已处理项 / 本次所选项显示计数和百分比；成功、失败和所选位置未安装均计入已处理，等待中和执行中不计入；“未安装，无需卸载”单独计数，不冒充删除成功，100% 只表示已处理完本次计划。安装 / 更新和卸载分别计时；点击时只清零并启动当前操作计时，后台全部结束或启动失败时只冻结当前耗时。每秒刷新 `HH:mm:ss`（小时可超过 24），执行时显示“安装用时 / 卸载用时”，结束显示“安装总用时 / 卸载总用时”。两份耗时只在当前面板会话内独立保留。总面板状态区贴近分组右侧，状态文字右对齐，图标与活动指示器共用固定列并垂直居中；安装成功以独立绿色对勾图标和绿色“安装成功”文字显示。切换操作会显示该操作已有的耗时。编译阶段只显示单项活动状态，不估算当前项内部百分比。卸载按叶减去配置，最后一项才移除共享扩展。
+3、点击操作按钮后留在面板内后台执行，不要求二次确认。每项显示等待中、安装中 / 卸载中、成功、失败或“未安装，无需卸载”；同工程叶子共同执行、工程只构建一次。总进度按已处理项 / 本次所选项显示计数和百分比；成功、失败和所选位置未安装均计入已处理，等待中和执行中不计入；“未安装，无需卸载”单独计数，不冒充删除成功，100% 只表示已处理完本次计划。安装 / 更新、卸载和独立清理分别计时，只在当前面板会话内保留。首次执行前隐藏用时。点击执行时只重置当前操作的计时，后台任务全部结束或启动失败时停止计时，显示对应的总用时。总面板状态区贴近分组右侧，状态文字右对齐，图标与活动指示器共用固定列并垂直居中；安装成功以独立绿色对勾图标和绿色“安装成功”文字显示。切换操作会显示该操作已有的耗时。编译阶段只显示单项活动状态，不估算当前项内部百分比。卸载按叶减去配置，最后一项才移除共享扩展。
 
 卸载先核对本次所选位置，未安装时保留另一位置及共享配置，灰色显示“未安装，无需卸载”；路径是符号链接、被普通文件占用或 App 身份不符则明确失败，不按未安装处理。实际执行按共享 App 安装单元编排，各子进程退出码在管道结束后立即取回；某个共享单元失败只说明一次原始错误并关联其所选菜单，日志同时列安装单元数与菜单数，避免将一处 App 注销失败看成几十个不同故障。一般错误继续处理其它单元，失败保持最终非零退出码；遇到 App 管理／目录权限阻断（退出码 `77` 或专用阻断控制文件）时，保留此前成功和无需卸载的结果，只将当前单元标失败，后续单元显示“未执行”，暂停继续卸载并展示权限检查入口。
 
@@ -336,7 +343,7 @@ flowchart TD
 
 从交互终端调用后台管理器时，支持样式的终端显示彩色反馈。空值 `NO_COLOR`、纯文本配置、非交互重定向和 Sourcetree 调用输出纯文本，落盘日志统一去除 ANSI。
 
-日志区使用两套完整配色：白天浅底深字，黑夜深底浅字；正文、提示、成功、警告、错误及阶段标题各有对应颜色。主题切换会立即重新着色已有日志，“跟随系统”也在这两套配色间自动切换，保留日志内容、文字选区和当前浏览位置。日志文件和复制结果仍为纯文本，不携带终端颜色控制符。
+日志区使用两套完整配色：白天浅底深字，黑夜深底浅字；正文、提示、成功、警告、错误及阶段标题各有对应颜色。主题切换会立即重新着色已有日志，“跟随系统”和“液态玻璃”都在这两套配色间自动切换，保留日志内容、文字选区和当前浏览位置。日志文件和复制结果仍为纯文本，不携带终端颜色控制符。
 
 “自动滚动”初始勾选；触摸板、鼠标滚轮、拖动日志滚动条或导航键手动浏览后自动取消追尾，新输出不会把视图拉回底部。重新勾选即可跳到最新输出并恢复追尾。精确位移、动量和横向滚动由原生 AppKit 处理；上方功能列表滚动不会改变日志追尾状态。资产与验证范围见[日志资产盘点](../../项目相关报告/管理面板日志资产盘点.md)。
 

@@ -296,7 +296,7 @@ class AppDeploymentTests < Minitest::Test
   end
 
   def test_non_utf8_locale_keeps_raw_library_paths_and_prepares_complete_manager_resources
-    package = File.join(@root, '搬迁 % 中文 空格', '【MacOS】JobsPathCopier')
+    package = File.join(@root, '搬迁 % 中文 空格', '【MacOS】复制绝对路径')
     scripts = File.join(package, 'Scripts')
     FileUtils.mkdir_p(scripts)
     %w[【MacOS】AppDeployment.zsh 【MacOS】联合App管理.zsh].each do |name|
@@ -1906,7 +1906,7 @@ class AppDeploymentTests < Minitest::Test
   end
 
   def frontend_uninstall_package
-    source = File.join(File.dirname(File.dirname(File.dirname(LIBRARY))), '【MacOS】JobsFrontendTools')
+    source = File.join(File.dirname(File.dirname(File.dirname(LIBRARY))), '【MacOS】前端开发相关辅助工具')
     package = File.join(@root, '搬迁 % 含空格', File.basename(source))
     FileUtils.mkdir_p(package)
     FileUtils.cp_r(File.join(source, 'Scripts'), package)

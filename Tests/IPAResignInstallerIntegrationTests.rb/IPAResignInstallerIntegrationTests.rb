@@ -250,7 +250,7 @@ class IPAResignInstallerIntegrationTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   INSTALLER = File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh')
   UNINSTALLER = File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh')
-  PROJECT = File.join(ROOT, '【MacOS】JobsIPAResigner')
+  PROJECT = File.join(ROOT, '【MacOS】IPA 免编译重签')
   KEY = 'ipa-resign'
   APP = 'JobsIPAResigner'
   APP_ID = 'com.jobs.JobsIPAResigner'
@@ -258,7 +258,7 @@ class IPAResignInstallerIntegrationTests < Minitest::Test
 
   def test_selector_contains_ipa_resign_once
     selector = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
-    options = selector.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"\)/)
+    options = selector.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"(?:, icon: "[^"]+")?\)/)
     assert_equal [[KEY, TITLE]], options.select { |identifier, _| identifier == KEY }
   end
 

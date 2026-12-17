@@ -52,7 +52,7 @@ jobs_combined_manager_check_tree() {
 jobs_combined_manager_copy_package() {
   local package="$1" target="$2" script="" source_script="" deployment="$1/Scripts/【MacOS】AppDeployment.zsh"
   local manager_name=ManageExtension.zsh
-  [[ "${package:t}" != JobsFrontendTools && "${package:t}" != '【MacOS】JobsFrontendTools' ]] || manager_name=ManageFrontendTools.zsh
+  [[ "${target:t}" != JobsFrontendTools ]] || manager_name=ManageFrontendTools.zsh
   source_script="$(jobs_layout_file "$package/Scripts/$manager_name")"
   [[ -f "$source_script" && ! -L "$source_script" ]] || return 1
   /bin/mkdir -p "$target/Scripts" || return 1
@@ -69,7 +69,7 @@ jobs_combined_manager_copy_package() {
 # 身份匹配后将新资源准备在同卷暂存区，再替换 ManagerRoot；失败恢复原目录。
 jobs_prepare_combined_manager_resources() {
   local container="$1" library_dir="${JOBS_COMBINED_MANAGER_LIBRARY_SOURCE:A:h}" source_root="" resources="" stage="" target="" package="" package_source="" snapshot="" result=0
-  local packages=(JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsMermaidExporter JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools)
+  local packages=(JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsMermaidExporter JobsReadmeOpener JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools)
   [[ "$container" == /* && -d "$container" && ! -L "$container" && "${container:A}" == "$container" &&
      "${container:t}" == Jobs自定义右键菜单.app && ! -L "$container/Contents" &&
      -f "$container/Contents/Info.plist" && ! -L "$container/Contents/Info.plist" &&
@@ -105,14 +105,25 @@ jobs_prepare_combined_manager_resources() {
   if (( ! result )); then
     if [[ -f "$(jobs_layout_file "$source_root/Scripts/ManageFinderExtensions.zsh")" ]]; then
       for package in "${packages[@]}"; do
-        package_source="$source_root/【MacOS】$package"
+        # 源码目录使用面板名称，包内管理资源仍以唯一工程名分发。
+        local -a projects=("$source_root"/【MacOS】*/"$package.xcodeproj"(N/))
+        if (( ${#projects} > 1 )); then
+          print -u2 -r -- "✖ 工程目录重复：$package"
+          result=1
+          break
+        fi
+        package_source="${projects[1]:-}"
+        [[ -z "$package_source" ]] || package_source="${package_source:h}"
         [[ -d "$package_source" ]] || package_source="$source_root/$package"
         [[ -d "$package_source" ]] || continue
         jobs_combined_manager_copy_package "$package_source" "$stage/ManagerRoot/$package" || { result=1; break; }
       done
     else
+      local -a projects=("$source_root"/Jobs*.xcodeproj(N/))
       package="${source_root:t}"
-      package="${package#【MacOS】}"
+      if (( ${#projects} == 1 )); then
+        package="${projects[1]:t:r}"
+      fi
       (( ${packages[(Ie)$package]} )) && jobs_combined_manager_copy_package "$source_root" "$stage/ManagerRoot/$package" || result=1
     fi
   fi

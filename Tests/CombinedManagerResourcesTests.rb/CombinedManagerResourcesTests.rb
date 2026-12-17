@@ -250,7 +250,7 @@ class CombinedManagerResourcesTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   LIBRARY = '【MacOS】联合App管理.zsh'
   DEPLOYMENT = '【MacOS】AppDeployment.zsh'
-  PACKAGES = %w[JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsMermaidExporter JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools].freeze
+  PACKAGES = %w[JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsMermaidExporter JobsReadmeOpener JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools].freeze
 
   def fixture
     Dir.mktmpdir('jobs-combined-manager-') do |directory|
@@ -260,7 +260,7 @@ class CombinedManagerResourcesTests < Minitest::Test
       FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', LIBRARY)), File.join(source, 'Scripts'))
       FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', DEPLOYMENT)), File.join(source, 'Scripts'))
       File.write(File.join(source, 'Scripts/ManageFinderExtensions.zsh'), '# full source marker')
-      PACKAGES.each { |name| prepare_package(File.join(source, "【MacOS】#{name}"), name) }
+      PACKAGES.each { |name| prepare_package(File.join(source, JobsSourceLayout.package_directory(name)), name) }
       app = File.join(directory, 'Jobs自定义右键菜单.app')
       FileUtils.mkdir_p(File.join(app, 'Contents/Resources'))
       File.write(File.join(app, 'Contents/Info.plist'), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.jobs.finderextensions.manager</string></dict></plist>')
@@ -276,13 +276,15 @@ class CombinedManagerResourcesTests < Minitest::Test
   end
 
   def prepare_package(path, contents)
+    project = JobsSourceLayout.package_identifier(File.join(ROOT, File.basename(path)))
+    FileUtils.mkdir_p(File.join(path, project + '.xcodeproj'))
     FileUtils.mkdir_p(File.join(path, 'Scripts/Tools'))
     File.write(File.join(path, 'Scripts', manager_name(contents)), "# #{contents}\n")
     File.write(File.join(path, 'Scripts/Tools/business.zsh'), 'must not be copied')
     FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', DEPLOYMENT)), File.join(path, 'Scripts'))
-    if File.basename(path).delete_prefix('【MacOS】') == 'JobsProjectTools'
+    if project == 'JobsProjectTools'
       File.write(File.join(path, 'Scripts/ManageProjectTools.zsh'), '# project manager')
-    elsif File.basename(path).delete_prefix('【MacOS】') == 'JobsDesktopTools'
+    elsif project == 'JobsDesktopTools'
       File.write(File.join(path, 'Scripts/ManageDesktopTools.zsh'), '# desktop manager')
     end
   end
@@ -440,7 +442,7 @@ class CombinedManagerResourcesTests < Minitest::Test
     fixture do |directory, source, app|
       _, errors, status = prepare(source, app)
       assert status.success?, errors
-      independent = File.join(directory, '【MacOS】JobsFileCreator')
+      independent = File.join(directory, '【MacOS】新建文件')
       prepare_package(independent, 'updated independent copy')
       FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', LIBRARY)), File.join(independent, 'Scripts'))
       output, errors, status = prepare(independent, app)
@@ -478,7 +480,7 @@ class CombinedManagerResourcesTests < Minitest::Test
       assert status.success?, errors
       previous = File.join(app, 'Contents/Resources/ManagerRoot/JobsPathCopier/Scripts/ManageExtension.zsh')
       before = File.binread(previous)
-      broken = File.join(source, '【MacOS】JobsPathCopier/Scripts/ManageExtension.zsh')
+      broken = File.join(source, '【MacOS】复制绝对路径/Scripts/ManageExtension.zsh')
       FileUtils.rm(broken)
       File.symlink('missing', broken)
       _, _, status = prepare(source, app)

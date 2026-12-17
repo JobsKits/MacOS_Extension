@@ -247,9 +247,9 @@ require 'tmpdir'
 class SidebarBasicMenuTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   EXTENSIONS = [
-    ['【MacOS】JobsPathCopier/JobsPathCopyFinderSync/FinderSync.swift', '📋 复制绝对路径'],
-    ['【MacOS】JobsGitRemoteCopier/JobsGitRemoteCopyFinderSync/FinderSync.swift', '🔗 复制 Git 远程地址'],
-    ['【MacOS】JobsGitRemoteOpener/JobsGitRemoteFinderSync/FinderSync.swift', '🌐 打开 Git 远程地址']
+    ['【MacOS】复制绝对路径/JobsPathCopyFinderSync/FinderSync.swift', '📋 复制绝对路径'],
+    ['【MacOS】复制 Git 远程地址/JobsGitRemoteCopyFinderSync/FinderSync.swift', '🔗 复制 Git 远程地址'],
+    ['【MacOS】打开 Git 远程地址/JobsGitRemoteFinderSync/FinderSync.swift', '🌐 打开 Git 远程地址']
   ].freeze
 
   def test_sidebar_uses_the_clicked_folder_and_preserves_item_only_boundaries
@@ -257,7 +257,7 @@ class SidebarBasicMenuTests < Minitest::Test
       source_path = File.join(directory, 'main.swift')
       binary_path = File.join(directory, 'sidebar-basic-menu-tests')
       sources = EXTENSIONS.each_with_index.map { |(path, _), index| isolated_source(path, index) }
-      request = File.read(File.join(ROOT, '【MacOS】JobsGitRemoteOpener/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
+      request = File.read(File.join(ROOT, '【MacOS】打开 Git 远程地址/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
       File.write(source_path, [swift_stubs, request, *sources, swift_checks].join("\n"))
 
       output, status = Open3.capture2e('/usr/bin/xcrun', 'swiftc', source_path, '-o', binary_path)
@@ -273,8 +273,8 @@ class SidebarBasicMenuTests < Minitest::Test
     Dir.mktmpdir('jobs-remote-host-') do |directory|
       source_path = File.join(directory, 'main.swift')
       binary_path = File.join(directory, 'remote-host-tests')
-      request = File.read(File.join(ROOT, '【MacOS】JobsGitRemoteOpener/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
-      host = File.read(File.join(ROOT, '【MacOS】JobsGitRemoteOpener/JobsGitRemoteOpener/AppDelegate.swift'))
+      request = File.read(File.join(ROOT, '【MacOS】打开 Git 远程地址/JobsGitRemoteOpener/GitRemoteOpenRequest.swift'))
+      host = File.read(File.join(ROOT, '【MacOS】打开 Git 远程地址/JobsGitRemoteOpener/AppDelegate.swift'))
       host = host.gsub(/^@main\s*$/, '')
       host = host.gsub('private extension AppDelegate {', 'fileprivate extension AppDelegate {')
       host = host.gsub('@objc private func', '@objc fileprivate func')

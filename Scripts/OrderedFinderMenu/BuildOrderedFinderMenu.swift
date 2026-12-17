@@ -38,6 +38,7 @@ private let providers = [
     Provider("JobsFileVisibility"),
     Provider("JobsFileHasher"),
     Provider("JobsMermaidExporter"),
+    Provider("JobsReadmeOpener"),
     Provider("JobsPathCopier", extensionName: "JobsPathCopyFinderSync"),
     Provider("JobsRunAuthorizer"),
     Provider("JobsRunAuthorizationRevoker"),
@@ -62,7 +63,22 @@ private struct XcodeProject {
     let objects: [String: Object]
 
     init(workspace: URL, provider: Provider) throws {
-        directory = workspace.appendingPathComponent("【MacOS】" + provider.application, isDirectory: true)
+        // 中文目录不参与模块命名，按工程文件定位每个独立功能包。
+        let candidates = try FileManager.default.contentsOfDirectory(at: workspace,
+                                                                    includingPropertiesForKeys: [.isSymbolicLinkKey],
+                                                                    options: [.skipsHiddenFiles])
+        let projectName = provider.application + ".xcodeproj"
+        let sources = try candidates.filter { folder in
+            guard folder.lastPathComponent.hasPrefix("【MacOS】"),
+                  try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
+                return false
+            }
+            return FileManager.default.fileExists(atPath: folder.appendingPathComponent(projectName).path)
+        }
+        guard sources.count == 1, let source = sources.first else {
+            throw BuildError(message: "应在 \(workspace.path) 的功能目录中找到唯一的 \(projectName)，实际找到 \(sources.count) 个")
+        }
+        directory = source
         let file = directory.appendingPathComponent(provider.application + ".xcodeproj", isDirectory: true)
             .appendingPathComponent("project.pbxproj", isDirectory: false)
         let data: Data

@@ -387,16 +387,22 @@ class FinderManagerPanelTests < Minitest::Test
               expect(menu.items[1].submenu!.items[0].action == #selector(NSText.copy(_:)), "standard Copy menu routes to the responder")
               buildWindow(screenSize: NSSize(width: 1280, height: 720))
               expect(window!.level == .normal && !window!.hidesOnDeactivate, "manager is an ordinary non-floating window")
-              expect(!installationTiming.hasStarted && executionLabel!.stringValue == "安装 / 更新就绪", "an untouched install shows readiness without elapsed time")
+              expect(!installationTiming.hasStarted && elapsedTitleLabel.isHidden && elapsedValueLabel.isHidden && executionLabel!.stringValue == "安装 / 更新就绪", "an untouched install shows readiness without elapsed time")
               expect(completionPercentage(completed: 12, total: 81) == "14.8%", "percentage follows completed item count")
               expect(completionPercentage(completed: 0, total: 0) == "0.0%", "empty count cannot divide by zero")
-              expect(formattedElapsedTime(3661.9) == "01:01:01" && formattedElapsedTime(90061) == "25:01:01", "elapsed hours do not wrap at a day")
+              for (interval, display): (TimeInterval, String) in [
+                  (-1, "0"), (0, "0"), (9.9, "9"), (59.99, "59"), (60, "1:00"), (65, "1:05"),
+                  (1889, "31:29"), (3599, "59:59"), (3600, "1:00:00"), (3661.9, "1:01:01"),
+                  (90061, "25:01:01"), (35_999_999, "9999:59:59")
+              ] {
+                  expect(formattedElapsedTime(interval) == display, "compact elapsed time at \(interval)")
+              }
               managerPath = path
               checkboxes.first { $0.option.identifier == "git-pull" }!.button.performClick(nil)
               checkboxes.first { $0.option.identifier == "path_copier" }!.button.performClick(nil)
               installClicked()
               expect(isRunning, "task belongs to the panel")
-              expect(executionLabel!.stringValue.contains("0.0%") && executionLabel!.stringValue.contains("安装用时 00:00:00"), "click starts progress and elapsed time at zero")
+              expect(executionLabel!.stringValue.contains("0.0%") && !executionLabel!.stringValue.contains("用时") && !elapsedValueLabel.isHidden && elapsedTitleLabel.stringValue == "安装用时" && elapsedValueLabel.stringValue == "0", "click starts progress and elapsed time at zero")
               expect(executionTimer?.isValid == true, "timer runs independently of output")
               expect(installButton!.isEnabled && installButton!.title == "停止安装" && !actionControl!.isEnabled && window!.standardWindowButton(.closeButton)?.isEnabled == true, "install exposes cooperative stop and native window closing while selection locks")
               expect(!windowShouldClose(window!), "closing cannot abandon an active install")
@@ -410,7 +416,7 @@ class FinderManagerPanelTests < Minitest::Test
               expect(logTextView!.string.contains("实时中文日志"), "stdout displayed before process exits")
               expect(statusLabels["git-pull"]!.stringValue == "安装中…", "real running state visible")
               expect(isRunning && lastExitStatus == nil, "progress is live")
-              pump { executionLabel!.stringValue.contains("安装用时 00:00:01") }
+              pump { elapsedValueLabel.stringValue == "1" }
               expect(featureStates["git-pull"] == "running", "timer advances while the worker is silent")
               pump { logTextView!.string.contains("无换行进度42%") }
               expect(isRunning, "no-newline output is visible before exit")
@@ -426,7 +432,7 @@ class FinderManagerPanelTests < Minitest::Test
               expect(statusLabels["path_copier"]!.stringValue == "失败，见日志", "failure is per item")
               expect(progressIndicator!.doubleValue == 2 && progressIndicator!.maxValue == 2, "progress counts settled leaves")
               expect(executionTiming.elapsed >= 2 && executionTiming.startedAt == nil && executionTimer == nil, "exit freezes total time and releases the timer")
-              expect(executionLabel!.stringValue.contains("进度 100.0%") && executionLabel!.stringValue.contains("总用时"), "partial failure still shows completed progress and final duration")
+              expect(executionLabel!.stringValue.contains("进度 100.0%") && !executionLabel!.stringValue.contains("用时") && elapsedTitleLabel.stringValue == "安装总用时" && elapsedValueLabel.stringValue == formattedElapsedTime(executionTiming.elapsed), "partial failure still shows completed progress and final duration")
               let finalSummary = executionLabel!.stringValue
               refreshExecutionSummary()
               expect(executionLabel!.stringValue == finalSummary, "completed summary stays frozen")
@@ -436,29 +442,29 @@ class FinderManagerPanelTests < Minitest::Test
               expect(logTextView!.isSelectable && !logTextView!.isEditable, "logs support text selection and copying")
               expect(installButton!.isEnabled && window!.standardWindowButton(.closeButton)?.isEnabled == true, "finished panel can be reused or closed")
               let disk = try! String(contentsOf: logURL!, encoding: .utf8)
-              expect(disk.contains("实时中文日志") && disk.contains("最后无换行"), "full log retained on disk")
+              expect(disk.contains("安装总用时 " + elapsedValueLabel.stringValue) && disk.contains("实时中文日志") && disk.contains("最后无换行"), "full log retained on disk")
               try? FileManager.default.removeItem(at: logURL!)
               let installedElapsed = installationTiming.elapsed
               actionControl!.selectedSegment = 1
               actionChanged()
-              expect(!uninstallationTiming.hasStarted && executionLabel!.stringValue == "卸载就绪", "an untouched uninstall shows readiness without elapsed time")
+              expect(!uninstallationTiming.hasStarted && elapsedTitleLabel.isHidden && elapsedValueLabel.isHidden && executionLabel!.stringValue == "卸载就绪", "an untouched uninstall shows readiness without elapsed time")
               actionControl!.selectedSegment = 0
               actionChanged()
-              expect(installationTiming.elapsed == installedElapsed && executionLabel!.stringValue.contains("安装用时 " + formattedElapsedTime(installedElapsed)), "switching back restores the independent install duration")
+              expect(installationTiming.elapsed == installedElapsed && elapsedTitleLabel.stringValue == "安装总用时" && elapsedValueLabel.stringValue == formattedElapsedTime(installedElapsed), "switching back restores the independent install duration")
               actionControl!.selectedSegment = 1
               actionChanged()
               startWorker(identifiers: ["git-pull"], path: path + ".missing")
-              expect(executionTiming.elapsed == 0 && executionLabel!.stringValue.contains("卸载用时 00:00:00"), "the next operation starts its own clock")
+              expect(executionTiming.elapsed == 0 && elapsedTitleLabel.stringValue == "卸载用时" && elapsedValueLabel.stringValue == "0", "the next operation starts its own clock")
               expect(installationTiming.elapsed == installedElapsed, "starting uninstall never resets installation duration")
               pump { !isRunning }
               expect(lastExitStatus != 0 && featureStates["git-pull"] == "failed", "early exit without result cannot claim success")
-              expect(executionTimer == nil && executionLabel!.stringValue.contains("总用时"), "early failure also stops timing")
+              expect(executionTimer == nil && elapsedTitleLabel.stringValue == "卸载总用时", "early failure also stops timing")
               try? FileManager.default.removeItem(at: logURL!)
               startWorker(identifiers: ["git-pull"], path: path)
               pump { !isRunning }
               expect(lastExitStatus == 0 && executionLabel!.stringValue.hasPrefix("已完成"), "panel can run a successful uninstall after failure")
               expect(statusLabels["git-pull"]!.stringValue == "已卸载", "uninstall retains its own success text")
-              expect(installationTiming.elapsed == installedElapsed && executionLabel!.stringValue.contains("卸载总用时"), "uninstall completion preserves installation timing")
+              expect(installationTiming.elapsed == installedElapsed && elapsedTitleLabel.stringValue == "卸载总用时", "uninstall completion preserves installation timing")
               expect(executionTimer == nil && executionLabel!.stringValue.contains("100.0%"), "success also freezes final progress and time")
               try? FileManager.default.removeItem(at: logURL!)
               startWorker(identifiers: ["git-pull", "path_copier"], path: path, action: "uninstall")
@@ -481,7 +487,7 @@ class FinderManagerPanelTests < Minitest::Test
               startWorker(identifiers: ["git-pull"], path: path)
               unsetenv("JOBS_TEST_WORKER_SHELL")
               expect(!isRunning && lastExitStatus == 2 && executionTimer == nil, "process launch error immediately freezes timing")
-              expect(executionLabel!.stringValue.contains("总用时") && logTextView!.string.contains("无法启动任务"), "launch error retains the final duration and failure detail")
+              expect(elapsedTitleLabel.stringValue == "卸载总用时" && logTextView!.string.contains("无法启动任务"), "launch error retains the final duration and failure detail")
               expect(installationTiming.elapsed == installedElapsed, "uninstall launch failure cannot overwrite install duration")
               try? FileManager.default.removeItem(at: logURL!)
               startWorker(identifiers: ["path_copier"], path: path, action: "install")

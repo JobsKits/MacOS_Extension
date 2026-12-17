@@ -254,9 +254,9 @@ class FileCreatorInstallerIntegrationTests < Minitest::Test
 
   def test_catalog_maps_one_file_creation_action_to_its_independent_unit
     source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
-    options = source.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"\)/)
+    options = source.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"(?:, icon: "[^"]+")?\)/)
     assert_equal [[KEY, '新建文件']], options.select { |identifier, _| identifier == KEY }
-    general = source[/FeatureGroup\(identifier: "general".*?identifiers: \[(.*?)\]\)/m, 1]
+    general = source[/FeatureGroup\(identifier: "general".*?identifiers: \[(.*?)\]/m, 1]
     assert_includes general.scan(/"([^"]+)"/).flatten, KEY
 
     output, errors, result = run_definitions(<<~'ZSH', ROOT)
@@ -273,7 +273,7 @@ class FileCreatorInstallerIntegrationTests < Minitest::Test
     assert result.success?, errors
     assert_equal ["#{KEY}|#{KEY}", "新建文件|#{APP}|#{APP}",
                   "#{APP}|#{APP}FinderSync.appex|com.jobs.filecreator.findersync",
-                  'com.jobs.filecreator', File.join(ROOT, APP, "#{APP}.xcodeproj"),
+                  'com.jobs.filecreator', File.join(ROOT, '【MacOS】新建文件', "#{APP}.xcodeproj"),
                   File.join(ROOT, "work/#{APP}DerivedData"), 'terminal:|ios:|flutter:'], output.lines.map(&:chomp)
   end
 
@@ -315,7 +315,11 @@ class FileCreatorInstallerIntegrationTests < Minitest::Test
       ensure_feature_projects_exist() { [[ $# == 1 && "$1" == file-create ]]; }
       build_feature() { print -r -- "BUILD=$1"; }
       register_and_enable_feature() { print -r -- "REGISTER=$1"; }
+      app_path_for_key() { print -r -- "$HOME"; }
+      load_deployment_support() { return 0; }
+      jobs_deployment_verify_registrations() { [[ "$4" == "$HOME" && "$5" == com.jobs.filecreator ]]; }
       install_selected_features || exit $?
+      finalize_pending_registration_checks || exit $?
       print -r -- "RESULT=$FINAL_EXIT_STATUS"
     ZSH
     assert result.success?, errors
@@ -327,7 +331,7 @@ class FileCreatorInstallerIntegrationTests < Minitest::Test
 
   def test_uninstall_calls_only_the_file_creator_manager_without_restarting_finder
     Dir.mktmpdir('jobs-file-create-uninstall-') do |directory|
-      entry = File.join(directory, APP, 'Scripts/ManageExtension.zsh')
+      entry = File.join(directory, '【MacOS】新建文件', 'Scripts/ManageExtension.zsh')
       FileUtils.mkdir_p(File.dirname(entry))
       File.write(entry, '# fixture: this file must never execute')
       replacements = {
@@ -335,6 +339,7 @@ class FileCreatorInstallerIntegrationTests < Minitest::Test
       }
       output, errors, result = run_definitions(<<~'ZSH', directory, replacements: replacements)
         WORKSPACE_DIR="$1"
+        JOBS_FINDER_INSTALL_LOCATION=build
         selected_location_has_app() { return 0; }
         another_location_is_active() { return 1; }
         jobs_record_manager() { print -r -- "WORKER=${(j:|:)@}|skip=$JOBS_SKIP_FINDER_RESTART"; }

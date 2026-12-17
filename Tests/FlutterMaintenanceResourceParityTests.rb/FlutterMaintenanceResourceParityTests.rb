@@ -250,12 +250,12 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   SOURCE_REPO = File.expand_path('../../JobsCommand@SourceTree', ROOT)
   SOURCES = {
-    '【MacOS】JobsFlutterDoctor/Scripts/InspectFlutterProject.zsh' => '【MacOS@SourceTree】🐦Flutter项目体检.command/【MacOS@SourceTree】🐦Flutter项目体检.command',
-    '【MacOS】JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh' => '【MacOS@SourceTree】🐦Flutter自动化生产代码.command/【MacOS@SourceTree】🐦Flutter自动化生产代码.command'
+    '【MacOS】Flutter 项目体检/Scripts/InspectFlutterProject.zsh' => '【MacOS@SourceTree】🐦Flutter项目体检.command/【MacOS@SourceTree】🐦Flutter项目体检.command',
+    '【MacOS】Flutter 自动化生产代码/Scripts/GenerateFlutterCode.zsh' => '【MacOS@SourceTree】🐦Flutter自动化生产代码.command/【MacOS@SourceTree】🐦Flutter自动化生产代码.command'
   }.freeze
   AGGREGATED = {
-    '【MacOS】JobsFlutterDoctor/Scripts/InspectFlutterProject.zsh' => '【MacOS】JobsFlutterTools/Scripts/Tools/InspectFlutterProject.zsh',
-    '【MacOS】JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh' => '【MacOS】JobsFlutterTools/Scripts/Tools/GenerateFlutterCode.zsh'
+    '【MacOS】Flutter 项目体检/Scripts/InspectFlutterProject.zsh' => '【MacOS】Flutter 工具/Scripts/Tools/InspectFlutterProject.zsh',
+    '【MacOS】Flutter 自动化生产代码/Scripts/GenerateFlutterCode.zsh' => '【MacOS】Flutter 工具/Scripts/Tools/GenerateFlutterCode.zsh'
   }.freeze
   FILTER_PATTERN = /^strip_ansi_text\(\) \{\n.*?^\}\n/m
   SDK_RETRY_PATTERN = /^# JOBS_SDK_RETRY_BEGIN\n(.*?)^# JOBS_SDK_RETRY_END\n\n/m
@@ -281,7 +281,7 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
       upstream = File.binread(source_path)
       packaged = File.binread(JobsSourceLayout.file(File.join(ROOT, resource)))
       # SDK前置仅属右键宿主适配；实际重试/取消由SdkAcquisitionRetryTests覆盖，主体仍严格比较。
-      helper = File.binread(JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsFlutterTools/Scripts/Tools/【MacOS】SDK获取重试.zsh/【MacOS】SDK获取重试.zsh')))
+      helper = File.binread(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Flutter 工具/Scripts/Tools/【MacOS】SDK获取重试.zsh/【MacOS】SDK获取重试.zsh')))
       expected_helper = helper[helper.index('# 只处理本轮子树'.b)..-1]
       blocks = packaged.scan(SDK_RETRY_PATTERN)
       assert_equal 1, blocks.length, resource
@@ -296,7 +296,7 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
   end
 
   def test_codegen_selects_project_with_multiple_font_families
-    resource = '【MacOS】JobsFlutterCodegen/Scripts/GenerateFlutterCode.zsh'
+    resource = '【MacOS】Flutter 自动化生产代码/Scripts/GenerateFlutterCode.zsh'
     scripts = [resource, AGGREGATED.fetch(resource)].map { |name| JobsSourceLayout.file(File.join(ROOT, name)) }
     scripts << File.join(SOURCE_REPO, 'SourceTree@MacOS', SOURCES.fetch(resource)) if File.directory?(SOURCE_REPO)
     Dir.mktmpdir do |directory|

@@ -247,9 +247,9 @@ require 'shellwords'
 
 class PortableLauncherTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
-  APPS = Dir.glob(File.join(ROOT, '{,【MacOS】Jobs*/}【MacOS】*Finder扩展.app')).freeze
+  APPS = Dir.glob(File.join(ROOT, '{,【MacOS】*/}【MacOS】*Finder扩展.app')).freeze
   ROOT_APP = File.join(ROOT, '【MacOS】🧩管理Finder扩展.app')
-  SINGLE_APP = APPS.find { |app| app.include?('/【MacOS】JobsFlutterTools/') }
+  SINGLE_APP = APPS.find { |app| app.include?('/【MacOS】Flutter 工具/') }
 
   # 仅搭建 App、脚本替身和受控桌面替身，不复制业务实现。
   def package(directory, source_app: ROOT_APP, worker: :file)
@@ -314,7 +314,7 @@ class PortableLauncherTests < Minitest::Test
   end
 
   def test_every_package_works_after_copy_rename_and_unrelated_working_directory
-    assert_equal 40, APPS.length
+    assert_equal 41, APPS.length
     Dir.mktmpdir('jobs-portable-') do |directory|
       APPS.each_with_index do |source_app, index|
         original = File.join(directory, "original-#{index}")

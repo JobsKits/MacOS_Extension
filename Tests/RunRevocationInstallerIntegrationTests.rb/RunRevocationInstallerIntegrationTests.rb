@@ -252,15 +252,15 @@ class RunRevocationInstallerIntegrationTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   INSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
   UNINSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
-  PROJECT = JobsSourceLayout.file(File.join(ROOT, '【MacOS】JobsRunAuthorizationRevoker'))
+  PROJECT = JobsSourceLayout.file(File.join(ROOT, '【MacOS】移除执行权限（chmod -x）'))
   KEY = 'run-revoke'
   APP = 'JobsRunAuthorizationRevoker'
   APP_ID = 'com.jobs.JobsRunAuthorizationRevoker'
 
   def test_selector_contains_revocation_once_next_to_ios
     selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
-    options = selector.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"\)/)
-    assert_equal [[KEY, '解除运行授权']], options.select { |identifier, _| identifier == KEY }
+    options = selector.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"(?:, icon: "[^"]+")?\)/)
+    assert_equal [[KEY, '移除执行权限（chmod -x）']], options.select { |identifier, _| identifier == KEY }
     identifiers = options.map(&:first)
     assert_operator identifiers.index(KEY), :>, identifiers.index('run-authorize')
     assert_operator identifiers.index(KEY), :<, identifiers.index('terminal_open')
@@ -281,7 +281,7 @@ class RunRevocationInstallerIntegrationTests < Minitest::Test
       project_file_for_key run-revoke
       derived_data_dir_for_key run-revoke
     ZSH
-    assert_equal [KEY, '解除运行授权', APP, APP, 'JobsRunAuthorizationRevokerFinderSync.appex',
+    assert_equal [KEY, '移除执行权限（chmod -x）', APP, APP, 'JobsRunAuthorizationRevokerFinderSync.appex',
                   APP_ID, "#{APP_ID}.FinderSyncExtension", 'terminal:', JobsSourceLayout.file(File.join(PROJECT, "#{APP}.xcodeproj")),
                   JobsSourceLayout.file(File.join(ROOT, "work/#{APP}DerivedData"))], output.lines.map(&:strip)
   end
@@ -347,7 +347,8 @@ class RunRevocationInstallerIntegrationTests < Minitest::Test
     project = File.read(JobsSourceLayout.file(File.join(PROJECT, "#{APP}.xcodeproj/project.pbxproj")))
     assert_includes project, 'PRODUCT_BUNDLE_IDENTIFIER = com.jobs.JobsRunAuthorizationRevoker;'
     assert_includes project, 'PRODUCT_BUNDLE_IDENTIFIER = com.jobs.JobsRunAuthorizationRevoker.FinderSyncExtension;'
-    assert_includes project, 'RevokeRun.zsh in Resources'
+    assert_includes project, '$(SRCROOT)/Scripts/【MacOS】RevokeRun.zsh/【MacOS】RevokeRun.zsh'
+    assert_includes project, '$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/RevokeRun.zsh'
     assert_includes project, 'JobsRunAuthorizationRevokerFinderSync.appex in Embed App Extensions'
     assert File.file?(JobsSourceLayout.file(File.join(PROJECT, 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')))
     assert_empty Dir.glob(JobsSourceLayout.file(File.join(PROJECT, '【MacOS】安装*Finder扩展.command')))

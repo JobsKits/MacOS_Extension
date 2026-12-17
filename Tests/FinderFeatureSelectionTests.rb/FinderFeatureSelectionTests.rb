@@ -325,6 +325,7 @@ class FinderFeatureSelectionTests < Minitest::Test
               let milestones = Set([0, 1, 9, 10, max(0, total - 1), total].filter { $0 <= total }).sorted()
               for operation in ["install", "uninstall"] {
                   managementAction = operation
+                  executionTiming.hasStarted = true
                   executionTiming.elapsed = 35_999_999
                   for completed in milestones {
                       featureStates = Dictionary(uniqueKeysWithValues: runningIdentifiers.enumerated().map { index, identifier in
@@ -333,6 +334,9 @@ class FinderFeatureSelectionTests < Minitest::Test
                       refreshSelectionState()
                       expect(selectAllButton?.isEnabled == false && groupControls.allSatisfy { !$0.checkbox.isEnabled }, "\(context) / \(operation) locks bulk selection while a worker owns the plan")
                       verifyGroupCountBounds(context: "\(context) / \(operation) running")
+                      expect(elapsedValueLabel.stringValue == "9999:59:59", "long duration remains complete")
+                      verifyTextBounds(elapsedValueLabel, context: context)
+                      verifyTextBounds(elapsedTitleLabel, context: context)
                       verifyTextBounds(executionLabel!, context: "\(context) / \(operation) \(completed)/\(total)")
                       for label in statusLabels.values {
                           verifyTextBounds(label, context: "\(context) / feature status")
@@ -400,6 +404,8 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(general.group.identifiers.contains("command-shortcut-create"), "command launcher belongs to file and general tools")
               expect(FeatureOption.independent.filter { $0.identifier == "command-shortcut-create" }.map { $0.title } == ["创建脚本快捷入口"], "command launcher is one independent action")
               expect(FeatureOption.independent.filter { $0.identifier == "mermaid-export" }.map { $0.title } == ["导出 Mermaid 图"], "Mermaid export is one independent action")
+              expect(general.group.identifiers.contains("open-readme"), "README belongs to file and general tools")
+              expect(FeatureOption.independent.filter { $0.identifier == "open-readme" }.map { $0.title } == ["打开 README.md"], "README is one independent action")
               expect(FeatureOption.independent.filter { $0.identifier == "file-create" }.map { $0.title } == ["新建文件"], "file creation remains an independent action exactly once")
               expect(checkedIdentifiers().isEmpty, "management starts with no implicit selection")
               let selectAll = selectAllButton!
@@ -630,6 +636,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       try FeatureSelectionController.parseArguments(["--scope", "git-pull,run-authorize"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "file-create", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "mermaid-export", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "open-readme", "--action", "uninstall"]).verifyScope()
       for arguments in [["--action", "delete"], ["--scope", ""], ["--scope", "git-pull,"], ["--scope", "unknown"], ["--action"], ["--unknown", "x"]] {
           do {
               _ = try FeatureSelectionController.parseArguments(arguments)
@@ -655,7 +662,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       assert status.success?, output
       assert_includes output, 'group controls and function identifiers passed'
       assert_includes output, 'management actions and cancellation passed'
-      assert_equal 5, output.scan(/^scope .* passed$/).count, output
+      assert_equal 6, output.scan(/^scope .* passed$/).count, output
       assert_equal 12, output.scan(/^layout .* passed$/).count, output
     end
   end
