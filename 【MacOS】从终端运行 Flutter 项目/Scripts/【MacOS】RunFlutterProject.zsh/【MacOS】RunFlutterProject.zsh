@@ -2382,8 +2382,8 @@ ANDROID_RUN_ADB=""
 typeset -a ROWS=() SDK_ARCHIVE_WRITERS=()
 
 intro_line() {
-  local role="$1" message="$2" code="0;34"
-  case "$role" in title) code="1;31" ;; success) code="0;32" ;; error) code="0;31" ;; esac
+  local role="$1" message="$2" code="0;32"
+  case "$role" in title) code="1;32" ;; success) code="0;32" ;; error) code="0;31" ;; esac
   if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     printf '\033[%sm%s\033[0m\n' "$code" "$message" | jobs_url_stream
   else
@@ -2399,19 +2399,15 @@ show_run_project() {
 show_script_intro_and_wait() {
   intro_line title '从终端运行 Flutter 项目'
   [[ -z "$PROJECT_PATH" ]] || show_run_project
-  intro_line body '1、先展示 iOS / Android / 鸿蒙环境体检，所选运行平台全部通过后才构建、运行；沿用项目 FVM SDK 或终端 Flutter。'
-  intro_line body '双版本工程 jobs_flutter_base_config 会执行工程内 Scripts/Tools/flutter.rb/flutter.rb。先用官方稳定版发现设备，选中鸿蒙后在独立副本使用鸿蒙推荐版。仅对可信工程回车确认。'
-  intro_line body '入口支持 Flutter 根目录或单个 .dart；文件作为 -t 目标运行，按项目 / 设备 / 入口分别记录会话。'
-  intro_line body '2、Flutter 由当前登录会话的 launchd 托管，关闭 Terminal 不影响运行。'
-  intro_line body '3、设备分“目前已有的真实移动端设备 / 移动端虚拟设备 / 其他运行目标”；虚拟设备按 iOS / Android / Harmony 分组，先列已有设备，最后提供新建入口。新建时选好机型和系统后输入名称，回车用默认名。提交名称后直接创建并启动，设备就绪后继续运行当前工程。'
-  intro_line body '4、可能下载项目依赖、生成构建文件；项目声明的 FVM SDK 缺失时自动下载，失败持续重试直至成功或 Ctrl+C，不升级全局 Flutter；模拟器启动准备使用本轮选定的 Xcode / Android / 鸿蒙工具，保留工程约束与已有镜像。'
-  intro_line body '5、选中鸿蒙连接项后，本轮直接准备 SDK、工具、平台与依赖；先备份配置，复检通过后只运行原设备，失败或取消则停止。'
+  intro_line body '先体检所选平台，再用工程 SDK 运行项目或指定的 .dart。可选择已有设备或新建模拟器。'
+  intro_line body '可能下载 SDK 和依赖、执行工程脚本并写入构建文件。双版本工程会执行项目中的 flutter.rb，鸿蒙版使用独立副本。'
+  intro_line body '仅运行可信工程。关闭终端后任务仍在后台运行，d 离开日志，s 停止任务。'
   intro_line body '日志与会话保存在用户资源库 Application Support/JobsFlutterRunner/sessions。'
-  jobs_prompt_output intro_line body '6、回车继续，非空或 Ctrl+C 取消；运行后 d 离开日志，s 停止后台任务。'
-  intro_line body '7、设备、模拟器型号与系统版本用上下键选择，可直接输入关键字筛选；已确认交互流程缺健康 fzf 时自动准备并复检；仅显式文本模式使用编号，子层 b 返回；非终端不等待。'
-  local answer=""
-  IFS= read -r "answer?$(jobs_prompt_render '已了解用途与范围，按回车继续；非空取消：')" || exit 0
-  [[ -z "$answer" ]] || exit 0
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 
 initialize_runtime() {

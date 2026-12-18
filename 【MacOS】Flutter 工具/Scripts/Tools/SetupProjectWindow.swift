@@ -218,6 +218,8 @@ private struct SetupPreferences {
 包管理器|套件管理器|ཐུམ་དོ་དམ།|Package manager|パッケージ管理|Gestionnaire de paquets|Gestor de paquetes|Paketmanager|Менеджер пакетов|패키지 관리자
 JS 依赖|JS 相依套件|JS རྟེན་ཆས།|JS dependencies|JS 依存関係|Dépendances JS|Dependencias JS|JS-Abhängigkeiten|Зависимости JS|JS 의존성
 选择需要配置的平台（多选）|選擇需要設定的平台（多選）|སྟེགས་བུ་འདེམས། (མང་པོ་)|Choose platforms (multiple)|設定する対象を選択（複数可）|Choisir les plateformes|Elegir plataformas (varias)|Plattformen auswählen|Выберите платформы|설정할 플랫폼 선택 (복수 선택)
+全选可选平台|全選可選平台|འདེམས་ཆོག་པའི་སྟེགས་བུ་ཚང་མ་འདེམས།|Select all available platforms|選択可能なすべての対象を選択|Sélectionner toutes les plateformes disponibles|Seleccionar todas las plataformas disponibles|Alle verfügbaren Plattformen auswählen|Выбрать все доступные платформы|선택 가능한 플랫폼 모두 선택
+取消所有可选平台的勾选|取消所有可選平台的勾選|འདེམས་ཆོག་པའི་སྟེགས་བུ་ཚང་མའི་འདེམས་པ་འདོར།|Deselect all available platforms|選択可能なすべての対象を解除|Désélectionner toutes les plateformes disponibles|Deseleccionar todas las plataformas disponibles|Alle verfügbaren Plattformen abwählen|Снять выбор со всех доступных платформ|선택 가능한 플랫폼 모두 선택 해제
 等待终端输入|等待終端輸入|མཐའ་སྣེའི་ནང་འཇུག་ལ་སྒུག་བཞིན།|Waiting for terminal input|ターミナルでの入力待ち|Saisie attendue dans le terminal|Esperando entrada en el terminal|Eingabe im Terminal erforderlich|Ожидание ввода в терминале|터미널 입력 대기 중
 全部完成|全部完成|ཚང་མ་གྲུབ།|All done|すべて完了|Terminé|Completado|Abgeschlossen|Выполнено|모두 완료
 部分完成|部分完成|ཁ་ཤས་གྲུབ།|Partly done|一部完了|Partiel|Parcial|Teilerfolg|Частично|일부 완료
@@ -743,11 +745,16 @@ private final class SetupRoute: NSView {
 // 数量与箭头各留独立空间，展开前后按钮外框保持一致。
 private final class SetupPlatformButton: NSButton {
     var count = 0
-    var expanded = true
+    // 只有共用此窗口的 RN 面板保留折叠箭头。
+    var disclosureExpanded: Bool?
+
+    private var disclosureWidth: CGFloat {
+        return disclosureExpanded == nil ? 0 : 27
+    }
 
     override var intrinsicContentSize: NSSize {
         let width = (title as NSString).size(withAttributes: [.font: captionFont]).width
-        return NSSize(width: ceil(width) + 82,
+        return NSSize(width: ceil(width) + 55 + disclosureWidth,
                       height: 30)
     }
 
@@ -760,7 +767,7 @@ private final class SetupPlatformButton: NSButton {
                                       yRadius: 8)
         NSColor.labelColor.withAlphaComponent(isHighlighted ? 0.14 : 0.07).setFill()
         background.fill()
-        let badge = NSRect(x: bounds.maxX - 61,
+        let badge = NSRect(x: bounds.maxX - 34 - disclosureWidth,
                            y: bounds.midY - 9,
                            width: 22,
                            height: 18)
@@ -769,7 +776,8 @@ private final class SetupPlatformButton: NSButton {
                      xRadius: 9,
                      yRadius: 9).fill()
         let caption = title as NSString
-        let style: [NSAttributedString.Key: Any] = [.font: captionFont, .foregroundColor: NSColor.labelColor]
+        let textColor: NSColor = isEnabled ? .labelColor : .secondaryLabelColor
+        let style: [NSAttributedString.Key: Any] = [.font: captionFont, .foregroundColor: textColor]
         caption.draw(at: NSPoint(x: 12,
                                  y: bounds.midY - caption.size(withAttributes: style).height / 2),
                      withAttributes: style)
@@ -783,7 +791,9 @@ private final class SetupPlatformButton: NSButton {
         number.draw(at: NSPoint(x: badge.midX - size.width / 2,
                                 y: badge.midY - size.height / 2),
                     withAttributes: numberStyle)
-        // 使用符号原有的宽高比，两个方向共用同一视觉中心。
+        guard let expanded = disclosureExpanded else {
+            return
+        }
         let symbolName = expanded ? "arrowtriangle.down.fill" : "arrowtriangle.right.fill"
         let configuration = NSImage.SymbolConfiguration(pointSize: 10,
                                                          weight: .semibold)
@@ -1342,7 +1352,7 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
             box.widthAnchor.constraint(lessThanOrEqualTo: picker.widthAnchor).isActive = true
         }
         toggle.target = self
-        toggle.action = #selector(togglePicker)
+        toggle.action = kind == .flutter ? #selector(togglePlatformSelection) : #selector(toggleRNPicker)
         start.target = self
         start.action = #selector(startSelection)
         toggle.isBordered = false
@@ -1359,7 +1369,7 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
             view.translatesAutoresizingMaskIntoConstraints = false
             controls.addSubview(view)
         }
-        // 按平台数量保留一整行，收起列表时不挪动项目、开关和终端。
+        // 按平台数量保留整行，避免勾选变化挪动项目名、圆键和终端。
         NSLayoutConstraint.activate([
             controls.heightAnchor.constraint(equalToConstant: 33 + CGFloat(platforms.count) * 19),
             choices.leadingAnchor.constraint(equalTo: controls.leadingAnchor),
@@ -1399,9 +1409,28 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
         projectButton.setAccessibilityHelp(action)
     }
 
-    @objc private func togglePicker() {
+    @objc private func toggleRNPicker() {
         picker.isHidden.toggle()
         refreshControls()
+    }
+
+    private var nextSelectionState: NSControl.StateValue? {
+        let editable = targetButtons.values.filter(\.isEnabled)
+        guard !editable.isEmpty else {
+            return nil
+        }
+        return editable.allSatisfy { $0.state == .on } ? .off : .on
+    }
+
+    @objc private func togglePlatformSelection() {
+        guard let state = nextSelectionState else {
+            return
+        }
+        // 一次提交整组选择，避免中间状态触发预览或改写队列。
+        for box in targetButtons.values where box.isEnabled {
+            box.state = state
+        }
+        selectionChanged()
     }
 
     @objc private func selectionChanged() {
@@ -1466,7 +1495,6 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     private func refreshControls() {
-        let chosen = hasStarted ? targetOrder : selectedTargets
         for (id, name) in platforms {
             let missing = existingTargets.contains(id) ? "" : " · " + preferences.text(availableTargets.contains(id) ? "待初始化" : "缺少平台目录")
             targetButtons[id]?.title = name + missing
@@ -1475,11 +1503,18 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
                 !finished && !queueClosed && !cancellationRequested
         }
         toggle.title = preferences.text("选择需要配置的平台（多选）")
-        toggle.expanded = !picker.isHidden
-        toggle.count = chosen.count
+        toggle.count = selectedTargets.count
+        toggle.setAccessibilityLabel("\(toggle.title) (\(toggle.count))")
+        if kind == .flutter {
+            let next = nextSelectionState
+            toggle.isEnabled = next != nil
+            toggle.toolTip = next.map { preferences.text($0 == .on ? "全选可选平台" : "取消所有可选平台的勾选") }
+            toggle.setAccessibilityHelp(toggle.toolTip)
+        } else {
+            toggle.disclosureExpanded = !picker.isHidden
+            toggle.setAccessibilityExpanded(!picker.isHidden)
+        }
         toggle.needsDisplay = true
-        toggle.setAccessibilityLabel("\(toggle.title) (\(chosen.count))")
-        toggle.setAccessibilityExpanded(toggle.expanded)
         start.suspended = programTime.suspended
         start.running = hasStarted && !finished
         start.isEnabled = !finished && !cancellationRequested &&
@@ -1551,7 +1586,9 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
         window.minSize = NSSize(width: 800, height: 560)
         expandForProgress()
         showStages(for: plannedTargets)
-        picker.isHidden = false
+        if kind == .reactNative {
+            picker.isHidden = false
+        }
         do {
             try startPTY(cols: terminalSize.cols, rows: terminalSize.rows)
             focusTerminal()
@@ -3011,8 +3048,7 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
             _ = setTaskSuspended(false)
         }
         cancellationRequested = true
-        start.isEnabled = false
-        refreshInputPrompt()
+        refreshControls()
         refreshRunningAnimation()
         var interrupt: UInt8 = 3
         _ = Darwin.write(master, &interrupt, 1)

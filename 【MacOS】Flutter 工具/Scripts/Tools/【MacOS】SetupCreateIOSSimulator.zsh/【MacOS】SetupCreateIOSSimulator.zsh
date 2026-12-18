@@ -1237,11 +1237,12 @@ sim_log() {
 # 按 Jobs 标准显示自述，非完整终端自动降级为纯文本。
 sim_intro_line() {
     local role="$1" message="$2" style=""
-    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" ]]; then
+    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
         case "$role" in
-            title) style='1;31' ;;
+            title) style='1;32' ;;
             selection) style='1;32' ;;
-            *) style='0;34' ;;
+            *) style='0;32' ;;
         esac
         printf '\033[%sm%s\033[0m\n' "$style" "$message" | jobs_url_stream
     else
@@ -1262,11 +1263,11 @@ sim_confirm_entry() {
     fi
     [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || return 0
     local answer=""
-    IFS= jobs_simulator_input read -r "?$(jobs_prompt_render "已了解影响，直接回车继续；输入任意字符取消：")" answer || exit 130
-    if [[ -n "$answer" ]]; then
-        sim_log '➤ 已取消，未创建模拟器。'
-        exit 0
-    fi
+    local jobs_intro_answer=""
+    while true; do
+        IFS= jobs_simulator_input read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 清理本次私有临时文件，不触碰 CoreSimulator 或其它会话。
 sim_cleanup() {

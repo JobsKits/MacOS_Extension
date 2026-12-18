@@ -10,6 +10,8 @@
 
 [实际测试脚本](./CodeGraphDependencyCommandTests.rb)验证同包功能的接口和边界；保留原回归协议，不增加重复确认。
 
+测试覆盖首屏重等和 EOF。只有空回车通过后才探测依赖。
+
 ## 一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 测试用替身记录 npm 探测、连通性检查和安装命令。大陆优先镜像，境外和未知出口即使低速也只用官方源。

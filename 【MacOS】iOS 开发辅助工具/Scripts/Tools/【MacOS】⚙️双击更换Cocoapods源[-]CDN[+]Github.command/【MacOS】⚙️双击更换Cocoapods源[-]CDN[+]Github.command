@@ -1,8 +1,8 @@
 #!/bin/zsh
 # 脚本自述：
 # - 脚本名称：【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command
-# - 核心用途：执行“⚙️双击更换Cocoapods源[-]CDN[+]Github”对应的 Git / Sourcetree 自动化操作。
-# - 影响范围：可能修改当前仓库、工作区、分支、菜单配置或 Git 索引。
+# - 核心用途：移除本地 trunk CDN 源，改用 GitHub 上的 CocoaPods Specs 仓库。
+# - 影响范围：会清理旧的本地 cocoapods 仓库并重新下载，可能需要较多时间和磁盘空间。
 # - 运行提示：运行后会先打印内置自述；终端模式按回车确认后继续，按 Ctrl+C 可取消。
 # =====================================================================
 # Jobs 标准化脚本外壳
@@ -808,7 +808,7 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文使用绿色；非彩色终端输出纯文本。
 # >>> Jobs Homebrew install choice >>>
 # 输出安装诊断，避免混入返回的命令路径。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
@@ -1420,7 +1420,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1590,17 +1590,16 @@ brew_install_or_upgrade() {
 }
 # 展示脚本用途和影响范围，并在执行前等待用户确认。
 show_script_intro_and_wait() {
-  clear
-  print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
   if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
     print -r -- '脚本名称：【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command' | jobs_intro_style title
   fi
-  print -r -- '核心用途：执行“⚙️双击更换Cocoapods源[-]CDN[+]Github”对应的 Git 自动化操作。' | jobs_intro_style body
-  print -r -- '影响范围：可能修改当前仓库、工作区、分支或 Git 索引。' | jobs_intro_style body
-  print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body
-  print -r -- '============================================================================' | jobs_intro_style title
-  echo "" | jobs_intro_style body
-  read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _ || exit 1
+  print -r -- '核心用途：移除本地 trunk CDN 源，改用 GitHub 上的 CocoaPods Specs 仓库。' | jobs_intro_style body
+  print -r -- '影响范围：会清理旧的本地 cocoapods 仓库并重新下载，可能需要较多时间和磁盘空间。' | jobs_intro_style body
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 执行已经拆分完成的独立业务步骤。
 run_original_logic() {
@@ -1641,26 +1640,6 @@ run_original_logic() {
   # 按当前输出级别记录终端信息，并同步写入脚本日志。
   underline_echo() { log "\033[4m$1\033[0m"; }           # 🔗 下划线
   # ✅ 自述信息
-  print_description() {
-    echo ""
-    color_echo "||=================================================||"
-    color_echo "||  JJJJJJJJ     oooooo    bb          SSSSSSSSSS  ||"
-    color_echo "||        JJ    oo    oo   bb          SS      SS  ||"
-    color_echo "||        JJ    oo    oo   bb          SS          ||"
-    color_echo "||        JJ    oo    oo   bbbbbbbbb   SSSSSSSSSS  ||"
-    color_echo "||  J     JJ    oo    oo   bb      bb          SS  ||"
-    color_echo "||  JJ    JJ    oo    oo   bb      bb  SS      SS  ||"
-    color_echo "||   JJJJJJ      oooooo     bbbbbbbb   SSSSSSSSSS  ||"
-    color_echo "||=================================================||"
-    echo ""
-    note_echo "🛠 CocoaPods Git 源修复工具"
-    note_echo "➤ 删除 trunk（默认 CDN 源）"
-    note_echo "➤ 删除本地 Git 缓存目录 ~/.cocoapods/repos/cocoapods"
-    note_echo "➤ 添加 Git 源：https://github.com/CocoaPods/Specs.git"
-    echo ""
-    read "?$(jobs_prompt_render "👉 按下回车键继续，或 Ctrl+C 退出：")"
-    echo ""
-  }
   # ✅ 删除 trunk CDN 源
   remove_cdn_trunk_repo() {
     if pod repo list | grep -q "^trunk"; then
@@ -1696,7 +1675,6 @@ run_original_logic() {
   # ✅ 主函数入口
   main() {
     clear
-    print_description           # 🖨️ 自述信息
     remove_cdn_trunk_repo       # 🧹 删除 CDN 源 trunk
     remove_local_git_cache      # 🧹 删除本地缓存目录
     add_git_repo                # ➕ 添加 Git 源

@@ -41,7 +41,7 @@
 | 自检当前本地 Pod 能否编译 | `ios-pod-build-check` | 只对同层普通 `*.podspec` 文件显示；多个时选择一个，从父目录发现兄弟依赖，保留智能依赖 / 兼容重试及源码编译与 lint 结果区分。 |
 | 安装 / 升级 JobsCodeSnippets | `ios-code-snippets` | 对齐当前用户 Xcode 代码片段目录，首次安装或保护本地内容后升级。 |
 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | 只对识别为 iOS 的工程显示；预览白名单产物，精确输入 `CLEAN` 后清理当前工程 `build/`、`DerivedData/` 与归属明确的默认 DerivedData `Build/`。保留 Pods、锁文件、源码及其它工程产物。 |
-| 🔓 PIF解锁 | `ios-pif-unlock` | PIF 传输会话持续卡住时，列出当前用户、所选 Xcode 的 GUI 构建服务。停止 Xcode 内的构建任务并核对范围后直接按回车，脚本复核进程身份并尝试结束该服务，随后可在 Xcode 重试原操作。 |
+| 🔓 PIF解锁 | `ios-pif-unlock` | PIF 传输会话持续卡住时，先按空回车检查进程，列出当前用户、所选 Xcode 的 GUI 构建服务。停止 Xcode 内的构建任务并核对范围后直接按回车，脚本复核进程身份并尝试结束该服务，随后可在 Xcode 重试原操作。 |
 | 新建 iOS 模拟器 | `ios-create-simulator` | 选择本机已装的 iOS 运行时和兼容机型，确认后创建模拟器。 |
 | 从终端运行 iOS 项目 | `ios-run-project` | 从主工程选择 App Scheme，再选具体真机、已有模拟器或新建模拟器，构建、安装并启动应用。 |
 | 打包 iOS 项目 | `ios-package-project` | 按具体真机导出签名 `.ipa`，或构建所选模拟器的 `.app.zip`。产物目录可输入、拖入或回车使用系统桌面。 |

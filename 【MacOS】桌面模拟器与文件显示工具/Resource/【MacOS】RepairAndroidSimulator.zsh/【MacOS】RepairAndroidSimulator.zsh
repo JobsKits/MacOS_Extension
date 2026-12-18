@@ -903,11 +903,12 @@ DEVICE_SERIALS=()
 intro_line() {
   local role="$1"
   local message="$2"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" ]]; then
+  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     if [[ "$role" == title ]]; then
-      /usr/bin/printf '\033[1;31m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[1;32m%s\033[0m\n' "$message"
     else
-      /usr/bin/printf '\033[0;34m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[0;32m%s\033[0m\n' "$message"
     fi
   else
     print -r -- "$message"
@@ -922,12 +923,16 @@ show_script_intro_and_wait() {
   intro_line body '2、影响：每项修复单独确认；卸载删除所选包数据，容量配置须先停机并完整备份 AVD。'
   intro_line body '3、边界：不自动安装 SDK，不批量删内置应用，不 Wipe Data；配置增大不保证已有 userdata 扩容。'
   intro_line body '4、策略：--check 只查询且不写本工具日志；修复日志位于系统临时目录的 JobsAndroidSimulatorRepairer-*.log。'
-  jobs_prompt_output intro_line body '5、取消：直接回车跳过可选操作，危险操作只接受 YES；Ctrl+C 随时停止。'
+  intro_line body '5、取消：直接回车跳过可选操作，危险操作只接受 YES；Ctrl+C 随时停止。'
   if (( ${@[(Ie)--check]} || ${@[(Ie)--help]} || ${@[(Ie)-h]} )); then
     return 0
   fi
   [[ -t 0 ]] || { print -u2 -r -- '错误：修复需要可交互终端；诊断可使用 --check。'; exit 1; }
-  read -r "?$(jobs_prompt_render '已了解用途，按回车进入；Ctrl+C 取消：')" _ || exit 0
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 严格解析固定入口，不提供绕过确认的自动同意参数。
 parse_arguments() {

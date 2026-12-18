@@ -393,10 +393,10 @@ class InstallerRegistrationTests < Minitest::Test
     refute File.exist?(File.join(@directory, 'JobsIPAResignerInstall.log'))
   end
 
-  def test_independent_install_nonempty_input_skips_before_any_mutation
-    output, status = run_source(INSTALLER, 'main "$@"', input: "skip\n", interactive: true)
-    assert status.success?, output
-    assert_includes output, '直接回车安装；输入任意字符后回车跳过'
+  def test_independent_install_nonempty_reprompts_then_eof_stops_before_mutation
+    output, status = run_source(INSTALLER, 'main "$@"', input: "skip\n\x04", interactive: true)
+    assert_equal 130, status.exitstatus, output
+    assert_equal 2, output.scan('按回车继续，Ctrl+C 取消：').length
     assert_empty calls
     refute File.exist?(File.join(@directory, 'JobsIPAResignerInstall.log'))
   end
@@ -437,9 +437,10 @@ def test_independent_uninstall_skips_wrong_extension_identity
   refute calls.any? { |line| line.start_with?('rm|-rf|') }
 end
 
-def test_independent_install_whitespace_input_skips_before_any_mutation
-  output, status = run_source(INSTALLER, 'main "$@"', input: " \n", interactive: true)
-  assert status.success?, output
+def test_independent_install_whitespace_waits_for_a_new_line
+  output, status = run_source(INSTALLER, 'main "$@"', input: " \n\x04", interactive: true)
+  assert_equal 130, status.exitstatus, output
+  assert_equal 2, output.scan('按回车继续，Ctrl+C 取消：').length
   assert_empty calls
   refute File.exist?(File.join(@directory, 'JobsIPAResignerInstall.log'))
 end
@@ -494,7 +495,7 @@ end
     if source.include?('run_install_operation() {')
       branch = source[/^run_#{operation}_operation\(\) \{\n\(\n(.*?)\n# 外层统一负责交互/m, 1]
       raise "缺少隔离分支 #{operation}" unless branch
-      source = 'manager_restart_finder() { /usr/bin/killall Finder "$@"; }' + "\n" + branch + "\nmain \"$@\"\n"
+      source = 'jobs_prompt_render() { print -rn -- "$1"; }' + "\n" + 'manager_restart_finder() { /usr/bin/killall Finder "$@"; }' + "\n" + branch + "\nmain \"$@\"\n"
     end
     raise '没有真实 main 入口' unless source.sub!(/^main "\$@"\s*\z/, '')
     REPLACEMENTS.each { |from, to| source = source.gsub(from, to) }

@@ -2381,9 +2381,9 @@ fh_intro_line() {
     local role="$1" message="$2"
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
         if [[ "$role" == title ]]; then
-            printf '\033[1;31m%s\033[0m\n' "$message" | jobs_url_stream
+            printf '\033[1;32m%s\033[0m\n' "$message" | jobs_url_stream
         else
-            printf '\033[0;34m%s\033[0m\n' "$message" | jobs_url_stream
+            printf '\033[0;32m%s\033[0m\n' "$message" | jobs_url_stream
         fi
     else
         print -r -- "$message" | jobs_url_stream
@@ -2774,14 +2774,16 @@ fh_present_intro() {
     local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜安装 / 切换 Flutter@OpenHarmony SDK}"
     unset JOBS_CONTEXT_MENU_TITLE
     fh_intro_line title "$context_title"
-    jobs_prompt_output fh_intro_line body '1、从 CPF-Flutter 官方适配仓库的鸿蒙 tag 中选择，稳定 tag 按版本倒序优先；fzf 支持搜索、方向键选择与取消。'
+    fh_intro_line body '1、从 CPF-Flutter 官方适配仓库的鸿蒙 tag 中选择，稳定 tag 按版本倒序优先；fzf 支持搜索、方向键选择与取消。'
     fh_intro_line body '2、先选择版本并按回车确认，再安装缺失 FVM 和 SDK；只绑定当前项目，不切换全局 Flutter，不改 Shell / 代理。'
     fh_intro_line body '3、会保存 .fvmrc / FVM 链接快照，失败或中断自动恢复；保留 IDE 与 ignore，不执行 pub get。'
     fh_intro_line body '4、Ctrl+C 或非确认输入可取消；--check 不安装、不联网、不写文件。日志位于临时目录 JobsHarmonyFlutter.*。'
     fh_intro_line body "目标项目：$FH_PROJECT"
     (( FH_CHECK )) && return 0
-    fh_read '阅读完毕，按回车继续；任意非空输入取消：' || return $?
-    [[ -z "$REPLY" ]] || return 130
+    while true; do
+        fh_read '按回车继续，Ctrl+C 取消：' || return 130
+        [[ -z "$REPLY" ]] && break
+    done
 }
 # 仅盘点本地绑定和带来源记录的缓存。
 fh_check() {

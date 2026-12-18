@@ -675,6 +675,74 @@ class ProjectEnvironmentSetupTests < Minitest::Test
     refute_includes trace, 'gradle|'
   end
 
+  def test_gradle_plugin_retry_rotates_only_public_sources_and_reuses_cache
+    write_script(File.join(@bin, 'probe-gradle'), <<~'ZSH')
+      print -r -- "gradle|$*" >> "$ET_TRACE"
+      (( $(/usr/bin/grep -c '^gradle|' "$ET_TRACE") <= 3 )) || exit 0
+      print "Could not GET 'https://dl.google.com/dl/android/maven2/com/android/tools/build/aaptcompiler/9.3.1/aaptcompiler-9.3.1.pom'."
+      print 'Remote host terminated the handshake'
+      print 'Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.'
+      exit 1
+    ZSH
+    code = <<~'ZSH'
+      DG_PROJECT="$PWD" DG_MIRROR=auto DG_JAVA_HOME="$JAVA_HOME" DG_GRADLE=probe-gradle
+      dg_read_wrapper && pe_initialize_runtime && dg_warm_plugins || exit $?
+      [[ -z "$DG_PLUGIN_INIT" ]]
+    ZSH
+    out, err, status = shell(code, env: { 'ET_REGION' => 'CN', 'JOBS_SDK_RETRY_DELAY' => '0' })
+    assert status.success?, out + err
+    attempts = trace.lines.grep(/^gradle\|/)
+    assert_equal [true, false, true, false], attempts.map { |line| line.include?('--init-script') }
+    assert attempts.all? { |line| line.end_with?(" help\n") }
+    assert_equal 2, trace.scan('cdn-cgi/trace').length
+    refute_includes trace, 'flutter|'
+  end
+
+  def test_gradle_plugin_mirror_respects_region_and_manual_choices
+    code = <<~'ZSH'
+      DG_PROJECT="$PWD" DG_MIRROR="$ET_MODE"
+      dg_run_help_once() {
+        if [[ -n "$DG_PLUGIN_INIT" ]]; then
+          /usr/bin/grep -q 'dependencyResolutionManagement.repositories' "$DG_PLUGIN_INIT" || return 1
+          print 'route=mirror'
+        else
+          print 'route=project'
+        fi
+      }
+      dg_read_wrapper && pe_initialize_runtime && dg_warm_plugins || exit $?
+      [[ -z "$DG_PLUGIN_INIT" && -z "$DG_PLUGIN_MIRROR" || "$DG_PLUGIN_MIRROR" == "$ET_MODE" ]]
+    ZSH
+    [%w[auto CN mirror], %w[auto JP project], %w[auto XX project],
+     %w[official CN project], %w[aliyun JP mirror]].each do |mode, region, route|
+      out, err, status = shell(code, env: { 'ET_REGION' => region, 'ET_MODE' => mode })
+      assert status.success?, out + err
+      assert_includes out, "route=#{route}"
+    end
+    assert_equal 3, trace.scan('cdn-cgi/trace').length
+  end
+
+  def test_gradle_plugin_retry_stops_on_cancellation_private_or_permanent_errors
+    code = <<~'ZSH'
+      DG_PROJECT="$PWD" DG_MIRROR=official JOBS_SDK_RETRY_DELAY=0
+      dg_run_help_once() {
+        (( attempt == 1 )) || return 0
+        print -r -- "$ET_ERROR" > "$PE_RUN_DIR/gradle-current.log"
+        return "$ET_CODE"
+      }
+      dg_read_wrapper && pe_initialize_runtime && dg_warm_plugins
+    ZSH
+    request = "Could not GET 'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/plugin.pom'."
+    transient = "#{request}\nRemote host terminated the handshake"
+    private_request = "Could not GET 'https://private.example/maven2/plugin.pom'."
+    [[130, transient], [143, transient], [43, 'invalid project configuration'],
+     [43, "#{private_request}\nConnection reset"], [43, "#{transient}\n#{private_request}"],
+     [43, "#{transient}\nPKIX path building failed"], [43, "#{transient}\nReceived status code 403"],
+     [43, "#{transient}\nReceived status code 404"]].each do |result, error|
+      out, err, status = shell(code, env: { 'ET_ERROR' => error, 'ET_CODE' => result.to_s })
+      assert_equal result, status.exitstatus, out + err
+    end
+  end
+
   def test_gradle_mainland_rotates_before_retry_without_replaying_plugins
     code = "DG_PROJECT=#{@project.shellescape}; dg_read_wrapper && pe_initialize_runtime && dg_download_distribution && dg_download_distribution"
     out, err, status = shell(code, env: { 'ET_REGION' => 'CN', 'ET_MIRROR_FAIL' => '1' })

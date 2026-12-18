@@ -1198,14 +1198,18 @@ fv_message() {
 fv_intro() {
   local context_title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME:-${${(%):-%x}:t}}｜文件拆分 / 分卷合并}"
   unset JOBS_CONTEXT_MENU_TITLE
-  fv_message "$context_title" '1;31'
-  fv_message '1、拆分只接收一个普通文件；合并只接收同目录、同名、完整且不重复的一组所选分卷。'
-  fv_message '2、上限支持 50 / 100 / 1900 MiB 或自定义；兼容 文件名@序号of总数，按数字顺序合并。'
-  fv_message '3、大小与 SHA-256 校验通过才发布；已有目标不覆盖，原文件和分卷始终保留。'
-  fv_message '4、失败或 Ctrl+C 保留候选目录；日志在系统临时目录 JobsFileVolumes.log.*。'
+  fv_message "$context_title" '1;32'
+  fv_message '1、拆分只接收一个普通文件；合并只接收同目录、同名、完整且不重复的一组所选分卷。' '0;32'
+  fv_message '2、上限支持 50 / 100 / 1900 MiB 或自定义；兼容 文件名@序号of总数，按数字顺序合并。' '0;32'
+  fv_message '3、大小与 SHA-256 校验通过才发布；已有目标不覆盖，原文件和分卷始终保留。' '0;32'
+  fv_message '4、失败或 Ctrl+C 保留候选目录；日志在系统临时目录 JobsFileVolumes.log.*。' '0;32'
   [[ -t 0 ]] || { fv_message '✖ 请在可交互终端运行。' '1;31'; return 1; }
   local answer=''
-  IFS= read -r "answer?$(jobs_prompt_render '➤ 按回车继续；Ctrl+C 取消：')" || return 1
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 拒绝链接、特殊文件及会干扰终端日志的控制字符。
 fv_regular_file() {

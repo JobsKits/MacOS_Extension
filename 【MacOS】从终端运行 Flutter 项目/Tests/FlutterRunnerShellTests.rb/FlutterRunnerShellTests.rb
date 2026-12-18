@@ -1122,7 +1122,7 @@ class FlutterRunnerShellTests < Minitest::Test
         { 'NO_COLOR' => '', 'TMPDIR' => @tmp },
         '/bin/zsh', '-f', SCRIPT, '--project', entry, stdin_data: "取消\n", chdir: @tmp
       )
-      assert result.success?, out + err
+      assert_equal 130, result.exitstatus, out + err
       assert_equal '运行项目：工程 with 空格', out.lines.fetch(1).chomp
       assert_equal demo_line, out.lines.fetch(2).chomp if demo_line
       refute_includes out, "\e"

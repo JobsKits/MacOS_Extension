@@ -645,18 +645,27 @@ open_management_panel() {
 }
 
 # 面板点击已完成确认，后台仅显示用途和真实执行日志。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 show_worker_intro() {
-  print -r -- '━━━━━━━━━━ 新建文件 Finder 扩展管理 ━━━━━━━━━━'
+  jobs_intro_text '━━━━━━━━━━ 新建文件 Finder 扩展管理 ━━━━━━━━━━'
   if [[ "$MANAGER_ACTION" == cleanup ]]; then
-    print -r -- '核心用途：清理已安装联合 App 对应的新建文件构建产物。'
-    print -r -- "来源：$PROJECT_DIR；保留已安装 App、菜单配置、登记与业务文件。"
-    print -r -- '运行策略：仅校验通过后清理此构建单元；未就绪或仍运行时保留产物。'
+    jobs_intro_text '核心用途：清理已安装联合 App 对应的新建文件构建产物。'
+    jobs_intro_text "来源：$PROJECT_DIR；保留已安装 App、菜单配置、登记与业务文件。"
+    jobs_intro_text '运行策略：仅校验通过后清理此构建单元；未就绪或仍运行时保留产物。'
     return 0
   fi
-  print -r -- '核心用途：安装 / 更新或卸载“📃 新建文件…”右键菜单。'
-  print -r -- "来源：$PROJECT_DIR；仅处理当前用户 $EXTENSION_ID。"
-  print -r -- '运行策略：操作按钮已确认，后台执行；保留源码和已创建的文件，结束后刷新 Finder。'
-  print -r -- "日志位置：$LOG_FILE"
+  jobs_intro_text '核心用途：安装 / 更新或卸载“📃 新建文件…”右键菜单。'
+  jobs_intro_text "来源：$PROJECT_DIR；仅处理当前用户 $EXTENSION_ID。"
+  jobs_intro_text '运行策略：操作按钮已确认，后台执行；保留源码和已创建的文件，结束后刷新 Finder。'
+  jobs_intro_text "日志位置：$LOG_FILE"
 }
 
 # 业务输出交给外层唯一日志管道，同时进入面板和日志文件。

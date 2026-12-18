@@ -920,6 +920,15 @@ read_answer() {
     IFS= read -r REPLY
 }
 # 先只读判断 Git 归属，非 Git 目录静默退出且不创建日志。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 show_script_intro_and_wait() {
     local selected="${1:-$PWD}" answer=''
     [[ -d "$selected" ]] || exit 0
@@ -933,18 +942,20 @@ show_script_intro_and_wait() {
     local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜拉取 Git 到最新}"
     unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
-        print -r -- $'\033[1;31m'"$title"$'\033[0m'
-        print -r -- $'\033[0;34m1、拉取当前分支上游；保护未提交内容，冲突时三选一。\033[0m'
+        print -r -- $'\033[1;32m'"$title"$'\033[0m'
+        print -r -- $'\033[0;32m1、拉取当前分支上游；保护未提交内容，冲突时三选一。\033[0m'
     else
         print -r -- "$title"
-        print -r -- '1、拉取当前分支上游；保护未提交内容，冲突时三选一。'
+        jobs_intro_text '1、拉取当前分支上游；保护未提交内容，冲突时三选一。'
     fi
-    print -r -- "2、作用目录：$REPO"
-    print -r -- '3、不递归子模块、不推送；放弃改动需要 YES。请先停止其它 Git 操作和文件编辑。'
-    print -r -- '4、日志与恢复锚点保存在当前工作树 Git 元数据的 jobs-git-pull/ 中。Ctrl+C 取消；事务中断保留现场。'
+    jobs_intro_text "2、作用目录：$REPO"
+    jobs_intro_text '3、不递归子模块、不推送；放弃改动需要 YES。请先停止其它 Git 操作和文件编辑。'
+    jobs_intro_text '4、日志与恢复锚点保存在当前工作树 Git 元数据的 jobs-git-pull/ 中。Ctrl+C 取消；事务中断保留现场。'
     [[ -t 0 ]] || { print -u2 '✖ 请在可交互终端中运行。'; exit 1; }
-    read_answer '已了解用途，直接回车继续；任意字符取消：' || exit 0
-    [[ -z "$REPLY" ]] || exit 0
+    while true; do
+        read_answer '按回车继续，Ctrl+C 取消：' || exit 130
+        [[ -z "$REPLY" ]] && break
+    done
 }
 # 初始化本工作树互斥锁、私有日志和中断清理。
 initialize_runtime() {

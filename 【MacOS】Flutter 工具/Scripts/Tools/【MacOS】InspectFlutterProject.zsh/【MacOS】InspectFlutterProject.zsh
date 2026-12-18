@@ -2165,10 +2165,10 @@ warn_echo() { log "⚠ $1"; }
 error_echo() { log "✖ $1"; }
 # 输出路径和计划等次要信息。
 gray_echo() { log "$1"; }
-# 自述采用红色粗体标题和蓝色常规正文，受限输出降级纯文本。
+# 自述标题和正文统一用绿色，受限输出降级纯文本。
 intro_line() {
-  local role="$1" message="$2" color='\033[0;34m'
-  [[ "$role" == title ]] && color='\033[1;31m'
+  local role="$1" message="$2" color='\033[0;32m'
+  [[ "$role" == title ]] && color='\033[1;32m'
   if [[ "$PLAIN_OUTPUT" == 1 ]]; then
     print -r -- "$message"
   else
@@ -2208,7 +2208,7 @@ show_script_intro_and_wait() {
   intro_line title "$context_title"
   intro_line body "1、用途：默认检查 Flutter 开发环境，也可显式选择 pub-get 或 clean-get。"
   intro_line body "2、影响：doctor 只请求诊断（SDK 自身可能准备缓存）；pub-get 在项目 SDK 缺失 / 损坏时先进入安装/切换流程，经确认准备工具、SDK 和项目 FVM / IDE 配置，再拉取依赖；clean-get 还会清理缓存。"
-  jobs_prompt_output intro_line body "3、策略：Sourcetree 连续执行；独立终端回车确认；Ctrl+C 取消。"
+  intro_line body "3、策略：Sourcetree 连续执行；独立终端回车确认；Ctrl+C 取消。"
   intro_line body "4、只读：--help 查看参数；--check 检查路径、SDK 和计划，不调用 SDK、不写日志。"
   intro_line body "日志位置：$LOG_FILE"
   intro_line title "=============================================="
@@ -2222,7 +2222,11 @@ show_script_intro_and_wait() {
     error_echo '当前不是 Sourcetree 且没有可交互输入；请在终端运行，或使用 --check。'
     exit 1
   else
-    IFS= read -r "?$(jobs_prompt_render '已了解用途与影响，按回车继续；Ctrl+C 取消：')" _ || exit 1
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
   fi
 }
 # 保留用户 PATH 的选路优先级，仅在当前进程补齐常用工具目录。

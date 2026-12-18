@@ -24,7 +24,7 @@
 
 影响范围：只执行 chmod -x；保持当前 umask，保留读写位，不修改内容、ACL 或隔离属性，不运行目标。
 
-运行提示：先阅读内置自述，直接回车继续；任意非空输入取消，EOF 停止。
+运行提示：阅读绿色自述后按空回车继续，非空输入重等，EOF 停止。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 

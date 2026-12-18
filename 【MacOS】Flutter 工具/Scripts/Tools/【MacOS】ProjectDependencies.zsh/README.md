@@ -20,7 +20,7 @@
 
 此库由配置和依赖入口加载。一键配置调用 `pd_configure_target_dependencies`，仅解析所选平台的依赖。独立的原生库组合操作调用 `pd_run_target_dependencies`，选择启动参数后再解析依赖并编译目标。
 
-Android 只解析各生产变体编译、运行类路径及构建脚本中的外部 Maven 制品，跳过测试类路径与本地工程产物。所需的外部依赖缺失时仍会报错。
+Android 只解析各生产变体编译、运行类路径及构建脚本中的外部 Maven 制品，跳过测试类路径与本地工程产物。重新加载插件时沿用本次预热成功的临时源。自动模式会再次确认出口位于中国大陆。所需的外部依赖缺失时仍会报错。
 
 Apple 按工程需要安装 Pods、解析 Swift 包。识别 Flutter 帮助中的 `--config-only` 与 `--[no-]config-only`，旧版不支持时沿用现有工程。workspace 优先匹配 `Runner`，指定 flavor 时需要对应的 scheme，无法唯一确认时提示并停止。已有 `Package.resolved` 时沿用锁定版本，复用工程缓存。
 

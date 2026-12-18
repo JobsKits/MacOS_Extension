@@ -2497,11 +2497,12 @@ typeset -a FP_HARMONY_ARTIFACTS=()
 # 只给展示文字着色，日志保留纯文本。
 fp_intro_line() {
     local role="$1" message="$2"
-    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
         if [[ "$role" == title ]]; then
-            printf '\033[1;31m%s\033[0m\n' "$message"
+            printf '\033[1;32m%s\033[0m\n' "$message"
         else
-            printf '\033[0;34m%s\033[0m\n' "$message"
+            printf '\033[0;32m%s\033[0m\n' "$message"
         fi
     else
         print -r -- "$message"
@@ -2515,7 +2516,7 @@ fp_show_intro() {
     fp_intro_line body '2、Android 支持 APK / AAB；iOS 构建 IPA；鸿蒙支持 HAP / APP，要求已适配的 ohos 工程与鸿蒙 Flutter SDK。'
     fp_intro_line body '3、将联网执行 flutter pub get、构建并写入项目 build 产物；不清理工程、不提交代码；仅交互选择缺少健康 fzf 时补齐必要工具。'
     fp_intro_line body '4、优先使用项目已配置的 FVM SDK；模式默认 release，可使用 --mode / --flavor 指定。'
-    jobs_prompt_output fp_intro_line body '5、自述后回车继续；fzf 中 Esc、Ctrl+C 取消。日志保存在系统临时目录 JobsFlutterPackager.* 中。'
+    fp_intro_line body '5、自述后回车继续；fzf 中 Esc、Ctrl+C 取消。日志保存在系统临时目录 JobsFlutterPackager.* 中。'
 }
 
 fp_help() {
@@ -2599,7 +2600,11 @@ fp_confirm() {
     local answer=""
     fp_intro_line body "项目：$FP_PROJECT"
     [[ -t 0 && -t 1 ]] || { fp_error '请在可交互终端运行'; return 1; }
-    IFS= read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；Ctrl+C 取消：')"
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 
 fp_initialize() {

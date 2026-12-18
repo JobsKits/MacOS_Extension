@@ -912,8 +912,8 @@ show_script_intro_and_wait() {
     [[ $# != 0 ]] || INTERACTIVE_RUN=1
     local title='' body='' reset='' answer=''
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
-        title=$'\033[1;31m'
-        body=$'\033[0;34m'
+        title=$'\033[1;32m'
+        body=$'\033[0;32m'
         reset=$'\033[0m'
     fi
     local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
@@ -953,12 +953,16 @@ show_script_intro_and_wait() {
         print -u2 -r -- '当前没有可交互终端，未修改配置；请双击运行，或明确使用 --install。'
         return 2
     fi
+    while true; do
+        IFS= read -r "?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" answer || return 130
+        [[ -z "$answer" ]] && break
+    done
     if [[ "$MODE" == restore ]]; then
-        read -r "?$(jobs_prompt_render "按回车确认精确恢复；Ctrl+C 取消：")" answer || return 2
+        IFS= read -r "?$(jobs_prompt_render "按回车确认精确恢复；Ctrl+C 取消：")" answer || return 2
         [[ -z "$answer" ]] || return 2
     else
         jobs_prompt_output --question print -r -- '菜单：直接回车安装；输入 C 检查；输入 R 恢复；其它输入取消。'
-        read -r "?$(jobs_prompt_render '请选择：')" answer || return 2
+        IFS= read -r "?$(jobs_prompt_render '请选择：')" answer || return 2
         case "${answer:l}" in
             '') MODE=install ;;
             c) MODE=check ;;

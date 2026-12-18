@@ -24,7 +24,7 @@
 
 影响范围：本地构建、当前用户菜单登记与专用功能配置；不运行模拟器业务或切换隐藏文件偏好。
 
-运行提示：先阅读自述，直接回车执行、任意输入跳过；调用方可显式传 --non-interactive，Ctrl+C 取消。
+运行提示：先阅读自述，空回车执行，非空输入重等；调用方可显式传 --non-interactive，Ctrl+C 取消。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 

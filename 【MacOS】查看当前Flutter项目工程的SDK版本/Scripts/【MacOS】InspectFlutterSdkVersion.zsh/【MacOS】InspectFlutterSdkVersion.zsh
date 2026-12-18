@@ -2108,11 +2108,12 @@ typeset FSI_HEALTH_TIMEOUT=25
 # 标题红字、正文蓝字；日志始终写入纯文本。
 fsi_intro_line() {
     local role="$1" message="$2"
-    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" ]]; then
+    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
         if [[ "$role" == title ]]; then
-            printf '\033[1;31m%s\033[0m\n' "$message"
+            printf '\033[1;32m%s\033[0m\n' "$message"
         else
-            printf '\033[0;34m%s\033[0m\n' "$message"
+            printf '\033[0;32m%s\033[0m\n' "$message"
         fi
     else
         print -r -- "$message"
@@ -2317,7 +2318,6 @@ fsi_validate_invocation() {
 }
 # 第一屏说明用途与只读边界；精确项目只读校验通过后才等待回车。
 show_script_intro_and_wait() {
-    local answer=""
     fsi_intro_line title '━━━━━━━━━━ 查看当前 Flutter SDK 版本 ━━━━━━━━━━'
     fsi_intro_line body '1、查询指定目录自身的 Flutter 配置与 SDK 版本；不安装或切换 SDK，首次运行可能补齐 SDK 缓存，进度实时显示。'
     fsi_intro_line body '2、项目由 FVM 管理且已链接 SDK 时显示 FVM 版本；没有 FVM 或 SDK 未链接时显示系统 Flutter SDK 环境。'
@@ -2326,7 +2326,11 @@ show_script_intro_and_wait() {
     fsi_validate_invocation "$@"
     fsi_intro_line body "目标目录：$FSI_PROJECT"
     [[ -t 0 && -t 1 ]] || { print -u2 -r -- '✖ 需要可交互 Terminal；没有 TTY，已停止。'; exit 1; }
-    IFS= read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；Ctrl+C 取消：')" || exit 1
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 确认后才建立私有日志，并把抑制遥测的环境变量限定在当前进程与子进程。
 fsi_initialize_runtime() {

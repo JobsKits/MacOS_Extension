@@ -1191,7 +1191,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1299,7 +1299,11 @@ show_script_intro_and_wait() {
     print -u2 -r -- "当前不是 Sourcetree，且没有可交互输入；请在终端重新运行。"
     exit 1
   fi
-  read -r "?$(jobs_prompt_render '已了解用途与影响，按回车继续；Ctrl+C 取消：')" _ || exit 1
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 initialize_script_runtime() {
   emulate -R zsh

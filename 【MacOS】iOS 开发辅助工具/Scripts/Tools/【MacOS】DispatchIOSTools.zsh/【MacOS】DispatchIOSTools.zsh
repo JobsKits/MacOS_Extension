@@ -895,11 +895,12 @@ PLAN=0
 intro_line() {
   local role="$1"
   local message="$2"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" ]]; then
+  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     if [[ "$role" == title ]]; then
-      /usr/bin/printf '\033[1;31m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[1;32m%s\033[0m\n' "$message"
     else
-      /usr/bin/printf '\033[0;34m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[0;32m%s\033[0m\n' "$message"
     fi
   else
     print -r -- "$message"
@@ -913,10 +914,7 @@ show_script_intro_and_wait() {
     export JOBS_CONTEXT_MENU_TITLE_SHOWN=1
   fi
   intro_line title "${menu_title:-${${(%):-%x}:t}｜iOS 开发辅助工具}"
-  jobs_prompt_output intro_line body '1、用途：在 Finder 选择的项目执行随包工具，原脚本的回车与危险确认均保留。'
-  intro_line body '2、影响：具体动作可能清理缓存、修改 Podfile / Xcode 配置、安装工具或更新依赖。'
-  intro_line body '3、策略：先校验项目与固定动作，再进入原脚本；--plan 只读检查。Ctrl+C 取消。'
-  intro_line body '4、日志：原脚本各自在系统临时目录保存日志；终端显示完整过程。'
+  intro_line body '校验所选项目后进入对应工具。请核对工具列出的操作范围再确认。'
 }
 
 initialize_runtime() {

@@ -821,7 +821,7 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文使用绿色；非彩色终端输出纯文本。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
 # 只展示提示选项；不读取答案、不改变默认值、返回码或业务环境。
 # URL仅供显示；纯文本日志传color=0。
@@ -1191,7 +1191,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1233,16 +1233,20 @@ show_script_intro_and_wait() {
   display_line '免费 Personal Team 的描述文件通常只有 7 天；本工具不能续期。' | jobs_intro_style body
   display_line '支持：自有未加密 iOS IPA，保持原团队与 Bundle ID，主 App 和扩展分别签名。' | jobs_intro_style body
   display_line '不支持：App Store 加密包、跨团队迁移、Watch App、macOS / tvOS 包。' | jobs_intro_style body
-  display_line '工程目录：回车从 IPA 向上寻找工程根目录并校验；也可手动拖入。再次回车会重新查找。' | jobs_intro_style body | jobs_prompt_filter
+  display_line '工程目录：回车从 IPA 向上寻找工程根目录并校验；也可手动拖入。再次回车会重新查找。' | jobs_intro_style body
   display_line '材料不足时强提示打开 Xcode，人工刷新后在本窗口复检，最多复检三轮。' | jobs_intro_style body
   display_line '范围：在临时副本中重签，完整验证成功后替换原 IPA；失败保留原包，不生成桌面报告或结果目录。' | jobs_intro_style body
-  display_line '安装：替换成功后，直接回车安装到已选设备；输入任意字符（包括空格）结束脚本。不自动卸载旧 App。' | jobs_intro_style body | jobs_prompt_filter
+  display_line '安装：替换成功后，直接回车安装到已选设备；输入任意字符（包括空格）结束脚本。不自动卸载旧 App。' | jobs_intro_style body
   display_line '日志：系统临时目录/IPA免编译重签.时间戳.进程号.log；结束时显示完整路径。' | jobs_intro_style body
   display_line '可选参数：第一个参数为 IPA 绝对路径，第二个参数为设备 UDID。' | jobs_intro_style body
   display_line '未指定 UDID 时列出已连接设备，可随时刷新；未检测到设备时也可手动输入。' | jobs_intro_style body
   display_line '遇到钥匙串授权提示，只授权本次 codesign 使用所选证书。Ctrl+C 可取消。' | jobs_intro_style body
   [[ -t 0 ]] || { print -u2 -- '请双击或在交互式终端运行。'; exit 2; }
-  read -r "?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 2
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 同步终端与纯文本日志。
 log() {

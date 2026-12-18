@@ -15,12 +15,12 @@ pif_display() {
 
 show_script_intro() {
   if [[ "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-0}" != 1 ]]; then
-    pif_display '1;31' "${JOBS_CONTEXT_MENU_TITLE:-🔓 PIF解锁}"
+    pif_display '1;32' "${JOBS_CONTEXT_MENU_TITLE:-🔓 PIF解锁}"
   fi
-  pif_display '0;34' '1、用途：PIF 传输会话持续卡住时，定向结束所选 Xcode 的 GUI 构建服务。'
-  pif_display '0;34' '2、影响：该服务可能用于同一个 Xcode 实例内的多个工程。请先停止正在进行的构建、测试和归档。'
-  pif_display '0;34' '3、确认：查看实际目标后直接按回车。任意非空输入、EOF 或 Ctrl+C 取消。'
-  pif_display '0;34' '4、日志：确认后在系统临时目录建立本次操作日志。'
+  pif_display '0;32' '1、用途：PIF 传输会话持续卡住时，定向结束所选 Xcode 的 GUI 构建服务。'
+  pif_display '0;32' '2、影响：该服务可能用于同一个 Xcode 实例内的多个工程。请先停止正在进行的构建、测试和归档。'
+  pif_display '0;32' '3、先检查进程，核对实际目标后再单独确认是否结束服务。'
+  pif_display '0;32' '4、日志：确认后在系统临时目录建立本次操作日志。'
 }
 
 pif_error() {
@@ -152,8 +152,14 @@ stop_confirmed_service() {
 }
 
 main() {
-  show_script_intro
   emulate -L zsh
+  show_script_intro
+  [[ -t 0 ]] || return 130
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r 'jobs_intro_answer?按回车继续，Ctrl+C 取消：' || return 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
   local project="" xcode_app="" gui_executable="" pid="" parent="" pif_log=""
   local -a service_executables=() gui_services=()
   local -A process_images=() process_identities=() process_parents=() process_states=() process_children=()

@@ -103,7 +103,7 @@ struct GitRemoteBrowserOpener {
         return #"""
         # shell: zsh
         # 脚本自述：选择本次右键请求要打开的 Git 远程网页；不修改仓库或 Git 配置。
-        # 运行提示：方向键选择、回车打开；取消行、Esc 或 Ctrl+C 停止。
+        # 运行提示：先按回车，再选择地址。Esc 或 Ctrl+C 可取消选择。
         JOBS_SELECTOR=""
         LOG_FILE=""
         # 保留业务退出码，只清理本轮私有载体。
@@ -144,11 +144,19 @@ struct GitRemoteBrowserOpener {
           fi
           print -r -- "$displayed"
         }
-        # 右键已明确发起只读打开，fzf 回车即确认本轮目标。
+        # 多远程先说明操作范围，再进入选择器。
         show_selection_intro() {
-          print -r -- '打开 Git 远程地址：检测到多个 remote，请选择要打开的仓库。'
-          print -r -- '仅打开选中的网页，不修改 Git 配置。↑/↓ 或 Tab 选择，回车确认；Esc / Ctrl+C 取消。'
-          print -r -- "日志：$LOG_FILE"
+          local answer="" title='打开 Git 远程地址' description='选择一个远程仓库，在默认浏览器打开网页。不会修改 Git 配置。'
+          if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM:-dumb} != dumb && ${PLAIN_OUTPUT:-0} != 1 && ${IS_SOURCETREE_RUNTIME:-0} != 1 ]]; then
+            printf '\033[1;32m%s\033[0m\n\033[0;32m%s\033[0m\n\033[0;32m日志：%s\033[0m\n' "$title" "$description" "$LOG_FILE"
+          else
+            print -rl -- "$title" "$description" "日志：$LOG_FILE"
+          fi
+          [[ -t 0 && -t 1 ]] || { print -u2 -r -- '当前没有可交互终端，已停止打开。'; return 1; }
+          while true; do
+            IFS= read -r 'answer?按回车继续，Ctrl+C 取消：' || return 130
+            [[ -z "$answer" ]] && break
+          done
         }
         # 检查真实 fzf 能力，不自动安装工具或退回默认远程。
         select_and_open() {
@@ -166,10 +174,6 @@ struct GitRemoteBrowserOpener {
           fi
           if [[ "$help_text" != *--bind* || "$help_text" != *--delimiter* || "$help_text" != *--with-nth* ]]; then
             record_result '✖ 当前 fzf 不支持所需选择选项，请更新 fzf 后重试。'
-            return 1
-          fi
-          if [[ ! -t 0 || ! -t 1 ]]; then
-            record_result '✖ 当前没有可交互终端，已停止打开。'
             return 1
           fi
           chosen="$(print -rl -- "${rows[@]}" |
@@ -204,7 +208,7 @@ struct GitRemoteBrowserOpener {
         # 编排本次只读选择请求。
         main() {
           initialize_selection # 建立本轮私有文件与日志位置。
-          show_selection_intro # 先展示用途及取消方式。
+          show_selection_intro || return $? # 首屏取消时不探测 fzf。
           select_and_open # 仅在有效选择后打开一个网页。
         }
         main "$@"

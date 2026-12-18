@@ -53,7 +53,7 @@
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、适用场景 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - 在 Finder 中右键一个 Git 仓库文件夹或仓库子目录。
-- 只有一个 `remote` 时直接用系统默认浏览器打开；多个 `remote` 时打开 Terminal，用 [**fzf**](https://formulae.brew.sh/formula/fzf) 显示远程名称和网页地址，选择本次要打开的仓库。
+- 只有一个 `remote` 时直接用系统默认浏览器打开；多个 `remote` 时打开 Terminal，绿色自述后按空回车，再用 [**fzf**](https://formulae.brew.sh/formula/fzf) 显示远程名称和网页地址，选择本次要打开的仓库。
 - 方向键或 Tab 移动、回车打开选中的 remote。按 `←`、Esc 或 Ctrl+C 取消，空选也会直接退出。配置 upstream 或 `origin` 时仍需选择。
 - 支持常见地址：
 
@@ -124,7 +124,7 @@ pluginkit -m -p com.apple.FinderSync -A -v | grep JobsGitRemote
   - 确认 `JobsGitRemoteFinderSync.entitlements` 保留了 `com.apple.security.app-sandbox`。
   - 确认 `JobsGitRemoteFinderSync.entitlements` 里有 `com.apple.security.temporary-exception.files.absolute-path.read-only`，并包含 `/`。
   - 确认仓库存在 `remote`。
-  - 单 remote 直接打开；多个 remote 请在新 Terminal 中选择。fzf 的取消、空选和失败都不会回退到 upstream、`origin` 或第一项。
+  - 单 remote 直接打开；多个 remote 时先在新 Terminal 按空回车，再选择地址。fzf 的取消、空选和失败都不会回退到 upstream、`origin` 或第一项。
   - 如果 Git 元数据损坏，请先修复 `.git` / worktree / 子模块关联；不会绕过读取错误选一个默认地址。
   - 多 remote 时确认 `fzf --version` 可运行，且系统允许宿主通过自动化控制 Terminal；本轮终端日志位于输出提示的 `$TMPDIR/JobsGitRemoteOpen-<PID>.log`。
   - 暂不处理需要额外登录或自定义跳转规则的私有 Git 服务。

@@ -886,59 +886,62 @@ typeset FD_PROJECT="" FD_KIND="" FD_PLATFORM="" FD_CHECK=0
 fd_describe_dependency_kind() {
     case "$FD_KIND" in
         precache)
-            print -r -- ''
-            print -r -- '本项说明：下载Flutter平台资源'
-            print -r -- '  1、调用命令'
-            print -r -- '    flutter precache --<所选平台>'
-            print -r -- '  2、下载内容：当前 Flutter SDK 为所选构建目标提供的引擎和工具。'
-            print -r -- '    Android 示例：引擎二进制制品、gen_snapshot 等构建工具。'
-            print -r -- '    iOS 示例：Flutter.xcframework 等引擎制品，仅在 Mac 处理。'
-            print -r -- '    Web 示例：Web SDK、CanvasKit / Wasm 等渲染资源。'
-            print -r -- '    具体内容随 SDK 版本、宿主与所选目标变化，以实际输出为准。'
-            print -r -- '  3、下载边界'
-            print -r -- '    不执行 flutter pub get 或 pod install。'
-            print -r -- '    Android 预缓存可能包含 Flutter 自身的 Maven 制品。'
-            print -r -- '    这不等于解析工程全部 Maven / 第三方依赖。'
-            print -r -- '    不代替完整 Android SDK / NDK 或 Xcode 的安装。'
-            print -r -- '  4、影响范围：写入当前 SDK 缓存，复用已有内容。'
-            print -r -- '    仅准备所选目标，不自动下载所有平台。'
+            jobs_intro_text ''
+            jobs_intro_text '本项说明：下载Flutter平台资源'
+            jobs_intro_text '  1、调用命令'
+            jobs_intro_text '    flutter precache --<所选平台>'
+            jobs_intro_text '  2、下载内容：当前 Flutter SDK 为所选构建目标提供的引擎和工具。'
+            jobs_intro_text '    Android 示例：引擎二进制制品、gen_snapshot 等构建工具。'
+            jobs_intro_text '    iOS 示例：Flutter.xcframework 等引擎制品，仅在 Mac 处理。'
+            jobs_intro_text '    Web 示例：Web SDK、CanvasKit / Wasm 等渲染资源。'
+            jobs_intro_text '    具体内容随 SDK 版本、宿主与所选目标变化，以实际输出为准。'
+            jobs_intro_text '  3、下载边界'
+            jobs_intro_text '    不执行 flutter pub get 或 pod install。'
+            jobs_intro_text '    Android 预缓存可能包含 Flutter 自身的 Maven 制品。'
+            jobs_intro_text '    这不等于解析工程全部 Maven / 第三方依赖。'
+            jobs_intro_text '    不代替完整 Android SDK / NDK 或 Xcode 的安装。'
+            jobs_intro_text '  4、影响范围：写入当前 SDK 缓存，复用已有内容。'
+            jobs_intro_text '    仅准备所选目标，不自动下载所有平台。'
             ;;
         native)
-            print -r -- ''
-            print -r -- '本项说明：准备原生库与构建依赖（组合操作）'
-            print -r -- '  1、包含前置准备：检查所选 SDK，并解析 Pub 依赖。'
-            print -r -- '    按目标检查或准备必要的平台工具链。'
-            print -r -- '  2、包含所选目标的依赖拉取，与对应单项菜单有重叠。'
-            print -r -- '    Android：固定 Gradle / 构建插件及工程 Maven 原生库。'
-            print -r -- '    iOS / macOS：CocoaPods 与 Swift Package 依赖。'
-            print -r -- '    OpenHarmony：OHPM 包与 Hvigor 构建插件。'
-            print -r -- '    Web：有 package.json 声明时安装锁定的 JS 依赖。'
-            print -r -- '  3、实际执行：使用所选 SDK 与启动配置运行 flutter build。'
-            print -r -- '    通过真实构建触发 FFI Hooks、CMake 等延迟制品下载或编译。'
-            print -r -- '  4、影响范围：会执行工程构建脚本，写入正常缓存与构建产物。'
-            print -r -- '    不安装或启动 App，不修改工程签名配置。'
-            print -r -- '  5、完成边界：只针对所选目标和配置。'
-            print -r -- '    不代表其它平台、flavor 或 CPU 架构已全部准备好。'
+            jobs_intro_text ''
+            jobs_intro_text '本项说明：准备原生库与构建依赖（组合操作）'
+            jobs_intro_text '  1、包含前置准备：检查所选 SDK，并解析 Pub 依赖。'
+            jobs_intro_text '    按目标检查或准备必要的平台工具链。'
+            jobs_intro_text '  2、包含所选目标的依赖拉取，与对应单项菜单有重叠。'
+            jobs_intro_text '    Android：固定 Gradle / 构建插件及工程 Maven 原生库。'
+            jobs_intro_text '    iOS / macOS：CocoaPods 与 Swift Package 依赖。'
+            jobs_intro_text '    OpenHarmony：OHPM 包与 Hvigor 构建插件。'
+            jobs_intro_text '    Web：有 package.json 声明时安装锁定的 JS 依赖。'
+            jobs_intro_text '  3、实际执行：使用所选 SDK 与启动配置运行 flutter build。'
+            jobs_intro_text '    通过真实构建触发 FFI Hooks、CMake 等延迟制品下载或编译。'
+            jobs_intro_text '  4、影响范围：会执行工程构建脚本，写入正常缓存与构建产物。'
+            jobs_intro_text '    不安装或启动 App，不修改工程签名配置。'
+            jobs_intro_text '  5、完成边界：只针对所选目标和配置。'
+            jobs_intro_text '    不代表其它平台、flavor 或 CPU 架构已全部准备好。'
             ;;
     esac
 }
 # 先说明单项操作与工程脚本执行影响，确认前只解析参数，不创建日志。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 fd_intro_and_wait() {
-    local answer=""
     local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Flutter 项目分层依赖准备}"
     unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
-        printf '\033[1;31m%s\033[0m\n' "$title"
+        printf '\033[1;32m%s\033[0m\n' "$title"
     else
         print -r -- "$title"
     fi
-    print -r -- '1、入口范围：仅处理本次选择的工程和操作。'
-    print -r -- '  按操作复用健康环境，缺失时提示准备并复检。'
-    print -r -- '2、版本策略：沿用项目锁定版本和已有私库认证。'
-    print -r -- '  不升级依赖，不修改全局 SDK、仓库或代理。'
-    print -r -- '3、日志位置：系统临时目录 JobsFlutterEnvironment.*。'
-    print -r -- '4、交互方式：fzf 单选；← 返回上一层。'
-    print -r -- '  Esc / Ctrl+C 取消；--check 全程只读。'
+    jobs_intro_text '仅准备所选依赖，沿用工程版本与认证。缺少工具时会提示准备，不改全局代理。'
+    jobs_intro_text '日志在系统临时目录 JobsFlutterEnvironment.*。--check 只读，Ctrl+C 取消。'
     while (( $# )); do
         case "$1" in
             --project) (( $# >= 2 )) && [[ -z "$FD_PROJECT" ]] || return 2; FD_PROJECT="$2"; shift 2 ;;
@@ -953,8 +956,11 @@ fd_intro_and_wait() {
     fd_describe_dependency_kind
     (( ! FD_CHECK )) || return 0
     [[ -t 0 && -t 1 ]] || return 2
-    IFS= read -r "answer?$(jobs_prompt_render '👉 已了解影响，回车继续；其它输入取消：')" || return 130
-    [[ -z "$answer" ]] || return 130
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 加载定义并先验证目标；只读检查不探测工具健康、不安装或执行工程代码。
 fd_initialize() {

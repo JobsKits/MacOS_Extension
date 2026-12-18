@@ -29,7 +29,7 @@
 /bin/zsh ./【MacOS】update.command --help
 ```
 
-菜单无参数运行，与终端直接输入 `update` 一样默认低打扰：显示自述后自动按顺序维护，不等待开场回车、逐项确认或收尾重试选择。启动时复用已有管理员授权，必要时系统通过 `sudo -v` 请求密码。脚本每 45 秒尝试以 `sudo -n -v` 保活。仅在前台交互终端，Homebrew 安装、重装、升级或清理需要提权时，可以由系统 `sudo` 再次请求密码。密码直接输入系统终端，脚本不读取、保存或代填，也不修改 `sudoers`。后台、重定向运行及其他工具不会追加密码提示。
+菜单无参数运行，与终端直接输入 `update` 一样默认低打扰：绿色自述后按回车开始，非空输入重问，取消或无交互输入时停止。各项自动执行，收尾不询问重试。启动时复用已有管理员授权，必要时系统通过 `sudo -v` 请求密码。脚本每 45 秒尝试以 `sudo -n -v` 保活。仅在前台交互终端，Homebrew 安装、重装、升级或清理需要提权时，可以由系统 `sudo` 再次请求密码。密码直接输入系统终端，脚本不读取、保存或代填，也不修改 `sudoers`。后台、重定向运行及其他工具不会追加密码提示。
 
 先用 `brew outdated --cask --json=v2` 核对待更新名单，保留已锁定版本。`BREW_CASKS` 清单中的应用只走各自的逐项流程，避免把 Motrix 等应用的升级结果重复计入两组，Flutter 先检查 SDK 工作区。其余待更新应用按名称批量升级。空名单不执行批量升级，名单异常则报告未完成并继续逐项检查。升级失败时保留缓存。
 
@@ -39,7 +39,7 @@
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、依赖与边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-需要同时保留相邻 `../_lib/` 的五组模块。更新包括系统及开发工具维护，直接运行即自动执行维护；帮助和参数错误只显示说明。右键菜单的日志保留在 `$TMPDIR/【MacOS】update.log`，失败、缺失和权限受限按实际结果汇总。
+需要同时保留相邻 `../_lib/` 的五组模块。更新包括系统及开发工具维护，按回车后开始维护；帮助和参数错误只显示说明。右键菜单的日志保留在 `$TMPDIR/【MacOS】update.log`，失败、缺失和权限受限按实际结果汇总。
 
 Apple Terminal 沿用原窗口配色，升级完成行以绿色粗体显示。执行期间不发送 OSC 配色查询，落盘日志保留纯文本。非交互输出、`NO_COLOR` 及既有纯文本模式不添加 ANSI。
 
@@ -97,6 +97,6 @@ Python 预检先复用满足 3.11 下限且通过运行检查的 Homebrew 解释
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-默认入口、帮助／参数错误、管理员授权及无额外输入的隔离验收状态见[资产盘点](../../../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)；快照及引号验证见[测试说明](../../Tests/README.md)。未执行真实更新或联网下载。
+默认入口、帮助／参数错误、管理员授权及首屏按键的隔离验收状态见[资产盘点](../../../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)；快照及引号验证见[测试说明](../../Tests/README.md)。未执行真实更新或联网下载。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

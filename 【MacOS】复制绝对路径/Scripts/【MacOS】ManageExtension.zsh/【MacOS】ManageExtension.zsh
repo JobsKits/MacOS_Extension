@@ -972,9 +972,10 @@ manager_parse_options() {
 }
 # 不支持颜色时保留纯文本自述，确认前不创建日志或修改系统。
 manager_intro_line() {
-  local role="$1" message="$2" code='0;34'
-  [[ "$role" != title ]] || code='1;31'
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
+  local role="$1" message="$2" code='0;32'
+  [[ "$role" != title ]] || code='1;32'
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     /usr/bin/printf '\033[%sm%s\033[0m\n' "$code" "$message"
   else
     print -r -- "$message"
@@ -1281,7 +1282,7 @@ TRAPEXIT() {
 # - 脚本名称：ManageExtension.zsh（App 内部后台管理器）
 # - 核心用途：独立构建、注册并启用“复制绝对路径”Finder 扩展。
 # - 影响范围：只构建本工程与启用本扩展，成功后重启 Finder；路径复制发生在右键点击时，安装过程无其它副作用。
-# - 运行提示：直接回车安装，输入任意字符后回车跳过；Ctrl+C 取消。
+# - 运行提示：按空回车继续安装，Ctrl+C 取消。
 
 SCRIPT_DIR=""
 PROJECT_ROOT=""
@@ -1297,14 +1298,15 @@ prepare_display_context() {
   APP_PATH="${PROJECT_ROOT}/work/DerivedData/Build/Products/Debug/JobsPathCopier.app"
   EXTENSION_PATH="${APP_PATH}/Contents/PlugIns/JobsPathCopyFinderSync.appex"
 }
-# 自述的标题红色加粗、正文蓝色，非交互输出使用纯文本。
+# 自述标题和正文均为绿色，非交互输出使用纯文本。
 intro_line() {
   local role="$1" message="$2"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" ]]; then
+  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     if [[ "$role" == title ]]; then
-      /usr/bin/printf '\033[1;31m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[1;32m%s\033[0m\n' "$message"
     else
-      /usr/bin/printf '\033[0;34m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[0;32m%s\033[0m\n' "$message"
     fi
   else
     print -r -- "$message"
@@ -1319,9 +1321,11 @@ show_script_intro_and_wait() {
   intro_line body '3、影响：启用固定扩展并重启 Finder；路径复制发生在右键点击时，安装过程无其它副作用。'
   intro_line body "4、日志：${LOG_FILE}；Ctrl+C 取消。"
   [[ -t 0 ]] || { print -u2 -r -- '错误：请在可交互终端运行。'; exit 1; }
-  local answer=""
-  IFS= read -r "answer?$(jobs_prompt_render '直接回车安装；输入任意字符后回车跳过：')" || exit 0
-  [[ -z "$answer" ]] || exit 0
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 确认后初始化当前脚本与独立日志。
 initialize_runtime() {
@@ -1366,7 +1370,7 @@ register_extension() {
 }
 # 编排独立安装流程，确认前不产生业务副作用。
 main() {
-  show_script_intro_and_wait # 先展示范围，等待回车安装或非空输入跳过。
+  show_script_intro_and_wait # 先展示范围，等待空回车后安装。
   initialize_runtime # 确认后准备脚本选项和日志。
   check_environment # 核验完整 Xcode、macOS SDK 与工程。
   build_extension # 只构建本工程并阻止重复注册。
@@ -1394,7 +1398,7 @@ run_uninstall_operation() {
 # - 影响范围：只处理固定扩展、Xcode / 本工作区构建产物和旧 Automator 服务。
 # - 运行提示：运行后会先打印内置自述；按回车执行卸载并重启 Finder。按 Ctrl+C 可取消。
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文使用绿色；非彩色终端输出纯文本。
 jobs_intro_style() {
   local intro_color=0
   if [ -t 1 ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
@@ -1413,7 +1417,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1453,30 +1457,21 @@ init_runtime() {
 }
 # 打印脚本内置自述并等待用户确认阅读。
 show_script_intro_and_wait() {
-  clear
-  highlight_echo "============================== 脚本自述 ==============================" | jobs_intro_style title
-  note_echo "当前脚本：${SCRIPT_PATH}" | jobs_intro_style body
-  note_echo "核心用途：卸载 Finder 右键菜单里的“复制绝对路径”。" | jobs_intro_style body
-  warn_echo "影响范围：停止并注销 ${EXTENSION_ID}" | jobs_intro_style body
-  warn_echo "影响范围：删除 Xcode DerivedData 下的 JobsPathCopier.app 构建产物。" | jobs_intro_style body
-  warn_echo "影响范围：删除本工作区 ${LOCAL_DERIVED_DATA_DIR} 旧构建产物。" | jobs_intro_style body
-  warn_echo "影响范围：删除 ${APP_REFRESH_MARKER} 运行时刷新标记。" | jobs_intro_style body
-  warn_echo "影响范围：删除旧 Automator 服务 ${AUTOMATOR_SERVICE_DIR}" | jobs_intro_style body
-  warn_echo "影响范围：自动重启 Finder，刷新 Finder Sync 扩展缓存。" | jobs_intro_style body
-  warn_echo "执行策略：按回车后立即开始卸载并重启 Finder；按 Ctrl+C 才会取消。" | jobs_intro_style body | jobs_prompt_filter
-  gray_echo "不会删除 JobsPathCopier 工程源码。" | jobs_intro_style body
-  gray_echo "取消方式：按 Ctrl+C 终止，不会继续执行卸载。" | jobs_intro_style body
-  gray_echo "日志位置：${LOG_FILE}" | jobs_intro_style body
-  highlight_echo "=======================================================================" | jobs_intro_style title
-  echo "" | jobs_intro_style body
+  print -r -- '卸载 Finder 菜单「复制绝对路径」' | jobs_intro_style title
+  print -r -- "停止并注销 ${EXTENSION_ID}，清除构建产物、刷新标记和旧 Automator 服务。" | jobs_intro_style body
+  print -r -- '保留工程源码，完成后重启 Finder。' | jobs_intro_style body
+  print -r -- "日志：${LOG_FILE}" | jobs_intro_style body
 
   if [[ ! -t 0 ]]; then
     error_echo "当前没有可交互输入，无法确认卸载。请在终端里运行本脚本。"
     exit 1
   fi
 
-  local _
-  read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 检查卸载流程依赖的系统命令。
 check_environment() {

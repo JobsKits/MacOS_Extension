@@ -780,7 +780,13 @@ android_prepare_context() {
 # 输出纯文本日志；交互终端按级别着色，文件始终不含 ANSI。
 android_log() {
     local message="$1" color="${2:-0;34}"
-    [[ "$message" != (━━|✖|❌)* ]] || color='1;31'
+    if [[ "$message" == (✖|❌)* ]]; then
+        color='1;31'
+    elif (( ${jobs_android_intro:-0} )); then
+        color='0;32'
+    elif [[ "$message" == ━━* ]]; then
+        color='1;31'
+    fi
     if (( ANDROID_SIM_COLOR )); then
         print -r -- $'\e['"${color}m${message}"$'\e[0m' | jobs_url_stream
     else
@@ -803,13 +809,13 @@ android_help() {
 # 首屏写死用途、影响和取消方法，再按入口区分只读请求与交互确认。
 show_script_intro_and_wait() {
     android_prepare_context
-    android_log '━━━━━━━━━━ Android 模拟器：新建 / 启动 ━━━━━━━━━━' '1;31'
-    android_log "当前脚本：${SCRIPT_PATH}"
+    local jobs_android_intro=1
+    android_log '━━━━━━━━━━ Android 模拟器：新建 / 启动 ━━━━━━━━━━' '1;32'
     android_log '1、双击可启动已有 AVD，也可新建；桌面右键使用 --create 直接新建。'
     android_log '2、新建时先选完整设备清单，再选匹配 Apple Silicon / Intel 的手机或平板系统映像。'
-    jobs_prompt_output android_log '3、首屏回车即授权本次自动体检、补齐或修复必要 SDK / Java / 命令行工具 / emulator；健康组件不升级。工具下载约数百 MB，选中映像可能数 GB，不再逐层询问安装。'
+    android_log '3、自动补齐 SDK、Java、命令行工具及模拟器。工具约数百 MB，系统映像可能数 GB。'
     android_log '4、不覆盖或清理任何现有 AVD，不安装 Homebrew，不改 Shell 配置或系统代理。'
-    android_log '➤ SDK / Java 下载、清单和组件获取失败自动持续重试，无次数或总时长上限；Ctrl+C 主动结束。'
+    android_log '下载失败会重试，Ctrl+C 停止。'
     android_log '5、无映像时自动读取官方清单；SDK 许可证仍须本人阅读接受。'
     if jobs_simulator_name_on_create; then
         android_log '   选好型号和系统后输入名称并回车创建，留空使用默认名。← 返回上一层，Ctrl+C 取消。'
@@ -817,6 +823,7 @@ show_script_intro_and_wait() {
         android_log '   选择系统映像并命名后，再确认创建；Esc / Ctrl+C 取消。'
     fi
     android_log "日志位置：${LOG_FILE}（确认后创建；--check / --help 不写日志）"
+    jobs_android_intro=0
     if (( $# > 1 )); then
         android_log '✖ 参数过多。' '1;31'
         exit 2
@@ -834,11 +841,11 @@ show_script_intro_and_wait() {
         exit 1
     fi
     [[ "$ANDROID_SIM_MODE" != create || "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || return 0
-    local answer=""
-    if ! IFS= jobs_simulator_input read -r "?$(jobs_prompt_render "已了解用途，按回车继续，非空输入取消：")" answer || [[ -n "$answer" ]]; then
-        android_log '➤ 已取消，未执行后续操作。'
-        exit 0
-    fi
+    local jobs_intro_answer=""
+    while true; do
+        IFS= jobs_simulator_input read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 确认后初始化选项与独立日志；只读入口没有文件写入。
 android_initialize_runtime() {

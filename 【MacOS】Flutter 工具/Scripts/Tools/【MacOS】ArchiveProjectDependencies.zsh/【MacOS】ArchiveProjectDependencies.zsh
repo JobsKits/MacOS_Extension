@@ -365,21 +365,30 @@ jobs_prompt_tee() {
 typeset -g AR_PROJECT="" AR_KIND="" AR_MODE="" AR_PLATFORM="" AR_CHECK=0 AR_PRIVATE=0 AR_ROOT="" AR_DIRECTORY=""
 typeset -g AR_DART="" AR_VERSION="" AR_COMPONENT="" AR_NODE_ROOT=""
 # 第一屏说明缓存边界；参数只作为数据解释，确认前不创建文件。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 ar_intro_and_wait() {
     local answer=""
     local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Flutter 分层依赖快照提取 / 导入}"
     unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
-        printf '\033[1;31m%s\033[0m\n' "$title"
+        printf '\033[1;32m%s\033[0m\n' "$title"
     else
         print -r -- "$title"
     fi
-    print -r -- '1、每次只处理所选类别。Pub 源码继续使用原提取 / 导入入口；本入口处理平台包与工具缓存。'
-    print -r -- '2、快照记录宿主系统、工具版本、工程配置 / 锁文件指纹和逐文件校验，导入不自动联网或运行归档中的脚本。'
-    print -r -- '3、Gradle modules-2、Flutter 平台资源是共享缓存，可能包含其它工程 / 平台的包；后者仅提取 artifacts、Web SDK、缓存引擎包及与载荷配对的 stamp，不含 SDK 源码、Dart、tools 或认证。'
-    print -r -- '4、native 是本机目标构建缓存，可能含业务产物；Web node_modules 可能含本机原生扩展。均不能当作任意系统可复用的源码包。'
-    print -r -- '5、导入完整预检后输入精确 YES；同名不同内容拒绝覆盖。只恢复文件不保证完整离线构建，恢复后仍需对应拉取 / 构建入口验证。'
-    print -r -- '6、日志在系统临时目录 JobsFlutterEnvironment.*；Ctrl+C / Esc 取消。--check 只显示静态计划，不调用 SDK 或写日志。'
+    jobs_intro_text '1、每次只处理所选类别。Pub 源码继续使用原提取 / 导入入口；本入口处理平台包与工具缓存。'
+    jobs_intro_text '2、快照记录宿主系统、工具版本、工程配置 / 锁文件指纹和逐文件校验，导入不自动联网或运行归档中的脚本。'
+    jobs_intro_text '3、Gradle modules-2、Flutter 平台资源是共享缓存，可能包含其它工程 / 平台的包；后者仅提取 artifacts、Web SDK、缓存引擎包及与载荷配对的 stamp，不含 SDK 源码、Dart、tools 或认证。'
+    jobs_intro_text '4、native 是本机目标构建缓存，可能含业务产物；Web node_modules 可能含本机原生扩展。均不能当作任意系统可复用的源码包。'
+    jobs_intro_text '5、导入完整预检后输入精确 YES；同名不同内容拒绝覆盖。只恢复文件不保证完整离线构建，恢复后仍需对应拉取 / 构建入口验证。'
+    jobs_intro_text '6、日志在系统临时目录 JobsFlutterEnvironment.*；Ctrl+C / Esc 取消。--check 只显示静态计划，不调用 SDK 或写日志。'
     while (( $# )); do
         case "$1" in
             --project) (( $# >= 2 )) && [[ -z "$AR_PROJECT" ]] || return 2; AR_PROJECT="$2"; shift 2 ;;
@@ -396,10 +405,13 @@ ar_intro_and_wait() {
     case "$AR_PLATFORM" in ''|android|ios|macos|ohos|web) ;; *) return 2 ;; esac
     (( ! AR_CHECK )) || return 0
     [[ -t 0 && -t 1 ]] || return 2
-    IFS= read -r "answer?$(jobs_prompt_render '👉 已了解范围，回车继续；其它输入取消：')" || return 130
-    [[ -z "$answer" ]] || return 130
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
     if [[ "$AR_MODE" == export ]]; then
-        jobs_prompt_output print -r -- '🔐 私库优先：回车转统一私库识别提取；所选类别的完整缓存含公共包、可能含其它工程缓存。'
+        jobs_intro_text '🔐 私库优先：回车转统一私库识别提取；所选类别的完整缓存含公共包、可能含其它工程缓存。'
         IFS= read -r "answer?$(jobs_prompt_render '直接回车 = 只提取私库；输入任意字符再回车 = 全提取当前类别缓存：')" || return 130
         if [[ -z "$answer" ]]; then AR_PRIVATE=1; else print -r -- '➤ 已明确选择当前类别全提取。'; fi
     fi

@@ -12,7 +12,7 @@
 
 ## 一、<span id="flow">顺序与确认</span>
 
-点击 Finder 中的磁盘空间行会经当前扩展实际所属宿主，打开一个独立 Terminal。容量无法读取时同样可以进入；不把右键选中文件／目录作为清理目标。首屏先显示内置自述，包含清理范围、风险与日志信息。直接回车进入阶段选择，输入任意字符后回车、EOF 或 `Ctrl+C` 取消本轮。确认前不会扫描、检查 Xcode 进程或建立清理日志和锁。
+点击 Finder 中的磁盘空间行会经当前扩展实际所属宿主，打开一个独立 Terminal。容量无法读取时同样可以进入；不把右键选中文件／目录作为清理目标。首行保留 Finder 菜单当次的「💽 磁盘剩余」及容量，随后用绿色列出可选项、常规清理、风险和日志。空回车进入阶段选择，输入文字或空格后继续等待，EOF 或 `Ctrl+C` 取消。确认前不会扫描、检查 Xcode 进程或建立清理日志和锁。
 
 1、首屏确认后询问是否进行 Xcode 清理。回车扫描 Device Support、Simulators、SwiftUI Previews、DerivedData、Archives、Caches 六组，输入任意字符后回车跳过。扫描时可以保持 Xcode 和 iOS 模拟器打开。
 2、预览分别显示可清理数量和受保护设备数量。正在运行或切换状态的设备按分组列出名称、UUID 和当前状态，由脚本保留。出现这些设备时，默认按回车沿用本次扫描。若要把其中某台列入候选，先手动关闭该设备，再输入 `R` 或 `r` 后回车重新扫描六组。可以重复扫描，脚本不会主动关闭模拟器。
@@ -41,6 +41,8 @@ Xcode 阶段之后，检测到 Android AVD 目录或 DevEco Emulator 时分别�
 ### 1.2、<span id="project-artifacts">工程与依赖缓存</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - 看到本阶段提示后，直接回车扫描，输入任意字符后回车跳过，EOF／`Ctrl+C` 取消本轮。默认只在当前用户的 `Documents/GitHub`、`Developer`、`Projects`、`Code`、`src`、`AndroidStudioProjects` 目录内查找，最深七层。用 `JOBS_CLEAN_PROJECT_ROOTS` 指定目录时，每行填一个当前用户目录内的真实绝对路径。
+
+**移植到其他电脑**　`jobs_clean_run_stages` 中只有一处 `jobs_clean_collect_private_paths "$@"`。注释这行即可关闭 `~/Documents/GitHub` 和 `~/Library/Application Support/JobsHarmonySimulator` 的探测。函数会跳过缺失、无权访问或不安全的路径，不创建目录。通用工程目录仍可用，显式指定的工程根目录或模拟器工具位置优先。
 - 识别 Flutter 的 `build`、`.dart_tool` 和各端临时产物，Android／Gradle 的 `build`、`.gradle`、`.cxx` 与 `.externalNativeBuild`，Xcode 工程内的构建产物，以及 SwiftPM 的 `.build`。带依赖锁文件的 React Native／前端工程还可清理 `node_modules`。候选须被 Git 忽略，且没有跟踪文件。扫描发现 IPA、归档、签名材料或独立 Git 仓时，会列出原因并排除整个候选，正常保护不计为失败。通过扫描后再发生变化或检查失败时，保留该目录并报告未完成。
 - 依赖缓存覆盖 Gradle、CocoaPods、SwiftPM 的下载仓库和下载产物、npm `_cacache`，以及 Dart 的 `pub.dev` 与旧版 `pub.dartlang.org` 公共缓存。清理前复检正在使用的文件，保留使用中的目录。工具链、SDK、签名、归档、配置、Pods 和私有 hosted 缓存保留。Flutter 构建目录包含 iOS 归档或 IPA 时，只列可重新生成的子目录。选中的缓存可在下次安装依赖时重新下载。
 - **npm 清理残留**单独成组。即使 `_cacache` 已消失，也检查 `~/.npm` 和 `npm_config_cache`／`NPM_CONFIG_CACHE` 指定的用户目录。仅列出当前用户拥有、权限为 `700`、名称为 `.JobsXcodeClean.` 加八位英数字的目录。其内只能有 `payload` 和符合 `content-v2/sha512` 或 `index-v5` 层级的缓存，至少含一个散列文件。系统 Perl 负责核对路径及文件类型。新下载缓存与历史残留可分别选择。

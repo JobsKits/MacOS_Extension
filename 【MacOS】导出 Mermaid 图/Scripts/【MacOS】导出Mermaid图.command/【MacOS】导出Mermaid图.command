@@ -526,11 +526,20 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 show_script_intro_and_wait() {
     if [[ -t 0 && -t 1 && -n ${TERM:-} && $TERM != dumb && -z ${NO_COLOR+x} &&
           ${PLAIN_OUTPUT:-0} != 1 && ${IS_SOURCETREE_RUNTIME:-0} != 1 ]] &&
        ! /usr/bin/env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
-        title=$'\e[1;31m' body=$'\e[0;34m' link=$'\e[32;4m' reset=$'\e[0m'
+        title=$'\e[1;32m' body=$'\e[0;32m' link=$'\e[32;4m' reset=$'\e[0m'
     fi
     print -r -- "${title}【MacOS】导出 Mermaid 图${reset}"
     print -r -- "${body}1、从 Markdown 完整导出 SVG、PNG 或 PDF，在本机渲染，源文件保持不变。${reset}"
@@ -543,7 +552,7 @@ show_script_intro_and_wait() {
         case "$1" in
             --help|-h)
                 print -r -- '用法：导出Mermaid图.command [--yes] [--format svg|png|pdf|all] [--theme light|dark|transparent] [--scale 1|2|3|4] [--output 目录] [--] [文件或目录…]'
-                print -r -- '--check 只读检查。--yes 跳过确认和菜单，需要指定源，默认 SVG、浅色、3 倍 PNG、桌面。'
+                jobs_intro_text '--check 只读检查。--yes 跳过确认和菜单，需要指定源，默认 SVG、浅色、3 倍 PNG、桌面。'
                 mode=help
                 return 0 ;;
             --check) mode=check; return 0 ;;
@@ -568,8 +577,11 @@ show_script_intro_and_wait() {
     fi
     [[ -t 0 && -t 1 ]] || { print -ru2 -- '请在交互终端中启动，或用 --yes 指定文件或目录。'; return 2; }
     local answer
-    print -rn -- "${title}按回车继续，输入其他内容取消，Ctrl+C 停止。${reset} "
-    IFS= read -r answer && [[ -z $answer ]] || return 130
+    while true; do
+        print -rn -- "${title}按回车继续，Ctrl+C 取消。${reset} "
+        IFS= read -r answer || return 130
+        [[ -z $answer ]] && break
+    done
 }
 
 report() {

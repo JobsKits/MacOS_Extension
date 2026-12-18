@@ -892,23 +892,35 @@ APP_PATH="${TARGET_BUILD_DIR}/${WRAPPER_NAME}"
 EXTENSION_PATH="${APP_PATH}/Contents/PlugIns/JobsFlutterToolsFinderSync.appex"
 
 # 展示固定自述；Xcode 构建为已声明自动入口，手动运行仍需确认。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 show_script_intro_and_wait() {
-  print -r -- '━━━━━━━━━━ JobsFlutterTools 构建后启用 Finder 扩展 ━━━━━━━━━━'
-  print -r -- '用途：注册并启用当前 App 内置扩展；成功后重启 Finder 刷新菜单。'
-  print -r -- "日志：${LOG_FILE}；外层安装器与隔离构建可用 JOBS_SKIP_FINDER_EXTENSION_BUILD_PHASE=1 跳过。"
-  print -r -- '取消：手动运行时按 Ctrl+C；Xcode 构建中可停止构建。'
+  jobs_intro_text '━━━━━━━━━━ JobsFlutterTools 构建后启用 Finder 扩展 ━━━━━━━━━━'
+  jobs_intro_text '用途：注册并启用当前 App 内置扩展；成功后重启 Finder 刷新菜单。'
+  jobs_intro_text "日志：${LOG_FILE}"
   if [[ "${JOBS_SKIP_FINDER_EXTENSION_BUILD_PHASE:-0}" == 1 ]]; then
     return 0
   fi
   if [[ -n "${TARGET_BUILD_DIR:-}" && -n "${WRAPPER_NAME:-}" ]]; then
-    print -r -- '运行策略：Xcode Build Phase 自动执行已声明的注册流程。'
+    jobs_intro_text '运行策略：Xcode Build Phase 自动执行已声明的注册流程。'
     return 0
   fi
   if [[ ! -t 0 ]]; then
     print -u2 -r -- '错误：缺少 Xcode 构建上下文且无法交互；未修改扩展。'
     exit 1
   fi
-  read -r "?$(jobs_prompt_render '手动运行仅支持已有 Xcode 构建上下文；按回车检查，Ctrl+C 取消：')" _ || exit 1
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '手动运行需要 Xcode 构建上下文。按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 在跳过开关处理后初始化当前脚本，拒绝不完整的构建路径。
 initialize_build_context() {

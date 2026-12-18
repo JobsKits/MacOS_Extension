@@ -655,7 +655,27 @@ class DoctorCancelled implements Exception {
 
 Future<void> diagnose(Project p, String platform) async {
   final requiredHost = {'ios': 'macos', 'macos': 'macos', 'windows': 'windows', 'linux': 'linux'}[platform];
-  if (requiredHost != null && requiredHost != Platform.operatingSystem) {
+  final foreignHost = requiredHost != null && requiredHost != Platform.operatingSystem;
+  // 跨平台的非交互检查仍只读工程目录。缺 Dart 时外层已获确认。
+  if (Platform.environment['JOBS_FLUTTER_DOCTOR_CONFIRMED'] != '1' &&
+      (!foreignHost || stdin.hasTerminal)) {
+    if (!stdin.hasTerminal) fail('请在交互终端执行；预览可用 --dry-run。');
+    final scope = foreignHost
+        ? '仅检查平台工程，构建环境需在 $requiredHost 上验证。'
+        : '检查项目 SDK 和构建环境，修复前另行确认。';
+    final intro = '${doctorPlatforms[platform]} 环境体检 · ${p.root}\n$scope';
+    stdout.writeln(terminalColor ? '\x1b[1;32m$intro\x1b[0m' : intro);
+    while (true) {
+      stdout.writeln(inputChoicePrompt('按回车继续，Ctrl+C 取消。'));
+      final answer = stdin.readLineSync();
+      if (answer == null) {
+        exitCode = 130;
+        return;
+      }
+      if (answer.isEmpty) break;
+    }
+  }
+  if (foreignHost) {
     stdout.writeln('项目：${p.root}');
     final local = Checks();
     await local.check('${doctorPlatforms[platform]} 平台工程', () async => _checkProjectPlatform(p, platform));
@@ -663,8 +683,6 @@ Future<void> diagnose(Project p, String platform) async {
     exitCode = 2;
     return;
   }
-  if (Platform.environment['JOBS_FLUTTER_DOCTOR_CONFIRMED'] != '1' &&
-      !confirm('回车开始环境体检；其它输入取消：')) return;
   final env = <String, String>{};
   final attempted = <String>{};
   while (true) {

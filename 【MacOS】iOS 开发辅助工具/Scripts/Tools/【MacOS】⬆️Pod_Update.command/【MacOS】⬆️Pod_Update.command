@@ -808,7 +808,7 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文使用绿色；非彩色终端输出纯文本。
 # >>> Jobs Homebrew install choice >>>
 # 输出安装诊断，避免混入返回的命令路径。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
@@ -1420,7 +1420,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1595,7 +1595,11 @@ show_script_intro_and_wait() {
   fi
   print -r -- '更新 iOS 或 Flutter 工程的依赖和锁文件，由目标 Podfile 选择下载源。' | jobs_intro_style body
   print -r -- '需要 CocoaPods 和 Ruby。Apple Silicon 使用 Rosetta，更新成功后可创建桌面工作空间链接。' | jobs_intro_style body
-  read -r "?$(jobs_prompt_render "👉 按回车继续，Ctrl+C 取消：")" _ || return 130
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '👉 按回车继续，Ctrl+C 取消：')" || return 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 执行已经拆分完成的独立业务步骤。
 run_original_logic() {

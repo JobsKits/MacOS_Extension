@@ -682,7 +682,7 @@ class DiskCleanupTests < Minitest::Test
       assert status.success?, output
       output, status = Open3.capture2e(environment, '/bin/zsh', SCRIPT, stdin_data: "\n")
       assert_equal 130, status.exitstatus, output
-      assert_includes output, '功能：'
+      assert_includes output, '可选清理'
       refute_includes output, '是否进入 Xcode 清理？'
       assert_empty Dir.children(temp)
       assert_equal 'keep', File.read(File.join(cache, 'sentinel'))

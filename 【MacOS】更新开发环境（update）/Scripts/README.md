@@ -24,7 +24,7 @@
 
 | 入口 | 职责 |
 | --- | --- |
-| [update](./【MacOS】update.command/README.md) | 完整更新脚本；无参数默认低打扰，显示自述后自动维护，Homebrew 需要提权时可在前台再次请求密码，下载量与可信百分比在同一行刷新，末尾旋转，升级完成行绿色加粗，纯文本日志保留未完成汇总 |
+| [update](./【MacOS】update.command/README.md) | 完整更新脚本；无参数默认低打扰，显示绿色自述，按空回车后开始维护，Homebrew 需要提权时可在前台再次请求密码，下载量与可信百分比在同一行刷新，末尾旋转，升级完成行绿色加粗，纯文本日志保留未完成汇总 |
 | [_lib](./_lib/README.md) | 四个 SDK／网络模块与 Git 选路包装器 |
 | [ManageExtension](./【MacOS】ManageExtension.zsh/README.md) | 本项安装／更新、卸载及构建产物清理 |
 | [FinderManagerGUI](./【MacOS】FinderManagerGUI.zsh/README.md) | 面板编译及启动 |
@@ -40,6 +40,6 @@ Xcode 将 `【MacOS】update.command/` 与 `_lib/` 复制到宿主 `Contents/Res
 /bin/zsh ./【MacOS】update.command/【MacOS】update.command --help
 ```
 
-安装与实际升级是两个独立动作；管理器初始化宿主不会启动升级。菜单副本与终端 `update` 均无参数默认低打扰，显示自述后自动维护，启动时可以授权，之后仅 Homebrew 可按需在前台再次请求密码，其余提权命令使用 `sudo -n`；不等待逐项或收尾重试确认，不自动打开下载页面。普通子命令使用输入结束，已知确认点自动回答；缺失、认证或权限阻塞汇总为未完成并继续其它项目。收尾直接退出，需要再试时重新执行 `update`，`Ctrl+C` 可中止本轮。
+安装与实际升级是两个独立动作；管理器初始化宿主不会启动升级。菜单副本与终端 `update` 均无参数默认低打扰，显示绿色自述，按空回车后开始维护，启动时可以授权，之后仅 Homebrew 可按需在前台再次请求密码，其余提权命令使用 `sudo -n`；不等待逐项或收尾重试确认，不自动打开下载页面。普通子命令使用输入结束，已知确认点自动回答；缺失、认证或权限阻塞汇总为未完成并继续其它项目。收尾直接退出，需要再试时重新执行 `update`，`Ctrl+C` 可中止本轮。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

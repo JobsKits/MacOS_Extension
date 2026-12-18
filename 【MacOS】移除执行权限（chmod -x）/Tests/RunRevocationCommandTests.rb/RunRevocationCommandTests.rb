@@ -283,7 +283,7 @@ class RunRevocationCommandTests < Minitest::Test
         begin
           loop do
             output << reader.readpartial(4096)
-            next if confirmed || !output.include?('已了解用途，直接回车继续；任意字符取消：'.b)
+            next if confirmed || !output.include?('按回车继续，Ctrl+C 取消：'.b)
 
             confirmed = true
             before_confirmation&.call
@@ -369,11 +369,11 @@ class RunRevocationCommandTests < Minitest::Test
     assert_no_logs
   end
 
-  def test_nonempty_confirmation_and_whitespace_cancel_without_writes
+  def test_nonempty_input_waits_again_until_eof_without_writes
     ["取消\n", " \n", "YES\n"].each do |input|
-      out, status = run_interactive('--file', @file, input: input)
-      assert_equal 0, status, out
-      assert_includes out, '已取消移除执行权限'
+      out, status = run_interactive('--file', @file, input: input + "\x04")
+      assert_equal 1, status, out
+      assert_equal 2, out.scan('按回车继续，Ctrl+C 取消：').length
       assert_equal 0o755, mode
       assert_no_logs
     end

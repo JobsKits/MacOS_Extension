@@ -907,11 +907,12 @@ typeset -a HR_ROWS=()
 # 自述标题和正文在真实终端分层显示，非终端保持纯文本。
 hr_intro_line() {
   local role="$1" message="$2"
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     if [[ "$role" == title ]]; then
-      printf '\033[1;31m%s\033[0m\n' "$message"
+      printf '\033[1;32m%s\033[0m\n' "$message"
     else
-      printf '\033[0;34m%s\033[0m\n' "$message"
+      printf '\033[0;32m%s\033[0m\n' "$message"
     fi
   else
     print -r -- "$message"
@@ -926,7 +927,7 @@ hr_show_intro() {
   hr_intro_line body '2、检查工具能力、Release 镜像、实例目录和 SDK 路径；支持启动、保留数据冷启动修复及失效 SDK 路径修复。'
   hr_intro_line body '3、重启将中断选中实例的运行任务，输入 YES 才执行。SDK 修复要求所有模拟器已关闭，完整备份后只改选中实例配置。'
   hr_intro_line body '4、不清锁、不删除应用或 userdata、不调整容量、不下载工具镜像，不改系统代理或全局 SDK。'
-  jobs_prompt_output hr_intro_line body '5、交互运行先回车；任意非空输入 / Ctrl+C 取消。--check 全程只读且不写本工具日志；修复日志在系统临时目录。'
+  hr_intro_line body '5、交互运行先回车，Ctrl+C 取消。--check 全程只读且不写本工具日志；修复日志在系统临时目录。'
 }
 # 命令参数只选择既有实例，不能传入任意命令。
 hr_parse() {
@@ -1390,8 +1391,11 @@ hr_dispatch() {
   if (( ! HR_CHECK )); then
     [[ -t 0 ]] || { hr_error '请在可交互终端运行；无交互只能使用 --check / --help。'; return 1; }
     local answer=""
-    IFS= read -r "answer?$(jobs_prompt_render '已了解用途与影响，回车继续；任意非空输入取消：')" || return 130
-    [[ -z "$answer" ]] || { hr_log '已取消。'; return 0; }
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
   fi
   [[ "$(/usr/bin/uname -s)" == Darwin && "$(/usr/bin/uname -m)" == arm64 ]] || { hr_error '仅支持 Apple Silicon 原生 macOS 终端。'; return 1; }
   (( HR_CHECK )) || hr_initialize_log || return $?

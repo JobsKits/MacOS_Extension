@@ -231,6 +231,15 @@ fail() {
 }
 
 # 自述首行使用本次右键动作的显示名称，独立运行以文件名标识。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 usage() {
   local title="${JOBS_CONTEXT_MENU_TITLE:-}"
   unset JOBS_CONTEXT_MENU_TITLE
@@ -245,31 +254,26 @@ usage() {
     headings+=("运行项目：${(V)PROJECT:t}")
   fi
   if [[ -t 1 && -n ${TERM:-} && $TERM != dumb && ! -v NO_COLOR && ${PLAIN_OUTPUT:-0} != 1 ]]; then
-    printf '\033[1;31m%s\033[0m\n' "${headings[@]}"
+    printf '\033[1;32m%s\033[0m\n' "${headings[@]}"
   else
     print -rl -- "${headings[@]}"
   fi
   if [[ "$KIND/$ACTION" == rn/setup ]]; then
-    print -r -- '先检查 Node.js 和项目包管理器，再按锁文件安装 JS 依赖。未选择平台时只配置公共部分。'
-    print -r -- '窗口里可随时增减尚未开始的平台。Android 检查 JDK、准备 SDK 并解析 Gradle 依赖。iOS 和 MacOS 检查 Xcode 和目标 SDK，安装 CocoaPods 依赖。'
-    print -r -- 'Android 缓存缺失时可能为本轮 Gradle 复用系统本机 HTTPS 代理。连接失败自动重试，Ctrl+C 结束并撤回，保留显式配置和系统设置。'
-    print -r -- '声明独立平台工程时，按该平台的锁文件安装依赖。Web 按需添加 Web 依赖。鸿蒙按 RN 与工程约束选最高稳定版，并同步 JS 与 OHPM 适配包。WindowsOS 检查工程和 JS 依赖，原生工具链需在 Windows 上完成。'
-    print -r -- '缺少原生工程时提示待处理。不会主动执行 Expo prebuild、构建、安装或启动应用。'
-    print -r -- '可能通过 Homebrew 补齐工具，运行工程依赖脚本并更新依赖目录和锁文件。仅对可信工程继续。'
-    print -r -- '按回车继续，Ctrl+C 取消。操作记录写入系统临时目录，已完成的安装不会自动撤销。'
+    jobs_intro_text '按锁文件安装 JS 依赖，再准备窗口中勾选的平台。未选平台时只配置公共部分。'
+    jobs_intro_text '可能通过 Homebrew 补齐工具、执行工程脚本并更新依赖和锁文件。不会构建或启动应用。'
+    jobs_intro_text 'Android 下载可临时使用系统 HTTPS 代理，退出后撤回。日志写入系统临时目录，已安装项保留。'
     return
   fi
-  print -r -- 'Jobs 大前端开发辅助工具'
-  print -r -- '用法 JobsFrontendTools.sh <rn|android|harmony|web|uniapp> <run|configure|build|pull|export|import|upgrade|automation|doctor|clean> <工程目录> [目标] [快照路径]'
-  if [[ "$KIND" == --help || "$KIND" == -h || "$KIND" == rn ]]; then
-    print -r -- 'RN 一键配置 JobsFrontendTools.sh rn setup <工程目录> [android,ios,macos,web,ohos,windows]'
+  if [[ "$KIND" == --help || "$KIND" == -h || -z "$ACTION" ]]; then
+    jobs_intro_text '用法 JobsFrontendTools.sh <rn|android|harmony|web|uniapp> <run|configure|build|pull|export|import|upgrade|automation|doctor|clean> <工程目录> [目标] [快照路径]'
+    jobs_intro_text 'RN 一键配置 JobsFrontendTools.sh rn setup <工程目录> [android,ios,macos,web,ohos,windows]'
+    return
   fi
-  print -r -- '按回车继续，Ctrl+C 或输入结束取消。清理、导入及升级单独展示范围并确认。'
-  print -r -- '运行、构建及依赖安装会执行当前工程的脚本。请只用于信任的工程。'
+  jobs_intro_text '运行、构建及安装依赖会执行工程脚本，仅限可信工程。清理、导入及升级另行确认范围。'
   if [[ "$KIND" == uniapp && ( "$ACTION" == run || "$ACTION" == build ) ]]; then
-    print -r -- '选择目标后检查项目的 uni-app CLI，缺失时按项目清单补齐依赖。'
+    jobs_intro_text '选择目标后检查项目的 uni-app CLI，缺失时按项目清单补齐依赖。'
   fi
-  print -r -- '将本轮操作状态记录到系统临时目录的私有日志。原生工具的交互输出保留在当前终端。'
+  jobs_intro_text '将本轮操作状态记录到系统临时目录的私有日志。原生工具的交互输出保留在当前终端。'
 }
 
 terminal_colors_available() {
@@ -278,6 +282,14 @@ terminal_colors_available() {
     ! /usr/bin/env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)'
 }
 
+wait_for_intro_enter() {
+  local result
+  while true; do
+    prompt '按回车继续，Ctrl+C 取消。' && return 0
+    result=$?
+    (( result == 1 )) || return "$result"
+  done
+}
 prompt() {
   local answer
   if [[ -t 0 && -t 2 ]] && terminal_colors_available; then
@@ -1401,7 +1413,7 @@ rn_confirm_setup() {
   [[ "${JOBS_SETUP_LIVE:-0}" != 1 || -n "$JOBS_FLUTTER_SETUP_EVENTS" ]] ||
     { fail '缺少配置窗口的会话文件。'; return 2; }
   rn_event setup.input waiting || return
-  prompt '按回车继续，或输入任意字符取消。' || result=130
+  wait_for_intro_enter || result=130
   rn_event setup.input running || return
   return "$result"
 }
@@ -2769,12 +2781,11 @@ main() {
     run|configure|build|pull|export|import|upgrade|automation|doctor|clean) ;;
     *) fail '未知操作。'; return 2 ;;
   esac
-  print -r -- "工程 $PROJECT"
-  print -r -- "操作 $KIND / $ACTION"
+  jobs_intro_text "工程 $PROJECT" "操作 $KIND / $ACTION"
   if [[ "$ACTION" == setup ]]; then
     rn_confirm_setup || return
   else
-    prompt '按回车继续，或输入任意字符取消。' || return 130
+    wait_for_intro_enter || return 130
   fi
 
   setopt pipefail

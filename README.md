@@ -55,13 +55,15 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+**交互脚本**　先用绿色简述用途、影响和风险，按空回车继续。输入文字或空格会重新等待，`Ctrl+C` 或输入结束时停止。首屏不代替后续的范围选择、覆盖或删除确认。禁色和重定向输出使用纯文本。
+
 **Finder 替身**　对替身打开 Jobs 自定义右键菜单时，按背后的文件或文件夹选择可用功能，点击时复核并将真实路径交给原动作。找不到目标或遇到循环时停止处理该次选择。永久删除确认框列出真实目标的完整路径。此规则覆盖联合 App 和独立构建目录中的 Finder 扩展。
 
 **打开文件夹里的 README.md**　在总管理面板的「文件与通用工具」勾选[打开 README.md](<./【MacOS】打开 README.md/README.md>)并安装。右键单个文件夹、Finder 侧边栏的文件夹或普通文件夹内的空白处，点「📖 打开 README.md」，系统会用默认应用打开该目录下的文档。只查这一层。文档缺失时菜单隐藏。
 
 **固定菜单顺序：** 从源码根的总管理面板选择安装到「应用程序」，更新已安装的 Jobs 模块后，联合 App 通过同一个 Finder 扩展输出选中项、侧边栏和背景菜单。发送到、所选项目显示／隐藏、文件指纹、导出 Mermaid 图、打开 README.md、复制路径、执行权限、项目工具、终端、磁盘和永久删除按固定相对顺序显示，只保留当时适用的操作。权限的两个动作共用一个位置。各业务仍由对应独立宿主执行。独立构建目录继续使用各自的 Finder 扩展。安装和实测范围见[顺序资产盘点](../项目相关报告/右键菜单顺序资产盘点.md)。
 
-**桌面 update：** [JobsEnvironmentUpdater](./【MacOS】更新开发环境（update）/README.md) 提供独立的“🔄 更新开发环境（update）”，仅在系统桌面空白处显示。在总管理面板“文件与通用工具”勾选“更新开发环境（update）”，或打开[单项管理入口](./【MacOS】更新开发环境（update）/【MacOS】管理开发环境更新Finder扩展.command)安装／更新或卸载。点击在新 Terminal 会话执行随 App 打包的完整更新脚本与私有依赖，与终端直接输入 `update` 一样默认低打扰；不再使用 `-t`，显示自述后自动执行，启动时可能需要一次管理员密码，本轮保活、后续使用 `sudo -n`。FVM／全局 Flutter 更新前可选修复 Dart Pub 缓存，直接回车保留缓存并更新，输入任意字符后回车先修复再更新。其余项目自动执行，不弹出手动下载页，未完成项汇总并返回非零，需重试时重新执行 `update`。安装、初始化与卸载不执行升级。菜单无需终端 `update` alias，也不依赖配置源码仓；两份实现各自独立，遵循同一默认交互约定。源码与成品、来源副本、验证及已安装状态见[资产盘点](../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
+**桌面 update：** [JobsEnvironmentUpdater](./【MacOS】更新开发环境（update）/README.md) 提供独立的“🔄 更新开发环境（update）”，仅在系统桌面空白处显示。在总管理面板“文件与通用工具”勾选“更新开发环境（update）”，或打开[单项管理入口](./【MacOS】更新开发环境（update）/【MacOS】管理开发环境更新Finder扩展.command)安装／更新或卸载。点击在新 Terminal 会话执行随 App 打包的完整更新脚本与私有依赖，与终端直接输入 `update` 一样默认低打扰；不再使用 `-t`，绿色自述后按空回车开始，非空输入重新等待。启动时可能需要管理员密码，Homebrew 必要时可再次请求。FVM／全局 Flutter 更新前可选修复 Dart Pub 缓存，直接回车保留缓存并更新，输入任意字符后回车先修复再更新。其余项目自动执行，不弹出手动下载页，未完成项汇总并返回非零，需重试时重新执行 `update`。安装、初始化与卸载不执行升级。菜单无需终端 `update` alias，也不依赖配置源码仓；两份实现各自独立，遵循同一默认交互约定。源码与成品、来源副本、验证及已安装状态见[资产盘点](../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
 <span id="sidebar-folder-menu">**侧边栏文件夹菜单：**</span> 支持对 Finder 侧边栏收藏的真实本地文件夹右键，显示与选中文件夹相同的适用菜单，包括终端、复制路径、打开 README.md 及符合条件的 IDE、Git、Flutter、iOS 工具。通过 [Apple 侧边栏菜单接口](https://developer.apple.com/documentation/findersync/fimenukind/contextualmenuforsidebar)读取实际右键目标，主区域选中其它项目不影响操作对象。功能开关与工程类型过滤继续生效；目标不可用、失效收藏及最近使用、标签、隔空投送等虚拟位置隐藏路径菜单。新建文件、文件显示开关和桌面模拟器工具保留原背景入口；文件专用动作不出现在文件夹菜单。更新安装后生效，隔离菜单测试与真实 Finder 交互分别验收。
 
@@ -150,7 +152,7 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 
 | 右键入口 | 检查与执行结果 |
 | --- | --- |
-| [🔄 更新开发环境（update）](./【MacOS】更新开发环境（update）/README.md) | 仅系统桌面空白处；新 Terminal 无参数运行随包脚本与依赖，与终端 `update` 同样默认低打扰，最多启动阶段系统密码；自动执行并汇总，不等待逐项／重试确认，安装与卸载不维护或移除已有工具。 |
+| [🔄 更新开发环境（update）](./【MacOS】更新开发环境（update）/README.md) | 仅系统桌面空白处；新 Terminal 无参数运行随包脚本与依赖，与终端 `update` 同样先显示绿色自述，空回车后开始维护并汇总，不等待逐项／重试确认，安装与卸载不维护或移除已有工具。 |
 | [创建脚本快捷入口](./【MacOS】创建脚本快捷入口/README.md) | 对 `.command` 文件夹生成同级相对路径 `.command` 入口；须有同名普通脚本，命名确认后排他创建并定位，不运行源脚本，不覆盖已有对象。 |
 | [📃 新建文件…](./【MacOS】新建文件/README.md) | 仅桌面和普通文件夹背景，原生输入框默认 `未命名.txt`，可自定扩展名；确认后创建零字节文件并由 Finder 定位，取消不写入，同名对象拒绝覆盖。 |
 | [🧩 合并分卷 / ✂️ 拆分文件](./【MacOS】用终端打开/README.md#file-volumes) | 完整选中同组分卷才合并；单个普通文件才拆分，原件始终保留，已有结果拒绝覆盖。 |
@@ -297,7 +299,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 | [JobsFlutterTools](<./【MacOS】Flutter 工具/README.md>) | `Flutter开发相关辅助工具` | 统一 Flutter 开发、体检、修复与清理维护；下列七个旧 Flutter 工程保留兼容源码，安装均转交本包。 | `./【MacOS】Flutter 工具/JobsFlutterTools.xcodeproj` |
 | [JobsProjectTools](<./【MacOS】IDE 项目工具 ／ Git操作/README.md>) | IDE 三项、Git操作六项 | 三个 IDE 一级入口，六项 Git 子菜单仅有效工作树普通文件夹显示。 | `./【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools.xcodeproj` |
 | [JobsIOSTools](<./【MacOS】iOS 开发辅助工具/README.md>) | iOS 开发辅助工具十五项 | 含 Pod Install、构建清理、新建模拟器、终端运行及真机／模拟器打包。 | `./【MacOS】iOS 开发辅助工具/JobsIOSTools.xcodeproj` |
-| `./【MacOS】打开 Git 远程地址` | `打开 Git 远程地址` | 单 remote 直接打开；多个 remote 在 Terminal 用 [**fzf**](https://formulae.brew.sh/formula/fzf) 选择，取消不打开。 | `./【MacOS】打开 Git 远程地址/JobsGitRemoteOpener.xcodeproj` |
+| `./【MacOS】打开 Git 远程地址` | `打开 Git 远程地址` | 单 remote 直接打开；多个 remote 在 Terminal 按空回车后用 [**fzf**](https://formulae.brew.sh/formula/fzf) 选择，取消不打开。 | `./【MacOS】打开 Git 远程地址/JobsGitRemoteOpener.xcodeproj` |
 | `./【MacOS】复制 Git 远程地址` | `复制 Git 远程地址` | 常规入口转交 Git 子菜单；旧源码保留远程地址解析与复制实现。 | `./【MacOS】复制 Git 远程地址/JobsGitRemoteCopier.xcodeproj` |
 | `./【MacOS】复制绝对路径` | `复制绝对路径` | 右键任意一个本地文件或文件夹，把绝对路径写入剪贴板。 | `./【MacOS】复制绝对路径/JobsPathCopier.xcodeproj` |
 | [JobsMermaidExporter](<./【MacOS】导出 Mermaid 图/README.md>) | `🧜 导出 Mermaid 图` | 在终端逐张渲染 Markdown 中的 Mermaid 图。可独立安装 / 卸载。 | `./【MacOS】导出 Mermaid 图/JobsMermaidExporter.xcodeproj` |

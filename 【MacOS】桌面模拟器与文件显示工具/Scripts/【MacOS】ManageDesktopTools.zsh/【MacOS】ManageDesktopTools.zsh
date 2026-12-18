@@ -3,7 +3,7 @@
 # - 脚本名称：JobsDesktopTools 桌面菜单安装管理。
 # - 核心用途：逐叶启停六项桌面菜单，由一个扩展保证固定顺序。
 # - 影响范围：本地构建、当前用户菜单登记与专用功能配置；不运行模拟器业务或切换隐藏文件偏好。
-# - 运行提示：先阅读自述，直接回车执行、任意输入跳过；调用方可显式传 --non-interactive，Ctrl+C 取消。
+# - 运行提示：先阅读自述，空回车执行，非空输入重等；调用方可显式传 --non-interactive，Ctrl+C 取消。
 # shell: zsh
 
 # 保留原始路径字节；提示符展开在 C locale 会把中文转成可视转义。
@@ -970,24 +970,36 @@ prepare_context() {
   (( ${#REQUESTED} > 0 )) || { print -u2 '✖ 至少明确选择一项功能，不会隐式全选。'; return 2; }
 }
 # 首屏声明操作范围；兼容转发入口复用本层说明及唯一一次确认。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 show_script_intro_and_wait() {
   prepare_context "$@" || exit $?
   local color=0 answer=""
   [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" ]] && color=1
   if (( color )); then
-    print -r -- $'\033[1;31m━━━━━━━━━━ Jobs 固定顺序桌面菜单 ━━━━━━━━━━\033[0m'
+    print -r -- $'\033[1;32m━━━━━━━━━━ Jobs 固定顺序桌面菜单 ━━━━━━━━━━\033[0m'
   else
-    print -r -- '━━━━━━━━━━ Jobs 固定顺序桌面菜单 ━━━━━━━━━━'
+    jobs_intro_text '━━━━━━━━━━ Jobs 固定顺序桌面菜单 ━━━━━━━━━━'
   fi
-  print -r -- "1、操作：${OPERATION}；功能：${(j:,:)REQUESTED}。"
-  print -r -- "2、来源：${PROJECT_ROOT}；产物：${APP_PATH}。"
-  print -r -- '3、安装合并所选叶子；卸载只移除所选叶子；清理仅删除已安装 App 对应构建产物。'
-  print -r -- '4、影响：当前用户扩展及专用配置；完成后按需刷新 Finder，Ctrl+C 取消。'
-  print -r -- "5、日志：${LOG_FILE}；失败备份在日志记录的事务目录。"
+  jobs_intro_text "1、操作：${OPERATION}；功能：${(j:,:)REQUESTED}。"
+  jobs_intro_text "2、来源：${PROJECT_ROOT}；产物：${APP_PATH}。"
+  jobs_intro_text '3、安装合并所选叶子；卸载只移除所选叶子；清理仅删除已安装 App 对应构建产物。'
+  jobs_intro_text '4、影响：当前用户扩展及专用配置；完成后按需刷新 Finder，Ctrl+C 取消。'
+  jobs_intro_text "5、日志：${LOG_FILE}；失败备份在日志记录的事务目录。"
   (( NON_INTERACTIVE )) && return 0
   [[ -t 0 ]] || { print -u2 '✖ 请在交互终端运行，或由已确认的安装器显式传 --non-interactive。'; exit 1; }
-  IFS= read -r "answer?$(jobs_prompt_render '直接回车执行；输入任意字符后回车跳过：')" || exit 0
-  [[ -z "$answer" ]] || exit 0
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 确认后准备日志和互斥锁，防止两个入口同时覆盖配置。
 initialize_runtime() {

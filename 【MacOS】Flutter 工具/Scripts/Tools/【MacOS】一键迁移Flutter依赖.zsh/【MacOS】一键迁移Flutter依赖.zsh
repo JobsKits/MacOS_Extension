@@ -639,21 +639,30 @@ FM_BACKUP_DIRECTORY=""
 FM_NO_BACKUP=0
 
 # 首屏内容维护在脚本内；所有日志同时保留纯文本，颜色仅用于交互展示。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 fm_intro() {
     local message="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜一键提取 / 导入 Flutter 依赖}"
     unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
-        printf '\033[1;31m%s\033[0m\n' "$message"
+        printf '\033[1;32m%s\033[0m\n' "$message"
     else
         print -r -- "$message"
     fi
-    print -r -- '提取：默认只迁移 Git、path、自建源等私库候选及可确认的原生私库；未知来源会单独报告。'
-    jobs_prompt_output print -r -- '全提取：必须输入任意非空字符确认，包含公共依赖；不会打包账户凭据或安装 SDK。'
-    print -r -- '导入：支持完整迁移目录、改名的 .gradle / .pub-cache，或包含这些缓存的父目录。'
-    jobs_prompt_output print -r -- '导入冲突用 fzf 选择：导入源（推荐）或保留本机；使用导入源时回车默认备份，非空输入不备份，备份父目录默认系统桌面。'
-    print -r -- '先显示计划，精确 YES 后才合并；备份校验失败不覆盖，目录类型冲突仍停止；ZIP 请先解压后选择目录。'
-    print -r -- '导入扫描与实际合并分别显示已耗时；等待输入时停止计时，耗时不代表完成百分比。'
-    print -r -- 'Ctrl+C 或输入结束取消；日志确认后创建在系统临时目录。'
+    jobs_intro_text '提取：默认只迁移 Git、path、自建源等私库候选及可确认的原生私库；未知来源会单独报告。'
+    jobs_intro_text '全提取：必须输入任意非空字符确认，包含公共依赖；不会打包账户凭据或安装 SDK。'
+    jobs_intro_text '导入：支持完整迁移目录、改名的 .gradle / .pub-cache，或包含这些缓存的父目录。'
+    jobs_intro_text '导入冲突用 fzf 选择：导入源（推荐）或保留本机；使用导入源时回车默认备份，非空输入不备份，备份父目录默认系统桌面。'
+    jobs_intro_text '先显示计划，精确 YES 后才合并；备份校验失败不覆盖，目录类型冲突仍停止；ZIP 请先解压后选择目录。'
+    jobs_intro_text '导入扫描与实际合并分别显示已耗时；等待输入时停止计时，耗时不代表完成百分比。'
+    jobs_intro_text 'Ctrl+C 或输入结束取消；日志确认后创建在系统临时目录。'
 }
 # 只解析当前入口参数，source 时不执行业务。
 fm_parse() {
@@ -1569,13 +1578,15 @@ fm_import() {
 FM_ENTRY_CONFIRMED=0
 # 首屏自述和确认只解析展示参数，取消保持零写入。
 show_script_intro_and_wait() {
-    local answer=""
     FM_ENTRY_CONFIRMED=0
     fm_intro
     fm_parse "$@" || return $?
     if (( ! FM_CONFIRMED )); then
-        IFS= read -r "answer?$(jobs_prompt_render '已了解用途与影响，直接回车继续；非空取消：')" || return 0
-        [[ -z "$answer" ]] || return 0
+        local jobs_intro_answer=""
+        while true; do
+            IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+            [[ -z "$jobs_intro_answer" ]] && break
+        done
     fi
     FM_ENTRY_CONFIRMED=1
 }
@@ -1594,7 +1605,7 @@ fm_execute_requested_migration() {
 }
 # 先取得本轮入口确认，再运行已选导入或导出。
 main() {
-    show_script_intro_and_wait "$@" # 首屏说明范围，保留参数确认和非空取消语义。
+    show_script_intro_and_wait "$@" # 首屏说明范围，非空输入重等。
     fm_execute_requested_migration "$?" # 仅已确认入口执行迁移，并保留真实失败状态。
 }
 

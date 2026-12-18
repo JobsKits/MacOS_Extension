@@ -8,7 +8,7 @@
 # - 影响范围：所选工具、用户 Shell 配置、SDK 和包缓存。
 # - Android SDK：动态安装 Google 最高正式平台和 Build Tools；2026-11-28 核对为 37.2 / 37.0.0。该注解不参与选版。
 # - Flutter 边界：只升级已有独立全局 SDK。保留项目 FVM 绑定，遇到本地改动冲突停止该项。
-# - 运行提示：自动开始更新；Pub 缓存可选修复；启动时可能要求系统密码，Homebrew 需要提权时可在前台再次请求。Ctrl+C 可取消。
+# - 运行提示：交互终端按回车后更新；Pub 缓存可选修复；启动时可能要求系统密码，Homebrew 需要提权时可在前台再次请求。Ctrl+C 可取消。
 
 # >>> Jobs terminal style protection v1 >>>
 # 临时保护当前终端配色，业务进程自行管理原有退出清理。
@@ -537,13 +537,19 @@ jobs_terminal_style_bootstrap "$0" "$@"
 # 只读确认键；返回码20仅交给实际启动本功能的list父菜单。
 jobs_list_confirm_start() {
   emulate -L zsh
+  local jobs_list_has_text=0
   local jobs_list_key='' jobs_list_prefix='' jobs_list_direction=''
   [[ -t 0 ]] || return 130
   print -u2 -n -r -- "$(jobs_prompt_render '按回车继续；← 返回功能菜单；Esc / Ctrl+C 取消：')"
   while true; do
     IFS= read -rsk1 jobs_list_key || return 130
     case "$jobs_list_key" in
-      $'\r'|$'\n') print -u2; return 0 ;;
+      $'\r'|$'\n')
+        print -u2
+        (( jobs_list_has_text )) || return 0
+        jobs_list_has_text=0
+        print -u2 -n -r -- "$(jobs_prompt_render '按回车继续；← 返回功能菜单；Esc / Ctrl+C 取消：')"
+        ;;
       $'\e')
         jobs_list_prefix=''
         IFS= read -rsk1 -t 0.12 jobs_list_prefix || { print -u2; return 130; }
@@ -556,15 +562,19 @@ jobs_list_confirm_start() {
           *) print -u2; return 130 ;;
         esac
         ;;
-      $'\003') print -u2; return 130 ;;
+      $'\003'|$'\004') print -u2; return 130 ;;
+      *) jobs_list_has_text=1 ;;
     esac
   done
 }
-# 独立启动保留原read参数；list来源的返回/取消立即结束子脚本而不执行业务。
+# 首屏只接受空回车。list 入口另保留方向键返回和取消。
 jobs_list_intro_read() {
   if [[ "${JOBS_LIST_PARENT_MENU:-}" != list ]]; then
-    builtin read "$@"
-    return $?
+    local jobs_intro_answer
+    while true; do
+      IFS= builtin read -r "jobs_intro_answer?按回车继续，Ctrl+C 取消：" || return 130
+      [[ -z "$jobs_intro_answer" ]] && return 0
+    done
   fi
   local jobs_list_confirm_status=0
   jobs_list_confirm_start || jobs_list_confirm_status=$?
@@ -580,14 +590,14 @@ jobs_list_intro_read() {
 # 原则：维护 【MacOS】install.command 安装的工具链；业务仓库更新由独立 Git 操作负责。
 # 说明：
 # 1. 适合 .command 双击运行，也可终端执行。
-# 2. 启动后先显示内置自述，再自动执行全部适用更新项。
+# 2. 交互终端先展示自述，按回车后再执行全部适用更新项。
 # 3. 不等待逐项或收尾输入；未完成项汇总后退出，需要重试时再运行 update。
 # 4. 单项失败不阻断后续更新项；所选任务未全部完成时最终返回非零。
 # 5. 不存在的工具不在 update 中静默安装，只提示回到 【MacOS】install.command 补装。
 # ============================================================
 
 # ---------- 基础路径 ----------
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题绿色加粗，正文绿色常规字重；非彩色终端输出纯文本。
 
 # >>> Jobs Homebrew install choice >>>
 # 输出安装诊断，避免混入返回的命令路径。
@@ -1829,9 +1839,7 @@ jobs_envupdate_python_preflight() {
 
 jobs_intro_style() {
   local intro_color=0
-  if [ -t 1 ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
-     [ -z "${NO_COLOR+x}" ] && [ "${PLAIN_OUTPUT:-0}" != 1 ] &&
-     [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]; then
+  if [ -t 1 ] && jobs_prompt_color_ready; then
     intro_color=1
   fi
   /usr/bin/awk -v color="$intro_color" -v role="${1:-body}" '
@@ -1845,13 +1853,17 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
-  ' | jobs_prompt_filter
+  ' | jobs_url_stream
 }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" && pwd)"
 SCRIPT_PATH="${SCRIPT_DIR}/$(basename -- "$0")"
-source "${SCRIPT_DIR:h}/_lib/【MacOS】FlutterSDK网络入口.zsh/【MacOS】FlutterSDK网络入口.zsh"
+JOBS_UPDATE_LIB_DIR="${SCRIPT_DIR:h}/_lib"
+JOBS_UPDATE_SDK_ENTRY='【MacOS】FlutterSDK网络入口.zsh/【MacOS】FlutterSDK网络入口.zsh'
+if [[ -f "$JOBS_UPDATE_LIB_DIR/$JOBS_UPDATE_SDK_ENTRY" && -r "$JOBS_UPDATE_LIB_DIR/$JOBS_UPDATE_SDK_ENTRY" ]]; then
+  source "$JOBS_UPDATE_LIB_DIR/$JOBS_UPDATE_SDK_ENTRY"
+fi
 SCRIPT_BASENAME=$(basename "$0" | sed 's/\.[^.]*$//')
 LOG_FILE="${TMPDIR:-/tmp}/${SCRIPT_BASENAME}.log"
 JOBS_UPDATE_TRUST_MODE=1
@@ -2015,7 +2027,7 @@ jobs_update_show_usage() {
   update
   【MacOS】update.command
 
-默认自动执行全部适用更新项；终端与右键菜单使用同一策略。
+交互终端按回车后执行全部适用更新项，缺少交互输入时停止。
 启动时可能要求管理员密码。仅 Homebrew 在前台需要提权时可再次请求，其余提权命令使用 sudo -n。
 清单内 Cask 逐项处理。其余 Cask 仅升级已核对的待更新项，保留已锁定版本。
 不等待自述确认、逐项选择或收尾重试；未完成项汇总后非零退出。
@@ -5207,6 +5219,10 @@ jobs_update_upgrade_global_flutter() (
 jobs_update_fvm_flutter() {
   local external_flutter="" result=0 upgrade_result=0
 
+  if (( ! $+functions[jobs_flutter_sdk_command] )); then
+    jobs_update_record_skip '缺少配套的 Flutter SDK 网络入口，跳过 FVM 和 Flutter 升级。'
+    return 0
+  fi
   if jobs_update_has brew && brew list --formula fvm >/dev/null 2>&1; then
     jobs_update_brew_formula_one fvm || result=1
   elif jobs_update_has fvm && jobs_update_has dart; then
@@ -7019,27 +7035,18 @@ show_script_intro_and_wait() {
     JOBS_UPDATE_ENTRY_EXIT_CODE=$parse_exit_code
     return 0
   fi
-  print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
   local menu_title="${JOBS_CONTEXT_MENU_TITLE:-}"
   unset JOBS_CONTEXT_MENU_TITLE
-  print -r -- "${menu_title:-脚本名称：${${(%):-%x}:t}}" | jobs_intro_style title
-  print -r -- '核心用途：自动维护 macOS 开发工具、语言运行时和已安装依赖。' | jobs_intro_style body
-  print -r -- '运行策略：终端 update 与右键 update 均自动开始，Pub 缓存修复由本轮选择。' | jobs_intro_style body
-  print -r -- '管理员权限：启动时可能输入系统密码。仅 Homebrew 可在前台按需再次请求，其他提权命令使用 sudo -n。' | jobs_intro_style body
-  print -r -- 'Cask：清单内应用单独升级，其他应用按待更新名单处理。未取得管理员授权的项目会列入未完成。' | jobs_intro_style body
-  print -r -- 'Homebrew 索引、bottle 和 Cask 安装包分别选路。仅中国大陆自动使用境内镜像，境外或地区未知走官方线路。保留自定义源与代理。' | jobs_intro_style body
-  print -r -- '下载时在同一行显示可用的下载量或百分比，末尾旋转符表示仍在运行。Homebrew 可定位目标时显示该文件的下载量与速率；否则仅显示共享未完成缓存合计和变化。' | jobs_intro_style body
-  print -r -- '系统更新：保留自动安装全部更新。前台等待到限后记录未完成并继续，系统安装可能仍在进行。' | jobs_intro_style body
-  print -r -- 'Python 环境：自动维护 Homebrew 运行时和必要依赖，Tk 公式随 Homebrew Python 解析，不替换系统 Python。' | jobs_intro_style body
-  print -r -- 'Flutter：已配置的独立全局 SDK 升至当前频道最新版本；没有则跳过且不安装，项目 FVM SDK 保持不变。' | jobs_intro_style body
-  print -r -- '升级前检查 SDK 工作区。本地改动冲突时保留文件并停止该项，网络中断仍自动重试。' | jobs_intro_style body
-  print -r -- 'Android SDK：已有 SDK 动态获取 Google 最高正式平台与 Build Tools，保留旧版本与项目绑定。' | jobs_intro_style body
-  print -r -- 'Dart pub：更新前直接回车保留缓存，输入任意字符后回车先修复缓存再更新；无交互时保留缓存。修复可能重新下载包，运行期间原位显示用时。' | jobs_intro_style body
-  print -r -- '未完成项：记录具体原因并继续，收尾汇总后退出；需要重试时直接再运行 update。' | jobs_intro_style body
-  print -r -- '影响范围：系统更新、已安装工具、用户 Shell 配置、SDK 和包缓存；不自动打开下载页面。' | jobs_intro_style body
-  print -r -- "日志位置：${LOG_FILE}（开始执行后记录）。" | jobs_intro_style body
-  print -r -- '取消方式：按 Ctrl+C 终止；已完成的更新不会自动回滚。' | jobs_intro_style body
-  print -r -- '============================================================================' | jobs_intro_style title
+  print -r -- "${menu_title:-更新开发环境（update）}" | jobs_intro_style title
+  print -r -- '安装所有可用的 macOS 更新，维护 Xcode 组件、Homebrew 应用及开发工具。' | jobs_intro_style body
+  print -r -- '可能修改 Shell 配置、更新 SDK 并清理 Homebrew 缓存。Dart pub 缓存修复另选。' | jobs_intro_style body
+  print -r -- '系统及 Homebrew 可能请求密码。Ctrl+C 可停止后续任务，已启动的系统安装可能继续。' | jobs_intro_style body
+  print -r -- "日志：${LOG_FILE}" | jobs_intro_style body
+  if [[ ! -t 0 ]]; then
+    print -u2 -r -- '请在交互终端按回车确认，未启动更新。'
+    return 130
+  fi
+  jobs_list_intro_read || return $?
   JOBS_UPDATE_ENTRY_READY=1
 }
 # 参数有效后初始化本轮日志；帮助和错误入口均不写文件。

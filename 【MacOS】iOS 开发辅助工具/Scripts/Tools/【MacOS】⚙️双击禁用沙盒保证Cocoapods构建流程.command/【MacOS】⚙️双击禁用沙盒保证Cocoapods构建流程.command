@@ -1,8 +1,8 @@
 #!/bin/zsh
 # 脚本自述：
 # - 脚本名称：【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command
-# - 核心用途：执行“⚙️双击禁用沙盒保证Cocoapods构建流程”对应的移动端项目自动化任务。
-# - 影响范围：可能修改项目依赖、生成文件、构建产物或开发工具配置。
+# - 核心用途：定位目标 Xcode 工程，将 ENABLE_USER_SCRIPT_SANDBOXING 设为 NO。
+# - 影响范围：会修改工程文件并放宽构建脚本权限，请仅对可信工程执行。
 # - 运行提示：运行后会先打印内置自述；终端模式按回车确认后继续，按 Ctrl+C 可取消。
 # =====================================================================
 # Jobs 标准化脚本外壳
@@ -808,7 +808,7 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文使用绿色；非彩色终端输出纯文本。
 # >>> Jobs Homebrew install choice >>>
 # 输出安装诊断，避免混入返回的命令路径。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
@@ -1420,7 +1420,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1590,17 +1590,16 @@ brew_install_or_upgrade() {
 }
 # 展示脚本用途和影响范围，并在执行前等待用户确认。
 show_script_intro_and_wait() {
-  clear
-  print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
   if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
     print -r -- '脚本名称：【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command' | jobs_intro_style title
   fi
-  print -r -- '核心用途：执行“⚙️双击禁用沙盒保证Cocoapods构建流程”对应的移动端项目自动化任务。' | jobs_intro_style body
-  print -r -- '影响范围：可能修改项目依赖、生成文件、构建产物或开发工具配置。' | jobs_intro_style body
-  print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body
-  print -r -- '============================================================================' | jobs_intro_style title
-  echo "" | jobs_intro_style body
-  read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _
+  print -r -- '核心用途：定位目标 Xcode 工程，将 ENABLE_USER_SCRIPT_SANDBOXING 设为 NO。' | jobs_intro_style body
+  print -r -- '影响范围：会修改工程文件并放宽构建脚本权限，请仅对可信工程执行。' | jobs_intro_style body
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 执行已经拆分完成的独立业务步骤。
 run_original_logic() {
@@ -1643,16 +1642,6 @@ run_original_logic() {
   # 按当前输出级别记录终端信息，并同步写入脚本日志。
   underline_echo() { log "\033[4m$1\033[0m"; }           # 🔗 下划线
   # ✅ 自述信息
-  print_description() {
-    echo ""
-    bold_echo "🛠️ Xcode 工程构建修复脚本"
-    info_echo "📌 功能说明："
-    note_echo "1️⃣ 自动识别 Flutter 或原生 iOS 工程"
-    note_echo "2️⃣ 自动定位 .xcodeproj 工程文件"
-    note_echo "3️⃣ 修改 ENABLE_USER_SCRIPT_SANDBOXING = NO"
-    echo ""
-    read "?$(jobs_prompt_render "👉 按下回车继续执行，或按 Ctrl+C 取消...")"
-  }
   # ✅ 自动识别工程路径
   resolve_project_path() {
     if [[ -d "$SCRIPT_DIR/ios" && -d "$SCRIPT_DIR/lib" ]]; then
@@ -1699,7 +1688,6 @@ run_original_logic() {
   # ✅ 主函数入口
   main() {
     clear
-    print_description                      # 🖨️ 自述信息
     resolve_project_path                   # 🔍 识别工程路径
     find_or_prompt_xcodeproj               # 🔎 查找或手动输入 .xcodeproj
     patch_sandbox_flag                     # 🛠️ 修改设置

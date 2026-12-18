@@ -723,12 +723,13 @@ pe_semantic_version() {
         }
     ' "$1" "${2:-}"
 }
-# 自述标题红色加粗、正文蓝色，非终端保持纯文本。
+# 自述标题和正文均为绿色，非终端保持纯文本。
 pe_intro_line() {
     local role="$1" message="$2"
-    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
-        if [[ "$role" == title ]]; then printf '\033[1;31m%s\033[0m\n' "$message";
-        else printf '\033[0;34m%s\033[0m\n' "$message"; fi
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+        if [[ "$role" == title ]]; then printf '\033[1;32m%s\033[0m\n' "$message";
+        else printf '\033[0;32m%s\033[0m\n' "$message"; fi
     else
         print -r -- "$message"
     fi

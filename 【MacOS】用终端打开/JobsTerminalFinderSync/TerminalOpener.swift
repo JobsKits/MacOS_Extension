@@ -657,7 +657,7 @@ private extension TerminalOpener {
           CODEGRAPH_COLOR_OUTPUT=0
           [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb ]] || return 0
           [[ -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 && "${FORCE_COLOR:-}" != 0 &&
-             "${CLICOLOR:-1}" != 0 && "${ANSI_COLORS_DISABLED:-0}" != 1 ]] || return 0
+             "${CLICOLOR:-1}" != 0 && "${ANSI_COLORS_DISABLED:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] || return 0
           CODEGRAPH_COLOR_OUTPUT=1
         }
         # 按结果层级输出到终端；日志始终由纯文本写入函数负责。
@@ -693,14 +693,14 @@ private extension TerminalOpener {
             print -r -- "$1"
           fi
         }
-        # 为自述提供红色标题、蓝色正文和纯文本降级。
+        # 为自述提供绿色标题、绿色正文和纯文本降级。
         codegraph_intro_line() {
           local role="$1" message="$2"
           if (( CODEGRAPH_COLOR_OUTPUT )); then
             if [[ "$role" == title ]]; then
-              printf '\033[1;31m%s\033[0m\n' "$message"
+              printf '\033[1;32m%s\033[0m\n' "$message"
             else
-              printf '\033[0;34m%s\033[0m\n' "$message"
+              printf '\033[0;32m%s\033[0m\n' "$message"
             fi
           else
             print -r -- "$message"
@@ -713,18 +713,14 @@ private extension TerminalOpener {
           local context_title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME}｜更新代码地图（.codegraph）}"
           unset JOBS_CONTEXT_MENU_TITLE
           codegraph_intro_line title "$context_title"
-          codegraph_intro_line body "1、目标目录：$CODEGRAPH_TARGET_DIRECTORY；仅处理该目录自身的 .codegraph。"
-          codegraph_intro_line body '2、已有地图执行 sync；索引过旧或未完成时执行 index 全量重建；首次执行 init --yes。复用健康 CLI，不主动升级全局工具。'
-          codegraph_intro_line body '3、每次体检 CodeGraph、Node/npm、Homebrew、bash/curl/Git/Command Line Tools 和地图校验工具；未参与本次执行的安装上游异常会明确警告。'
-          codegraph_intro_line body '4、先用已安装的 Node.js 复检 CLI；仍不可用时另行回车确认。仅缺少可用 Node/npm 时才通过 Homebrew 准备 node，再由 npm 安装所需的官方包。'
-          codegraph_intro_line body '5、没有可确认的官方 CodeGraph Brew 公式；不会猜测同名 formula 或第三方 tap，不修改 Shell 配置和网络代理。'
-          codegraph_intro_line body '6、日志为系统临时目录中的 JobsTerminalOpener-CodeGraph.*；按 Ctrl+C 可取消。'
+          codegraph_intro_line body "目标目录：$CODEGRAPH_TARGET_DIRECTORY"
+          codegraph_intro_line body '只更新该目录的 .codegraph。首次创建地图，索引过旧或不完整时重建。'
+          codegraph_intro_line body '缺少工具时另行确认安装。日志写入系统临时目录。'
           [[ -t 0 ]] || { print -u2 -r -- '✖ 当前没有可交互输入，请在 Terminal 中重新执行。'; exit 1; }
-          IFS= read -r "answer?$(codegraph_prompt_render '👉 已了解用途与影响，直接回车更新；输入任意内容后回车跳过，或按 Ctrl+C 取消：')" || exit 1
-          if [[ -n "$answer" ]]; then
-            codegraph_console_line 'ℹ 已跳过代码地图更新。'
-            exit 0
-          fi
+          while true; do
+            IFS= read -r "answer?$(codegraph_prompt_render '👉 按回车继续，Ctrl+C 取消：')" || exit 1
+            [[ -z "$answer" ]] && break
+          done
         }
         # 确认后建立独立日志，所有环境覆盖均限定当前子进程。
         codegraph_initialize_runtime() {
@@ -1616,11 +1612,17 @@ private extension TerminalOpener {
 
           local title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME}｜创建并推送空提交}"
           unset JOBS_CONTEXT_MENU_TITLE
-          if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
-            printf '\033[1;31m%s\033[0m\n' "$title"
+          local answer="" description="检查 $PWD 的工作树、分支、暂存区和远程。通过后创建空提交并推送，推送失败时保留本地提交。"
+          if [[ -t 1 ]] && jobs_prompt_color_ready; then
+            printf '\033[1;32m%s\033[0m\n\033[0;32m%s\033[0m\n' "$title" "$description"
           else
-            print -r -- "$title"
+            print -rl -- "$title" "$description"
           fi
+          [[ -t 0 ]] || { print -u2 -r -- '请在交互终端确认，未执行提交或推送。'; return 1; }
+          while true; do
+            IFS= read -r 'answer?按回车继续，Ctrl+C 取消：' || return 130
+            [[ -z "$answer" ]] && break
+          done
           printf '\n▶ 正在检查当前文件夹是否由 Git 管理：%s\n' "$PWD"
           git_bin="$(command -v git 2>/dev/null || true)"
           if [[ -z "$git_bin" ]] || ! "$git_bin" --version >/dev/null 2>&1; then

@@ -83,6 +83,7 @@ pd_step() {
 # 只解析生产变体与构建脚本的外部依赖，保留 Gradle 的严格错误处理。
 pd_android_dependencies() {
     local init="$PE_RUN_DIR/project-dependencies.init.gradle" seconds="${JOBS_GRADLE_TASK_TIMEOUT:-1800}"
+    local -a plugin_options=()
     [[ "$seconds" == <-> && "$seconds" -ge 30 && "$seconds" -le 7200 ]] || return 2
     [[ -d "$SF_PROJECT/android" && -n "$DG_GRADLE" && -n "$DG_JAVA_HOME" ]] || return 2
     /bin/cat > "$init" <<'GRADLE'
@@ -114,6 +115,16 @@ gradle.projectsEvaluated {
     }
 }
 GRADLE
+    # 解析依赖会重新加载构建插件，只沿用本轮验证成功的临时源。
+    if [[ "${DG_PLUGIN_INIT:-}" == "$PE_RUN_DIR/repositories.init.gradle" && -f "$DG_PLUGIN_INIT" && ! -L "$DG_PLUGIN_INIT" ]]; then
+        if [[ "${DG_PLUGIN_MIRROR:-}" == auto ]]; then
+            dg_resolve_region || return $?
+        fi
+        if [[ "${DG_PLUGIN_MIRROR:-}" == aliyun || ( "${DG_PLUGIN_MIRROR:-}" == auto && "${DG_REGION:u}" == CN ) ]]; then
+            plugin_options=(--init-script "$DG_PLUGIN_INIT")
+            pe_log '➤ 本次继续使用已验证的公共构建插件镜像。'
+        fi
+    fi
     pe_log '📥 来源：工程和插件声明的 Maven / Google / 私有仓库；地址由 Gradle 原样输出。目标：实际 Gradle 用户缓存。'
     pe_log '➤ 解析各生产变体编译、运行与构建脚本的外部 Maven 依赖。跳过测试配置和本地工程产物，延迟依赖在实际构建时验证。'
     (
@@ -121,7 +132,7 @@ GRADLE
         SF_COMMAND_DIRECTORY="$SF_PROJECT/android" SF_COMMAND_TIMEOUT="$seconds" sf_run_diagnostic android-dependencies /usr/bin/env \
             "JAVA_HOME=$DG_JAVA_HOME" "PATH=$DG_JAVA_HOME/bin:$PATH" "$DG_GRADLE" \
             --no-daemon --no-configuration-cache --console plain "-Dorg.gradle.java.home=$DG_JAVA_HOME" \
-            --init-script "$init" jobsResolveAllProjectDependencies
+            "${plugin_options[@]}" --init-script "$init" jobsResolveAllProjectDependencies
     ) || return $?
     /usr/bin/grep -Fxq 'JOBS_PROJECT_DEPENDENCIES_RESOLVED' "$PE_RUN_DIR/android-dependencies.log" || { pe_log '✖ Gradle 未返回完整依赖解析完成标记。'; return 1; }
 }

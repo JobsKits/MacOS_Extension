@@ -363,18 +363,30 @@ jobs_prompt_tee() {
 
 setopt NO_NOMATCH PIPE_FAIL
 REPAIR_PROJECT="${1:A}"
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 REPAIR_TOOLS="$(jobs_layout_directory "$0")"
 [[ ( $# == 1 || ( $# == 2 && "$2" == --confirmed ) ) && -f "$REPAIR_PROJECT/pubspec.yaml" && -d "$REPAIR_PROJECT/android" && -x "$REPAIR_PROJECT/.fvm/flutter_sdk/bin/flutter" ]] || {
   print -u2 '请选择已绑定 FVM 且包含 android/ 的 Flutter 项目。'; exit 1
 }
-print -r -- '━━━━━━━━━━ 修复 Android SDK / platforms 缺失 ━━━━━━━━━━'
-print -r -- "项目：$REPAIR_PROJECT"
-print -r -- '补齐所需 Java、官方命令行工具及 Android 构建组件；许可仍由本人阅读接受。'
-print -r -- '只为此项目更新 android/local.properties（先备份），不安装 Flutter、不改全局配置。'
+jobs_intro_text '━━━━━━━━━━ 修复 Android SDK / platforms 缺失 ━━━━━━━━━━'
+jobs_intro_text "项目：$REPAIR_PROJECT"
+jobs_intro_text '补齐所需 Java、官方命令行工具及 Android 构建组件；许可仍由本人阅读接受。'
+jobs_intro_text '只为此项目更新 android/local.properties（先备份），不安装 Flutter、不改全局配置。'
 [[ -t 0 ]] || { print -u2 '请在交互终端运行。'; exit 1; }
 if [[ "${2:-}" != --confirmed ]]; then
-  IFS= read -r "answer?$(jobs_prompt_render '回车继续，任意非空输入取消：')" || exit 130
-  [[ -z "$answer" ]] || exit 0
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 fi
 source "$(jobs_layout_file "$REPAIR_TOOLS/AndroidSdkSupport.zsh")"
 android_prepare_context

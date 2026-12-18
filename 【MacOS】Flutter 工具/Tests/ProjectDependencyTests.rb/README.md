@@ -23,6 +23,7 @@ ruby "./ProjectDependencyTests.rb"
 ## 二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - `test_source_is_pure`
+- `test_android_only_reuses_current_plugin_mirror_while_region_still_matches` 核对本轮临时镜像、出口变化及手选线路。
 - `test_android_uses_real_resolution_task_in_android_directory_and_preserves_failure`
 - `test_pods_reuses_selected_command_and_install_lock_policy`
 - `test_no_podfile_is_explicitly_inapplicable_without_installing_cocoapods`

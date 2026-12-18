@@ -2382,11 +2382,12 @@ typeset FM_STORAGE_BASE=""
 # 只负责展示配色；日志始终使用纯文本。
 fm_intro_line() {
     local role="$1" message="$2"
-    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" ]]; then
+    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
         if [[ "$role" == title ]]; then
-            printf '\033[1;31m%s\033[0m\n' "$message"
+            printf '\033[1;32m%s\033[0m\n' "$message"
         else
-            printf '\033[0;34m%s\033[0m\n' "$message"
+            printf '\033[0;32m%s\033[0m\n' "$message"
         fi
     else
         print -r -- "$message"
@@ -2689,7 +2690,6 @@ fm_await_input() {
 }
 # 第一屏先解释用途；精确项目只读校验之后等待回车，再准备运行环境。
 show_script_intro_and_wait() {
-    local answer=""
     local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜Flutter SDK 安装 / 切换（FVM）}"
     unset JOBS_CONTEXT_MENU_TITLE
     fm_intro_line title "$context_title"
@@ -2701,7 +2701,11 @@ show_script_intro_and_wait() {
     fm_validate_invocation "$@"
     fm_intro_line body "目标目录：$FM_PROJECT"
     [[ -t 0 && -t 1 ]] || { print -u2 -r -- '✖ 需要可交互 Terminal；没有 TTY，已停止。'; exit 1; }
-    IFS= fm_await_input read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；Ctrl+C 取消：')" || exit 1
+    local jobs_intro_answer=""
+    while true; do
+        IFS= fm_await_input read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 确认后才建立私有日志，所有 PATH 变化仅限本进程和子进程。
 fm_initialize_runtime() {

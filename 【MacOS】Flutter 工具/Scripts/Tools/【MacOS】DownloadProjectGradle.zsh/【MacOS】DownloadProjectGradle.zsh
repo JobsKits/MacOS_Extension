@@ -468,6 +468,7 @@ jobs_sdk_retry() {
 typeset -g DG_PROJECT="" DG_JAVA_HOME="" DG_CHECK=0 DG_DISTRIBUTION_ONLY=0 DG_MIRROR="${DG_MIRROR:-auto}"
 typeset -g DG_VERSION="" DG_TYPE="" DG_URL="" DG_SHA="" DG_CURL="" DG_GRADLE="" DG_CACHE="" DG_LOCK=""
 typeset -g DG_WRAPPER_STAMP="" DG_TIMEOUT=900 DG_DOWNLOAD_TIMEOUT=300 DG_JAVA_MAJOR=""
+typeset -g DG_REGION="" DG_PLUGIN_INIT="" DG_PLUGIN_MIRROR=""
 # 静态读取工程中直接声明的AGP版本，动态变量不猜测、不执行Gradle配置。
 dg_detect_agp_version() {
     setopt localoptions NO_NOMATCH
@@ -484,25 +485,36 @@ dg_report_distribution_version() {
     pe_event gradle.distribution gradle '下载并验证Gradle分发' succeeded '已验证ZIP SHA256' "Gradle $DG_VERSION"
 }
 # 第一屏自述同时解释插件解析会执行项目构建脚本。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 dg_intro_and_wait() {
-    local answer=""
     local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜下载 Gradle 插件}"
     unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
-        printf '\033[1;31m%s\033[0m\n' "$title"
+        printf '\033[1;32m%s\033[0m\n' "$title"
     else
         print -r -- "$title"
     fi
-    print -r -- '1、读取项目 Wrapper 固定版本与环境配置，按实际 Java 做兼容检查；不会自动升级 Gradle / AGP。'
-    print -r -- '2、下载包先校验 SHA256；默认按公网出口选源，持续低速时切换，分来源断点续传；不改私有源。'
-    print -r -- '3、在 android 执行 Gradle help 解析 AGP / Kotlin 等构建插件，会执行该项目构建脚本并写正常缓存；不编译 App。'
-    print -r -- '4、日志与快照位于系统临时目录 JobsFlutterEnvironment.*；分发缓存位于用户 Library/Caches/JobsFlutterTools。'
-    jobs_prompt_output print -r -- '5、--check 只读不联网；常规运行回车继续，Ctrl+C / Esc 取消，不修改系统代理或全局仓库。'
+    jobs_intro_text '1、读取项目 Wrapper 固定版本与环境配置，按实际 Java 做兼容检查；不会自动升级 Gradle / AGP。'
+    jobs_intro_text '2、下载包先校验 SHA256；默认按公网出口选源，持续低速时切换，分来源断点续传；不改私有源。'
+    jobs_intro_text '3、在 android 执行 Gradle help 解析 AGP / Kotlin，会执行项目配置脚本并写缓存，不编译 App。公共仓库连接中断时自动退避重试，Ctrl+C 停止。'
+    jobs_intro_text '4、日志与快照位于系统临时目录 JobsFlutterEnvironment.*；分发缓存位于用户 Library/Caches/JobsFlutterTools。'
+    jobs_intro_text '5、--check 只读不联网；常规运行回车继续，Ctrl+C / Esc 取消，不修改系统代理或全局仓库。'
     dg_parse "$@" || { print -u2 '用法：DownloadProjectGradle.zsh --project <绝对路径> [--java-home <JDK>] [--check] [--distribution-only]'; exit 2; }
     (( DG_CHECK )) && return 0
     [[ -t 0 && -t 1 ]] || { print -u2 '✖ 需要可交互终端。'; exit 2; }
-    IFS= read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；其它输入取消：')" || exit 130
-    [[ -z "$answer" ]] || exit 130
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 参数严格限定为数据，不接受额外 Gradle 命令。
 dg_parse() {
@@ -701,9 +713,21 @@ dg_verify_zip() {
     value="$(/usr/bin/shasum -a 256 "$archive")" || return 1
     [[ "${value%% *}" == "$DG_SHA" ]]
 }
-# 自动选路仅覆盖官方公开发行包；项目自定义源和用户手选线路不查询出口。
+# 分发与插件共用出口判断。仅保留地区代码，无法确定时不注入镜像。
+dg_resolve_region() {
+    local trace="" result=0
+    DG_REGION="${JOBS_DOWNLOAD_REGION:-}"
+    [[ -z "$DG_REGION" ]] || return 0
+    trace="$("${DG_CURL:-curl}" -q -fsS --proto '=https' --connect-timeout 2 --max-time 3 --max-filesize 4096 \
+        https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null)" || result=$?
+    (( result < 128 )) || return "$result"
+    if (( result == 0 )); then
+        DG_REGION="$(print -r -- "$trace" | LC_ALL=C /usr/bin/awk '/^loc=/ {n++;if ($0 ~ /^loc=[A-Z][A-Z]$/) c=substr($0,5)} END{if (n==1) print c}')"
+    fi
+}
+# 项目自定义分发源和用户手选线路不查询出口。
 dg_distribution_urls() {
-    local name="gradle-$DG_VERSION-$DG_TYPE.zip" region="${JOBS_DOWNLOAD_REGION:-}" trace="" result=0
+    local name="gradle-$DG_VERSION-$DG_TYPE.zip"
     local official="https://services.gradle.org/distributions/$name" direct="https://downloads.gradle.org/distributions/$name"
     local mirror="https://mirrors.cloud.tencent.com/gradle/$name"
     urls=("$DG_URL")
@@ -712,15 +736,8 @@ dg_distribution_urls() {
         official) urls=("$DG_URL" "$direct" "$official") ;;
         aliyun) urls=("$mirror" "$DG_URL" "$direct" "$official") ;;
         auto)
-            if [[ -z "$region" ]]; then
-                trace="$("$DG_CURL" -q -fsS --proto '=https' --connect-timeout 2 --max-time 3 --max-filesize 4096 \
-                    https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null)" || result=$?
-                (( result < 128 )) || return "$result"
-                if (( result == 0 )); then
-                    region="$(print -r -- "$trace" | LC_ALL=C /usr/bin/awk '/^loc=/ {n++;if ($0 ~ /^loc=[A-Z][A-Z]$/) c=substr($0,5)} END{if (n==1) print c}')"
-                fi
-            fi
-            if [[ "${region:u}" == CN ]]; then
+            dg_resolve_region || return $?
+            if [[ "${DG_REGION:u}" == CN ]]; then
                 urls=("$mirror" "$DG_URL" "$direct" "$official")
                 pe_log '➤ Gradle 公共分发包使用大陆镜像优先，低速时切换官方源。'
             else
@@ -809,33 +826,59 @@ dg_verify_wrapper() {
 }
 # 镜像只写临时init脚本，保留官方后备，不改工程或用户仓库配置。
 dg_write_mirror_init() {
-    [[ "$DG_MIRROR" == aliyun ]] || return 0
     dg_version_at_least "$DG_VERSION" 6.0 || { pe_log '✖ 此旧Gradle不能使用当前临时镜像钩子，请选官方模式。'; return 1; }
-    /bin/cat > "$PE_RUN_DIR/repositories.init.gradle" <<'GROOVY'
-gradle.beforeSettings { s ->
-    s.pluginManagement.repositories {
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        google(); mavenCentral(); gradlePluginPortal()
+    [[ ! -L "$PE_RUN_DIR/repositories.init.gradle" ]] || return 2
+    /bin/cat > "$PE_RUN_DIR/repositories.init.gradle" <<'GROOVY' || return 1
+// 仅在真实声明的公共仓库前插入匿名镜像，保留私库顺序和凭据。
+def sources = [
+    'https://dl.google.com/dl/android/maven2': 'google',
+    'https://maven.google.com': 'google',
+    'https://repo.maven.apache.org/maven2': 'public',
+    'https://repo1.maven.org/maven2': 'public',
+    'https://plugins.gradle.org/m2': 'gradle-plugin'
+]
+def mirrorPublic = { repos ->
+    def added = [] as Set
+    repos.whenObjectAdded { repo ->
+        if (!(repo instanceof MavenArtifactRepository)) return
+        def source = sources[repo.url?.toString()?.replaceFirst('/+$', '')]
+        if (!source || !added.add(source)) return
+        def mirror = repos.maven {
+            url = 'https://maven.aliyun.com/repository/' + source
+            content {
+                if (source == 'google') {
+                    includeGroupByRegex 'com[.]android([.].*)?'
+                    includeGroupByRegex 'androidx[.].*'
+                    includeGroup 'com.google.testing.platform'
+                } else if (source == 'public') {
+                    includeGroupByRegex 'org[.]jetbrains([.].*)?'
+                    includeGroupByRegex 'org[.]ow2[.]asm([.].*)?'
+                    includeGroupByRegex 'com[.]google[.](guava|protobuf|code[.]gson|errorprone)([.].*)?'
+                } else {
+                    includeGroupByRegex 'org[.]gradle[.].*'
+                    includeGroupByRegex 'org[.]jetbrains[.]kotlin([.].*)?'
+                }
+            }
+        }
+        repos.remove(mirror)
+        repos.add(repos.indexOf(repo), mirror)
     }
 }
-gradle.settingsEvaluated { s ->
-    if (s.metaClass.hasProperty(s, 'dependencyResolutionManagement')) {
-        s.dependencyResolutionManagement.repositories {
-            maven { url 'https://maven.aliyun.com/repository/google' }
-            maven { url 'https://maven.aliyun.com/repository/public' }
-        }
+gradle.beforeSettings { s ->
+    def flutterTools = s.settingsDir.name == 'gradle' && s.settingsDir.parentFile?.name == 'flutter_tools'
+    if (flutterTools || s.settingsDir.name == 'android') {
+        mirrorPublic(s.pluginManagement.repositories)
+    }
+    // Flutter 的 included build 禁止项目级仓库。
+    if (flutterTools && s.metaClass.hasProperty(s, 'dependencyResolutionManagement')) {
+        mirrorPublic(s.dependencyResolutionManagement.repositories)
     }
 }
 gradle.beforeProject { p ->
-    p.buildscript.repositories {
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
-    }
+    if (p.rootDir.name == 'android') mirrorPublic(p.buildscript.repositories)
 }
 GROOVY
-    pe_log '➤ 本次构建插件备用源：https://maven.aliyun.com/repository/{google,gradle-plugin,public}；腾讯Gradle镜像。退出后撤回临时源，不修改系统代理。'
+    DG_PLUGIN_INIT="$PE_RUN_DIR/repositories.init.gradle"
 }
 # 有界等待任务，超时时递归终止本次子进程，不触碰其它Gradle或Java会话。
 dg_terminate_tree() {
@@ -863,10 +906,13 @@ dg_stop_timed_out_tree() {
 }
 # 执行单次help并保留超时标记，标准日志在前台流式显示。
 dg_run_help_once() {
+    setopt LOCAL_OPTIONS LOCAL_TRAPS
     local task_pid=0 timer_pid=0 result=0
     local -a options
+    [[ -d "$PE_RUN_DIR" && ! -L "$PE_RUN_DIR" ]] || return 2
+    /bin/rm -f -- "$PE_RUN_DIR/gradle-timeout" "$PE_RUN_DIR/gradle-current.log" || return 1
     options=(--no-daemon --console plain "-Dorg.gradle.java.home=$DG_JAVA_HOME" -Dorg.gradle.internal.http.connectionTimeout=15000 -Dorg.gradle.internal.http.socketTimeout=30000)
-    [[ "$DG_MIRROR" != aliyun ]] || options+=(--init-script "$PE_RUN_DIR/repositories.init.gradle")
+    [[ -z "$DG_PLUGIN_INIT" ]] || options+=(--init-script "$DG_PLUGIN_INIT")
     (
         cd -- "$DG_PROJECT/android" || exit 1
         JAVA_HOME="$DG_JAVA_HOME" PATH="$DG_JAVA_HOME/bin:$PATH" "$DG_GRADLE" "${options[@]}" help 2>&1 | /usr/bin/tee "$PE_RUN_DIR/gradle-current.log" >(pe_filter_log >> "$PE_LOG_FILE")
@@ -888,25 +934,66 @@ dg_run_help_once() {
     [[ ! -f "$PE_RUN_DIR/gradle-timeout" ]] || { pe_log "✖ Gradle任务超过${DG_TIMEOUT}秒，已停止本次进程。"; return 124; }
     return "$result"
 }
-# 插件预热最多两次，只在明确网络错误时重试，不重放配置/语法/权限失败。
+# 只认公共 Maven 请求和明确的短暂传输错误。证书、私库、版本或权限问题保留原始退出码。
+dg_plugin_network_failure() {
+    /usr/bin/perl -ne '
+        exit 1 if /cancelled|canceled|Unauthorized|Forbidden|Authentication failed|credentials|PKIX|certificate|CertPath|trust anchor|hostname verification|handshake_failure|protocol_version|permission denied|No space left|Read-only file system|Could not find |incompatible (?:version|class|plugin|Java|Kotlin)|requires Java|Unsupported class file|Compilation failed/i;
+        exit 1 if /(?:HTTP[\d.\/]*|status(?: code)?|response code)\s*[:=]?\s*4(?!08|29)\d\d\b|\b404 Not Found/i;
+        if (m{Could not (?:GET|HEAD|get resource)\s+["\x27]?(https?://[^\s"\x27]+)}i) {
+            exit 1 unless $1 =~ m{^https://(?:(?:repo\.maven\.apache\.org|repo1\.maven\.org)/maven2/|dl\.google\.com/(?:dl/)?android/maven2/|maven\.google\.com/|plugins\.gradle\.org/m2/|maven\.aliyun\.com/repository/(?:google|gradle-plugin|public)/)}i;
+            $public = 1;
+        }
+        $network = 1 if /Remote host terminated the handshake|Connection (?:reset|refused|timed out)|(?:read|connect) timed? out|SocketTimeoutException|UnknownHostException|Could not resolve host|Temporary failure in name resolution|Network is unreachable|(?:status code|HTTP[\d.\/]*)\s+(?:408|429|50[0234])\b/i;
+        END { $? = 1 unless $public && $network }
+    ' "$1"
+}
+# 后台等待，让单独发给脚本的取消信号也能立即打断退避。
+dg_wait_plugin_retry() {
+    setopt LOCAL_OPTIONS LOCAL_TRAPS
+    local sleeper=""
+    trap '[[ -z "$sleeper" ]] || /bin/kill -TERM "$sleeper" 2>/dev/null; return 130' INT TERM HUP
+    /bin/sleep "$1" &
+    sleeper=$!
+    wait "$sleeper" || return 130
+}
+# 仅重试插件预热，保留已下载的缓存和本轮成功线路，不重复 Pub 或平台任务。
 dg_warm_plugins() {
-    local result=0 attempt=0 current_stamp=""
-    current_stamp="$(/usr/bin/shasum -a 256 "$DG_PROJECT/android/gradle/wrapper/gradle-wrapper.properties")" || return 1
-    [[ "$current_stamp" == "$DG_WRAPPER_STAMP" ]] || { pe_log '✖ Wrapper配置在下载期间变化，请重跑。'; return 1; }
-    dg_write_mirror_init || return $?
-    for attempt in 1 2; do
-        pe_log "➤ Gradle $DG_VERSION help · Java $DG_JAVA_MAJOR · 构建插件预热 $attempt/2"
+    local result=0 attempt=1 current_stamp="" route="" delay="${JOBS_SDK_RETRY_DELAY:-2}" maximum="${JOBS_SDK_RETRY_MAX_DELAY:-30}"
+    DG_PLUGIN_MIRROR=""
+    [[ -d "$PE_RUN_DIR" && ! -L "$PE_RUN_DIR" ]] || return 2
+    [[ "$delay" == <-> && "$maximum" == <-> && "$maximum" -gt 0 && "$delay" -le "$maximum" ]] || return 2
+    while true; do
+        current_stamp="$(/usr/bin/shasum -a 256 "$DG_PROJECT/android/gradle/wrapper/gradle-wrapper.properties")" || return 1
+        [[ "$current_stamp" == "$DG_WRAPPER_STAMP" ]] || { pe_log '✖ Wrapper配置在下载期间变化，请重跑。'; return 1; }
+        DG_PLUGIN_INIT=""
+        route='工程原有仓库'
+        if (( attempt % 2 )); then
+            if [[ "$DG_MIRROR" == auto ]] && dg_version_at_least "$DG_VERSION" 6.0; then
+                dg_resolve_region || return $?
+                if [[ "${DG_REGION:u}" == CN ]]; then
+                    dg_write_mirror_init || return $?
+                fi
+            elif [[ "$DG_MIRROR" == aliyun ]]; then
+                dg_write_mirror_init || return $?
+            fi
+        fi
+        [[ -z "$DG_PLUGIN_INIT" ]] || route='阿里云公共镜像优先（仅本次 Gradle 进程）'
+        pe_log "➤ Gradle $DG_VERSION help · Java $DG_JAVA_MAJOR · 构建插件预热第 $attempt 次 · $route"
         result=0
         dg_run_help_once || result=$?
         if (( result == 0 )); then
+            [[ -z "$DG_PLUGIN_INIT" ]] || DG_PLUGIN_MIRROR="$DG_MIRROR"
             pe_log '✔ Gradle help通过，AGP / Kotlin等当前配置阶段构建插件已解析；不代表所有App依赖或编译通过。'
             local agp_version="$(dg_detect_agp_version)"
             pe_event gradle.plugins gradle '解析AGP与构建插件' succeeded '动态声明的AGP版本不猜测' "Gradle $DG_VERSION${agp_version:+ · AGP $agp_version}"
             return 0
         fi
-        (( result != 124 )) || return "$result"
-        /usr/bin/grep -Eqi '401|403|Unauthorized|Forbidden|PKIX|certificate|authentication|permission denied' "$PE_RUN_DIR/gradle-current.log" && break
-        /usr/bin/grep -Eqi 'timed out|Connection reset|UnknownHostException|Could not (GET|HEAD)|Network is unreachable|Temporary failure|Connection refused|Remote host terminated' "$PE_RUN_DIR/gradle-current.log" || break
+        (( result < 126 )) || return "$result"
+        dg_plugin_network_failure "$PE_RUN_DIR/gradle-current.log" || break
+        pe_log "⚠ 公共 Maven 仓库连接中断（$result），保留缓存，${delay} 秒后自动重试插件解析。按 Ctrl+C 停止。"
+        dg_wait_plugin_retry "$delay" || return $?
+        (( ++attempt ))
+        delay=$(( delay * 2 < maximum ? delay * 2 : maximum ))
     done
     pe_log "✖ Gradle插件预热失败（$result）；检查SDK、local.properties、私有仓库权限、AGP兼容及网络。没有把下载分发包当成插件完成。"
     return "$result"
@@ -917,7 +1004,7 @@ dg_run_requested() {
     dg_initialize && dg_read_wrapper && dg_resolve_java && dg_check_java_compatibility || return $?
     (( ! DG_CHECK )) || { pe_log '✔ 只读配置与Java/Gradle运行版本检查通过；未联网、未解析AGP、未执行构建。'; return 0; }
     pe_initialize_runtime && pe_ensure_fzf || return $?
-    pe_select '下载线路' $'auto\t自动（默认）· 大陆镜像优先 / 境外和未知仅用官方源\nofficial\t仅项目 / Gradle 官方来源\naliyun\t腾讯Gradle镜像 + 阿里云Maven备用源（本次进程）' || { result=$?; (( result == 10 )) && result=130; return "$result"; }
+    pe_select '下载线路' $'auto\t自动（默认）· 大陆优先腾讯分发和阿里云插件镜像，境外和未知沿用官方及工程仓库\nofficial\t仅项目 / Gradle 官方来源\naliyun\t腾讯分发 + 阿里云公共插件镜像优先（本次进程）' || { result=$?; (( result == 10 )) && result=130; return "$result"; }
     DG_MIRROR="$PE_SELECTION"
     dg_download_distribution && dg_extract_distribution || return $?
     (( ! DG_DISTRIBUTION_ONLY )) || { pe_log '✔ 分发包准备完成；尚未解析构建插件。'; return 0; }

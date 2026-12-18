@@ -1,8 +1,8 @@
 #!/bin/zsh
 # 脚本自述：
 # - 脚本名称：【MacOS】⬆️双击更新Cocoapods本地仓库.command
-# - 核心用途：在目标 Podfile 所在目录以同一次安装刷新规格，网络选择由工程自己的适配入口负责。
-# - 影响范围：按锁定版本刷新规格与安装依赖，保留已有工作空间、Pods 和锁文件供 CocoaPods 正常维护。
+# - 核心用途：在目标 Podfile 所在目录执行一次 pod install --repo-update，刷新规格并安装依赖。
+# - 影响范围：为当前目录文件添加执行权限，复用工作空间、Pods 和锁文件。
 # - 运行提示：运行后会先打印内置自述；终端模式按回车确认后继续，按 Ctrl+C 可取消。
 # =====================================================================
 # Jobs 标准化脚本外壳
@@ -808,7 +808,7 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文使用绿色；非彩色终端输出纯文本。
 # >>> Jobs Homebrew install choice >>>
 # 输出安装诊断，避免混入返回的命令路径。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
@@ -1420,7 +1420,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1590,17 +1590,16 @@ brew_install_or_upgrade() {
 }
 # 展示脚本用途和影响范围，并在执行前等待用户确认。
 show_script_intro_and_wait() {
-  clear
-  print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
   if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
     print -r -- '脚本名称：【MacOS】⬆️双击更新Cocoapods本地仓库.command' | jobs_intro_style title
   fi
-  print -r -- '核心用途：在目标 Podfile 所在目录以同一次安装刷新规格，网络选择由工程自己的适配入口负责。' | jobs_intro_style body
-  print -r -- '影响范围：刷新规格与安装依赖，复用工作空间、Pods 和锁文件，不清空缓存。' | jobs_intro_style body
-  print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body
-  print -r -- '============================================================================' | jobs_intro_style title
-  echo "" | jobs_intro_style body
-  read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _
+  print -r -- '核心用途：在目标 Podfile 所在目录执行一次 pod install --repo-update，刷新规格并安装依赖。' | jobs_intro_style body
+  print -r -- '影响范围：为当前目录文件添加执行权限，复用工作空间、Pods 和锁文件。' | jobs_intro_style body
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 执行已经拆分完成的独立业务步骤。
 run_original_logic() {
@@ -1642,16 +1641,6 @@ run_original_logic() {
     gray_echo "📂 当前项目的绝对路径: $basedir"
   }
   # ✅ 自述信息
-  print_intro() {
-    clear
-    success_echo "🛠️ 脚本功能：" | jobs_intro_style title
-    success_echo "1️⃣ 给当前目录所有文件添加可执行权限" | jobs_intro_style body
-    success_echo "2️⃣ 复用现有工作空间、Pods 与锁文件，不清空安装缓存" | jobs_intro_style body
-    success_echo "3️⃣ 同一次 pod install --repo-update 交由工程选路、刷新规格与安装依赖" | jobs_intro_style body
-    success_echo "🧩 同时兼容 Flutter 与原生 iOS 项目" | jobs_intro_style body
-    echo "" | jobs_intro_style body
-    read "?$(jobs_prompt_render "👉 按下回车键继续执行，或按 Ctrl+C 取消...")"
-  }
   # ✅ 添加执行权限
   make_files_executable() {
     for file in "$basedir"/*; do
@@ -1702,7 +1691,6 @@ run_original_logic() {
   # ✅ 主函数入口
   main() {
       init_basedir                           # 初始化项目根路径
-      print_intro                            # 自述信息
       make_files_executable                  # 🔐 添加当前目录所有文件的执行权限
       run_pod_install                        # ⚙️ 执行 pod install 相关流程
   }

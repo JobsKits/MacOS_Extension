@@ -1568,16 +1568,25 @@ typeset -g SF_PROJECT="" SF_CHECK=0 SF_SDK_ONLY=0 SF_FLUTTER_MODE="" SF_JAVA_MOD
 typeset -g SF_MIRROR="${SF_MIRROR:-auto}" SF_ENV_STAMP="" SF_LOCAL_STAMP="" SF_FVM_ACTION="" SF_SYSTEM_ACTION="" SF_HAS_ANDROID=1 SF_NEEDS_GRADLE=1 SF_NEEDS_JAVA=1
 typeset -g SF_FLUTTER_VERSION="" SF_DART_VERSION="" SF_FVM_VERSION="" SF_JENV_VERSION=""
 # 自述和执行前使用同一份平台说明，动态勾选以执行时的目标为准。
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 sf_describe_platform() {
     case "$1" in
-        common) print -r -- '公共配置 · 选择并核验 Dart/Flutter SDK，保存项目环境。' ;;
+        common) jobs_intro_text '公共配置 · 选择并核验 Dart/Flutter SDK，保存项目环境。' ;;
         android)
-            print -r -- 'Android · 选择 Java（默认 jEnv），准备 Android SDK、固定版本 Gradle 和 Maven 依赖。解析会执行项目 Gradle 脚本。'
-            print -r -- '按需下载 Emulator 和 Google Play 系统镜像，保留现有设备。备份并更新 android/local.properties，系统模式保留原 .java-version。' ;;
+            jobs_intro_text 'Android · 选择 Java（默认 jEnv），准备 Android SDK、固定版本 Gradle 和 Maven 依赖。解析会执行项目 Gradle 脚本。公共仓库临时断连时自动重试插件解析，Ctrl+C 停止。'
+            jobs_intro_text '按需下载 Emulator 和 Google Play 系统镜像，保留现有设备。备份并更新 android/local.properties，系统模式保留原 .java-version。' ;;
         ios|macos)
             local name=iOS
             [[ "$1" != macos ]] || name=MacOS
-            print -r -- "$name · 检查 Xcode、命令行工具和 $name SDK，准备 $name 平台资源，解析 Swift Package 依赖。有 Podfile 时安装 CocoaPods 依赖。" ;;
+            jobs_intro_text "$name · 检查 Xcode、命令行工具和 $name SDK，准备 $name 平台资源，解析 Swift Package 依赖。有 Podfile 时安装 CocoaPods 依赖。" ;;
         windows) print -r -- 'WindowsOS · 检查 Windows 工程并解析 Pub 依赖。请到 Windows 主机完成 Visual Studio 和 C++ 工具链配置。' ;;
         web) print -r -- 'Web · 准备 Flutter Web 资源，按工程锁文件解析 JavaScript 依赖。' ;;
         ohos) print -r -- 'HarmonyOS · 独立核验适配 SDK、DevEco 工具链及 OHPM/Hvigor 依赖，按需补建 ohos 目录。无兼容正式版时可独立安装并复检，保留工程版本要求和主线绑定。' ;;
@@ -1587,29 +1596,28 @@ sf_describe_platform() {
 sf_describe_selection() {
     local selection="${JOBS_SETUP_TARGETS:-}" target=""
     if [[ "${JOBS_SETUP_LIVE:-}" == 1 ]]; then
-        print -r -- '可随时增删尚未开始的平台。未勾选平台时只配置公共 Dart/Flutter SDK。'
+        jobs_intro_text '可随时增删尚未开始的平台。未勾选平台时只配置公共 Dart/Flutter SDK。'
     fi
     if [[ "$selection" != ohos ]]; then
-        print -r -- '选择 Flutter 来源（默认 FVM），按需安装或切换 SDK。备份并更新 .jobs/flutter-environment.json，保留系统模式下原有的 FVM 绑定。'
+        jobs_intro_text '选择 Flutter 来源（默认 FVM），按需安装或切换 SDK。备份并更新 .jobs/flutter-environment.json，保留系统模式下原有的 FVM 绑定。'
     fi
     for target in "${(@s:,:)selection}"; do
         sf_describe_platform "$target"
     done
     [[ -z "$selection" ]] || print -r -- '所选平台按工程锁文件执行 Flutter pub get，不执行 pub upgrade。'
-    print -r -- '仅配置 SDK、工具链和依赖，不构建、安装或启动应用。缺失工具和许可由本人确认。不改全局 PATH 或系统代理，取消不自动撤销已完成的安装和配置。'
-    print -r -- '日志和原配置快照保存在系统临时目录 JobsFlutterEnvironment.*，分享前请检查敏感信息。--check 仅读取。'
-    print -r -- '回车选择，← 返回上一层，Esc / Ctrl+C 取消。等待输入时暂停计时。'
+    jobs_intro_text '仅配置 SDK、工具链和依赖，不构建、安装或启动应用。缺失工具和许可由本人确认。不改全局 PATH 或系统代理，取消不自动撤销已完成的安装和配置。'
+    jobs_intro_text '日志和原配置快照保存在系统临时目录 JobsFlutterEnvironment.*，分享前请检查敏感信息。--check 仅读取。'
+    jobs_intro_text '回车选择，← 返回上一层，Esc / Ctrl+C 取消。等待输入时暂停计时。'
     if [[ -n "${JOBS_FLUTTER_SETUP_EVENTS:-}" ]]; then
-        print -r -- '首行为返回时默认指向第二项。退回终端后，按回车重新进入当前步骤的 fzf 菜单。'
+        jobs_intro_text '首行为返回时默认指向第二项。退回终端后，按回车重新进入当前步骤的 fzf 菜单。'
     fi
 }
 # 第一屏展示各阶段真实影响，参数检查和只读模式不会写日志。
 sf_intro_and_wait() {
-    local answer=""
     local title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜一键配置 Flutter 项目}"
     unset JOBS_CONTEXT_MENU_TITLE
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
-        printf '\033[1;31m%s\033[0m\n' "$title"
+        printf '\033[1;32m%s\033[0m\n' "$title"
     else
         print -r -- "$title"
     fi
@@ -1632,25 +1640,28 @@ sf_intro_and_wait() {
     source "$(jobs_layout_file "$(jobs_layout_directory "${(%):-%x}")/ProjectEnvironment.zsh")" || exit 1
     (( SF_CHECK )) && return 0
     [[ -t 0 && -t 1 ]] || { print -u2 '✖ 请在可交互终端中运行。'; exit 2; }
-    IFS= pe_await_input read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；其它输入取消：')" || exit 130
-    [[ -z "$answer" ]] || exit 130
+    local jobs_intro_answer=""
+    while true; do
+        IFS= pe_await_input read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 独立终端在确认后选择目标，保留完整说明。
 sf_describe_all_platforms() {
-    print -r -- '1、按所选平台配置，终端先选择Flutter来源（默认FVM）；选 Android 时再选择 Java 来源（默认 jEnv）。鸿蒙依赖独立核验，可能准备适配 SDK、工具与缺失的 ohos 平台目录。'
-    print -r -- '2、按选择安装或切换SDK；缺少工具会提示安装。系统Flutter可通过Homebrew安装；系统Java可复用或通过Homebrew安装指定版本。'
-    print -r -- '3、按目标准备固定版本的 Gradle 与平台资源，执行 pub get 后解析 Maven、Pods/SPM、OHPM/Hvigor 或 Web 锁定包。'
-    print -r -- '4、保存.jobs/flutter-environment.json与android/local.properties的flutter.sdk；原文件先备份。FVM/jEnv模式保留其项目绑定。'
-    print -r -- '5、系统模式仅让本流程和后续下载入口使用选定SDK，不删除原FVM/.java-version，不改全局PATH或系统代理。'
-    print -r -- '6、插件解析会执行项目Gradle脚本；Pub按锁文件正常解析，不运行pub upgrade。已完成的安装/阶段不会因后续取消自动撤销。'
-    print -r -- '7、日志和原配置快照在系统临时目录JobsFlutterEnvironment.*；Enter选择，←返回上一层，Esc/Ctrl+C取消。--check只读盘点。'
+    jobs_intro_text '1、按所选平台配置，终端先选择Flutter来源（默认FVM）；选 Android 时再选择 Java 来源（默认 jEnv）。鸿蒙依赖独立核验，可能准备适配 SDK、工具与缺失的 ohos 平台目录。'
+    jobs_intro_text '2、按选择安装或切换SDK；缺少工具会提示安装。系统Flutter可通过Homebrew安装；系统Java可复用或通过Homebrew安装指定版本。'
+    jobs_intro_text '3、按目标准备固定版本的 Gradle 与平台资源，执行 pub get 后解析 Maven、Pods/SPM、OHPM/Hvigor 或 Web 锁定包。'
+    jobs_intro_text '4、保存.jobs/flutter-environment.json与android/local.properties的flutter.sdk；原文件先备份。FVM/jEnv模式保留其项目绑定。'
+    jobs_intro_text '5、系统模式仅让本流程和后续下载入口使用选定SDK，不删除原FVM/.java-version，不改全局PATH或系统代理。'
+    jobs_intro_text '6、插件解析会执行项目Gradle脚本；Pub按锁文件正常解析，不运行pub upgrade。已完成的安装/阶段不会因后续取消自动撤销。'
+    jobs_intro_text '7、日志和原配置快照在系统临时目录JobsFlutterEnvironment.*；Enter选择，←返回上一层，Esc/Ctrl+C取消。--check只读盘点。'
     if [[ -n "${JOBS_FLUTTER_SETUP_EVENTS:-}" && -n "${JOBS_SETUP_TARGETS:-}" ]]; then
-        print -r -- '配置窗口中，首行为返回时默认指向第二项。退回终端后，按回车重新进入当前步骤的 fzf 菜单。'
+        jobs_intro_text '配置窗口中，首行为返回时默认指向第二项。退回终端后，按回车重新进入当前步骤的 fzf 菜单。'
     fi
-    print -r -- '选择 Android 时会检查并按需下载 Android Emulator 和本机架构的 Google Play 系统镜像，供 VS Code 创建模拟器；此阶段保留现有设备。'
-    print -r -- '8、仅配置 SDK、工具链和项目依赖。无需选择设备，不构建、安装或启动应用。许可和首次组件由本人确认。--sdk-only 仅执行 SDK 和通用依赖子流程。'
-    print -r -- '9、外部工具日志原样展示并保留在私有运行目录，审计日志另行脱敏；分享原始日志前请自行检查凭据和业务信息。'
-    print -r -- '终端等待选择或手动输入时暂停面板计时。鸿蒙暂无兼容正式版时，推荐项仅供独立安装 SDK 并复检，保留工程版本要求和主线绑定。'
+    jobs_intro_text '选择 Android 时会检查并按需下载 Android Emulator 和本机架构的 Google Play 系统镜像，供 VS Code 创建模拟器；此阶段保留现有设备。'
+    jobs_intro_text '8、仅配置 SDK、工具链和项目依赖。无需选择设备，不构建、安装或启动应用。许可和首次组件由本人确认。--sdk-only 仅执行 SDK 和通用依赖子流程。'
+    jobs_intro_text '9、外部工具日志原样展示并保留在私有运行目录，审计日志另行脱敏；分享原始日志前请自行检查凭据和业务信息。'
+    jobs_intro_text '终端等待选择或手动输入时暂停面板计时。鸿蒙暂无兼容正式版时，推荐项仅供独立安装 SDK 并复检，保留工程版本要求和主线绑定。'
 }
 # 自述之后加载定义；本脚本调用共享函数时不重复进入独立脚本入口。
 sf_initialize() {
@@ -1717,7 +1728,7 @@ sf_choose_modes() {
                 (( result == 0 )) || return "$result"
                 SF_JAVA_MODE="$PE_SELECTION"; step=3 ;;
             3)
-                pe_select '下载线路' $'auto\t自动（默认）· 大陆镜像 / 海外直连，低速切换\nofficial\t仅项目 / Gradle 官方来源\naliyun\t腾讯Gradle镜像 + 阿里云Maven备用源（本次进程）' child || result=$?
+                pe_select '下载线路' $'auto\t自动（默认）· 大陆优先腾讯分发和阿里云插件镜像，境外和未知沿用官方及工程仓库\nofficial\t仅项目 / Gradle 官方来源\naliyun\t腾讯分发 + 阿里云公共插件镜像优先（本次进程）' child || result=$?
                 if (( result == 10 )); then
                     if (( SF_NEEDS_JAVA )); then step=2; else step=1; fi
                     continue

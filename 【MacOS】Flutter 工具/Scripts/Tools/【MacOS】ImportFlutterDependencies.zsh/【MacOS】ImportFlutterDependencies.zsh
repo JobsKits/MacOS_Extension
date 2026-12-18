@@ -922,9 +922,10 @@ SOURCE_PATH=""
 DART_EXECUTABLE=""
 # 根据终端能力显示自述，重定向时不输出颜色控制符。
 intro_line() {
-  local role="$1" message="$2" code="0;34"
-  [[ "$role" == title ]] && code="1;31"
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
+  local role="$1" message="$2" code="0;32"
+  [[ "$role" == title ]] && code="1;32"
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     printf '\033[%sm%s\033[0m\n' "$code" "$message"
   else
     print -r -- "$message"
@@ -946,9 +947,11 @@ show_script_intro_and_wait() {
   intro_line body '2、先核对清单、包名、版本及源码完整性；通过后显示来源、目标和写入计划。'
   intro_line body '3、精确输入 YES 才导入本地依赖并更新覆盖声明；保留原配置备份，不自动 pub get。'
   intro_line body '4、只使用项目 FVM 的原生 Dart；Ctrl+C 或输入结束取消，日志在确认后创建于系统临时目录。'
-  local answer=""
-  IFS= read -r "answer?$(jobs_prompt_render '已了解用途与范围，按回车继续；非空取消：')" || exit 0
-  [[ -z "$answer" ]] || exit 0
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 初始化独立日志并检查随包引擎是否完整。
 initialize_runtime() {

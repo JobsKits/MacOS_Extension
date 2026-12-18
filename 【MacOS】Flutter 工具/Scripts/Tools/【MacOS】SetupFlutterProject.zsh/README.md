@@ -25,7 +25,7 @@
 不勾选平台也能启动。若全程空选，只准备公共 Flutter SDK、保存必要的工程环境记录，跳过 `pub get` 和所有平台步骤。只选 HarmonyOS 时使用独立适配版 SDK。等待回车、准备公共 SDK、手动暂停或执行其他平台时，可增减尚未开始的平台。进入专属配置后锁定该平台，后加的平台排队处理。
 
 - iOS 与 MacOS 检查 Xcode 和对应平台的 SDK，解析 Swift 包。目标目录有 `Podfile` 时才处理 CocoaPods。只选 iOS 无需 Java 或 Gradle。
-- Android 准备 Java、项目固定版本的 Gradle 和构建插件，解析 Maven 依赖。
+- Android 准备 Java、项目固定版本的 Gradle 和构建插件，解析 Maven 依赖。公共仓库临时断连时仅重试插件解析，保留 Pub 结果。选路规则见[分发与插件下载](<../【MacOS】DownloadProjectGradle.zsh/README.md>)。
 - HarmonyOS 核验 DevEco 工具链使用的 Java，同步 OHPM 和 Hvigor。
 - Web 按工程锁文件安装 JS 依赖，无需浏览器。
 - WindowsOS 会检查 `windows/CMakeLists.txt` 并解析 Pub 依赖。缺少工程或需完成 Visual Studio 和 C++ 工具链配置时，结果显示待处理，请在 Windows 主机继续。

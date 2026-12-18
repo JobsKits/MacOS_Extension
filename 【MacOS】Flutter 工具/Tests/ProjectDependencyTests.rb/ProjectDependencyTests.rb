@@ -451,6 +451,23 @@ class ProjectDependencyTests < Minitest::Test
     refute File.exist?(File.join(@project, 'INJECTED'))
   end
 
+  def test_android_only_reuses_current_plugin_mirror_while_region_still_matches
+    platform('android')
+    code = <<~'ZSH'
+      SR_TARGET=android DG_MIRROR=auto DG_PLUGIN_MIRROR="${PD_TEST_MODE:-auto}"
+      DG_PLUGIN_INIT="$PE_RUN_DIR/repositories.init.gradle"
+      : > "$DG_PLUGIN_INIT"
+      dg_resolve_region() { DG_REGION="$PD_TEST_REGION"; }
+      pd_android_dependencies
+    ZSH
+    %w[CN JP].each { |region| assert_success shell(code, env: { 'PD_TEST_REGION' => region }) }
+    assert_success shell(code, env: { 'PD_TEST_REGION' => 'JP', 'PD_TEST_MODE' => 'aliyun' })
+    first, second, manual = calls('gradle')
+    assert_includes first[:args], File.join(@run, 'repositories.init.gradle')
+    refute_includes second[:args], File.join(@run, 'repositories.init.gradle')
+    assert_equal [2, 1, 2], [first, second, manual].map { |row| row[:args].count('--init-script') }
+  end
+
   def test_android_uses_real_resolution_task_in_android_directory_and_preserves_failure
     platform('android')
     assert_success shell('SR_TARGET=android; pd_android_dependencies')
@@ -909,17 +926,17 @@ class ProjectDependencyTests < Minitest::Test
   def test_entry_cancel_and_noninteractive_call_never_prepare_anything
     out, err, status = Open3.capture3(@env, '/bin/zsh', '-f', ENTRY, '--project', @project, '--kind', 'android')
     assert_equal 2, status.exitstatus, out + err
-    output, status = terminal_entry('android', input: "cancel\n")
+    output, status = terminal_entry('android', input: "cancel\n\x04")
     assert_equal 130, status&.exitstatus, output
     assert_empty records
     assert_empty Dir.children(@run)
   end
 
   def test_precache_intro_explains_command_artifacts_and_boundary_before_confirmation
-    output, status = terminal_entry('precache', input: "cancel\n")
+    output, status = terminal_entry('precache', input: "cancel\n\x04")
     assert_equal 130, status.exitstatus
     command = output.index('    flutter precache --<所选平台>')
-    prompt = output.index('👉 已了解影响，回车继续')
+    prompt = output.index('按回车继续，Ctrl+C 取消')
     refute_nil command
     refute_nil prompt
     assert_operator command, :<, prompt
@@ -933,10 +950,10 @@ class ProjectDependencyTests < Minitest::Test
   end
 
   def test_native_intro_explains_composite_fetch_and_real_build_before_confirmation
-    output, status = terminal_entry('native', input: "cancel\n")
+    output, status = terminal_entry('native', input: "cancel\n\x04")
     assert_equal 130, status.exitstatus
     purpose = output.index('本项说明：准备原生库与构建依赖（组合操作）')
-    assert_operator purpose, :<, output.index('👉 已了解影响，回车继续')
+    assert_operator purpose, :<, output.index('按回车继续，Ctrl+C 取消')
     ['  1、包含前置准备：', '  2、包含所选目标的依赖拉取，与对应单项菜单有重叠。',
      '    Android：', '    iOS / macOS：', '    OpenHarmony：', '    Web：',
      '  3、实际执行：', '    通过真实构建触发 FFI Hooks、CMake',

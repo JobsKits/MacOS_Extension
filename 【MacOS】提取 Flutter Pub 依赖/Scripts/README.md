@@ -68,7 +68,7 @@ Scripts/
 
 入口先显示内置自述并等待确认，再收集输出父目录；直接回车默认桌面。`Ctrl+C` 取消，不会自动运行 `pub get` 或安装工具。缺少 Dart、本地解析记录或依赖源码时明确停止。
 
-提取需要 macOS 自带 `/bin/zsh`、健康的 [**Dart**](https://dart.dev) SDK 及已有本地解析记录。入口只运行已安装 SDK 的原生 Dart，避免通过 shim 隐式下载工具；工程路径和拖入的转义路径作为数据传递。自述直接回车继续，任意非空输入或 EOF 取消。
+提取需要 macOS 自带 `/bin/zsh`、健康的 [**Dart**](https://dart.dev) SDK 及已有本地解析记录。入口只运行已安装 SDK 的原生 Dart，避免通过 shim 隐式下载工具；工程路径和拖入的转义路径作为数据传递。绿色自述后按空回车继续，非空输入重等，EOF 取消。
 
 提取产物包含 `packages/`、原始锁文件、配置和 `manifest.json`，其中可能有本地路径或私有仓库地址，分享前检查。提取业务日志是 `${TMPDIR:-/tmp/}JobsFlutterDependencyExtractor.随机标识` 私有普通文件，准确位置在自述确认后的首屏显示；宿主与安装日志分别见 [工程日志说明](../README.md)。
 

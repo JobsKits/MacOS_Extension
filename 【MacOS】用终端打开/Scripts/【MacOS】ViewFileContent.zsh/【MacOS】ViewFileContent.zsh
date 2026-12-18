@@ -885,17 +885,33 @@ jobs_prompt_tee() {
 }
 # JOBS_INPUT_CHOICE_STYLE_END
 
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 show_file_content_intro() {
   local title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME:-${${(%):-%x}:t}}｜用终端查看文件内容}"
   unset JOBS_CONTEXT_MENU_TITLE
   if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
-    printf '\033[1;31m%s\033[0m\n' "$title"
+    printf '\033[1;32m%s\033[0m\n' "$title"
   else
     print -r -- "$title"
   fi
-  print -r -- '1、只读查看，不执行文件，不修改文件，不保存正文日志。'
-  print -r -- '2、超过阈值先确认；二进制或未知编码另行确认后用十六进制显示。'
-  jobs_prompt_output print -r -- '3、回车 / EOF 取消确认；Ctrl+C 中止。普通小文本直接显示。'
+  jobs_intro_text '1、只读查看，不执行文件，不修改文件，不保存正文日志。'
+  jobs_intro_text '2、超过阈值先确认；二进制或未知编码另行确认后用十六进制显示。'
+  jobs_intro_text '3、普通小文本在启动确认后显示。额外确认时直接回车取消读取。'
+  if [[ -t 0 ]]; then
+    local jobs_intro_answer=""
+    while true; do
+      IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+      [[ -z "$jobs_intro_answer" ]] && break
+    done
+  fi
 }
 
 # 系统 Perl 用安全标志打开同一文件句柄；不依赖第三方工具，不拼接或执行文件正文。
@@ -1039,7 +1055,7 @@ run_ready_file_content() {
 }
 # 首先说明只读范围，再检查依赖并显示安全转义后的内容。
 main() {
-  show_file_content_intro # 展示只读范围、阈值与额外确认条件。
+  show_file_content_intro || return $? # 展示只读范围、阈值与额外确认条件。
   initialize_file_content_runtime # 设置本次选项并核验系统显示工具。
   run_ready_file_content "$?" "$@" # 依赖就绪后读取文件并保留真实状态。
 }

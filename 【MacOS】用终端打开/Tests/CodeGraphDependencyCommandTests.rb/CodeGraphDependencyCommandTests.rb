@@ -432,6 +432,8 @@ class CodeGraphDependencyCommandTests < Minitest::Test
 
     output, exit_status = run_command(input: "\n")
     assert_equal 0, exit_status, output
+    assert_match(/\e\[1;32m.*更新代码地图（\.codegraph）\e\[0m/, output)
+    assert_match(/\e\[0;32m目标目录：/, output)
     assert_match(/\e\[1;32m✔ 体检：CodeGraph/, output)
     assert_match(/\e\[1;33m⚠ 体检：Homebrew doctor 报告维护诊断/, output)
     assert_match(/\e\[1;31m✖ 体检：Homebrew 配置 不可用/, output)
@@ -532,13 +534,18 @@ class CodeGraphDependencyCommandTests < Minitest::Test
     refute_includes trace, "codegraph|sync #{@project}"
   end
 
-  def test_nonempty_confirmation_skips_before_probing_or_writing
-    output, exit_status = run_command(input: " \n")
-    assert_equal 0, exit_status, output
-    assert_includes output, '已跳过代码地图更新'
+  def test_nonempty_confirmation_waits_for_empty_enter_before_probing
+    output, exit_status = run_command(input: "text\n \n\u0004")
+    assert_equal 1, exit_status, output
+    assert_equal 3, output.scan('按回车继续').size
     assert_empty trace
     assert_empty log_files
     refute File.exist?(File.join(@project, '.codegraph'))
+
+    output, exit_status = run_command(input: "text\n \n\n")
+    assert_equal 0, exit_status, output
+    assert_equal 3, output.scan('按回车继续').size
+    assert_includes trace, "codegraph|init --yes #{@project}"
   end
 
   def test_noninteractive_input_stops_before_logs_or_tool_execution
@@ -558,7 +565,7 @@ class CodeGraphDependencyCommandTests < Minitest::Test
       refute File.exist?(File.join(@project, '.codegraph'))
     })
     assert_equal 130, exit_status, output
-    assert_includes output, '已了解用途与影响'
+    assert_includes output, '按回车继续'
     assert_empty trace
     assert_empty log_files
   end
@@ -1082,7 +1089,7 @@ class CodeGraphDependencyCommandTests < Minitest::Test
     Timeout.timeout(30) do
       PTY.spawn(@environment, '/bin/zsh', '-f', @script, @project, unsetenv_others: true) do |reader, writer, process_id|
         if before_input
-          output << reader.readpartial(4096) until output.b.include?('👉 已了解用途与影响'.b)
+          output << reader.readpartial(4096) until output.b.include?('👉 按回车继续'.b)
           before_input.call
         end
         writer.write(input)

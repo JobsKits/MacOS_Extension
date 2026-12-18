@@ -10,6 +10,8 @@
 
 [实际测试脚本](./TerminalRequestTransportTests.rb)验证同包功能的接口和边界；保留原回归协议，不增加重复确认。
 
+空提交入口的伪终端测试覆盖非空重等，确认前不运行 Git。
+
 ## 一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 在当前脚本包目录运行，保留完整功能目录以定位被测源码：

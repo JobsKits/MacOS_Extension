@@ -375,32 +375,70 @@ class XcodeCleanupTests < Minitest::Test
     }, '/bin/zsh', '-c', harness, '--', definitions)
   end
 
-  def test_both_mac_entries_share_their_read_only_intro_and_process_policy
+  def test_both_mac_entries_describe_scope_and_their_own_scan_default
     outputs = [SCRIPT, ORIGINAL].map do |script|
       out, err, status = complete_intro(script)
       assert status.success?, "#{script}\n#{out}#{err}"
-      %w[功能： 说明： Spotlight LaunchServices Homebrew Runtime].each do |content|
+      %w[Xcode Android 鸿蒙 构建产物 npm zsh Spotlight Homebrew 用户缓存 YES 日志].each do |content|
         assert_includes out, content, script
       end
-      assert_includes out, 'Xcode 最终范围回车确认', script
-      assert_includes out, 'Android 模拟器默认临时缓存与鸿蒙模拟器独立日志', script
-      assert_includes out, '不自动提权', script
-      assert_includes out, '日志', script
+      assert_operator out.lines.size, :<=, 8
+      refute_includes out, "\e["
       refute File.exist?(File.join(@work, 'intro.log')), '展示自述不得提前建立业务日志'
       out
     end
-    outputs.each do |output|
-      assert_includes output, 'Xcode 六组可在 Xcode 和 iOS 模拟器打开时清理'
-      assert_includes output, '正在运行或状态未稳定的设备保留，手动关机后可按 R 再回车重新扫描。'
+    assert_includes outputs.first.lines.first, '｜磁盘空间清理'
+    assert_equal "clean - 磁盘空间清理\n", outputs.last.lines.first
+    assert_includes outputs.first, '（回车扫描）'
+    assert_includes outputs.last, '输入 s 后回车扫描，默认跳过'
+    assert_equal(*outputs.map { |out| out.lines.drop(1).reject { |line| line.start_with?('开发工程') } })
+  end
+
+  # 用空目录与假工具验证独立入口。屏蔽调用后仍保留通用工程目录。
+  def test_private_locations_are_optional_and_explicit_roots_take_priority
+    [SCRIPT, ORIGINAL].each do |script|
+      source = File.read(script).sub(/^main "\$@"\s*\z/, '')
+      harness = <<~'ZSH'
+        JOBS_MAC_ENV_SOURCE_MODE=1
+        source "$1"
+        unset DEVECO_STUDIO_HOME TOOL_HOME JOBS_CLEAN_PROJECT_ROOTS
+        jobs_clean_confirm_start() { :; }
+        jobs_clean_run_xcode_stage() { :; }
+        jobs_clean_run_emulator_stage() { jobs_emulator_harmony_bins; }
+        jobs_clean_run_developer_stage() { jobs_developer_roots; }
+        show_script_intro_and_wait() { return 130; }
+        jobs_developer_inventory() { jobs_developer_roots; }
+        [[ -z "$2" ]] || JOBS_CLEAN_PROJECT_ROOTS="$2"
+        jobs_clean_run_stages
+        jobs_disk_clean_dispatch --scan-developer
+      ZSH
+      Dir.mktmpdir('不同 用户 ', @fixture) do |home|
+        git = File.join(home, 'Documents/GitHub')
+        generic = File.join(home, 'Projects')
+        emulator = File.join(home, 'Library/Application Support/JobsHarmonySimulator/clt-test/emulator/Emulator')
+        FileUtils.mkdir_p(generic)
+        run = lambda do |text, override|
+          definitions = File.join(home, '脚本 含空格.zsh')
+          File.write(definitions, text)
+          out, err, status = Open3.capture3({ 'HOME' => home, 'TMPDIR' => @fixture }, '/bin/zsh', '-f', '-c', harness, '--', definitions, override, chdir: '/')
+          assert status.success?, err
+          out.lines.map(&:chomp).select { |line| line.start_with?(home) }
+        end
+        assert_equal [generic, generic], run.call(source, '')
+        FileUtils.mkdir_p([git, File.dirname(emulator)])
+        File.write(emulator, "#!/bin/sh\nexit 1\n")
+        File.chmod(0700, emulator)
+        assert_equal [emulator, git, generic, git, generic], run.call(source, '')
+        assert_equal [emulator, generic, generic], run.call(source, generic)
+        disabled = source.sub(/^  jobs_clean_collect_private_paths .*$/, '')
+        assert_equal [generic, generic], run.call(disabled, '')
+        FileUtils.rmdir(git)
+        File.symlink(generic, git)
+        File.unlink(emulator)
+        File.symlink('/bin/true', emulator)
+        assert_equal [generic, generic], run.call(source, '')
+      end
     end
-    assert_includes outputs.first.lines[1], '｜磁盘空间清理'
-    assert_equal "clean - 磁盘空间清理\n", outputs.last.lines[1]
-    assert_includes outputs.first, '回车可扫描和选择开发构建产物与可重建依赖缓存'
-    assert_includes outputs.last, '输入 s 后回车可扫描和选择开发构建产物与可重建依赖缓存'
-    shared_intro = outputs.map do |output|
-      output.lines.drop(3).reject { |line| line.include?('可扫描和选择开发构建产物与可重建依赖缓存') }
-    end
-    assert_equal(*shared_intro)
   end
 
   # 保留两入口真实自述及读取，只替换已确认后的准备和清理动作。
@@ -436,6 +474,15 @@ class XcodeCleanupTests < Minitest::Test
           until intro_prompts.any? { |prompt| transcript.include?(prompt) }
             transcript << reader.readpartial(8192)
           end
+          unless answer.nil? || answer.empty? || answer.start_with?("\e")
+            offset = transcript.bytesize
+            writer.write(answer + "\n")
+            until intro_prompts.any? { |prompt| transcript.b.index(prompt, offset) }
+              transcript << reader.readpartial(8192)
+            end
+            refute_includes transcript, 'INTRO_TEST_XCODE'
+            answer = ''
+          end
           regular_offset = transcript.bytesize
           writer.write(answer.nil? ? "\u0004" : answer + "\n")
           if answer == ''
@@ -464,24 +511,38 @@ class XcodeCleanupTests < Minitest::Test
       transcript, result = run_intro_entrypoint(script, answer)
       assert transcript.valid_encoding?, '自述输出必须保持 UTF-8'
       assert result.success?, "#{script}\n#{transcript}"
-      assert_includes transcript, '功能：', script
-      assert_includes transcript, '说明：', script
-      assert_includes transcript, '不自动提权', script
+      assert_includes transcript, '可选清理', script
+      assert_includes transcript, '分阶段确认范围', script
+      assert_includes transcript, '大写 YES', script
       assert_equal 1, transcript.scan('INTRO_TEST_XCODE').length
       assert_equal 1, transcript.scan('INTRO_TEST_PREPARED').length
       assert_equal 1, transcript.scan('INTRO_TEST_CLEANED').length
-      assert_operator transcript.index('说明：'), :<, transcript.index('INTRO_TEST_XCODE')
+      assert_operator transcript.index('分阶段确认范围'), :<, transcript.index('INTRO_TEST_XCODE')
       assert_operator transcript.index('INTRO_TEST_XCODE'), :<, transcript.index('INTRO_TEST_PREPARED')
     end
   end
 
-  def test_nonempty_or_eof_at_start_cancels_both_stages
+  def test_menu_capacity_is_green_and_only_shown_once
+    title = '💽 磁盘剩余：12.34 GB / 56.78 GB（21.73%）'
+    out, status = run_intro_entrypoint(SCRIPT, '', 'JOBS_CONTEXT_MENU_TITLE' => title, 'NO_COLOR' => nil, 'TERM' => 'xterm-256color')
+    assert status.success?, out
+    assert_equal 1, out.scan(title).length
+    assert_includes out, "\e[1;32m#{title}\e[0m"
+    assert_includes out, "\e[0;32m可选清理"
+  end
+
+  def test_nonempty_reprompts_and_eof_cancels_before_scanning
     [SCRIPT, ORIGINAL].each do |script|
       ['YES', 'CANCEL', ' ', nil].each do |answer|
         transcript, result = run_intro_entrypoint(script, answer)
+        if answer
+          assert result.success?, transcript
+          assert_equal 1, transcript.scan('INTRO_TEST_XCODE').length
+          next
+        end
         refute result.success?, transcript
-        assert_includes transcript, '功能：'
-        assert_includes transcript, '说明：'
+        assert_includes transcript, '可选清理'
+        assert_includes transcript, '分阶段确认范围'
         refute_includes transcript, 'INTRO_TEST_XCODE'
         refute_includes transcript, 'INTRO_TEST_PREPARED'
         refute_includes transcript, 'INTRO_TEST_CLEANED'
@@ -490,7 +551,7 @@ class XcodeCleanupTests < Minitest::Test
   end
 
   def test_list_parent_preserves_return_and_cancel_without_accepting_nonempty_input
-    [["\e[D", 20], ["\e", 130], ['YES', 130], [' ', 130], ['', 0], [nil, 130]].each do |answer, expected|
+    [["\e[D", 20], ["\e", 130], ['YES', 0], [' ', 0], ['', 0], [nil, 130]].each do |answer, expected|
       transcript, result = run_intro_entrypoint(ORIGINAL, answer, 'JOBS_LIST_PARENT_MENU' => 'list')
       assert_equal expected, result.exitstatus, transcript
       assert_equal expected.zero?, transcript.include?('INTRO_TEST_PREPARED'), transcript

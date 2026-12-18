@@ -22,7 +22,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-**有效 Git 文件夹右键 → Git操作 → 配置 Git 动态代理 → 终端交互。** 在 [**Terminal**](https://support.apple.com/guide/terminal/welcome/mac) 中回车安装、输入 C 检查或输入 R 恢复。常规菜单由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 提供；本目录由 Jobs 维护，保留旧独立 App、[**Finder Sync**](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/Finder.html) 扩展与完整业务脚本。管理入口只转交统一包的代理单项，需保留完整仓库；旧桌面代理菜单迁移后停用。
+**有效 Git 文件夹右键 → Git操作 → 配置 Git 动态代理 → 终端交互。** 在 [**Terminal**](https://support.apple.com/guide/terminal/welcome/mac) 中先阅读绿色自述并按空回车进入菜单。菜单中回车安装、输入 C 检查或输入 R 恢复。常规菜单由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 提供；本目录由 Jobs 维护，保留旧独立 App、[**Finder Sync**](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/Finder.html) 扩展与完整业务脚本。管理入口只转交统一包的代理单项，需保留完整仓库；旧桌面代理菜单迁移后停用。
 
 | 操作 | 实际行为 |
 | --- | --- |

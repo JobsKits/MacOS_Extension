@@ -474,11 +474,12 @@ typeset -ga PJ_HOMES PJ_VERSIONS
 # 展示自述专用配色，非终端保持纯文本。
 pj_intro_line() {
     local role="$1" message="$2"
-    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" ]]; then
+    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
         if [[ "$role" == title ]]; then
-            printf '\033[1;31m%s\033[0m\n' "$message"
+            printf '\033[1;32m%s\033[0m\n' "$message"
         else
-            printf '\033[0;34m%s\033[0m\n' "$message"
+            printf '\033[0;32m%s\033[0m\n' "$message"
         fi
     else
         print -r -- "$message"
@@ -539,7 +540,7 @@ show_script_intro_and_wait() {
     pj_intro_line body '2、确认后，缺少 jEnv / JDK 时会通过已安装的 Homebrew 自动补齐；下载源是 Homebrew 官方 Formulae，软件安装影响本机共享工具目录。'
     pj_intro_line body '3、向 jEnv 注册 JDK 并只执行项目 jenv local；不修改 jenv global、Shell 配置、全局 Flutter jdk-dir 或系统 Java 链接。'
     pj_intro_line body '4、菜单启动的 Android 构建绑定所选 JAVA_HOME 和 Gradle JVM；Flutter 自身仍可能采用 Android Studio JDK。现有 Gradle JVM criteria 冲突时停止。'
-    jobs_prompt_output pj_intro_line body '5、先回车进入选择，再回车确认具体版本；q / 非空最终确认 / Ctrl+C 取消。日志与原配置快照保留在系统临时目录 JobsProjectJava.*。'
+    pj_intro_line body '5、先回车进入选择，再回车确认具体版本；q / 非空最终确认 / Ctrl+C 取消。日志与原配置快照保留在系统临时目录 JobsProjectJava.*。'
     pj_intro_line body '6、--check 只读、不联网、不安装、不写日志；源码被 source 时不执行入口或修改环境。'
     pj_parse_invocation "$@" || result=$?
     if (( result )); then
@@ -549,8 +550,11 @@ show_script_intro_and_wait() {
     pj_intro_line body "目标目录：$PJ_PROJECT"
     [[ "$PJ_MODE" == check ]] && return 0
     [[ -t 0 && -t 1 ]] || { pj_log '✖ 需要可交互 Terminal；请在终端重新运行。'; exit 2; }
-    IFS= read -r "answer?$(jobs_prompt_render '👉 已了解用途与影响，按回车继续；Ctrl+C 取消：')" || exit 130
-    [[ -z "$answer" ]] || exit 130
+    local jobs_intro_answer=""
+    while true; do
+        IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+        [[ -z "$jobs_intro_answer" ]] && break
+    done
 }
 # 确认后才建立运行日志和中断保护，检查模式不创建任何文件。
 pj_initialize_runtime() {

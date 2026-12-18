@@ -34,16 +34,39 @@ jobs_layout_file() {
   fi
 }
 
+tools_intro_color() {
+  [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 &&
+     "${IS_SOURCETREE_RUNTIME:-0}" != 1 && -z "${(k)parameters[(I)SOURCETREE*]}" && -z "${(k)parameters[(I)SOURCE_TREE*]}" ]]
+}
+
 # 没有独立自述的工具在转交前消费当前 Finder 菜单标题。
 show_context_menu_title() {
   local title="${JOBS_CONTEXT_MENU_TITLE:-}"
   unset JOBS_CONTEXT_MENU_TITLE
   [[ -n "$title" ]] || return 0
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]]; then
-    /usr/bin/printf '\033[1;31m%s\033[0m\n' "$title"
+  if tools_intro_color; then
+    /usr/bin/printf '\033[1;32m%s\033[0m\n' "$title"
   else
     print -r -- "$title"
   fi
+}
+
+# 直接交给 Dart 的动作在此说明范围，后续写入仍由各工具单独确认。
+tools_confirm_action() {
+  local details="$1" green="" red="" reset="" answer=""
+  show_context_menu_title
+  if tools_intro_color; then
+    green=$'\033[0;32m'
+    red=$'\033[1;31m'
+    reset=$'\033[0m'
+  fi
+  print -r -- "${green}$details${reset}"
+  [[ -t 0 ]] || return 130
+  while true; do
+    printf '%s按回车继续，Ctrl+C 取消。%s' "$red" "$reset"
+    IFS= read -r answer || return 130
+    [[ -z "$answer" ]] && return 0
+  done
 }
 
 dispatch_dependency_upgrade() {
@@ -105,7 +128,7 @@ dispatch_dependency_upgrade() {
     print -u2 'App 缺少依赖升级工具资源，请重新安装。'
     return 1
   }
-  show_context_menu_title
+  tools_confirm_action '检查项目依赖并列出升级计划。输入大写 YES 后才执行，可能修改工程和锁文件。' || return $?
   exec "$dart" "$worker" "$TOOLS_PROJECT" "$group" "$flutter"
 }
 
@@ -143,10 +166,18 @@ dispatch_doctor() {
         print -u2 -- "当前 macOS 宿主无法运行 ${TOOLS_ACTION%-doctor} 目标的本地构建体检，请在对应系统上运行。"
         return 1 ;;
     esac
-    print -r -- '未找到能运行体检的 Dart。回车将复用或准备 FVM、Git 和缓存中的 stable Flutter SDK，再继续体检。目标工程配置保留到体检修复阶段。'
-    printf '按回车准备体检运行器，输入其它内容取消：'
-    IFS= read -r answer || return 130
-    [[ -z "$answer" ]] || return 130
+    local green='' red='' reset=''
+    if tools_intro_color; then
+      green=$'\033[1;32m'
+      red=$'\033[1;31m'
+      reset=$'\033[0m'
+    fi
+    print -r -- "${green}缺少 Dart，将按需准备 Homebrew、Git、FVM 和稳定版 Flutter，再体检项目：$TOOLS_PROJECT。修复前另行确认。${reset}"
+    while true; do
+      printf '%s按回车继续，Ctrl+C 取消。%s' "$red" "$reset"
+      IFS= read -r answer || return 130
+      [[ -z "$answer" ]] && break
+    done
     scratch="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/JobsFlutterDoctor.XXXXXX")" || return 1
     /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/ManageFlutterVersion.zsh")" --doctor-runtime "$scratch" || return $?
     runner="$(<"$scratch/dart.path")" || return 1
@@ -300,7 +331,11 @@ dispatch_flutter_tools() {
       show_context_menu_title
       exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/RepairAndroidSdk.zsh")" "$TOOLS_PROJECT" ;;
     repair-imports|repair-namespace|maintenance)
-      show_context_menu_title
+      case "$TOOLS_ACTION" in
+        repair-imports) tools_confirm_action '检查 Dart 导入路径，确认修复后改写源文件。' ;;
+        repair-namespace) tools_confirm_action '检查 Flutter 插件的 Android 命名空间，确认修复后改写构建文件。' ;;
+        maintenance) tools_confirm_action '选择依赖维护或缓存清理。清理共享缓存可能影响其他项目，删除前需单独确认。' ;;
+      esac || return $?
       exec "$TOOLS_DART" "$TOOLS_DIR/FlutterProjectTools.dart" "$TOOLS_ACTION" "$TOOLS_PROJECT" ;;
     *) print -u2 '未知 Flutter 工具动作。'; exit 2 ;;
   esac

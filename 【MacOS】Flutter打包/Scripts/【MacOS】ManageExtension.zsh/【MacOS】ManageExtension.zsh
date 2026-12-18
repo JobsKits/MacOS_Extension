@@ -618,9 +618,10 @@ manager_parse_options() {
 }
 # 不支持颜色时保留纯文本自述，确认前不创建日志或修改系统。
 manager_intro_line() {
-  local role="$1" message="$2" code='0;34'
-  [[ "$role" != title ]] || code='1;31'
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
+  local role="$1" message="$2" code='0;32'
+  [[ "$role" != title ]] || code='1;32'
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     /usr/bin/printf '\033[%sm%s\033[0m\n' "$code" "$message"
   else
     print -r -- "$message"

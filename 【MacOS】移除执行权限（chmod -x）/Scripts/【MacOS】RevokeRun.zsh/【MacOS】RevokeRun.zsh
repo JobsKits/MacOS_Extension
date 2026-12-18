@@ -3,7 +3,7 @@
 # - 脚本名称：RevokeRun.zsh
 # - 核心用途：移除 Finder 选中普通文件的执行权限。
 # - 影响范围：只执行 chmod -x；保持当前 umask，保留读写位，不修改内容、ACL 或隔离属性，不运行目标。
-# - 运行提示：先阅读内置自述，直接回车继续；任意非空输入取消，EOF 停止。
+# - 运行提示：阅读绿色自述后按空回车继续，非空输入重等，EOF 停止。
 # shell: zsh
 
 # JOBS_SOURCE_LAYOUT_V1：源码同名包装与发布旧平铺目录分别解析，不改变运行时资源名。
@@ -913,14 +913,15 @@ typeset TARGET_FILE='' RUN_MODE='' LOG_FILE='' RUN_DIRECTORY='' SELECTED_IDENTIT
 
 # 按终端能力显示颜色，纯文本日志不包含 ANSI 转义。
 display_message() {
-    local role="$1" message="$2" style='0;34'
+    local role="$1" message="$2" style='0;32'
     case "$role" in
-        title) style='1;31' ;;
+        title) style='1;32' ;;
         success) style='1;32' ;;
         error) style='1;31' ;;
         warning) style='1;33' ;;
     esac
-    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" ]]; then
+    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
         printf '\033[%sm%s\033[0m\n' "$style" "$message"
     else
         print -r -- "$message"
@@ -985,7 +986,7 @@ show_script_intro_and_wait() {
     display_message title "${menu_title:-${${(%):-%x}:t}｜移除执行权限（chmod -x）}"
     display_message body '1、只对选中的一个普通文件执行 chmod -x，保留读写位并保持当前 umask。'
     display_message body '2、不修改文件内容、ACL 或隔离属性，不执行目标；不阻止解释器读取脚本。'
-    display_message body '3、直接回车继续；任意非空输入或 Ctrl+C 取消，输入结束时停止。'
+    display_message body '3、按回车继续，Ctrl+C 取消。'
     display_message body '4、确认后才在 $TMPDIR（未设置时 /tmp）创建独立私有日志。'
     parse_arguments "$@"
     validate_selected_file
@@ -998,16 +999,11 @@ show_script_intro_and_wait() {
         print -u2 -r -- '✖ 请在可交互终端中运行；没有确认，不移除执行权限。'
         exit 1
     fi
-    jobs_prompt_output --question print -n -r -- '已了解用途，直接回车继续；任意字符取消：'
-    if ! IFS= read -r answer; then
-        print -r -- ''
-        print -r -- '⚠ 输入已结束，停止移除执行权限。'
-        exit 1
-    fi
-    if [[ -n "$answer" ]]; then
-        print -r -- '⚠ 已取消移除执行权限。'
-        exit 0
-    fi
+    while true; do
+        jobs_prompt_output --question print -n -r -- '按回车继续，Ctrl+C 取消：'
+        IFS= read -r answer || { print -u2 '输入已结束，未执行。'; exit 1; }
+        [[ -z "$answer" ]] && break
+    done
 }
 # 确认后建立每次独立的私有日志，创建时的 umask 只作用于子 Shell。
 initialize_script_runtime() {

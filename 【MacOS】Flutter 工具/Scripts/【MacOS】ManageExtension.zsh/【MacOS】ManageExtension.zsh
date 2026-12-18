@@ -978,9 +978,10 @@ manager_parse_options() {
 }
 # 不支持颜色时保留纯文本自述，确认前不创建日志或修改系统。
 manager_intro_line() {
-  local role="$1" message="$2" code='0;34'
-  [[ "$role" != title ]] || code='1;31'
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
+  local role="$1" message="$2" code='0;32'
+  [[ "$role" != title ]] || code='1;32'
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     /usr/bin/printf '\033[%sm%s\033[0m\n' "$code" "$message"
   else
     print -r -- "$message"
@@ -1571,7 +1572,7 @@ TRAPEXIT() {
 # - 脚本名称：ManageExtension.zsh（App 内部后台管理器）
 # - 核心用途：独立构建、注册并启用 Flutter 开发辅助工具 Finder 扩展。
 # - 影响范围：构建本工程、启用全部 Flutter 子动作并重启 Finder；不安装 SDK 或执行项目业务。
-# - 运行提示：直接回车安装，输入任意字符后回车跳过；Ctrl+C 取消。
+# - 运行提示：按空回车继续安装，Ctrl+C 取消。
 
 SCRIPT_DIR=""
 PROJECT_ROOT=""
@@ -1587,14 +1588,15 @@ prepare_display_context() {
   APP_PATH="${PROJECT_ROOT}/work/DerivedData/Build/Products/Debug/JobsFlutterTools.app"
   EXTENSION_PATH="${APP_PATH}/Contents/PlugIns/JobsFlutterToolsFinderSync.appex"
 }
-# 自述的标题红色加粗、正文蓝色，非交互输出使用纯文本。
+# 自述标题和正文均为绿色，非交互输出使用纯文本。
 intro_line() {
   local role="$1" message="$2"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" ]]; then
+  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     if [[ "$role" == title ]]; then
-      /usr/bin/printf '\033[1;31m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[1;32m%s\033[0m\n' "$message"
     else
-      /usr/bin/printf '\033[0;34m%s\033[0m\n' "$message"
+      /usr/bin/printf '\033[0;32m%s\033[0m\n' "$message"
     fi
   else
     print -r -- "$message"
@@ -1609,9 +1611,11 @@ show_script_intro_and_wait() {
   intro_line body '3、影响：启用全部 Flutter 子动作、停用旧 Flutter 菜单并重启 Finder；需要逐项选择请运行上级总安装器。'
   intro_line body "4、日志：${LOG_FILE}；Ctrl+C 取消。"
   [[ -t 0 ]] || { print -u2 -r -- '错误：请在可交互终端运行。'; exit 1; }
-  local answer=""
-  IFS= read -r "answer?$(jobs_prompt_render '直接回车安装；输入任意字符后回车跳过：')" || exit 0
-  [[ -z "$answer" ]] || exit 0
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 确认后初始化当前脚本与独立日志。
 initialize_runtime() {
@@ -1674,7 +1678,7 @@ register_extension() {
 }
 # 编排独立安装流程，确认前不产生业务副作用。
 main() {
-  show_script_intro_and_wait # 先展示范围，等待回车安装或非空输入跳过。
+  show_script_intro_and_wait # 先展示范围，等待空回车后安装。
   initialize_runtime # 确认后准备脚本选项和日志。
   check_environment # 核验完整 Xcode、macOS SDK 与工程。
   build_extension # 只构建本工程并阻止重复注册。
@@ -1724,11 +1728,12 @@ prepare_display_context() {
 intro_line() {
   local role="$1"
   local message="$2"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" ]]; then
+  if [[ -t 1 && -n "${TERM:-}" && "${TERM}" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     if [[ "${role}" == title ]]; then
-      /usr/bin/printf '\033[1;31m%s\033[0m\n' "${message}"
+      /usr/bin/printf '\033[1;32m%s\033[0m\n' "${message}"
     else
-      /usr/bin/printf '\033[0;34m%s\033[0m\n' "${message}"
+      /usr/bin/printf '\033[0;32m%s\033[0m\n' "${message}"
     fi
   else
     print -r -- "${message}"
@@ -1740,14 +1745,18 @@ show_script_intro_and_wait() {
   intro_line title "================ Scripts/ManageExtension.zsh ================"
   intro_line body "1、核心用途：禁用、注销‘Flutter 开发辅助工具’右键菜单。"
   intro_line body "2、影响范围：只删除 Bundle ID 为 ${APP_ID} 的已登记 App；保留源码与 Flutter SDK、FVM 本身。"
-  jobs_prompt_output intro_line body "3、执行策略：回车后先显示待处理路径；输入 YES 才卸载并重启 Finder，其它输入取消。"
+  intro_line body "3、执行策略：回车后先显示待处理路径；输入 YES 才卸载并重启 Finder，其它输入取消。"
   intro_line body "4、取消方式：按 Ctrl+C；非交互输入会退出。"
   intro_line body "5、日志位置：${LOG_FILE}"
   if [[ ! -t 0 ]]; then
     intro_line body "错误：没有可交互输入，请在终端中执行。"
     exit 1
   fi
-  read -r "?$(jobs_prompt_render '已了解用途，按回车查看待卸载路径；Ctrl+C 取消：')" _
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 用户确认阅读后初始化日志及 zsh 选项。
 initialize_runtime() {

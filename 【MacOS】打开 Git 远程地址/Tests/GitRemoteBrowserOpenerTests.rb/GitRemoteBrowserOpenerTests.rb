@@ -149,6 +149,18 @@ class GitRemoteBrowserOpenerTests < Minitest::Test
     assert_empty result.fetch('dispatched')
   end
 
+  def test_intro_waits_before_probing_fzf
+    two_remotes
+    output, status, opened = run_selector(fzf: 'missing', confirm: "\u0004", environment: {
+      'NO_COLOR' => nil, 'PLAIN_OUTPUT' => '0', 'IS_SOURCETREE_RUNTIME' => '0'
+    })
+    assert_equal 130, status.exitstatus, output
+    assert_includes output, "\e[1;32m打开 Git 远程地址\e[0m"
+    assert_includes output, "\e[0;32m选择一个远程仓库"
+    refute_includes output, 'fzf 缺失'
+    assert_empty opened
+  end
+
   def test_real_fzf_direction_keys_cancel_and_select_exactly_one_remote
     refute_nil REAL_FZF, 'Install fzf before running interactive selector tests'
     two_remotes
@@ -219,7 +231,7 @@ class GitRemoteBrowserOpenerTests < Minitest::Test
     "'#{value.gsub("'") { %q('\'') }}'"
   end
 
-  def run_selector(fzf:, keys: nil, environment: {})
+  def run_selector(fzf:, keys: nil, environment: {}, confirm: "\n")
     root = Dir.mktmpdir("选择器 中文 ' ", @directory)
     runtime = File.join(root, 'runtime')
     bin = File.join(root, 'bin')
@@ -249,6 +261,7 @@ class GitRemoteBrowserOpenerTests < Minitest::Test
     status = nil
     PTY.spawn(child_environment, '/bin/zsh', path, unsetenv_others: true) do |reader, writer, pid|
       reader.winsize = [30, 180]
+      writer.write("text\n \n" + confirm)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 8
       sent = false
       begin
@@ -289,6 +302,7 @@ class GitRemoteBrowserOpenerTests < Minitest::Test
         end
       end
     end
+    assert_equal 3, output.b.scan('按回车继续'.b).size, output
     refute File.exist?(path), 'selector cleans its own carrier after completion'
     opened = File.exist?(captured) ? File.readlines(captured, chomp: true) : []
     [output.force_encoding(Encoding::UTF_8), status, opened]

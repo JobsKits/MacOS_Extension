@@ -1,8 +1,8 @@
 #!/bin/zsh
 # 脚本自述：
 # - 脚本名称：【MacOS】⚙️双击安装Cocoapods.command
-# - 核心用途：执行“⚙️双击安装Cocoapods”对应的移动端项目自动化任务。
-# - 影响范围：可能修改项目依赖、生成文件、构建产物或开发工具配置。
+# - 核心用途：检查并安装 CocoaPods，优先使用 Homebrew，必要时改用 RubyGems。
+# - 影响范围：可能联网补齐 Homebrew、Ruby 和 fzf，写入用户环境配置并初始化本地规格库。
 # - 运行提示：运行后会先打印内置自述；终端模式按回车确认后继续，按 Ctrl+C 可取消。
 # =====================================================================
 # Jobs 标准化脚本外壳
@@ -872,7 +872,7 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文使用绿色；非彩色终端输出纯文本。
 # >>> Jobs Homebrew install choice >>>
 # 输出安装诊断，避免混入返回的命令路径。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
@@ -1732,7 +1732,7 @@ jobs_intro_style() {
       title = (!numbered && (role == "title" || heading))
       if (role == "auto" && !seen && !numbered) title = 1
       if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc (title ? "[1;32m" : "[0;32m"), $0, esc "[0m"
     }
   '
 }
@@ -1902,17 +1902,16 @@ brew_install_or_upgrade() {
 }
 # 输出 show readme and wait 对应的说明与结果。
 show_script_intro_and_wait() {
-  clear
-  print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
   if [[ -z "${JOBS_CONTEXT_MENU_TITLE_SHOWN:-}" ]]; then
     print -r -- '脚本名称：【MacOS】⚙️双击安装Cocoapods.command' | jobs_intro_style title
   fi
-  print -r -- '核心用途：执行“⚙️双击安装Cocoapods”对应的移动端项目自动化任务。' | jobs_intro_style body
-  print -r -- '影响范围：可能修改项目依赖、生成文件、构建产物或开发工具配置。' | jobs_intro_style body
-  print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body
-  print -r -- '============================================================================' | jobs_intro_style title
-  echo "" | jobs_intro_style body
-  read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _
+  print -r -- '核心用途：检查并安装 CocoaPods，优先使用 Homebrew，必要时改用 RubyGems。' | jobs_intro_style body
+  print -r -- '影响范围：可能联网补齐 Homebrew、Ruby 和 fzf，写入用户环境配置并初始化本地规格库。' | jobs_intro_style body
+  local jobs_intro_answer=""
+  while true; do
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
+    [[ -z "$jobs_intro_answer" ]] && break
+  done
 }
 # 执行 run original logic 对应的独立业务步骤。
 run_original_logic() {

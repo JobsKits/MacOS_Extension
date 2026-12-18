@@ -493,6 +493,11 @@ class FileContentViewerTests < Minitest::Test
     code = nil
     Timeout.timeout(10) do
       PTY.spawn(@env.merge(env), '/bin/zsh', SCRIPT, @file) do |reader, writer, pid|
+        ['skip', ' ', ''].each_with_index do |answer, index|
+          output << reader.readpartial(4096) until output.scan('按回车继续，Ctrl+C 取消'.b).length > index
+          refute_includes output, '输入全大写 YES'.b
+          writer.write("#{answer}\n")
+        end
         decisions = inputs.map { |answer| "#{answer}\n" } + controls
         decisions.each do |answer|
           target_count = output.scan('输入全大写 YES（区分大小写）继续'.b).length + 1

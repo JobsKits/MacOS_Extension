@@ -2,10 +2,19 @@
 # 脚本自述：构建、登记或移除本包 Finder 扩展，保留业务项目；不触发任何项目操作。
 # shell: zsh
 
+# 只渲染首屏，后续交互和业务日志沿用各自样式。
+jobs_intro_text() {
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    printf '\033[0;32m%s\033[0m\n' "$@"
+  else
+    print -rl -- "$@"
+  fi
+}
 show_manager_intro() {
-  print -r -- '前端开发辅助工具 · Finder 扩展管理'
-  print -r -- '1、可分别安装或卸载 RN、Android、鸿蒙、Web 和 uni-app 的右键菜单子项。'
-  print -r -- '2、只处理本包的构建产物、Finder 登记和菜单开关。Ctrl+C 可取消。'
+  jobs_intro_text '前端开发辅助工具 · Finder 扩展管理'
+  jobs_intro_text '1、可分别安装或卸载 RN、Android、鸿蒙、Web 和 uni-app 的右键菜单子项。'
+  jobs_intro_text '2、只处理本包的构建产物、Finder 登记和菜单开关。Ctrl+C 可取消。'
 }
 
 select_operation() {

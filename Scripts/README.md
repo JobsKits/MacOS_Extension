@@ -192,7 +192,7 @@ Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去
 
 “显示 / 隐藏文件”是 `JobsDesktopTools` 聚合包中的独立叶，标识为 `hidden-files-toggle`，仅在系统桌面和任意文件夹空白处出现；点击直接反转当前用户 Finder 的显示偏好并刷新 Finder，不打开 Terminal。安装器通过 `--initialize-finder-extension` 初始化宿主，不切换显示状态；卸载仅移除菜单。详见 [独立功能说明](<../【MacOS】显示 ／ 隐藏文件/README.md>)。
 
-“更新开发环境（update）”由独立 [JobsEnvironmentUpdater](../【MacOS】更新开发环境（update）/README.md) 承载，标识 `environment-update`，位于“文件与通用工具”。仅系统桌面空白右键显示“🔄 更新开发环境（update）”；点击新建 Terminal 会话运行 App 内完整原脚本及 `_lib/` 依赖，不追加 `-t`，显示自述后自动维护，收尾汇总未完成项。总面板与单项面板均默认空选，安装／更新和卸载只管理菜单，不执行升级或删除已有工具。来源副本及验证边界见[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
+“更新开发环境（update）”由独立 [JobsEnvironmentUpdater](../【MacOS】更新开发环境（update）/README.md) 承载，标识 `environment-update`，位于“文件与通用工具”。仅系统桌面空白右键显示“🔄 更新开发环境（update）”；点击新建 Terminal 会话运行 App 内完整原脚本及 `_lib/` 依赖，不追加 `-t`，显示绿色自述，按空回车后开始维护，收尾汇总未完成项。总面板与单项面板均默认空选，安装／更新和卸载只管理菜单，不执行升级或删除已有工具。来源副本及验证边界见[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
 “磁盘空间总览（附：磁盘清理）”由独立 [JobsDiskSpaceInfo](../【MacOS】磁盘空间总览（附：磁盘清理）/README.md) 承载，标识 `disk-space-info`；在文件、文件夹、多选、背景及侧边栏右键中显示汇总容量和两位小数百分比；点击经宿主打开独立 Terminal 的随包清理脚本。Xcode 六组先行选择，随后旧 clean 六类仅大写 YES 执行；菜单生成和安装初始化不清理。
 

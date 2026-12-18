@@ -590,17 +590,15 @@ class SetupWindowTests < Minitest::Test
                 precondition(start.hitTest(center) === start)
                 precondition(start.hitTest(start.frame.origin) == nil)
                 precondition(initial[2].width == 144)
-                precondition(toggle.count == 2 && toggle.expanded)
+                precondition(toggle.count == 2 && !picker.isHidden && toggle.disclosureExpanded == nil)
                 precondition(toggle.title == "选择需要配置的平台（多选）")
                 for index in [0, 1, 2, 3, 2] {
                     themes.selectItem(at: index)
                     preferenceChanged(themes)
-                    toggle.performClick(nil)
+                    precondition(toggle.count == 2 && !picker.isHidden)
                     let actual = frames()
                     precondition(initial == actual, "Header shifted: \(initial) -> \(actual)")
                 }
-                toggle.performClick(nil)
-                precondition(frames() == initial && !picker.isHidden)
                 let label = content.convert(projectButton.bounds, from: projectButton)
                 precondition(abs(label.midX - content.bounds.midX) < 1 && abs(label.midY - initial[0].midY) < 1)
                 let oldSize = content.bounds.size
@@ -617,7 +615,9 @@ class SetupWindowTests < Minitest::Test
                     precondition(left.maxX < middle.minX && middle.maxX < narrow[0].minX)
                     precondition(content.convert(toggle.bounds, from: toggle).maxX < middle.minX)
                     precondition(toggle.frame.width >= toggle.intrinsicContentSize.width - 1,
-                                 "Platform disclosure clipped: \(toggle.title) \(toggle.frame) / \(toggle.intrinsicContentSize)")
+                                 "Platform button clipped: \(toggle.title) \(toggle.frame) / \(toggle.intrinsicContentSize)")
+                    precondition(toggle.count == 2 && toggle.toolTip == preferences.text("全选可选平台"))
+                    precondition(toggle.accessibilityLabel() == "\(toggle.title) (2)")
                     precondition(abs(middle.midX - content.bounds.midX) < 1)
                 }
                 languages.selectItem(at: 1)
@@ -627,7 +627,7 @@ class SetupWindowTests < Minitest::Test
                 projectButton.performClick(nil)
                 precondition(projectButton.title == projectName && frames() == initial)
                 precondition(!content.subviews.contains { ($0 as? NSTextField)?.stringValue == "终端" })
-                print("PASS: fixed header, platform disclosure, centered project name and path")
+                print("PASS: fixed header, platform count, centered project name and path")
             }
 
             func verifyRunningIndicators() {
@@ -722,8 +722,20 @@ class SetupWindowTests < Minitest::Test
                 waitForTerminal()
                 verifyTerminalCopy()
                 guard targetButtons["android"]?.state == .off, targetButtons["web"]?.isEnabled == false, targetButtons["ohos"]?.isEnabled == true, targetButtons["ohos"]?.state == .off else { fatalError("Initial project platforms") }
-                targetButtons["android"]?.state = .off
-                selectionChanged()
+                precondition(toggle.count == 0 && toggle.isEnabled && !picker.isHidden)
+                let available = ["android", "ios", "ohos", "windows"]
+                toggle.performClick(nil)
+                precondition(selectedTargets == available && toggle.count == 4 && !picker.isHidden)
+                precondition(toggle.toolTip == "取消所有可选平台的勾选")
+                precondition(targetButtons["web"]?.state == .off && targetButtons["macos"]?.state == .off)
+                targetButtons["ios"]!.performClick(nil)
+                precondition(toggle.count == 3 && toggle.toolTip == "全选可选平台")
+                toggle.performClick(nil)
+                precondition(selectedTargets == available && toggle.count == 4 && !picker.isHidden)
+                toggle.performClick(nil)
+                precondition(selectedTargets.isEmpty && toggle.count == 0 && !picker.isHidden)
+                precondition(phases.map { $0.0 } == ["common/flutter"] && !hasStarted)
+                print("PASS: select all available platforms, refill partial selection, clear to zero")
                 guard start.isEnabled, child == 0 else { fatalError("Common setup must allow empty selection") }
                 precondition(themes.item(at: 1)!.title.contains("白天") && themes.item(at: 2)!.title.contains("黑夜"))
                 showStages(for: ["common", "android"])
@@ -753,6 +765,7 @@ class SetupWindowTests < Minitest::Test
                 guard window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { fatalError("Dark appearance") }
                 languages.selectItem(at: 4)
                 preferenceChanged(languages)
+                precondition(toggle.toolTip == "Select all available platforms")
                 guard start.title == "Start setup", child == 0, statusLabels["android/pub"]?.stringValue.isEmpty == true else { fatalError("Live English labels") }
                 languages.selectItem(at: 1)
                 preferenceChanged(languages)
@@ -817,20 +830,14 @@ class SetupWindowTests < Minitest::Test
                 precondition(statusLabels["common/flutter.sdk"]!.stringValue.hasSuffix("Dart/Flutter SDK@3.50.3"))
                 precondition(statusLabels["android/java.jdk"]!.stringValue.hasSuffix("Java SDK@21.0.13.1"))
                 precondition(start.elapsedText.isEmpty && !start.cometIsRotating)
-                toggle.performClick(nil)
-                precondition(picker.isHidden)
+                precondition(!picker.isHidden && toggle.count == 2)
                 start.performClick(nil)
                 let sessionStart = sessionClock!.start
                 precondition(!start.elapsedText.isEmpty)
                 guard targetOrder == ["android","ohos"], !picker.isHidden, child > 0, start.cometIsRotating,
                       start.isEnabled, !start.isHidden, start.running,
                       start.title == preferences.text("暂停任务") else { fatalError("User-selected targets or power control lost") }
-                let powerFrame = start.frame
-                toggle.performClick(nil)
-                refreshControls()
-                precondition(picker.isHidden && powerFrame == start.frame && start.cometIsRotating)
-                toggle.performClick(nil)
-                precondition(!picker.isHidden && powerFrame == start.frame)
+                precondition(toggle.count == 2 && !picker.isHidden)
                 var sentChoice = false
                 var sentLiteral = false
                 var suspendedCapture = false
@@ -1048,7 +1055,7 @@ class SetupWindowTests < Minitest::Test
                 precondition(start.title == "部分完成" && start.elapsedText == finalTime)
                 print("PASS: frozen duration and actual setup outcome after termination")
                 print("PASS: compact session clock, overlapping input waits and pauses, no reset across platforms")
-                print("PASS: comet lifecycle, expanded picker, elapsed headers and versioned substeps")
+                print("PASS: comet lifecycle, visible platforms, elapsed headers and versioned substeps")
                 for (id, name) in phases {
                     let parts = id.components(separatedBy: "/")
                     renderStage(SetupEvent(id: parts[1], parent: nil, title: name, state: "succeeded", message: nil, version: "1.0"), for: parts[0])
@@ -1181,6 +1188,10 @@ class SetupWindowTests < Minitest::Test
                 applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
                 waitForTerminal()
                 precondition(window.title == "RN 项目配置" && summary.stringValue.contains("Node.js"))
+                toggle.performClick(nil)
+                precondition(picker.isHidden && toggle.disclosureExpanded == false && selectedTargets.isEmpty)
+                toggle.performClick(nil)
+                precondition(!picker.isHidden && toggle.disclosureExpanded == true && selectedTargets.isEmpty)
                 precondition(Set(targetButtons.keys) == ["android", "ios", "macos", "web", "ohos", "windows"])
                 for id in ["ohos", "macos", "web", "windows"] {
                     let box = targetButtons[id]!
@@ -1422,6 +1433,14 @@ class SetupWindowTests < Minitest::Test
                     precondition(visiblePlatformRows.map { $0.route.stationColumns.count } == [4])
                     let spm = columns["ios/pub.spm"]!
                     let started = phaseClocks["ios/pub.spm"]!.start
+                    let powerFrame = start.frame
+                    toggle.performClick(nil)
+                    precondition(targetOrder == ["ios", "android", "ohos", "windows"] && toggle.count == 4)
+                    precondition(!picker.isHidden && start.frame == powerFrame && ios.state == .on)
+                    toggle.performClick(nil)
+                    precondition(targetOrder == ["ios"] && toggle.count == 1 && !picker.isHidden)
+                    precondition(ios.state == .on && !ios.isEnabled && android.state == .off)
+                    precondition(columns["ios/pub.spm"] === spm && phaseClocks["ios/pub.spm"]!.start == started)
                     android.performClick(nil)
                     precondition(targetOrder == ["ios", "android"] && android.isEnabled)
                     precondition(phaseTitles["android/java"] != nil && phaseTitles["android/gradle"] != nil)
@@ -1446,6 +1465,8 @@ class SetupWindowTests < Minitest::Test
                     advance(4)
                 }
                 wait { self.finished }
+                precondition(!toggle.isEnabled && toggle.toolTip == nil && !picker.isHidden)
+                precondition(toggle.count == (empty ? 0 : 2))
                 precondition(finalCode == 0)
                 precondition(start.outcome == (empty ? .complete : .partial))
                 precondition(!start.elapsedText.isEmpty && !start.isEnabled && !start.cometIsRotating)
@@ -1622,6 +1643,7 @@ class SetupWindowTests < Minitest::Test
       out, err, status = Open3.capture3(binary, directory, tools)
       assert status.success?, out + err
       assert_includes out, 'PASS: empty selection is Flutter only'
+      assert_includes out, 'PASS: select all available platforms'
       assert_includes out, 'PASS: aligned platform preview'
       assert_includes out, 'PASS: platform completion color'
       assert_includes out, 'PASS: live queue'
