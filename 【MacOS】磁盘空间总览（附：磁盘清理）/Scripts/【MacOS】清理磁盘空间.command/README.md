@@ -2,7 +2,21 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、顺序与确认](#flow)
+  - [Android 与鸿蒙模拟器](#emulator-cleanup)
+  - [1.2、工程与依赖缓存](#project-artifacts)
+- [二、原六类功能映射](#legacy)
+- [三、日志、恢复与生命周期](#state)
+- [四、对称维护与验证](#maintenance)
+
+</details>
+<!-- jobs-toc:end -->
 
 ---
 

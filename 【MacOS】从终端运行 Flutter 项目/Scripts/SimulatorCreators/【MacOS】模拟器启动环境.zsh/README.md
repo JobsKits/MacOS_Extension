@@ -2,7 +2,18 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#intro)
+- [一、平台能力与边界](#platforms)
+- [二、选择与精确身份](#identity)
+- [三、资源与验证](#resources)
+
+</details>
+<!-- jobs-toc:end -->
 
 ---
 

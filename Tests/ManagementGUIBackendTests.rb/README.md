@@ -2,7 +2,17 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、运行方式](#jobs-toc-heading-2)
+- [二、覆盖项与结果](#jobs-toc-heading-3)
+
+</details>
+<!-- jobs-toc:end -->
 
 ---
 
@@ -16,7 +26,7 @@
 
 独立卸载矩阵覆盖项目、桌面、Flutter、终端和 iOS 五包的全无需卸载、混合、App 缺失、失败码、缺配置兼容、损坏／链接／身份及另一位置保护；Flutter 平台缓存另外核对 GUI `flutter-flutter-precache` 与原生 `flutter-precache` 的双向映射，防止预检与结果事件使用不同标识。
 
-## 一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 在当前脚本包目录运行，保留完整功能目录以定位被测源码：
 
@@ -26,7 +36,7 @@ ruby "./ManagementGUIBackendTests.rb"
 
 使用已有 Ruby 与文件声明的测试库，不因目录包装安装或升级环境。各平台、GUI、SDK和网络分支的依赖及取消条件以用例声明为准；未满足的条件不能当作测试通过。
 
-## 二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - `test_root_emits_success_and_failure_for_each_leaf_and_continues_after_failure`
 - `test_single_package_worker_reports_real_failure_exit_and_uses_gui_leaf_identifier`

@@ -2,7 +2,16 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、运行与覆盖](#jobs-toc-heading-2)
+
+</details>
+<!-- jobs-toc:end -->
 
 ---
 
@@ -10,7 +19,7 @@
 
 `FileHashTests.rb` 使用 [**Ruby**](https://www.ruby-lang.org/) 的 Minitest 编译 [**Swift**](https://www.swift.org/) 业务夹具，验证摘要、文件边界、剪贴板调用顺序、URL 传输、私有终端载体和独立管理范围。不启动真实终端、不写系统剪贴板、不注册扩展或刷新 Finder。
 
-## 一、运行与覆盖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与覆盖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 从任意工作目录执行下列脚本的实际路径；需要本机 Xcode 命令行工具和系统 Ruby，无额外 gem。
 

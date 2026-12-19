@@ -4,7 +4,33 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、固定菜单结构](#menu-structure)
+- [二、分层依赖拉取](#dependency-layers)
+- [三、资源与组合操作常见问题](#dependency-faq)
+- [四、平台依赖与缓存快照](#dependency-archives)
+- [五、导入已提取的 Pub 第三方源码](#dependency-import)
+- [六、私库便捷迁移](#private-dependency-migration)
+  - [6.1、跨电脑底稿需要保存什么](#migration-baseline)
+  - [6.2、一键提取与一键导入](#one-click-migration)
+  - [6.3、Pub 私库源码快照](#jobs-toc-heading-10)
+- [七、一键配置与 Gradle 分发 / 构建插件下载](#project-setup)
+- [八、项目 SDK 与 Java 版本管理](#sdk-version-management)
+- [九、打包平台与产物](#packaging)
+- [十、FVM 与体检](#project-doctor)
+- [十一、修复范围与备份](#repair-and-backup)
+- [十二、清理维护](#maintenance)
+- [十三、迁移](#menu-migration)
+- [十四、macOS 安装与验证](#installation-validation)
+  - [SDK获取前网络检测](#jobs-toc-heading-19)
+
+</details>
+<!-- jobs-toc:end -->
 
 ---
 
@@ -276,7 +302,7 @@ Pods 的 `Manifest.lock` 等功能锁会随内容保留。插件头文件链接�
 - 普通 Pub 提取也默认私库并询问 ZIP；专用平台缓存提取先询问范围，回车转入统一私库提取，非空才继续完整提取所选类别。
 - 安装 / 更新统一 Flutter 扩展并勾选两个新动作后，从 Finder 重新发起请求。旧驻留终端使用旧资源副本；源码测试通过不代表真实 Finder 菜单与跨机构建已经验收。
 
-### 6.3、Pub 私库源码快照
+### <span id="jobs-toc-heading-10" data-jobs-toc="v2">6.3、Pub 私库源码快照</span><!-- jobs-toc:heading-end -->
 
 源工程右键 → **🧩 提取Flutter项目工程依赖 → 🔐 提取Flutter项目工程私库依赖**（`export-private-dependencies`）。选择输出父目录，生成 `FlutterPrivateDependencies-<项目名>-<时间>-<随机值>/`；把整个目录随工程带到另一台机器。
 
@@ -306,7 +332,7 @@ Pods 的 `Manifest.lock` 等功能锁会随内容保留。插件头文件链接�
 
 窗口标题和面板标题均为「Flutter 项目配置」。蓝色项目名居中显示在左侧平台列表与右侧操作按钮之间。单击项目名可切换为绝对路径，再次单击切回项目名。悬停可查看完整路径。
 
-默认不勾选任何平台，计数为 0。点击左上角的「选择需要配置的平台（多选）」可全选当前可选的平台。部分选中时点击补齐全选，全部选中时点击清空。已锁定的平台保持勾选。标题后的数字实时显示已选总数，包含已锁定项。macOS 可选择 Android、iOS、macOS、Web、HarmonyOS 和 WindowsOS。前四项须已有对应工程目录，HarmonyOS 可以在本次配置中生成缺少的 `ohos/`。WindowsOS 会检查 `windows/CMakeLists.txt` 并解析 Pub 依赖。缺少工程或需完成 Visual Studio 和 C++ 工具链配置时，结果显示待处理，请在 Windows 主机继续。左侧列表始终可见，显示所选平台的状态和用时。
+每次打开窗口，默认勾选 Android、iOS、MacOS、Web 中已有工程目录的平台。四项齐全时计数为 4。HarmonyOS 和 WindowsOS 可手动加选。点击左上角的「选择需要配置的平台（多选）」可全选当前可选的平台。部分选中时点击补齐全选，全部选中时点击清空。已锁定的平台保持勾选。标题后的数字实时显示已选总数，包含已锁定项。HarmonyOS 可以在本次配置中生成缺少的 `ohos/`。WindowsOS 会检查 `windows/CMakeLists.txt` 并解析 Pub 依赖。缺少工程或需完成 Visual Studio 和 C++ 工具链配置时，结果显示待处理，请在 Windows 主机继续。左侧列表始终可见，显示所选平台的状态和用时。
 
 **勾选平台即可预览。** 点击「开始配置」前，勾选平台会在下方显示该平台的配置步骤，取消勾选会移除对应行。预览期间不执行配置，也不计时。
 
@@ -541,7 +567,7 @@ Flutter 和 RN 使用同一份窗口源码，各自打包。修改共享文件�
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
 
 
-### SDK获取前网络检测
+### <span id="jobs-toc-heading-19" data-jobs-toc="v2">SDK获取前网络检测</span><!-- jobs-toc:heading-end -->
 
 Flutter SDK源码、Dart首次补齐及平台制品获取前，先以目标版本/engine/架构的小Range正文核对来源与现有网络路线；显式源和代理（包含空值）保留。AUTO只在获准的官方/CFUG等价公开对象及当前已配置网络中选择，配置仅传当前SDK子进程，不持久修改Shell、Git或系统代理。健康本地Dart缓存可直接复用；获取失败自动使路线缓存失效并持续退避重测，Ctrl+C结束。构建、运行及项目依赖业务不因SDK网络错误被整段重放。
 

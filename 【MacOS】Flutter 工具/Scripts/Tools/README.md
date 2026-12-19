@@ -69,7 +69,7 @@ SDK 安装 / 切换的最终版本核验和 SDK 查看器的候选探针同样�
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、入口与执行顺序 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-Finder 的“🚀 一键配置 Flutter 项目”由 [SetupFlutterProject.zsh](./【MacOS】SetupFlutterProject.zsh/【MacOS】SetupFlutterProject.zsh) 承接。可勾选 Android、iOS、macOS、Web、HarmonyOS 和 WindowsOS。前四项需要对应工程目录。WindowsOS 会检查 `windows/CMakeLists.txt` 并解析 Pub 依赖。缺少工程或需完成 Visual Studio 和 C++ 工具链配置时，结果显示待处理，请在 Windows 主机继续。HarmonyOS 使用适配版 Flutter，必要时可补建 `ohos/`。主线 Flutter 来源可选 FVM 或系统 SDK，Android 选择项目 jEnv 或系统 JDK，鸿蒙核验 DevEco 工具链所用的 Java。其它目标跳过 JDK 选择。
+Finder 的“🚀 一键配置 Flutter 项目”由 [SetupFlutterProject.zsh](./【MacOS】SetupFlutterProject.zsh/【MacOS】SetupFlutterProject.zsh) 承接。新窗口默认勾选工程中已有的 Android、iOS、MacOS、Web，可手动加选 HarmonyOS 和 WindowsOS。WindowsOS 会检查 `windows/CMakeLists.txt` 并解析 Pub 依赖。缺少工程或需完成 Visual Studio 和 C++ 工具链配置时，结果显示待处理，请在 Windows 主机继续。HarmonyOS 使用适配版 Flutter，必要时可补建 `ohos/`。主线 Flutter 来源可选 FVM 或系统 SDK，Android 选择项目 jEnv 或系统 JDK，鸿蒙核验 DevEco 工具链所用的 Java。其它目标跳过 JDK 选择。
 
 启动前勾选平台，[进度区](../../README.md#project-setup)立即显示该平台的预览行，取消勾选后移除。预览期间不执行配置、不计时。各行首个节点靠近平台名，同序号的节点上下对齐，进度线只连接本行的阶段。右侧节点尚未开始时用虚线，进入该步骤后改用实线。终端说明按启动时的选择生成。启动后增减尚未开始的平台时，进度区同步更新，已开始的步骤保留各自的状态、明细和用时。
 

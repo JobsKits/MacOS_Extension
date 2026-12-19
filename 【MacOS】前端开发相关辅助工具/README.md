@@ -4,7 +4,19 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [一、配置和运行 RN 及其他项目](#usage)
+  - [1.1、鸿蒙工具包与系统镜像的下载链路](#harmony-download-network)
+  - [1.2、从终端运行鸿蒙工程](#harmony-run-from-terminal)
+- [二、安装和卸载](#install)
+- [三、项目识别与代码入口](#project-detection)
+
+</details>
+<!-- jobs-toc:end -->
 
 ---
 

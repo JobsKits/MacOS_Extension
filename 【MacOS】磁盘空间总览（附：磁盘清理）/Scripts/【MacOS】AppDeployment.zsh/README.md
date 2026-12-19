@@ -2,7 +2,18 @@
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
-[toc]
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、模式与能力](#capabilities)
+- [二、管理器接口](#interfaces)
+- [三、隔离验证](#validation)
+
+</details>
+<!-- jobs-toc:end -->
 
 ---
 

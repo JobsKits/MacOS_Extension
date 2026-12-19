@@ -48,6 +48,10 @@ enum SetupProjectKind: String {
         ]
     }
 
+    var defaultTargets: Set<String> {
+        return self == .flutter ? ["android", "ios", "macos", "web"] : []
+    }
+
     var emptySelectionHint: String {
         return self == .reactNative ? "不选平台时仅配置 Node.js、包管理器和 JS 依赖。" : "不选平台时仅配置 Flutter SDK。"
     }
@@ -1329,6 +1333,7 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
         let package = kind.reactNativeManifest(in: project)
         let roots = package["jobsRNPlatforms"] as? [String: String] ?? [:]
         let uninitialized = kind.uninitializedPlatforms(package: package)
+        let defaults = kind.defaultTargets
         for (id, name) in platforms {
             let exists = hasPlatformDirectory(id, roots: roots)
                 || (kind == .reactNative && id == "web")
@@ -1345,8 +1350,8 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
             let box = NSButton(checkboxWithTitle: name, target: self, action: #selector(selectionChanged))
             box.cell?.lineBreakMode = .byTruncatingTail
             box.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            box.state = .off
             box.isEnabled = availableTargets.contains(id)
+            box.state = box.isEnabled && defaults.contains(id) ? .on : .off
             targetButtons[id] = box
             picker.addArrangedSubview(box)
             box.widthAnchor.constraint(lessThanOrEqualTo: picker.widthAnchor).isActive = true
@@ -2035,7 +2040,10 @@ final class SetupProjectWindow: NSObject, NSApplicationDelegate, NSWindowDelegat
             split.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -12),
             footer.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12)
         ])
-        showStages(for: ["common"])
+        if !selectedTargets.isEmpty {
+            expandForProgress()
+        }
+        showStages(for: plannedTargets)
         applyPreferences()
         content.layoutSubtreeIfNeeded()
         split.adjustSubviews()

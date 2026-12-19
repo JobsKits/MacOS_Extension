@@ -259,6 +259,9 @@ class SetupWindowTests < Minitest::Test
       FileUtils.mkdir_p(tools)
       FileUtils.mkdir_p(File.join(directory, 'android'))
       FileUtils.mkdir_p(File.join(directory, 'ios'))
+      %w[android ios macos web ohos windows].each do |platform|
+        FileUtils.mkdir_p(File.join(directory, 'full-project', platform))
+      end
       FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts/Tools/SetupGUIAssets')), tools)
       JobsSourceLayout.copy(JobsSourceLayout.file(File.join(ROOT, 'Scripts/Tools/SetupVersion.json')), tools)
       File.write(File.join(tools, 'SetupFlutterProject.zsh'), <<~ZSH)
@@ -721,8 +724,10 @@ class SetupWindowTests < Minitest::Test
                 applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
                 waitForTerminal()
                 verifyTerminalCopy()
-                guard targetButtons["android"]?.state == .off, targetButtons["web"]?.isEnabled == false, targetButtons["ohos"]?.isEnabled == true, targetButtons["ohos"]?.state == .off else { fatalError("Initial project platforms") }
-                precondition(toggle.count == 0 && toggle.isEnabled && !picker.isHidden)
+                precondition(selectedTargets == ["android", "ios"] && toggle.count == 2)
+                precondition(visiblePlatformRows.map { $0.name.stringValue } == ["Android", "iOS"])
+                precondition(targetButtons["web"]?.isEnabled == false && targetButtons["macos"]?.isEnabled == false)
+                precondition(toggle.isEnabled && !picker.isHidden && !milestoneScroll.isHidden)
                 let available = ["android", "ios", "ohos", "windows"]
                 toggle.performClick(nil)
                 precondition(selectedTargets == available && toggle.count == 4 && !picker.isHidden)
@@ -1314,8 +1319,12 @@ class SetupWindowTests < Minitest::Test
                 }
                 let ios = targetButtons["ios"]!
                 let android = targetButtons["android"]!
-                if !empty {
+                precondition(selectedTargets == ["android", "ios"])
+                android.performClick(nil)
+                if empty {
                     ios.performClick(nil)
+                    precondition(selectedTargets.isEmpty && toggle.count == 0)
+                } else {
                     precondition(!milestoneScroll.isHidden && visiblePlatformRows.map { $0.name.stringValue } == ["iOS"])
                     android.performClick(nil)
                     window.contentView!.layoutSubtreeIfNeeded()
@@ -1520,9 +1529,13 @@ class SetupWindowTests < Minitest::Test
                 try "#!/bin/zsh\ntrap '' INT\nprint -r -- IGNORING_INTERRUPT_READY\nfor i in {1..400}; do print TICK; /bin/sleep 0.05; done\n".write(to: tools.appendingPathComponent("SetupFlutterProject.zsh"), atomically: true, encoding: .utf8)
                 applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
                 waitForTerminal()
-                targetButtons["android"]?.state = .on
-                selectionChanged()
+                let expected = ["android", "ios", "macos", "web"]
+                precondition(selectedTargets == expected && toggle.count == 4)
+                precondition(targetButtons["ohos"]?.state == .off && targetButtons["windows"]?.state == .off)
+                precondition(!milestoneScroll.isHidden && visiblePlatformRows.map { $0.name.stringValue } == ["Android", "iOS", "MacOS", "Web"])
+                precondition(!hasStarted && child == 0 && targetClocks.isEmpty && phaseClocks.isEmpty)
                 startSelection()
+                precondition(targetOrder == expected)
                 func wait(line: Int = #line, _ condition: () -> Bool) {
                     let end = Date().addingTimeInterval(15)
                     while !condition() && Date() < end {
@@ -1620,7 +1633,10 @@ class SetupWindowTests < Minitest::Test
         defer { defaults.removePersistentDomain(forName: suite) }
         let test = try SetupProjectWindow(project: CommandLine.arguments[1], tools: URL(fileURLWithPath: CommandLine.arguments[2]), defaults: defaults)
         try test.verifyEmbeddedTerminal()
-        let cancelTest = try SetupProjectWindow(project: CommandLine.arguments[1], tools: URL(fileURLWithPath: CommandLine.arguments[2]), defaults: defaults)
+        let fullProject = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("full-project")
+        let cancelTest = try SetupProjectWindow(project: fullProject.path,
+                                               tools: URL(fileURLWithPath: CommandLine.arguments[2]),
+                                               defaults: defaults)
         defaults.set("zh-Hans", forKey: "language")
         try cancelTest.verifyCancellationFallback()
         for empty in [true, false] {
