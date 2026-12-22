@@ -42,6 +42,9 @@ Index.noindex/
 SDKStatCaches.noindex/
 CompilationCache.noindex/
 
+# Clang 预编译模块由本机 SDK 生成，功能目录下的编译缓存也不提交。
+*.pcm
+
 # 根工作区只保留说明。功能验证时复制到 work 下的应用包也只留在本机。
 /work/*
 !/work/README.md
