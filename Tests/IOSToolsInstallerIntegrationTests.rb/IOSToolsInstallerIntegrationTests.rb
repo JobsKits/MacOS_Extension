@@ -274,7 +274,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     lines = output.lines.map(&:strip)
     assert_equal [IDS.join(','), 'ios-tools', IDS.join(','), 'terminal:'], lines.first(4)
     option_count, project_count = lines.last.split(':').map(&:to_i)
-    assert_equal 221, option_count
+    assert_equal 224, option_count
     assert_operator option_count, :>=, 29
     assert_equal 25, project_count
   end
@@ -305,7 +305,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
   end
 
   def test_git_actions_including_legacy_sourcetree_share_one_project_without_terminal_dependencies
-    ids = %w[git-sourcetree git-pull git-push git-rollback git_remote git_remote_copier git-proxy-configure git_empty_commit_push]
+    ids = %w[git-sourcetree git-pull git-add git-add-commit git-add-commit-push git-push git-rollback git_remote git_remote_copier git-proxy-configure git_empty_commit_push]
     output = run_definitions(INSTALLER, <<~'ZSH', ids.join(','))
       parse_feature_selection "$1" || exit 1
       print -r -- "${(j:,:)SELECTED_KEYS}"

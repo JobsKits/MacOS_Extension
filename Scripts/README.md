@@ -27,7 +27,7 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：297（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：301（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本目录维护 [**macOS**](https://www.apple.com/macos/) 原生 [**Finder**](https://support.apple.com/zh-cn/102339) 扩展管理窗口及后台启动库。面板用 [**Swift**](https://www.swift.org/) 与 [**AppKit**](https://developer.apple.com/documentation/appkit) 展示选择、逐项执行状态和底部实时日志；通过后台 Shell 管理器完成构建、注册、启停及配置保存。推荐双击[无终端 App 入口](../【MacOS】🧩管理Finder扩展.app)。
 
@@ -65,9 +65,11 @@
 
 ## 二、<span id="feature-identifiers">功能标识与工程映射</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-**总面板有 221 个可选功能，按用途分为 18 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
+**总面板有 224 个可选功能，按用途分为 18 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
 
-总面板按用途分组，`JobsIOSTools` 的十五项均可分别勾选，安装器将同包选项归并为一次工程构建。[**Git**](https://git-scm.com/) 工具包含三个建仓入口、一个独立的[配置 Git 过滤器](<../【MacOS】配置 Git 过滤器/README.md>)入口和七个「🌿 Git操作」子菜单项。前三项在文件夹本层没有 `.git` 时显示，包括两种 [**GitHub**](https://github.com) 创建方式。已有仓库的「⏫ 仅push」默认紧随拉取，只在单选工作树根文件夹或右键其侧边栏目标时显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，旧配置也不会显示，旧 ID 仅兼容卸载。“Git 提交回退”在 Terminal 选择远端快照 soft、历史 soft 或历史 hard；hard 必须精确输入 `YES`，安装器不执行回退。iOS 开发辅助工具组将以下两项相邻显示 `Pod Install`、`Pod Update`，实际命令仍为小写 `pod install` / `pod update`；构建清理、新建模拟器、终端运行与打包可分别勾选，该组另含 IPA 重签。Flutter 的六十三个可执行叶子菜单均单独勾选，统一映射到 `JobsFlutterTools`，只构建注册一次。旧 `flutter-tools` 标识兼容全部动作；旧打包与体检标识分别展开三平台、两种体检。
+暂存与提交的四项开关使用同一个[项目工具宿主](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>)。提交说明允许留空。提交后需要推送时，回车推送，输入任意字符只保留本地提交。打开或复制远程地址时，未配置远端的工作树会先在终端引导写入 `origin`。
+
+总面板按用途分组，`JobsIOSTools` 的十五项均可分别勾选，安装器将同包选项归并为一次工程构建。[**Git**](https://git-scm.com/) 工具包含三个建仓入口、一个独立的[配置 Git 过滤器](<../【MacOS】配置 Git 过滤器/README.md>)入口和十个「🌿 Git操作」子菜单项。前三项在文件夹本层没有 `.git` 时显示，包括两种 [**GitHub**](https://github.com) 创建方式。已有仓库的「⏫ 仅push」默认紧随「commit+push」，只在单选工作树根文件夹或右键其侧边栏目标时显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，旧配置也不会显示，旧 ID 仅兼容卸载。“Git 提交回退”在 Terminal 选择远端快照 soft、历史 soft 或历史 hard；hard 必须精确输入 `YES`，安装器不执行回退。iOS 开发辅助工具组将以下两项相邻显示 `Pod Install`、`Pod Update`，实际命令仍为小写 `pod install` / `pod update`；构建清理、新建模拟器、终端运行与打包可分别勾选，该组另含 IPA 重签。Flutter 的六十三个可执行叶子菜单均单独勾选，统一映射到 `JobsFlutterTools`，只构建注册一次。旧 `flutter-tools` 标识兼容全部动作；旧打包与体检标识分别展开三平台、两种体检。
 
 两个 GitHub 建仓入口都允许在仓库名提示处直接回车使用目标文件夹的实际名称，也可手动输入。「仅创建GitHub远程仓库」不改本地。「新建Git本地仓并同步」和「创建GitHub仓库并同步」在首次暂存前按需配置 Markdown 过滤器，并在暂存后校验。单独选择「配置 Git 过滤器」时，普通目录只预置文件，工作树根目录启用本仓驱动。
 
@@ -165,6 +167,10 @@
 | 项目工具 | 用 [**Android Studio**](https://developer.android.com/studio?hl=zh-c) 打开项目 | `android_studio_opener` | `JobsProjectTools` |
 | 旧标识 | 安装/切换 Flutter SDK（[**FVM**](https://fvm.app/)） | `flutter_version_manager` | `JobsFlutterVersionMgr`（安装转交 `JobsFlutterTools`） |
 | 项目工具 | 拉取 Git 到最新 | `git-pull` | `JobsProjectTools` |
+| 项目工具 | [仅add](../【MacOS】仅add/README.md) | `git-add` | `JobsProjectTools` |
+| 项目工具 | [add+commit](../【MacOS】add+commit/README.md) | `git-add-commit` | `JobsProjectTools` |
+| 项目工具 | [add+commit+push](../【MacOS】add+commit+push/README.md) | `git-add-commit-push` | `JobsProjectTools` |
+| 项目工具 | [commit+push](../【MacOS】commit+push/README.md) | `git_empty_commit_push` | `JobsProjectTools` |
 | 项目工具 | [仅push](../【MacOS】仅push/README.md) | `git-push` | `JobsProjectTools` |
 | 项目工具 | Git 提交回退 | `git-rollback` | `JobsProjectTools`；资源来自 `JobsGitRollback` |
 | 旧标识 | 提取 Flutter 第三方依赖 | `flutter-dependency-extract` | `JobsFlutterDependencyExtractor`（安装转交统一包） |
@@ -188,7 +194,6 @@
 | Flutter 子功能 | SDK、依赖、打包、体检、修复、清理维护，逐项见下表 | `flutter-<动作>` | `JobsFlutterTools` |
 | Terminal 内含 | 清理 Android / OpenHarmony 构建产物；仅 Flutter、Android、OpenHarmony 工程文件夹及内部空白菜单 | `clean_build_artifacts` | `JobsTerminalOpener` |
 | Terminal 内含 | 更新代码地图（`.codegraph`），使用 [**CodeGraph**](https://github.com/colbymchenry/codegraph) | `codegraph_bootstrap` | `JobsTerminalOpener` |
-| 项目工具 | 在终端创建空白 Commit 并 Push | `git_empty_commit_push` | `JobsProjectTools` |
 | iOS 开发辅助工具 | 清理 iOS/Xcode 构建产物 | `ios-clean-build-artifacts` | `JobsIOSTools` |
 | iOS 开发辅助工具 | 🔓 PIF解锁 | `ios-pif-unlock` | `JobsIOSTools` |
 | iOS 开发辅助工具 | 新建 iOS 模拟器 | `ios-create-simulator` | `JobsIOSTools` |
@@ -365,7 +370,7 @@ ruby ../Tests/FinderManagerPreflightTests.rb/FinderManagerPreflightTests.rb
 | 卸载，至少一项 | 后台启动 `--non-interactive --action uninstall --features ID,...` | 只移除这些叶子，保留兄弟 |
 | 空选 | 执行按钮置灰，回车不能提交 | 等待重新勾选或取消 |
 | 切换操作 | 保留勾选，留在面板 | 更新操作按钮与状态，点击前不执行 |
-| 全选后确认 | 当前 `--scope` 内全部叶子；省略范围时为 221 项 | 点击管理按钮后直接按计划执行 |
+| 全选后确认 | 当前 `--scope` 内全部叶子；省略范围时为 224 项 | 点击管理按钮后直接按计划执行 |
 | 执行前取消或关闭窗口 | `__CANCELLED__` | 正常退出，不执行功能操作 |
 | 执行中关闭或 `⌘Q` | 拒绝关闭 | 等待当前任务结束，不强杀安装事务 |
 | 选择器失败 | 非零退出码 | 停止并保留失败码 |

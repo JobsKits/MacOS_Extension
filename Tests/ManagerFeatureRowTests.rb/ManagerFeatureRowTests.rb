@@ -354,7 +354,7 @@ class ManagerFeatureRowTests < Minitest::Test
               featureOrder.url = root.appendingPathComponent(UUID().uuidString + "/feature-order.conf")
               buildWindow(screenSize: size)
               defer { window?.orderOut(nil) }
-              expect(featureBoxes.count == 18 && checkboxes.count == 221,
+              expect(featureBoxes.count == 18 && checkboxes.count == 224,
                      "exercise the full management catalog")
               for group in FeatureGroup.all {
                   let box = featureBoxes[group.identifier]!

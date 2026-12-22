@@ -1,0 +1,44 @@
+# ➕ 仅add
+
+![Platform MacOS](https://img.shields.io/badge/platform-MacOS-2563eb) ![Integration Finder](https://img.shields.io/badge/integration-Finder-077e80)
+
+![Jobs出品，必属精品](https://picsum.photos/1500/400)
+
+<!-- jobs-toc:start -->
+<!-- jobs-toc:source {"v":2,"token":"[toc]"} -->
+<details>
+<summary>📚 目录（点击展开 / 收起）</summary>
+
+- [🔥 前言](#%E5%89%8D%E8%A8%80)
+- [一、操作流程](#usage)
+- [二、安装与卸载](#manage)
+
+</details>
+<!-- jobs-toc:end -->
+
+---
+
+## 🔥 <span id="前言">前言</span>
+
+> 当前总行数：13（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+在 Finder 右键工作树文件夹，选择「🌿 Git操作 → ➕ 仅add」。暂存整个工作树中的新增、修改与删除，遵守忽略规则。完成后可在 Sourcetree 中检查暂存区。不会提交或推送。
+
+## 一、<span id="usage">操作流程</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>
+
+```mermaid
+flowchart TD
+  S0["选择工作树目录"] --> S1["在终端核对仓库根目录"] --> S2["暂存整个工作树"]
+```
+
+暂存时在仓库根目录执行 `git add -A -- .`，覆盖新增、修改和删除，含未被忽略的隐藏文件。
+
+例如选中 `Example/Sources`，最近的仓库根为 `Example`，操作范围是整个 `Example`。选中独立子仓库时只处理子仓库。先检查终端显示的实际根目录和操作范围。`Ctrl+C` 可取消，已经完成的步骤会保留。
+
+## 二、<span id="manage">安装与卸载</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>
+
+需要 macOS 12 或更高版本、Xcode 和 Git。保留完整的 `MacOS@Extension` 目录，从[单项管理器](./【MacOS】管理仅addFinder扩展.command)或[总管理面板](../管理面板/README.md)的「Git 工具」勾选本项。点击「安装 / 更新」生效，关闭面板取消。卸载仅关闭 `git-add`，保留其他菜单及仓库。
+
+安装记录见面板日志，操作日志路径见终端。使用[项目工具宿主](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>)及[随包脚本](./Scripts/README.md)。默认安装在「应用程序」中的联合 App，选择构建目录时请保留产物。
+
+<a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

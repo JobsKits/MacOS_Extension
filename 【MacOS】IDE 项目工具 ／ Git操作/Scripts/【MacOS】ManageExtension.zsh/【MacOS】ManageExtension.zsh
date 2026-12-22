@@ -570,7 +570,7 @@ MANAGER_GUI_SESSION=0
 MANAGER_GUI_LEAF_FEATURES=""
 # 功能标识不随外层中文目录名变化。
 MANAGER_PACKAGE_ID="JobsProjectTools"
-MANAGER_UI_SCOPE="android_studio_opener,vscode_opener,xcode_opener,git-pull,git-push,git-rollback,git_remote,git_remote_copier,git-proxy-configure,git_empty_commit_push"
+MANAGER_UI_SCOPE="android_studio_opener,vscode_opener,xcode_opener,git-pull,git-add,git-add-commit,git-add-commit-push,git-push,git-rollback,git_remote,git_remote_copier,git-proxy-configure,git_empty_commit_push"
 # 支持上级面板在完成确认后调用；显式参数不会改变本目录的功能边界。
 manager_parse_options() {
   local install_location="${JOBS_FINDER_INSTALL_LOCATION:-}" cleanup_build_products="${JOBS_FINDER_CLEANUP_BUILD_PRODUCTS:-}"
@@ -884,7 +884,7 @@ manager_execute_operation() {
 # 只把本目录白名单中的叶功能交给统一包，保留其它已安装菜单。
 run_feature_operation() {
   local operation="$1" manager="$(jobs_layout_file "${MANAGER_ENTRY_DIR}/Scripts/ManageProjectTools.zsh")" feature=""
-  local allowed=(android_studio_opener vscode_opener xcode_opener git-pull git-push git-rollback git-sourcetree git_remote git_remote_copier git-proxy-configure git_empty_commit_push) requested=() extra=()
+  local allowed=(android_studio_opener vscode_opener xcode_opener git-pull git-add git-add-commit git-add-commit-push git-push git-rollback git-sourcetree git_remote git_remote_copier git-proxy-configure git_empty_commit_push) requested=() extra=()
   [[ -f "$manager" ]] || { print -u2 '✖ 请保留包含 【MacOS】IDE 项目工具 ／ Git操作 的完整 MacOS@Extension 目录。'; return 1; }
   if [[ -n "$MANAGER_REQUESTED_FEATURES" ]]; then
     requested=("${(@s:,:)MANAGER_REQUESTED_FEATURES}")

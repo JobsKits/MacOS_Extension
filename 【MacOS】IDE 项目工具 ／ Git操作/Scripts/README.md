@@ -24,13 +24,13 @@
 
 > 当前总行数：29（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-[ManageProjectTools.zsh](./【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh) 由上级图形管理器调用，负责十项 IDE / [**Git**](https://git-scm.com/) 功能的统一构建、注册与逐项状态管理；三个 IDE 保留一级入口，七项 Git 操作共用「🌿 Git操作」子菜单。
+[ManageProjectTools.zsh](./【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh) 由上级图形管理器调用，负责十三项 IDE / [**Git**](https://git-scm.com/) 功能的统一构建、注册与逐项状态管理；三个 IDE 保留一级入口，十项 Git 操作共用「🌿 Git操作」子菜单。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、输入与调用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-[⏫ 仅push](../../【MacOS】仅push/README.md) 紧跟拉取，只在目标目录本身为工作树根时显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已从菜单与管理选择中移除。本脚本不是 Finder 点击后的任意命令执行器。
+[⏫ 仅push](../../【MacOS】仅push/README.md) 排在「commit+push」后，只在目标目录本身为工作树根时显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已从菜单与管理选择中移除。本脚本不是 Finder 点击后的任意命令执行器。
 
-第一个参数必须为 `install` 或 `uninstall`，后面至少一个功能 ID：`android_studio_opener`、`vscode_opener`、`xcode_opener`、`git-pull`、`git-push`、`git-rollback`、`git_remote`、`git_remote_copier`、`git-proxy-configure`、`git_empty_commit_push`；未知 ID 停止。用户使用[功能 README 中的上级入口](../README.md)在 GUI 选择功能并点击按钮确认，内部脚本不再重复询问。
+第一个参数必须为 `install` 或 `uninstall`，后面至少一个功能 ID：`android_studio_opener`、`vscode_opener`、`xcode_opener`、`git-pull`、`git-add`、`git-add-commit`、`git-add-commit-push`、`git_empty_commit_push`、`git-push`、`git-rollback`、`git_remote`、`git_remote_copier`、`git-proxy-configure`；未知 ID 停止。用户使用[功能 README 中的上级入口](../README.md)在 GUI 选择功能并点击按钮确认，内部脚本不再重复询问。
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、功能与输出 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -47,7 +47,7 @@
 
 需要 macOS、系统 zsh、完整 Xcode / macOS SDK、PlugInKit、LaunchServices 与可用签名；不安装这些依赖。安装和卸载会停止本功能宿主 / 扩展，写用户配置和系统登记并刷新 Finder。构建或启用验证失败时停止，不先关闭仍可用的独立菜单；不执行 Git 回退、拉取、提交、推送、代理配置或打开 IDE。
 
-本目录属于 [JobsProjectTools](../README.md) 的普通源码目录，无独立 Git。安装、迁移与卸载的自动化测试使用隔离替身。菜单与目录身份的验证见[仅推送测试](../../Tests/README.md#git-push-tests)。
+本目录属于 [JobsProjectTools](../README.md) 的普通源码目录，无独立 Git。安装、迁移与卸载的自动化测试使用隔离替身。菜单与目录身份的验证见[Git 菜单与启动器测试](../../Tests/README.md#git-push-tests)。
 
 ## 四、<span id="安装入口与日志操作">安装入口与日志操作</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

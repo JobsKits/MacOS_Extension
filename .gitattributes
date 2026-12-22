@@ -493,4 +493,24 @@
 "/\343\200\220MacOS\343\200\221\351\205\215\347\275\256 Git \350\277\207\346\273\244\345\231\250/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221\346\226\260\345\273\272Git\346\234\254\345\234\260\344\273\223\345\271\266\345\220\214\346\255\245/Scripts/\343\200\220MacOS\343\200\221InitializeGitRepository.zsh/MarkdownToc/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221\345\210\233\345\273\272GitHub\344\273\223\345\272\223\345\271\266\345\220\214\346\255\245/Scripts/\343\200\220MacOS\343\200\221CreateAndSyncGitHub.zsh/MarkdownToc/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\344\273\205add/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\344\273\205add/Scripts/\343\200\220MacOS\343\200\221AppDeployment.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\344\273\205add/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\344\273\205add/Scripts/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\344\273\205add/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit/Scripts/\343\200\220MacOS\343\200\221AppDeployment.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit/Scripts/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit+push/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit+push/Scripts/\343\200\220MacOS\343\200\221AppDeployment.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit+push/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit+push/Scripts/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221add+commit+push/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221commit+push/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221commit+push/Scripts/\343\200\220MacOS\343\200\221AppDeployment.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221commit+push/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221commit+push/Scripts/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221commit+push/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
 # jobs-markdown-toc:end

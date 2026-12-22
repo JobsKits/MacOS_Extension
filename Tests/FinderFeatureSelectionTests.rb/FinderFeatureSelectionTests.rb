@@ -468,7 +468,7 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(pusher?.title == "仅push" && pusher?.icon == "⏫", "Git push is a separate row")
               expect(preferences.text("仅push", language: "en") == "Push only", "Git push follows the panel language")
               let git = groupControls.first { $0.group.identifier == "git" }!
-              expect(git.group.identifiers == ["git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"], "all eleven Git actions remain individually selectable")
+              expect(git.group.identifiers == ["git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"], "all fourteen Git actions remain individually selectable")
               ios.checkbox.performClick(nil)
               expect(checkedIdentifiers() == all.filter { ios.group.identifiers.contains($0) }, "select one group from global empty")
               expect(checkedIdentifiers().count == ios.group.identifiers.count && installButton?.isEnabled == true, "iOS group includes pod install, IPA signing and ten scripts")

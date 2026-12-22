@@ -18,7 +18,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：19（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 启动预检按安装、卸载、清理分别检查工具。清理不要求重启 Finder 的命令。会话使用独立临时日志目录，自述和参数检查随本轮日志保留。固定菜单先查旧发布位置，再查[源脚本包](../OrderedFinderMenu/【MacOS】PackageOrderedFinderMenu.zsh/README.md)。
 
@@ -33,6 +33,8 @@
 [配置 Git 过滤器](<../../【MacOS】配置 Git 过滤器/README.md>) 使用独立开关 `git-filter` 和宿主 `JobsGitFilter`。单选普通目录或工作树根目录都能调用。未建仓只预置，已建仓则安装并核验本仓驱动。管理面板只管理菜单，卸载保留目标项目的配置。
 
 [仅push](../../【MacOS】仅push/README.md)对应 `git-push`，使用 `JobsProjectTools`，勾选后进入同一个「🌿 Git操作」子菜单。安装或卸载只管理该开关，保留其他已选功能。需要更新联合排序扩展时，从完整源码的总面板选择应用程序路线，再勾选所需功能。受限的 `--scope` 入口沿用当前协调器。
+
+「仅add」对应 `git-add`、「add+commit」对应 `git-add-commit`、「add+commit+push」对应 `git-add-commit-push`、「commit+push」对应 `git_empty_commit_push`。四个开关均可单独勾选，更新和卸载保留同组其他选择。
 
 [编程语言工具](../../【MacOS】编程语言开发辅助工具/README.md)的 52 项动作使用 `language-rust-run` 等标识。管理器按七个语言分组过滤范围，再归并到同一个 `JobsLanguageTools` 宿主。增量安装或卸载都保留未涉及的动作，管理过程中不运行用户项目。
 

@@ -61,7 +61,7 @@ stage="$(cd "$stage" && pwd -P)" &&
 
 ## 四、<span id="仓库与文件夹操作">仓库与文件夹操作</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-[项目工具](<../../【MacOS】IDE 项目工具 ／ Git操作/README.md>)只生成一个「🌿 Git操作」子菜单。[⏫ 仅push](../../【MacOS】仅push/README.md)默认排在「拉取 Git 到最新」之后，限选中工作树根文件夹或其侧边栏目标。本层没有有效的 `.git` 目录或指针文件时，该项隐藏。
+[项目工具](<../../【MacOS】IDE 项目工具 ／ Git操作/README.md>)只生成一个「🌿 Git操作」子菜单。[⏫ 仅push](../../【MacOS】仅push/README.md)默认排在「commit+push」之后，限选中工作树根文件夹或其侧边栏目标。本层没有有效的 `.git` 目录或指针文件时，该项隐藏。升级旧版默认排序时，「拉取 Git 到最新」后依次为「仅add」「add+commit」「add+commit+push」「commit+push」「仅push」。已自定义排序时保留原有项目的相对顺序，并补入缺失的新项。
 
 单选本层没有 `.git` 文件或目录的普通文件夹时，按安装和启用情况依次提供三个一级菜单，[🌱 新建Git本地仓并同步](../../【MacOS】新建Git本地仓并同步/README.md)、[🐙 仅创建GitHub远程仓库](../../【MacOS】仅创建GitHub远程仓库/README.md)及[🚀 创建GitHub仓库并同步](../../【MacOS】创建GitHub仓库并同步/README.md)。它们属于新建操作，各自由 `JobsSupportsGitInitializer`、`JobsSupportsGitHubCreator` 和 `JobsSupportsGitHubSync` 协调，避免独立入口重复显示。
 

@@ -177,9 +177,9 @@ private extension AppDelegate {
         /// 更新目标文件夹代码地图请求失败
         case .codeGraphBootstrap:
             alert.messageText = "更新代码地图失败"
-        /// 在当前文件夹创建空白 Commit 并 Push 请求失败
+        /// 在当前文件夹执行 commit+push 请求失败
         case .gitEmptyCommitPush:
-            alert.messageText = "空白 Commit 并 Push 失败"
+            alert.messageText = "commit+push 失败"
         }
         alert.informativeText = message
         alert.addButton(withTitle: "好")

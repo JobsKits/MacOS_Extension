@@ -67,6 +67,15 @@ struct FeatureOption {
                       title: "配置 Git 过滤器",
                       icon: "🧰"),
         FeatureOption(identifier: "git-pull", title: "拉取 Git 到最新", icon: "⬇️"),
+        FeatureOption(identifier: "git-add",
+                      title: "仅add",
+                      icon: "➕"),
+        FeatureOption(identifier: "git-add-commit",
+                      title: "add+commit",
+                      icon: "📝"),
+        FeatureOption(identifier: "git-add-commit-push",
+                      title: "add+commit+push",
+                      icon: "🚀"),
         FeatureOption(identifier: "git-push",
                       title: "仅push",
                       icon: "⏫"),
@@ -108,7 +117,7 @@ struct FeatureOption {
         FeatureOption(identifier: "pod_install", title: "Pod Install", icon: "➕"),
         FeatureOption(identifier: "clean_build_artifacts", title: "清理 Android / OpenHarmony 构建产物", icon: "🧯"),
         FeatureOption(identifier: "codegraph_bootstrap", title: "更新代码地图（.codegraph）", icon: "🗺️"),
-        FeatureOption(identifier: "git_empty_commit_push", title: "在终端创建空白 Commit 并 Push", icon: "📤")
+        FeatureOption(identifier: "git_empty_commit_push", title: "commit+push", icon: "📤")
     ]
 
     static let ios: [FeatureOption] = [
@@ -352,7 +361,7 @@ struct FeatureGroup {
             "android_studio_opener", "vscode_opener", "xcode_opener"
         ], icon: "🛠️"),
         FeatureGroup(identifier: "git", title: "Git 工具", identifiers: [
-            "git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"
+            "git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"
         ], icon: "🔀"),
         FeatureGroup(identifier: "general", title: "文件与通用工具", identifiers: [
             "file-create", "command-shortcut-create", "open-readme", "terminal_open", "send-to",
@@ -415,6 +424,20 @@ private struct ManagerFeatureOrder {
         if !saved.contains("git-filter"),
            let anchor = saved.firstIndex(of: "github-init-push") {
             saved.insert("git-filter",
+                         at: anchor + 1)
+        }
+        // 旧版默认顺序把提交排在组尾。只迁移未改动的顺序，保留用户自定义的相对位置。
+        let previous = ["git-pull", "git-push", "git-rollback", "git_remote",
+                        "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"]
+        let added = ["git-add", "git-add-commit", "git-add-commit-push"]
+        if !saved.contains(where: added.contains),
+           let anchor = saved.firstIndex(of: "git-pull") {
+            var inserted = added
+            if saved.filter({ previous.contains($0) }) == previous {
+                saved.removeAll { $0 == "git_empty_commit_push" }
+                inserted.append("git_empty_commit_push")
+            }
+            saved.insert(contentsOf: inserted,
                          at: anchor + 1)
         }
         return FeatureGroup.all.map { group in
@@ -5151,7 +5174,10 @@ final class ManagerPanelPreferences {
         "Split file": "ཡིག་ཆ་ཁ་གྱེས།",
         "Clean Android / OpenHarmony builds": "Android / OpenHarmony བཟོ་སྐྲུན་ཐོན་རྫས་གཙང་སེལ།",
         "Update code map (.codegraph)": "ཚབ་ཨང་ས་ཁྲ་ (.codegraph) གསར་བཅོས།",
-        "Create empty commit and push in terminal": "མཐའ་སྣེ་ནང་འབུལ་བ་སྟོང་པ་བཟོས་ནས་ཡར་སྐྱེལ།",
+        "Add only": "སྣོན་པ་ཁོ་ན།",
+        "add+commit": "add+commit",
+        "add+commit+push": "add+commit+push",
+        "commit+push": "commit+push",
         "Disable CocoaPods build sandbox": "CocoaPods བཟོ་སྐྲུན་གྱི་ལོགས་འཇོག་ཁོར་ཡུག་སྒོ་རྒྱག",
         "Install CocoaPods": "CocoaPods སྒྲིག་འཇུག",
         "CocoaPods source: CDN → GitHub": "CocoaPods ཁུངས། CDN → GitHub",
@@ -5254,7 +5280,6 @@ final class ManagerPanelPreferences {
         "📤 Import Web dependencies": "📤 དྲ་ངོས་བརྟེན་འབྲེལ་ནང་འདྲེན།",
         "📤 Import native build caches": "📤 མ་ལག་ཐད་ཀའི་བཟོ་སྐྲུན་གནས་སྐབས་གསོག་འཇོག་ནང་འདྲེན།",
         "📤 Import Flutter project dependencies": "📤 Flutter ལས་གཞིའི་བརྟེན་འབྲེལ་ནང་འདྲེན།",
-        "📤 Create empty commit and push": "📤 ནང་དོན་མེད་པའི་འབུལ་བ་བཟོས་ཏེ་ཕར་སྐྱེལ།",
         "📥 Install Flutter dependencies (pub get)": "📥 Flutter བརྟེན་འབྲེལ་སྒྲིག་འཇུག (pub get)",
         "📥 Import private Flutter project dependencies": "📥 Flutter ལས་གཞིའི་སྒེར་གྱི་མཛོད་བརྟེན་འབྲེལ་ནང་འདྲེན།",
         "📥 Fetch Flutter Pub dependencies": "📥 Flutter Pub བརྟེན་འབྲེལ་ལེན།",
@@ -5597,7 +5622,10 @@ final class ManagerPanelPreferences {
         "Split file": "ファイルを分割",
         "Clean Android / OpenHarmony builds": "Android / OpenHarmony ビルドを削除",
         "Update code map (.codegraph)": "コードマップを更新（.codegraph）",
-        "Create empty commit and push in terminal": "ターミナルで空のコミットを作成して Push",
+        "Add only": "追加のみ",
+        "add+commit": "add+commit",
+        "add+commit+push": "add+commit+push",
+        "commit+push": "commit+push",
         "Disable CocoaPods build sandbox": "CocoaPods のビルドサンドボックスを無効化",
         "Install CocoaPods": "CocoaPods をインストール",
         "CocoaPods source: CDN → GitHub": "CocoaPods ソース：CDN → GitHub",
@@ -5700,7 +5728,6 @@ final class ManagerPanelPreferences {
         "📤 Import Web dependencies": "📤 Web の依存関係をインポート",
         "📤 Import native build caches": "📤 ネイティブビルドキャッシュをインポート",
         "📤 Import Flutter project dependencies": "📤 Flutter プロジェクトの依存関係をインポート",
-        "📤 Create empty commit and push": "📤 空のコミットを作成して Push",
         "📥 Install Flutter dependencies (pub get)": "📥 Flutter の依存関係をインストール（pub get）",
         "📥 Import private Flutter project dependencies": "📥 Flutter プロジェクトの非公開依存関係をインポート",
         "📥 Fetch Flutter Pub dependencies": "📥 Flutter Pub の依存関係を取得",
@@ -6043,7 +6070,10 @@ final class ManagerPanelPreferences {
         "Split file": "Scinder le fichier",
         "Clean Android / OpenHarmony builds": "Nettoyer les compilations Android / OpenHarmony",
         "Update code map (.codegraph)": "Mettre à jour la carte du code (.codegraph)",
-        "Create empty commit and push in terminal": "Créer un commit vide et pousser dans le terminal",
+        "Add only": "Ajouter seulement",
+        "add+commit": "add+commit",
+        "add+commit+push": "add+commit+push",
+        "commit+push": "commit+push",
         "Disable CocoaPods build sandbox": "Désactiver le bac à sable de compilation CocoaPods",
         "Install CocoaPods": "Installer CocoaPods",
         "CocoaPods source: CDN → GitHub": "Source CocoaPods : CDN → GitHub",
@@ -6146,7 +6176,6 @@ final class ManagerPanelPreferences {
         "📤 Import Web dependencies": "📤 Importer les dépendances Web",
         "📤 Import native build caches": "📤 Importer les caches de compilation natifs",
         "📤 Import Flutter project dependencies": "📤 Importer les dépendances du projet Flutter",
-        "📤 Create empty commit and push": "📤 Créer un commit vide et pousser",
         "📥 Install Flutter dependencies (pub get)": "📥 Installer les dépendances Flutter (pub get)",
         "📥 Import private Flutter project dependencies": "📥 Importer les dépendances privées du projet Flutter",
         "📥 Fetch Flutter Pub dependencies": "📥 Récupérer les dépendances Flutter Pub",
@@ -6489,7 +6518,10 @@ final class ManagerPanelPreferences {
         "Split file": "Dividir archivo",
         "Clean Android / OpenHarmony builds": "Limpiar compilaciones de Android / OpenHarmony",
         "Update code map (.codegraph)": "Actualizar mapa del código (.codegraph)",
-        "Create empty commit and push in terminal": "Crear commit vacío y enviar desde el terminal",
+        "Add only": "Solo añadir",
+        "add+commit": "add+commit",
+        "add+commit+push": "add+commit+push",
+        "commit+push": "commit+push",
         "Disable CocoaPods build sandbox": "Desactivar el aislamiento de compilación de CocoaPods",
         "Install CocoaPods": "Instalar CocoaPods",
         "CocoaPods source: CDN → GitHub": "Fuente de CocoaPods: CDN → GitHub",
@@ -6592,7 +6624,6 @@ final class ManagerPanelPreferences {
         "📤 Import Web dependencies": "📤 Importar dependencias Web",
         "📤 Import native build caches": "📤 Importar cachés de compilación nativa",
         "📤 Import Flutter project dependencies": "📤 Importar dependencias del proyecto Flutter",
-        "📤 Create empty commit and push": "📤 Crear commit vacío y enviar",
         "📥 Install Flutter dependencies (pub get)": "📥 Instalar dependencias de Flutter (pub get)",
         "📥 Import private Flutter project dependencies": "📥 Importar dependencias privadas del proyecto Flutter",
         "📥 Fetch Flutter Pub dependencies": "📥 Obtener dependencias de Flutter Pub",
@@ -6935,7 +6966,10 @@ final class ManagerPanelPreferences {
         "Split file": "Datei aufteilen",
         "Clean Android / OpenHarmony builds": "Android-/OpenHarmony-Builds bereinigen",
         "Update code map (.codegraph)": "Codekarte aktualisieren (.codegraph)",
-        "Create empty commit and push in terminal": "Leeren Commit erstellen und im Terminal pushen",
+        "Add only": "Nur hinzufügen",
+        "add+commit": "add+commit",
+        "add+commit+push": "add+commit+push",
+        "commit+push": "commit+push",
         "Disable CocoaPods build sandbox": "CocoaPods-Build-Sandbox deaktivieren",
         "Install CocoaPods": "CocoaPods installieren",
         "CocoaPods source: CDN → GitHub": "CocoaPods-Quelle: CDN → GitHub",
@@ -7038,7 +7072,6 @@ final class ManagerPanelPreferences {
         "📤 Import Web dependencies": "📤 Web-Abhängigkeiten importieren",
         "📤 Import native build caches": "📤 Native Build-Caches importieren",
         "📤 Import Flutter project dependencies": "📤 Flutter-Projektabhängigkeiten importieren",
-        "📤 Create empty commit and push": "📤 Leeren Commit erstellen und pushen",
         "📥 Install Flutter dependencies (pub get)": "📥 Flutter-Abhängigkeiten installieren (pub get)",
         "📥 Import private Flutter project dependencies": "📥 Private Flutter-Projektabhängigkeiten importieren",
         "📥 Fetch Flutter Pub dependencies": "📥 Flutter-Pub-Abhängigkeiten abrufen",
@@ -7381,7 +7414,10 @@ final class ManagerPanelPreferences {
         "Split file": "Разделить файл",
         "Clean Android / OpenHarmony builds": "Очистить результаты сборки Android / OpenHarmony",
         "Update code map (.codegraph)": "Обновить карту кода (.codegraph)",
-        "Create empty commit and push in terminal": "Создать пустой коммит и отправить в терминале",
+        "Add only": "Только добавить",
+        "add+commit": "add+commit",
+        "add+commit+push": "add+commit+push",
+        "commit+push": "commit+push",
         "Disable CocoaPods build sandbox": "Отключить песочницу сборки CocoaPods",
         "Install CocoaPods": "Установить CocoaPods",
         "CocoaPods source: CDN → GitHub": "Источник CocoaPods: CDN → GitHub",
@@ -7484,7 +7520,6 @@ final class ManagerPanelPreferences {
         "📤 Import Web dependencies": "📤 Импортировать веб-зависимости",
         "📤 Import native build caches": "📤 Импортировать кеши нативных сборок",
         "📤 Import Flutter project dependencies": "📤 Импортировать зависимости проекта Flutter",
-        "📤 Create empty commit and push": "📤 Создать пустой коммит и отправить",
         "📥 Install Flutter dependencies (pub get)": "📥 Установить зависимости Flutter (pub get)",
         "📥 Import private Flutter project dependencies": "📥 Импортировать приватные зависимости проекта Flutter",
         "📥 Fetch Flutter Pub dependencies": "📥 Загрузить зависимости Flutter Pub",
@@ -7827,7 +7862,10 @@ final class ManagerPanelPreferences {
         "Split file": "파일 분할",
         "Clean Android / OpenHarmony builds": "Android / OpenHarmony 빌드 정리",
         "Update code map (.codegraph)": "코드 맵 업데이트 (.codegraph)",
-        "Create empty commit and push in terminal": "터미널에서 빈 커밋을 만들고 Push",
+        "Add only": "추가만",
+        "add+commit": "add+commit",
+        "add+commit+push": "add+commit+push",
+        "commit+push": "commit+push",
         "Disable CocoaPods build sandbox": "CocoaPods 빌드 샌드박스 비활성화",
         "Install CocoaPods": "CocoaPods 설치",
         "CocoaPods source: CDN → GitHub": "CocoaPods 소스: CDN → GitHub",
@@ -7930,7 +7968,6 @@ final class ManagerPanelPreferences {
         "📤 Import Web dependencies": "📤 Web 의존성 가져오기",
         "📤 Import native build caches": "📤 네이티브 빌드 캐시 가져오기",
         "📤 Import Flutter project dependencies": "📤 Flutter 프로젝트 의존성 가져오기",
-        "📤 Create empty commit and push": "📤 빈 커밋을 만들고 Push",
         "📥 Install Flutter dependencies (pub get)": "📥 Flutter 의존성 설치 (pub get)",
         "📥 Import private Flutter project dependencies": "📥 Flutter 프로젝트 비공개 의존성 가져오기",
         "📥 Fetch Flutter Pub dependencies": "📥 Flutter Pub 의존성 가져오기",
@@ -8312,7 +8349,10 @@ final class ManagerPanelPreferences {
     拆分文件|Split file
     清理 Android / OpenHarmony 构建产物|Clean Android / OpenHarmony builds
     更新代码地图（.codegraph）|Update code map (.codegraph)
-    在终端创建空白 Commit 并 Push|Create empty commit and push in terminal
+    仅add|Add only
+    add+commit|add+commit
+    add+commit+push|add+commit+push
+    commit+push|commit+push
     禁用 CocoaPods 构建沙盒|Disable CocoaPods build sandbox
     安装 CocoaPods|Install CocoaPods
     CocoaPods 源：CDN → GitHub|CocoaPods source: CDN → GitHub

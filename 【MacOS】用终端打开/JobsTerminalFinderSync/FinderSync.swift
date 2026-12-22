@@ -408,9 +408,9 @@ private enum TerminalAction: String {
         /// 更新目标文件夹代码地图请求失败
         case .codeGraphBootstrap:
             return "更新代码地图失败"
-        /// 在当前文件夹创建空白 Commit 并 Push 请求失败
+        /// 在当前文件夹执行 commit+push 请求失败
         case .gitEmptyCommitPush:
-            return "空白 Commit 并 Push 失败"
+            return "commit+push 失败"
         }
     }
 }

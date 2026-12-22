@@ -166,10 +166,15 @@ function main() {
   const bundled = fs.readFileSync(path.join(bundle, 'MarkdownToc.mjs'));
   const before = new Map(metadata.map(file => [file, stat(file) ? read(file) : null]));
   if (before.get(tool) && !before.get(tool).equals(bundled)) {
-    const digest = createHash('sha256').update(before.get(tool)).digest('hex');
-    if (digest !== '7afc1243a89f5acc2709574ab90d704884bb2415c90853252d0780c94ae636d8' &&
-        decode(before.get(tool)).replaceAll('\r\n', '\n') !== decode(bundled).replaceAll('\r\n', '\n')) {
-      throw new Error('现有转换工具与随包版本不同，已停止，未执行目标目录脚本。');
+    // 只忽略检出造成的换行差异。确认覆盖不授予未知脚本执行权限。
+    const existing = decode(before.get(tool)).replaceAll('\r\n', '\n');
+    const digest = createHash('sha256').update(existing).digest('hex');
+    const knownVersions = [
+      '7afc1243a89f5acc2709574ab90d704884bb2415c90853252d0780c94ae636d8', // SwiftUI 基准版
+      '6c06f54d0007b1ae7ca100baf4c4c72472081b112b7cb7b957136a6265b4c535', // JobsSkills 目录与行数模板
+    ];
+    if (!knownVersions.includes(digest) && existing !== decode(bundled).replaceAll('\r\n', '\n')) {
+      throw new Error('无法识别现有转换工具（按 LF 计算的 SHA-256 为 ' + digest + '）。已保留原文件，未执行目标目录脚本。请核对 ' + tool + ' 的来源。');
     }
   }
   const previous = before.get(manifest) ? JSON.parse(decode(before.get(manifest))) : { version: 1, files: [] };

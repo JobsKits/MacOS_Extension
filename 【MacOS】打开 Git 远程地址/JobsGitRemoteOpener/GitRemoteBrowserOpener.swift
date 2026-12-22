@@ -21,6 +21,11 @@ struct GitRemoteBrowserOpener {
         guard !remotes.isEmpty else {
             throw failure("仓库没有配置 remote：\(folderURL.path)")
         }
+        try open(remotes: remotes)
+    }
+
+    /// 统一菜单已检查过远端列表，直接沿用同一批地址。
+    func open(remotes: [Remote]) throws {
         if remotes.count == 1 {
             let webURL = try GitRemoteResolver().webURL(forRemoteURLString: remotes[0].address)
             guard NSWorkspace.shared.open(webURL) else {

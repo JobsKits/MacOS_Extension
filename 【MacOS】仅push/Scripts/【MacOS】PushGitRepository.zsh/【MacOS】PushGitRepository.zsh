@@ -1,6 +1,6 @@
 #!/bin/zsh -f
-# ⏫ 仅push。为选中的工作树查询 origin，推送用户确认的同名本地分支。
-# 回车开始，左键返回，Ctrl+C 取消。无需再次建仓、暂存或提交。
+# Git 操作。按 Finder 传入的动作引导配置远端、暂存、提交或推送。
+# 默认仅 push。所有写操作限定在已核验的工作树内。
 # shell: zsh
 # >>> Jobs terminal style protection v1 >>>
 # 临时保护当前终端配色，业务进程自行管理原有退出清理。
@@ -528,7 +528,11 @@ SCRIPT_DIR="${SCRIPT_PATH:h}"
 LOG_ROOT="${TMPDIR:-/tmp}"
 LOG_FILE=""
 REPLY=""
+ACTION="${JOBS_GIT_ACTION:-git-push}"
 BRANCH=""
+DEST_BRANCH=""
+COMMIT_ID=""
+REMOTE_NAME="origin"
 REMOTE_URL=""
 PUSH_URL=""
 typeset -a HEADS
@@ -564,12 +568,41 @@ show_script_intro_and_wait() {
         LINK=$'\033[32;4m'
         RESET=$'\033[0m'
     fi
-    report "$GREEN" "${JOBS_GIT_PUSH_MENU_TITLE:-⏫ 仅push}"
+    local title=''
+    case "$ACTION" in
+        git-push) title='⏫ 仅push' ;;
+        git-add) title='➕ 仅add' ;;
+        git-add-commit) title='📝 add+commit' ;;
+        git-add-commit-push) title='🚀 add+commit+push' ;;
+        git_empty_commit_push) title='📤 commit+push' ;;
+        git_remote) title='🌐 打开 Git 远程地址' ;;
+        git_remote_copier) title='🔗 复制 Git 远程地址' ;;
+        *) stop_task '无法识别 Git 操作。' 2 ;;
+    esac
+    report "$GREEN" "${JOBS_GIT_PUSH_MENU_TITLE:-$title}"
     report "$BODY" "目标文件夹　${(V)1:-未指定}"
-    report "$BODY" '1、查询 origin，有分支时用 fzf 单选，没有分支时输入分支名，默认 main。'
-    report "$BODY" '2、确认即推送同名本地分支并设置上游。不新建提交、不切换分支。查询或推送未成功时按回车重试，成功后询问是否打开远端。'
+    case "$ACTION" in
+        git-push)
+            report "$BODY" '1、查询 origin，有分支时用 fzf 单选，没有分支时输入分支名，默认 main。'
+            report "$BODY" '2、确认即推送同名本地分支并设置上游。不新建提交、不切换分支。查询或推送未成功时按回车重试，成功后询问是否打开远端。' ;;
+        git_remote|git_remote_copier)
+            report "$BODY" '1、当前工作树没有远端。粘贴已有地址，或直接回车后确认创建 GitHub 公开空仓库。'
+            report "$BODY" '2、写入 origin 后继续所选操作，不暂存、不提交、不推送。' ;;
+        *)
+            if [[ "$ACTION" == git_empty_commit_push ]]; then
+                report "$BODY" '1、只提交当前暂存区，不自动 add。'
+            else
+                report "$BODY" '1、执行 git add -A，暂存整个工作树的新增、修改和删除，包含未被忽略的隐藏文件。'
+            fi
+            case "$ACTION" in
+                git-add) report "$BODY" '2、只暂存，不提交、不推送。' ;;
+                git-add-commit) report "$BODY" '2、输入提交说明，直接回车使用空说明。无改动也会创建提交，不推送。' ;;
+                *) report "$BODY" '2、输入提交说明，直接回车使用空说明。无改动也会创建提交。确认后推送到上游，无上游用 origin 同名分支，失败按回车重试。' ;;
+            esac ;;
+    esac
     report "$BODY" "3、Ctrl+C 可停止，已完成的操作会保留。日志位于 ${LOG_ROOT%/}/JobsGitPusher.*"
     [[ -t 0 && -t 1 ]] || stop_task '请在交互终端运行。' 2
+    [[ "$ACTION" != git_remote && "$ACTION" != git_remote_copier ]] || return 0
     while true; do
         ask '直接回车开始，Ctrl+C 取消。'
         [[ -z "$REPLY" ]] && break
@@ -824,18 +857,23 @@ run_git_push() {
     report "$BODY" "文件 $total/$total 已核对，准备推送。对象数、累计字节和写入速率以 Git 报告为准。"
     # 只重试传输，始终使用第一次确认的提交、分支和目的地。
     while true; do
-        check_repository
-        check_origin
+        if [[ "$ACTION" == git-push ]]; then
+            check_repository
+            check_origin
+        else
+            verify_commit_target
+            resolve_destination
+        fi
         [[ "$(command git rev-parse --verify "$ref^{commit}")" == "$snapshot" ]] ||
             stop_task '待推送的分支或提交已变化，已停止推送。'
         progress_start="$EPOCHSECONDS"
-        LC_ALL=C command git push -u --progress --no-follow-tags --recurse-submodules=no -- origin "$ref:$ref" 2>&1 | git_push_receive "$total"
+        LC_ALL=C command git push -u --progress --no-follow-tags --recurse-submodules=no -- "$REMOTE_NAME" "${ref}:refs/heads/${DEST_BRANCH:-$1}" 2>&1 | git_push_receive "$total"
         codes=("${pipestatus[@]}")
         if (( ! codes[1] )); then
             (( ! codes[2] )) || report "$YELLOW" '⚠ Git 已推送成功，但进度输出不完整。'
             return 0
         fi
-        confirm_retry "$codes[1]" "推送失败。保留提交 ${snapshot[1,12]} 和目标 origin/$BRANCH。" '推送'
+        confirm_retry "$codes[1]" "推送失败。保留提交 ${snapshot[1,12]} 和目标 $REMOTE_NAME/${DEST_BRANCH:-$BRANCH}。" '推送'
     done
 }
 
@@ -859,11 +897,11 @@ check_repository() {
 # 保留 Git 配置的实际推送目的地，展示时去掉 URL 凭据和查询参数。
 check_origin() {
     local fetch="" push=""
-    fetch="$(command git remote get-url origin 2>/dev/null)" &&
-        push="$(command git remote get-url --push --all origin 2>/dev/null)" &&
-        [[ -n "$fetch" && -n "$push" ]] || stop_task '未配置 origin，请先添加远程仓库。'
+    fetch="$(command git remote get-url -- "$REMOTE_NAME" 2>/dev/null)" &&
+        push="$(command git remote get-url --push --all -- "$REMOTE_NAME" 2>/dev/null)" &&
+        [[ -n "$fetch" && -n "$push" ]] || stop_task "未配置 $REMOTE_NAME，请先通过打开或复制 Git 远程地址添加远端。"
     [[ -z "$REMOTE_URL" || ( "$REMOTE_URL" == "$fetch" && "$PUSH_URL" == "$push" ) ]] ||
-        stop_task 'origin 的地址已改变，请重新选择。'
+        stop_task "$REMOTE_NAME 的地址已改变，请重新选择。"
     REMOTE_URL="$fetch"
     PUSH_URL="$push"
 }
@@ -970,11 +1008,217 @@ push_branch() {
     report "$GREEN" "✔ 已同步至 origin/$BRANCH 并设置上游。"
     offer_remote_page "$(push_web_url "$PUSH_URL")"
 }
-# 只推送已有提交，不修改文件、暂存区和当前分支。
+# 只在仓库仍无远端时操作，避免在终端等待期间覆盖其它工具刚写入的配置。
+require_no_remote() {
+    local remotes=''
+    check_repository
+    remotes="$(command git remote)" || stop_task '无法读取远端列表。'
+    [[ -z "$remotes" ]] || stop_task '仓库已配置远端，未覆盖。请重新右键。'
+}
+
+# 使用已有 GitHub CLI 身份。显式指定 github.com，不从所选目录或上层 Git 仓库推断账号。
+github_account() {
+    GH_BIN="$(whence -p gh)" || GH_BIN=''
+    [[ -x "$GH_BIN" ]] || GH_BIN=/opt/homebrew/bin/gh
+    [[ -x "$GH_BIN" ]] || GH_BIN=/usr/local/bin/gh
+    [[ -x "$GH_BIN" ]] || stop_task '需要 GitHub CLI，请先运行 brew install gh 和 gh auth login --hostname github.com。'
+    export GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 GH_PAGER=cat
+    unset GH_DEBUG
+    local login_pattern='^[A-Za-z0-9][A-Za-z0-9_-]*$'
+    ACCOUNT="$("$GH_BIN" api --hostname github.com user --jq .login 2>/dev/null)" &&
+        [[ "$ACCOUNT" =~ "$login_pattern" ]] ||
+        stop_task '无法确认 GitHub 账号，请检查网络和 gh auth status --hostname github.com，必要时先运行 gh auth login。'
+    report "$BODY" "将在 GitHub 账号 $ACCOUNT 下创建公开空仓库。确认名称后立即创建，任何人都可查看。"
+}
+# 文件夹名和手填名称使用同一套规则，不改写非法字符。
+valid_repository_name() {
+    local LC_ALL=C valid='^[A-Za-z0-9._-]{1,100}$'
+    [[ "$1" =~ "$valid" && "$1" != . && "$1" != .. && "${1:l}" != *.git ]]
+}
+read_name() {
+    local default_name="${PWD:t}" prompt
+    if valid_repository_name "$default_name"; then
+        prompt="GitHub 仓库名（默认：$default_name，直接回车即创建）　"
+    else
+        default_name=''
+        prompt='GitHub 仓库名（文件夹名不符合规则，请手动输入，回车即创建）　'
+    fi
+    while true; do
+        drain_pending_input 0.05
+        ask "$prompt"
+        NAME="${REPLY:-$default_name}"
+        if valid_repository_name "$NAME"; then
+            return 0
+        fi
+        report "$YELLOW" '⚠ 请输入 1 至 100 个英文字母、数字、点、短横线或下划线。不能使用 .、.. 或以 .git 结尾。'
+    done
+}
+# 只在明确的名称冲突或非法名称时重问。请求断开时可能已成功，不能自动重复创建。
+create_remote() {
+    local response='' expected=''
+    while true; do
+        read_name
+        require_no_remote
+        expected="https://github.com/$ACCOUNT/$NAME"
+        if response="$("$GH_BIN" api --hostname github.com --method POST user/repos \
+            --raw-field "name=$NAME" --field private=false --field auto_init=false \
+            --jq 'select(.private == false and .visibility == "public") | .html_url' 2>&1)"; then
+            [[ "$response" == "$expected" ]] ||
+                stop_task "创建请求已返回，但无法核实仓库地址或可见性。请先核对 $expected，勿重复创建。"
+            WEB_URL="$response"
+            report "$GREEN" '✔ 已创建 GitHub 公开仓库。'
+            report "$LINK" "$WEB_URL"
+            return 0
+        fi
+        case "${response:l}" in
+            *401*|*403*|*429*|*'rate limit'*|*abuse*)
+                stop_task 'GitHub 拒绝了请求，请检查登录、建仓权限或 API 速率限制。' ;;
+            *422*name*|*name*422*|*'name already exists'*)
+                report "$YELLOW" '⚠ GitHub 未接受此名称，可能已被占用，请更换仓库名。' ;;
+            *) stop_task "创建请求未获确认，请先核对 $expected 和网络状态，避免重复创建。" ;;
+        esac
+    done
+}
+
+
+# 接受常用的 Git 网络地址。HTTP 凭据、密码和查询参数均不得写入配置。
+remote_page() {
+    local address="$1" page='' authority='' port=''
+    [[ "$address" != *[\?\#]* && "$address" != *[[:cntrl:][:space:]\\]* ]] || return 1
+    case "$address" in
+        https://*|http://*|ssh://*|git://*)
+            authority="${address#*://}"
+            authority="${authority%%/*}"
+            if [[ "$address" == ssh://* ]]; then
+                [[ "$authority" != *@* || "${authority%@*}" == [[:alnum:]_.-]## ]] || return 1
+            else
+                [[ "$authority" != *@* ]] || return 1
+            fi
+            if [[ "$authority" == *:[0-9]## ]]; then
+                port="${authority##*:}"
+                (( ${#port} <= 5 && 10#$port >= 1 && 10#$port <= 65535 )) || return 1
+            fi ;;
+        *@*:*) ;;
+        *) return 1 ;;
+    esac
+    page="$(push_web_url "$address")" || return 1
+    [[ "${page:l}" != *'%2e'* && "${page:l}" != *'%2f'* && "${page:l}" != *'%5c'* ]] || return 1
+    print -r -- "$page"
+}
+configure_remote() {
+    local address='' page='' stored=''
+    require_no_remote
+    while true; do
+        drain_pending_input 0.05
+        ask '请粘贴 Git 远程地址（直接回车进入 GitHub 建仓确认）　'
+        address="$REPLY"
+        if [[ -z "$address" ]]; then
+            drain_pending_input 0.05
+            ask '是否创建 GitHub 公开空仓库并写入 origin？直接回车同意，输入任意字符再回车取消。'
+            [[ -z "$REPLY" ]] || stop_task '已取消，未创建或写入远端。' 130
+            require_no_remote
+            github_account
+            create_remote
+            page="$WEB_URL"
+            address="$page.git"
+            break
+        fi
+        page="$(remote_page "$address")" && break
+        report "$YELLOW" '⚠ 请使用 HTTPS 或 SSH 仓库地址，不要包含密码、令牌、查询参数或片段。'
+    done
+    require_no_remote
+    command git remote add origin "$address" || stop_task '无法添加 origin，请检查本仓配置。'
+    stored="$(command git config --local --get-all remote.origin.url)" &&
+        [[ "$stored" == "$address" ]] || stop_task 'origin 写入结果无法核实，请检查仓库配置。'
+    report "$GREEN" '✔ 已写入 origin，未提交或推送。'
+    if [[ "$ACTION" == git_remote_copier ]]; then
+        print -rn -- "$address" | command pbcopy || stop_task '已配置远端，但复制失败。'
+        report "$GREEN" '✔ 已复制 Git 远程地址。'
+    else
+        report "$LINK" "$page"
+        command open "$page" || stop_task '已配置远端，但浏览器未能打开，请手动访问上面的地址。'
+    fi
+}
+
+# 提交组合只推送当前分支。未配置上游时用 origin 同名分支，拒绝不明确的映射。
+resolve_destination() {
+    local remote='' merge=''
+    remote="$(command git config --get-all "branch.$BRANCH.remote")" || remote=''
+    merge="$(command git config --get-all "branch.$BRANCH.merge")" || merge=''
+    if [[ -z "$remote" && -z "$merge" ]]; then
+        remote=origin
+        merge="refs/heads/$BRANCH"
+    fi
+    [[ -n "$remote" && "$remote" != (.|-*|*[[:space:][:cntrl:]]*) && "$merge" == refs/heads/* ]] &&
+        command git check-ref-format "$merge" ||
+        stop_task '当前分支的上游不明确，请先核对 Git 配置。'
+    [[ -z "$DEST_BRANCH" || ( "$REMOTE_NAME" == "$remote" && "refs/heads/$DEST_BRANCH" == "$merge" ) ]] ||
+        stop_task '当前分支的上游已改变，已停止推送。'
+    REMOTE_NAME="$remote"
+    DEST_BRANCH="${merge#refs/heads/}"
+    check_origin
+    [[ "$PUSH_URL" != *$'\n'* ]] || stop_task '推送地址不唯一，已停止推送。'
+}
+# 用户确认期间，不允许另一窗口切换分支、更新暂存区或替换待推送的提交。
+verify_commit_target() {
+    check_repository
+    [[ "$(command git symbolic-ref -q HEAD)" == "refs/heads/$BRANCH" &&
+       "$(command git rev-parse --verify -q HEAD)" == "$COMMIT_ID" ]] ||
+        stop_task '当前分支或提交已变化，请重新执行。'
+}
+stage_and_commit() {
+    local tree='' summary='' page='' marker='' location=''
+    check_repository
+    for marker in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
+        location="$(command git rev-parse --git-path "$marker")" || stop_task '无法核实当前 Git 状态。'
+        [[ ! -e "$location" ]] || stop_task '请先在终端完成或中止正在进行的合并、变基或拣选操作。'
+    done
+    [[ -z "$(command git ls-files -u)" ]] || stop_task '工作树存在未解决的冲突，已停止。'
+    if [[ "$ACTION" != git-add ]]; then
+        BRANCH="$(command git symbolic-ref -q HEAD)" || stop_task '当前 HEAD 未指向本地分支。'
+        BRANCH="${BRANCH#refs/heads/}"
+        COMMIT_ID="$(command git rev-parse --verify -q HEAD)" || COMMIT_ID=''
+        verify_commit_target
+        [[ "$ACTION" == git-add-commit ]] || resolve_destination
+    fi
+    if [[ "$ACTION" == git-add* ]]; then
+        command git add -A -- . || stop_task '暂存失败，已停止。请检查暂存区。'
+        report "$GREEN" '✔ 已暂存整个工作树的改动。'
+    fi
+    summary="$(command git diff --cached --shortstat)" || stop_task '无法读取暂存区。'
+    report "$BODY" "暂存区　${summary:-无改动}"
+    [[ "$ACTION" != git-add ]] || return 0
+    tree="$(command git write-tree)" || stop_task '存在冲突或暂存区不可用，已停止。'
+    drain_pending_input 0.05
+    ask '请输入提交说明（直接回车使用空说明，无改动也会创建提交）　'
+    verify_commit_target
+    [[ "$ACTION" == git-add-commit ]] || resolve_destination
+    [[ "$(command git write-tree)" == "$tree" ]] || stop_task '暂存区已变化，请重新核对后提交。'
+    command git commit --allow-empty --allow-empty-message -m "$REPLY" || stop_task '提交失败，未推送。'
+    COMMIT_ID="$(command git rev-parse --verify HEAD)" || stop_task '无法核实新提交。'
+    report "$GREEN" "✔ 已提交 ${COMMIT_ID[1,12]}。"
+    [[ "$ACTION" != git-add-commit ]] || return 0
+    verify_commit_target
+    resolve_destination
+    page="$(push_web_url "$PUSH_URL")" || page=''
+    [[ -z "$page" ]] || report "$LINK" "$page"
+    drain_pending_input 0.05
+    ask "是否推送 $BRANCH → $REMOTE_NAME/$DEST_BRANCH？直接回车推送，输入任意字符再回车仅保留本地提交。"
+    [[ -z "$REPLY" ]] || return 0
+    run_git_push "$BRANCH"
+    report "$GREEN" "✔ 已同步至 $REMOTE_NAME/$DEST_BRANCH 并设置上游。"
+    offer_remote_page "$page"
+}
+
 main() {
-    show_script_intro_and_wait "$@" # 核对右键目标。
-    prepare_target "$@" # 绑定目标和运行日志。
-    choose_branch # 实时查询 origin 并选择分支。
-    push_branch # 按同名分支推送并设置上游。
+    show_script_intro_and_wait "$@" # 在执行前说明范围。
+    prepare_target "$@" # 绑定右键目标。
+    case "$ACTION" in
+        git_remote|git_remote_copier) configure_remote ;;
+        git-push)
+            choose_branch
+            push_branch ;;
+        *) stage_and_commit ;;
+    esac
 }
 main "$@"

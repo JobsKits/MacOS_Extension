@@ -19,13 +19,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：38（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：39（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 **使用面板**　双击 [JobsFinderManager.app](./JobsFinderManager.app)。请保留整个 `MacOS@Extension` 目录，管理器要读取同级的 [Scripts](../Scripts/README.md) 和功能包。管理面板默认空选，打开窗口不会安装、卸载或清理。
 
 ## 一、<span id="sources">源码和成品</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-**双端管理面板**　点击截图查看原图。Windows 图为新版面板实拍，194 个安装项均已显示图标。
+macOS 总面板分 18 组，共 224 个可选功能。「Git 工具」的 14 个开关包括三项建仓、配置过滤器和十项[Git 操作](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>)。「仅add」对应 `git-add`、「add+commit」对应 `git-add-commit`、「add+commit+push」对应 `git-add-commit-push`、「commit+push」对应 `git_empty_commit_push`。四个开关均可单独勾选，更新和卸载保留同组其他选择。
+
+**双端管理面板**　点击截图查看原图。Windows 面板提供 197 项可选功能。
 
 | 操作 | **macOS · Finder** | **Windows · 资源管理器** |
 | --- | --- | --- |

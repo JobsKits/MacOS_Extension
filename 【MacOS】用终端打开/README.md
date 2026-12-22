@@ -38,7 +38,7 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：253（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：248（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 `JobsTerminalOpener` 是一个 [**Swift**](https://www.swift.org/) macOS App + Finder Sync Extension 工程。六个现行菜单共用一个扩展，首次安装时可以逐项勾选；App 保留九项配置供原动作兼容，修改本包当前功能后不需要重新编译。
 
@@ -46,7 +46,7 @@
 
 **侧边栏：** 收藏的真实本地文件夹也可使用“用终端打开”；工程符合条件时提供构建清理及代码地图。菜单与点击都只读取右键目标，不使用主区域选中项。文件内容、拆分与合并仍按普通文件选择提供。
 
-> **本工程提供 6 个 Finder 菜单功能：`用终端打开`｜`用终端查看文件内容`｜`合并分卷`｜`拆分文件`｜`清理 Android / OpenHarmony 构建产物`｜`更新代码地图（.codegraph）`。** `Pod Install` 和 iOS 构建清理进入 [JobsIOSTools](<../【MacOS】iOS 开发辅助工具/README.md>) 子菜单，空白 Commit 并 Push 进入 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 的“Git操作”；Flutter 完整工程清理由 [JobsFlutterTools](<../【MacOS】Flutter 工具/README.md>) 提供。宿主提供九项配置，含原六项动作兼容。
+> **本工程提供 6 个 Finder 菜单功能：`用终端打开`｜`用终端查看文件内容`｜`合并分卷`｜`拆分文件`｜`清理 Android / OpenHarmony 构建产物`｜`更新代码地图（.codegraph）`。** `Pod Install` 和 iOS 构建清理进入 [JobsIOSTools](<../【MacOS】iOS 开发辅助工具/README.md>) 子菜单，commit+push 进入 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 的“Git操作”；Flutter 完整工程清理由 [JobsFlutterTools](<../【MacOS】Flutter 工具/README.md>) 提供。宿主提供九项配置，含原六项动作兼容。
 
 ![image-20260628203344107](./assets/image-20260628203344107.png)
 
@@ -59,7 +59,7 @@
 - Flutter 根目录的依赖和完整清理操作进入 `Flutter开发相关辅助工具`；本扩展提供单独的 Android / OpenHarmony 两平台清理。
 - 右键 Flutter、Android 或 OpenHarmony 工程文件夹，或在这些工程根目录内部空白处右键时，显示 `清理 Android / OpenHarmony 构建产物`。Flutter 入口只清两平台产物，保留 iOS、桌面平台与 Flutter 共享缓存；iOS 原生清理位于 iOS 辅助子菜单。点击后预览，输入 `CLEAN` 才删除对应产物。
 - 右键普通文件夹时，选择 `更新代码地图（.codegraph）`，在新终端阅读绿色说明，空回车开始更新。输入文字或空格后重新等待，缺失组件另行确认安装。
-- `在终端创建空白 Commit 并 Push` 位于 `Git操作` 子菜单，只对有效 Git 普通文件夹显示。统一包复用本工程的终端实现，执行前继续校验工作树、分支、暂存区和推送远程。
+- [commit+push](../【MacOS】commit+push/README.md) 位于「Git操作」子菜单，使用已有暂存区，提交说明由用户输入。
 - 依赖操作不会向父目录或子目录递归查找工程；右键位置不是对应工程的标准根目录时，不显示相关入口。
 - 除“合并分卷”要求完整多选外，其余入口只处理单个选中项；混组、缺卷或多选普通文件不显示合并。
 
@@ -102,7 +102,7 @@
 | [**CocoaPods**](https://cocoapods.org/) | 终端环境可执行 `pod install` | 菜单直接使用 Terminal 的现有交互 Shell 环境；工具缺失或安装失败时显示原生错误。 |
 | [**Flutter**](https://flutter.dev/) | 终端环境可执行 `flutter` | 只有使用 `flutter pub get` 入口时需要；命令不可用时，Terminal 会直接显示错误。 |
 | [**CodeGraph**](https://github.com/colbymchenry/codegraph) | 健康 CLI；需要安装时还检查实际上游依赖 | 健康 CLI 直接复用；缺失时经 [**Homebrew**](https://brew.sh/) 准备 Node/npm，再将官方 npm 包安装到用户独立目录。终端回车确认安装；Homebrew 自身缺失时另选系统或用户目录。 |
-| Git 空白推送 | 终端环境可执行 `git` | 当前文件夹必须在 Git 工作树内，当前分支可推送，且暂存区必须为空。 |
+| Git 操作 | 终端可执行 `git` | 通过[项目工具](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>)单独启用。 |
 | 本地文件目标 | 合并完整选中同组分卷，其余动作只选单个本地项目 | 不支持的选择、网络挂载异常或权限受限会隐藏菜单或报错。 |
 
 建议运行前先做基础自检：
@@ -140,7 +140,7 @@ git --version
 
 3、点击“保存功能选择”。Finder 扩展会在下一次生成右键菜单时读取新配置，关闭当前菜单并重新右键即可生效。
 
-4、原六项记录保留，但本包菜单只使用当前六项；Pod、Flutter 和空白 Commit 的旧勾选不会恢复外层入口。对应子菜单的功能选择使用各自包配置，仍受项目条件校验。
+4、原六项记录保留，但本包菜单只使用当前六项；Pod、Flutter 和 Git 提交的旧勾选不会恢复外层入口。对应子菜单的功能选择使用各自包配置，仍受项目条件校验。
 
 ### <span id="jobs-toc-heading-8" data-jobs-toc="v2">3.3、Xcode 手动运行 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -178,13 +178,12 @@ git --version
 - Finder 扩展和宿主 App 对 CocoaPods、Flutter 和 CodeGraph 共用目标类型校验；Git 管理状态、暂存区和远程信息则按“所有走终端”的边界，在 Terminal 内执行前现场校验。
 - CocoaPods iOS 工程只认当前目录同层的普通文件 `Podfile` 和 `*.xcodeproj` 目录包；不递归补齐，不要求已有 `*.xcworkspace`。Flutter 工程只认当前目录直接存在的 `pubspec.yaml`、`lib/` 和清单中的 `sdk: flutter` 声明。
 - CodeGraph 入口只对普通文件夹显示并执行；文件、Finder 包文件和其它非目录目标不显示入口，宿主 App 执行前也会再次拒绝。
-- 空白 Commit 的现行 Git 子菜单先检查 Git 管理状态；点击后复核，Terminal 再运行 `git rev-parse --is-inside-work-tree` 校验当前文件夹，非 Git 目录停止。本工程保留原 URL 动作，但不生成对应外层项。
+- 旧 Git 提交链接会提示从「Git操作」进入「commit+push」。当前脚本询问提交说明，直接回车留空。
 - 宿主 App 计算目标目录后，通过 `/usr/bin/osascript` 请求 `Terminal.app` 新开窗口；普通入口执行 `cd 目标目录`，Pod 入口直接发送单行 `cd -- <安全引用的目标路径> && pod install`，Flutter 依赖入口执行 `cd 目标目录 && flutter pub get`。
-- 空白 Commit 入口会先确认 Git 命令健康、当前目录在工作树内、当前处于正常分支、暂存区为空，并能确定上游或唯一推送远程。然后执行 `git commit --allow-empty -m 'chore: empty commit'` 和 `git push`；无上游时优先使用 `origin`，否则只在存在唯一远程时为当前分支建立上游。Push 失败时空白 Commit 保留在本地，Terminal 会打印提交哈希。
 - CodeGraph 入口先检查现有 CLI。启动失败时，在本次进程中用已安装的 Node.js 逐个复检。CLI 仍不可用时，经用户回车确认后检查 `CodeGraph → npm/Node.js → Homebrew → bash/curl/Command Line Tools` 的安装依赖。没有可用 Node/npm 时，通过 Homebrew 安装或修复当前 `node` 公式。Homebrew 缺失时先选择安装路径，精确输入 `YES` 使用官方系统安装器，其它输入或回车选择用户目录。安装和修复各尝试一次，复检失败即停止。
 - 已有地图默认执行 `codegraph sync`，CLI 报告索引过旧或未完成时执行 `codegraph index`，首次执行 `codegraph init --yes`。完成后用 `codegraph status --json` 核验项目路径、输出路径及索引状态。
-- 代码地图和空白 Commit 的多行脚本使用每次独立的私有 `.zsh` 载体，Terminal 只接收一条短启动命令，避免源码逐行回显为 `quote>`。载体在脚本结束时清理，不生成自动关闭窗口的 `.command ; exit;`；Pod 入口直接发送单行命令。
-- 新窗口由 `Terminal.app` 自己创建并加载用户终端配置。普通“用终端打开”和 `pod install` 会进入目标目录；代码地图和空白 Commit 命令在各自子进程内以目标目录工作，结束后不改父交互 Shell 的目录。
+- 代码地图 的多行脚本使用每次独立的私有 `.zsh` 载体，Terminal 只接收一条短启动命令，避免源码逐行回显为 `quote>`。载体在脚本结束时清理，不生成自动关闭窗口的 `.command ; exit;`；Pod 入口直接发送单行命令。
+- 新窗口由 `Terminal.app` 自己创建并加载用户终端配置。普通“用终端打开”和 `pod install` 会进入目标目录；代码地图 命令在各自子进程内以目标目录工作，结束后不改父交互 Shell 的目录。
 - 不复用正在执行任务的既有 Terminal 窗口；每次点击都会由 Terminal 新开一个窗口执行 `cd`。
 - 宿主 App 通过 URL Scheme 被 Finder 扩展唤起时只处理打开目录请求，不再展示主窗口。
 - Finder Sync Extension 保留 App Sandbox；本机自用版通过 `com.apple.security.temporary-exception.files.absolute-path.read-only` 给 `/` 增加只读例外。
@@ -202,7 +201,7 @@ cd -- '/path/to/iOS project' && pod install
 
 入口只负责发送命令，后续选源、输入提示、安装结果和错误均由 `pod` / `Podfile` 原生处理，使用 Terminal 现有环境；已有 Gem 环境也由终端本身处理。需要中止时按 `Ctrl+C`。
 
-传输回归编译真实 Swift 实现，使用注入调度器和交互 zsh 伪终端，验证 Pod 直接发送单行命令、特殊路径与原生交互；代码地图及空白 Commit 继续验证私有载体权限、调度失败与受控中断清理。不会打开真实 Terminal 或执行真实 Pod 操作。
+传输回归编译真实 Swift 实现，使用注入调度器和交互 zsh 伪终端，验证 Pod 直接发送单行命令、特殊路径与原生交互；代码地图 继续验证私有载体权限、调度失败与受控中断清理。不会打开真实 Terminal 或执行真实 Pod 操作。
 
 ### <span id="jobs-toc-heading-11" data-jobs-toc="v2">4.2、代码地图更新与缺失组件安装 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -265,8 +264,8 @@ cd -- '/path/to/iOS project' && pod install
   - 重新点击 App 内的 `重新启用扩展`，再重启 Finder。
 
 - 新窗口出现大量 `quote>`：
-  - 这是交互 zsh 解析多行引号时的续行提示。新版 Pod 直接发送单行 `cd -- <安全引用的目标路径> && pod install`；代码地图和空白 Commit 发送单行启动命令，由子进程读取私有 `.zsh` 文件。
-  - 更新已经安装的 `JobsTerminalOpener` 构建后重新右键启动；代码地图和空白 Commit 的载体会在结束、失败或受控中断时清理，终端窗口保留。
+  - 这是交互 zsh 解析多行引号时的续行提示。新版 Pod 直接发送单行 `cd -- <安全引用的目标路径> && pod install`；代码地图 发送单行启动命令，由子进程读取私有 `.zsh` 文件。
+  - 更新已经安装的 `JobsTerminalOpener` 构建后重新右键启动；代码地图 的载体会在结束、失败或受控中断时清理，终端窗口保留。
 
 - 依赖操作没有出现在右键菜单：
   - 先打开 `JobsTerminalOpener` App，确认对应功能已勾选并点击“保存功能选择”；也可以重新运行上级安装脚本改变初始组合。
@@ -284,11 +283,7 @@ cd -- '/path/to/iOS project' && pod install
   - 查看 Terminal 中 `pod` / `Podfile` 的原生提示，按目标项目要求处理环境、来源或网络问题；需要中止时按 `Ctrl+C`。
   - 如果仍出现旧版确认、升级或自检界面，重新构建并安装 `JobsTerminalOpener`，再重新右键启动；已打开的旧终端任务不会自动更新。
 
-- 空白 Commit 并 Push 失败：
-  - 确认右键目标是普通文件夹，且当前文件夹位于 Git 工作树内。
-  - 暂存区有内容时会主动停止，避免把文件变更带入空白 Commit；先处理或取消暂存内容后再执行。
-  - detached HEAD、无上游且远程不唯一、Git 用户信息未配置或网络鉴权失败都会保留明确的 Terminal 输出。
-  - Commit 已创建但 Push 失败时，不自动回滚本地历史；根据 Terminal 打印的哈希修复远程或鉴权后重新 Push。
+- 「commit+push」失败时，检查当前分支、远端和鉴权。提交成功后会询问是否推送，回车推送，输入任意字符只保留本地提交。推送失败时按回车只重试推送，详见[操作说明](../【MacOS】commit+push/README.md#usage)。
 
 - 查看扩展调试日志：
 

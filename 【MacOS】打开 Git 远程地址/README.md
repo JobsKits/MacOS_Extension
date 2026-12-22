@@ -12,7 +12,7 @@
 - [🔥 前言](#jobs-toc-heading-1)
 - [一、适用场景](#jobs-toc-heading-2)
 - [二、环境先决条件](#jobs-toc-heading-3)
-- [三、运行方式](#jobs-toc-heading-4)
+- [三、独立工程调试](#jobs-toc-heading-4)
 - [四、实现边界](#jobs-toc-heading-5)
 - [五、排查说明](#jobs-toc-heading-6)
 - [六、安装与卸载](#install-uninstall)
@@ -27,9 +27,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：108（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：131（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-`JobsGitRemoteOpener` 是一个 [**Swift**](https://www.swift.org/) macOS App + Finder Sync Extension 工程，用来把“打开 Git 远程地址”放到 Finder 右键一级菜单区域。
+在 Finder 中右键仓库目录或工作树中的子目录，选择「Git操作 → 打开 Git 远程地址」。默认浏览器会打开仓库网页。刚执行过 `git init` 的目录也能用。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、适用场景 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -39,7 +39,7 @@
 
 ![image-20260628130841110](./assets/image-20260628130841110.png)
 
-- 在 Finder 中右键一个 Git 仓库文件夹或仓库子目录。
+- 未配置远端时，终端会先询问地址。
 - 只有一个 `remote` 时直接用系统默认浏览器打开；多个 `remote` 时打开 Terminal，绿色自述后按空回车，再用 [**fzf**](https://formulae.brew.sh/formula/fzf) 显示远程名称和网页地址，选择本次要打开的仓库。
 - 方向键或 Tab 移动、回车打开选中的 remote。按 `←`、Esc 或 Ctrl+C 取消，空选也会直接退出。配置 upstream 或 `origin` 时仍需选择。
 - 支持常见地址：
@@ -51,13 +51,41 @@
   | `ssh://git@gitlab.com/org/repo.git` | `https://gitlab.com/org/repo` |
   | `git@ssh.dev.azure.com:v3/org/project/repo` | `https://dev.azure.com/org/project/_git/repo` |
 
+**第一次配置远端**
+
+1. 已有远程仓库时，在终端粘贴 `HTTPS` 或 `SSH` 地址。不要包含密码、令牌、查询参数或片段。
+2. 需要新仓库时，在地址提示处直接回车。再次回车同意创建 GitHub **公开空仓库**，输入其他内容则取消。核对当前 `gh` 账号，仓库名可手填，留空使用工作树根目录名。
+3. 脚本会校验地址，新建仓库时还会核对公开状态。确认本地仍无远端后，添加并复核 `origin`，随后打开仓库网页。整个流程不暂存、不提交、不推送。
+
+按 `Ctrl+C` 可中止，已经创建的仓库或写入的地址会保留。
+
+```mermaid
+flowchart TD
+    A["打开 Git 远程地址"] --> B{"已配置远端？"}
+    B -->|是| C["单个直接使用，多个由用户选择"]
+    B -->|否| D["终端询问远程地址"]
+    D -->|粘贴| E{"HTTPS 或 SSH 地址有效？"}
+    E -->|否| D
+    D -->|空回车| F{"创建公开 GitHub 仓库？"}
+    F -->|取消| X["停止，不写入 origin"]
+    F -->|回车同意| G["核对账号与仓库名<br/>默认工作树根目录名"]
+    G --> H["创建公开空仓，核对公开状态和地址"]
+    H --> I{"校验通过且本仓仍无远端？"}
+    E -->|是| I
+    I -->|否| X
+    I -->|是| J["新增并复核 origin"]
+    J --> K["打开仓库网页"]
+    C --> K
+```
+
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、环境先决条件 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 检查项 | 要求 | 说明 |
 | --- | --- | --- |
 | 系统版本 | macOS `12.0` 及以上 | 工程 `MACOSX_DEPLOYMENT_TARGET` 为 `12.0`，功能依赖 Finder Sync Extension。 |
 | 开发工具 | [**Xcode**](https://developer.apple.com/xcode) + `xcodebuild` | 手动运行用 Xcode；根目录批量安装脚本会调用 `xcodebuild` 构建主 App 和扩展。 |
-| Finder 扩展 | 系统设置中启用 `打开 Git 远程地址` | 构建阶段会注册并尝试启用扩展；如果菜单未出现，先确认系统设置里的 Finder 扩展开关。 |
+| Finder 扩展 | 启用 JobsProjectTools 对应的 Finder 扩展 | 构建阶段会注册并尝试启用扩展；如果菜单未出现，先确认系统设置里的 Finder 扩展开关。 |
+| 未配置远端 | Terminal 和 Git | 只有新建 GitHub 公开空仓库时才需要登录 [**GitHub CLI**](https://cli.github.com/)。 |
 | Git 仓库结构 | 目标目录存在可解析的 `.git` 信息 | 支持健康的普通仓库、子模块和 worktree；宿主通过 `/usr/bin/git` 读取实际配置（含 include），元数据损坏时停止并提示。 |
 | 多远程选择 | 健康的 `fzf` 与 Terminal | 仅在多个 remote 时需要；可通过 `brew install fzf` 准备。缺失、损坏或所需选项不支持时停止，不自动安装或打开默认项。 |
 | 默认浏览器 | 系统默认浏览器可打开网页 | 点击菜单后会把 remote 地址转成网页地址并交给 macOS 默认浏览器打开。 |
@@ -70,7 +98,7 @@ xcodebuild -version
 pluginkit -m -p com.apple.FinderSync -A -v | grep JobsGitRemote
 ```
 
-## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、独立工程调试 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 1. 用 [**Xcode**](https://developer.apple.com/xcode) 打开 `JobsGitRemoteOpener.xcodeproj`。
 2. 选择 `JobsGitRemoteOpener` Scheme，直接运行主 App。
@@ -80,11 +108,13 @@ pluginkit -m -p com.apple.FinderSync -A -v | grep JobsGitRemote
 
 ## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、实现边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-本工程源码、文档与版本由 [MacOS@Extension](../README.md) 统一管理，工程目录随总仓一起取得，保留独立构建、安装与卸载能力。
+常规安装由[项目工具宿主](<../【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools/AppDelegate.swift>)读取远端列表。只有列表为空时，才调用[终端配置脚本](../【MacOS】仅push/Scripts/【MacOS】PushGitRepository.zsh/【MacOS】PushGitRepository.zsh)。读取出错会停止。
+
+以下说明仅供调试 [MacOS@Extension](../README.md) 保留的独立工程。
 
 - Finder Sync Extension 可以进入 Finder 右键一级菜单区域，但最终位置由 macOS 决定，不能保证排在系统菜单项前面。
 - 扩展默认监控 `/`，用于覆盖 Finder 中任意位置的文件夹右键菜单。
-- 沙盒扩展只把目标文件夹通过 `jobsgitremoteopener` 请求转交宿主；宿主调用本机 Git 枚举所有 remote，再执行直接打开或 Terminal 选择。聚合菜单复用同一打开实现。
+- 沙盒扩展只把目标文件夹通过 `jobsgitremoteopener` 请求转交宿主；宿主调用本机 Git 枚举所有 remote，再执行直接打开或 Terminal 选择。聚合菜单复用已有远端的打开实现。
 - 支持普通仓库、子模块和 linked worktree，并遵循 Git 的 include 配置。每个 remote 使用首个 fetch URL；同一 remote 的 fetch / push 地址不重复列项，两个名称即使指向相同地址也分别显示。
 - 选择列表和请求日志不显示 HTTP 用户名或密码；不修改仓库、分支、remote 或全局 Git 配置。首次向 Terminal 派发时可能需要系统自动化授权。
 - 打开流程隔离验证覆盖原生 Git 配置、单 / 多远程分流、选择与取消；浏览器及 Terminal 派发均用替身拦截。
@@ -112,7 +142,7 @@ pluginkit -m -p com.apple.FinderSync -A -v | grep JobsGitRemote
 - 点击后没有打开浏览器：
   - 确认 `JobsGitRemoteFinderSync.entitlements` 保留了 `com.apple.security.app-sandbox`。
   - 确认 `JobsGitRemoteFinderSync.entitlements` 里有 `com.apple.security.temporary-exception.files.absolute-path.read-only`，并包含 `/`。
-  - 确认仓库存在 `remote`。
+  - 用 `git remote` 检查远端。若没有输出，请从「Git操作」进入并查看终端提示。若已写入 `origin`，直接重选本项即可，无需重复建仓。
   - 单 remote 直接打开；多个 remote 时先在新 Terminal 按空回车，再选择地址。fzf 的取消、空选和失败都不会回退到 upstream、`origin` 或第一项。
   - 如果 Git 元数据损坏，请先修复 `.git` / worktree / 子模块关联；不会绕过读取错误选一个默认地址。
   - 多 remote 时确认 `fzf --version` 可运行，且系统允许宿主通过自动化控制 Terminal；本轮终端日志位于输出提示的 `$TMPDIR/JobsGitRemoteOpen-<PID>.log`。

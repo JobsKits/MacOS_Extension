@@ -44,9 +44,9 @@ enum FinderMenuFeature: String, CaseIterable {
         /// 仅对普通文件夹更新代码地图，缺失工具时在终端确认安装
         case .codeGraphBootstrap:
             return "更新代码地图（.codegraph） —— 普通文件夹，缺失组件时确认安装"
-        /// 仅对普通文件夹提供 Git 空白提交并推送入口
+        /// 仅对普通文件夹提供 Git 提交并推送兼容标识
         case .gitEmptyCommitPush:
-            return "空白 Commit 并 Push 兼容入口 —— 菜单已归入 Git操作"
+            return "commit+push 兼容入口 —— 菜单已归入 Git操作"
         }
     }
 }

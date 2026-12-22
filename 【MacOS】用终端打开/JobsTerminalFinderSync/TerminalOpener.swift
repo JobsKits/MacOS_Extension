@@ -39,7 +39,7 @@ struct TerminalOpener {
             case .codeGraphBootstrap:
                 return "🗺️ 更新代码地图（.codegraph）"
             case .gitEmptyCommitPush:
-                return "📤 在终端创建空白 Commit 并 Push"
+                return "📤 commit+push"
             }
         }
     }
@@ -138,9 +138,9 @@ extension TerminalOpener {
         /// CodeGraph 的依赖链与地图操作使用同一个私有载体。
         case .codeGraphBootstrap:
             businessScript = codeGraphDependencyCommand()
-        /// Git 动作在私有子进程中进入目录，保留原有提交与推送校验。
+        /// 旧 URL 只作兼容识别，禁止绕过项目菜单的仓库校验和提交说明输入。
         case .gitEmptyCommitPush:
-            businessScript = "cd -- \"$1\" || exit 1\n" + gitEmptyCommitPushCommand()
+            throw TerminalOpenError.terminalCommandFailed("请从「Git操作 → commit+push」执行。")
         }
 
         return try preparePrivateScript(businessScript: businessScript, arguments: [targetDirectoryURL.path],
@@ -310,9 +310,9 @@ private extension TerminalOpener {
             /// CodeGraph 请求目标不是普通文件夹
             case .invalidCodeGraphTargetFolder(let url):
                 return "代码地图只能在普通文件夹中更新：\(url.path)"
-            /// 空白 Commit 与 Push 请求目标不是普通文件夹
+            /// commit+push 请求目标不是普通文件夹
             case .invalidGitEmptyCommitPushTargetFolder(let url):
-                return "空白 Commit 并 Push 只能对普通文件夹执行：\(url.path)"
+                return "commit+push 只能对普通文件夹执行：\(url.path)"
             /// 请求 Terminal.app 执行命令失败
             case .terminalCommandFailed(let message):
                 return message
@@ -358,7 +358,7 @@ private extension TerminalOpener {
             guard dependencyProjectValidator.isCodeGraphTargetFolder(at: fileURL) else {
                 throw TerminalOpenError.invalidCodeGraphTargetFolder(fileURL)
             };return fileURL
-        /// 空白 Commit 与 Push 的 Git 管理状态会在 Terminal 内校验
+        /// commit+push 的 Git 管理状态会在 Terminal 内校验
         case .gitEmptyCommitPush:
             guard dependencyProjectValidator.isGitEmptyCommitPushTargetFolder(at: fileURL) else {
                 throw TerminalOpenError.invalidGitEmptyCommitPushTargetFolder(fileURL)
@@ -1594,114 +1594,6 @@ private extension TerminalOpener {
           HOMEBREW_NO_AUTO_UPDATE=1 "$JOBS_HOMEBREW_BIN" config >/dev/null || return 1
         }
         # <<< Jobs Homebrew install choice <<<
-        """#
-    }
-
-    func gitEmptyCommitPushCommand() -> String {
-        #"""
-        git_empty_commit_push() {
-          local git_bin=""
-          local inside_work_tree=""
-          local repository_root=""
-          local current_branch=""
-          local upstream=""
-          local push_remote=""
-          local remote_count="0"
-          local index_status="0"
-          local commit_hash=""
-
-          local title="${JOBS_CONTEXT_MENU_TITLE:-${JOBS_TERMINAL_BUSINESS_SCRIPT_NAME}｜创建并推送空提交}"
-          unset JOBS_CONTEXT_MENU_TITLE
-          local answer="" description="检查 $PWD 的工作树、分支、暂存区和远程。通过后创建空提交并推送，推送失败时保留本地提交。"
-          if [[ -t 1 ]] && jobs_prompt_color_ready; then
-            printf '\033[1;32m%s\033[0m\n\033[0;32m%s\033[0m\n' "$title" "$description"
-          else
-            print -rl -- "$title" "$description"
-          fi
-          [[ -t 0 ]] || { print -u2 -r -- '请在交互终端确认，未执行提交或推送。'; return 1; }
-          while true; do
-            IFS= read -r 'answer?按回车继续，Ctrl+C 取消：' || return 130
-            [[ -z "$answer" ]] && break
-          done
-          printf '\n▶ 正在检查当前文件夹是否由 Git 管理：%s\n' "$PWD"
-          git_bin="$(command -v git 2>/dev/null || true)"
-          if [[ -z "$git_bin" ]] || ! "$git_bin" --version >/dev/null 2>&1; then
-            printf '✖ 未找到可用的 Git，已停止。\n'
-            return 1
-          fi
-          printf '✔ Git 可用：'
-          "$git_bin" --version
-
-          inside_work_tree="$("$git_bin" rev-parse --is-inside-work-tree 2>/dev/null || true)"
-          if [[ "$inside_work_tree" != "true" ]]; then
-            printf '✖ 当前文件夹不在 Git 工作树内，不会创建 Commit：%s\n' "$PWD"
-            return 1
-          fi
-
-          repository_root="$("$git_bin" rev-parse --show-toplevel 2>/dev/null || true)"
-          current_branch="$("$git_bin" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
-          if [[ -z "$repository_root" ]]; then
-            printf '✖ 无法读取 Git 仓库根目录，已停止。\n'
-            return 1
-          fi
-          if [[ -z "$current_branch" ]]; then
-            printf '✖ 当前处于 detached HEAD，不会创建或推送空白 Commit。\n'
-            return 1
-          fi
-          printf '✔ Git 仓库：%s\n' "$repository_root"
-          printf '✔ 当前分支：%s\n' "$current_branch"
-
-          "$git_bin" diff --cached --quiet --
-          index_status=$?
-          if (( index_status == 1 )); then
-            printf '✖ 暂存区存在待提交内容。为保证这次是纯空白 Commit，已停止。\n'
-            return 1
-          fi
-          if (( index_status != 0 )); then
-            printf '✖ 无法校验 Git 暂存区，已停止。\n'
-            return "$index_status"
-          fi
-          printf '✔ 暂存区为空，不会带入文件改动。\n'
-
-          upstream="$("$git_bin" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)"
-          if [[ -z "$upstream" ]]; then
-            if "$git_bin" remote get-url origin >/dev/null 2>&1; then
-              push_remote="origin"
-            else
-              remote_count="$("$git_bin" remote 2>/dev/null | /usr/bin/awk 'NF { count += 1 } END { print count + 0 }')"
-              if [[ "$remote_count" == "1" ]]; then
-                push_remote="$("$git_bin" remote 2>/dev/null | /usr/bin/head -n 1)"
-              else
-                printf '✖ 当前分支没有上游，且无法唯一确定推送远程，已停止。\n'
-                "$git_bin" remote -v
-                return 1
-              fi
-            fi
-          fi
-
-          printf '\n▶ 正在创建不包含文件变更的空白 Commit...\n'
-          if ! "$git_bin" commit --allow-empty -m 'chore: empty commit'; then
-            printf '✖ 空白 Commit 创建失败，未执行 Push。\n'
-            return 1
-          fi
-          commit_hash="$("$git_bin" rev-parse --short HEAD 2>/dev/null || true)"
-
-          printf '\n▶ 正在推送空白 Commit...\n'
-          if [[ -n "$upstream" ]]; then
-            if ! "$git_bin" push; then
-              printf '✖ Push 失败；空白 Commit 已保留在本地：%s\n' "$commit_hash"
-              return 1
-            fi
-          else
-            if ! "$git_bin" push -u "$push_remote" "$current_branch"; then
-              printf '✖ Push 失败；空白 Commit 已保留在本地：%s\n' "$commit_hash"
-              return 1
-            fi
-          fi
-
-          printf '\n✔ 空白 Commit 已推送：%s\n' "$commit_hash"
-        }
-        git_empty_commit_push
         """#
     }
 

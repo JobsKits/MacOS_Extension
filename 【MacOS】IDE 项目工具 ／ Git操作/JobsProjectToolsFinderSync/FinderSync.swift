@@ -79,8 +79,8 @@ private extension FinderSync {
 }
 
 final class FinderSync: FIFinderSync {
-    private var pushTargets: [Int: (kind: FIMenuKind, target: GitPushTarget)] = [:]
-    private var nextPushTag = 1
+    private var repositoryClicks: [Int: (action: ProjectMenuAction, kind: FIMenuKind, target: GitPushTarget)] = [:]
+    private var nextRepositoryTag = 1
 
     override init() {
         super.init()
@@ -127,6 +127,8 @@ final class FinderSync: FIFinderSync {
                                                 enabled: enabled)
         NSLog("JobsProjectTools Finder menu target=%@ enabled=%ld visible=%ld",
               url.path, enabled.count, actions.count)
+        // 本次菜单上的多个 Git 动作共用同一份快照，避免按行重复读取 .git。
+        var repository: GitPushTarget?
         for action in actions {
             let item = NSMenuItem(title: action.title, action: selector(for: action, kind: menuKind), keyEquivalent: "")
             item.target = self
@@ -134,14 +136,18 @@ final class FinderSync: FIFinderSync {
             item.identifier = NSUserInterfaceItemIdentifier(action.rawValue)
             #endif
             item.tag = menuKind == .contextualMenuForSidebar ? 1 : 0
-            if action == .gitPush {
-                guard let target = GitRepositoryValidator().pushTarget(at: url) else {
+            if action.requiresRepositoryIdentity {
+                if repository == nil {
+                    repository = ProjectMenuRequest(action: action,
+                                                    fileURL: url).pushTarget
+                }
+                guard let target = repository else {
                     continue
                 }
-                nextPushTag += 1
-                item.tag = nextPushTag
-                pushTargets[item.tag] = (menuKind, target)
-                pushTargets.removeValue(forKey: item.tag - 32)
+                nextRepositoryTag += 1
+                item.tag = nextRepositoryTag
+                repositoryClicks[item.tag] = (action, menuKind, target)
+                repositoryClicks.removeValue(forKey: item.tag - 128)
             }
             if action.isGitAction {
                 gitMenu.addItem(item)
@@ -191,18 +197,16 @@ final class FinderSync: FIFinderSync {
         case .gitSourcetree:
             return selected ? #selector(sourcetreeSelected(_:)) : #selector(sourcetreeContainer(_:))
         case .gitPull: return selected ? #selector(pullSelected(_:)) : #selector(pullContainer(_:))
-        case .gitPush:
-            return #selector(push(_:))
+        case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush,
+             .gitRemote, .gitRemoteCopy:
+            return #selector(performRepositoryAction(_:))
         case .gitRollback:
             return selected ? #selector(rollbackSelected(_:)) : #selector(rollbackContainer(_:))
-        case .gitRemote: return selected ? #selector(remoteSelected(_:)) : #selector(remoteContainer(_:))
-        case .gitRemoteCopy: return selected ? #selector(copySelected(_:)) : #selector(copyContainer(_:))
         case .gitProxy: return selected ? #selector(proxySelected(_:)) : #selector(proxyContainer(_:))
-        case .gitEmptyCommitPush: return selected ? #selector(commitSelected(_:)) : #selector(commitContainer(_:))
         }
     }
 
-    // 独立 selector 保留动作；tag 只区分侧边栏与背景，路径在点击时重新读取。
+    // 写操作按 tag 取回原动作与工作树身份，点击时再次解析路径。
     @objc private func androidSelected(_ sender: NSMenuItem) { perform(.androidStudio, .contextualMenuForItems) }
     @objc private func androidContainer(_ sender: NSMenuItem) { perform(.androidStudio, targetedMenuKind(for: sender)) }
     @objc private func vscodeSelected(_ sender: NSMenuItem) { perform(.vscode, .contextualMenuForItems) }
@@ -217,11 +221,11 @@ final class FinderSync: FIFinderSync {
     }
     @objc private func pullSelected(_ sender: NSMenuItem) { perform(.gitPull, .contextualMenuForItems) }
     @objc private func pullContainer(_ sender: NSMenuItem) { perform(.gitPull, targetedMenuKind(for: sender)) }
-    @objc private func push(_ sender: NSMenuItem) {
-        guard let click = pushTargets.removeValue(forKey: sender.tag) else {
+    @objc private func performRepositoryAction(_ sender: NSMenuItem) {
+        guard let click = repositoryClicks.removeValue(forKey: sender.tag) else {
             return
         }
-        perform(.gitPush,
+        perform(click.action,
                 click.kind,
                 expectedTarget: click.target)
     }
@@ -232,14 +236,8 @@ final class FinderSync: FIFinderSync {
     @objc private func rollbackContainer(_ sender: NSMenuItem) {
         perform(.gitRollback, targetedMenuKind(for: sender))
     }
-    @objc private func remoteSelected(_ sender: NSMenuItem) { perform(.gitRemote, .contextualMenuForItems) }
-    @objc private func remoteContainer(_ sender: NSMenuItem) { perform(.gitRemote, targetedMenuKind(for: sender)) }
-    @objc private func copySelected(_ sender: NSMenuItem) { perform(.gitRemoteCopy, .contextualMenuForItems) }
-    @objc private func copyContainer(_ sender: NSMenuItem) { perform(.gitRemoteCopy, targetedMenuKind(for: sender)) }
     @objc private func proxySelected(_ sender: NSMenuItem) { perform(.gitProxy, .contextualMenuForItems) }
     @objc private func proxyContainer(_ sender: NSMenuItem) { perform(.gitProxy, targetedMenuKind(for: sender)) }
-    @objc private func commitSelected(_ sender: NSMenuItem) { perform(.gitEmptyCommitPush, .contextualMenuForItems) }
-    @objc private func commitContainer(_ sender: NSMenuItem) { perform(.gitEmptyCommitPush, targetedMenuKind(for: sender)) }
 
     private func perform(
         _ action: ProjectMenuAction,

@@ -23,9 +23,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：66（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：85（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-一个 [**Finder Sync**](https://developer.apple.com/documentation/findersync) 扩展按固定顺序提供三个 IDE 一级入口和“Git操作”一级子菜单。十项可独立启停；[**Git**](https://git-scm.com/) 的七项功能集中在同一个「🌿 Git操作」子菜单中。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，已有配置也不会显示此入口。
+一个 [**Finder Sync**](https://developer.apple.com/documentation/findersync) 扩展按固定顺序提供三个 IDE 一级入口和“Git操作”一级子菜单。十三项可独立启停；[**Git**](https://git-scm.com/) 的十项功能集中在同一个「🌿 Git操作」子菜单中。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已移除，已有配置也不会显示此入口。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、功能与显示条件 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -37,12 +37,15 @@
 | 2 | 📝 用 VSCode 打开项目 | 非空、非 iOS 项目的普通文件夹；普通非 iOS 目录、macOS 工程和纯 Swift Package 可用 |
 | 3 | 🛠️ 用 Xcode 打开项目 | 非空的 iOS 工程目录或有效 iOS `.xcodeproj` / `.xcworkspace` 工程包 |
 | 4 | Git操作 → 拉取 Git 到最新 | 有效 Git 工作树内的普通文件夹，沿用原拉取脚本的复核和交互流程 |
-| 5 | Git操作 → [⏫ 仅push](../【MacOS】仅push/README.md) | 单选实际工作树根目录或右键其侧边栏收藏。本层须有有效的 `.git` 目录或 `gitdir:` 指针文件 |
-| 6 | Git操作 → Git 提交回退 | 有效工作树内的普通文件夹；独立 Terminal 中选择远端快照 soft、历史 soft 或历史 hard，hard 必须精确输入 `YES` |
-| 7 | Git操作 → 打开 Git 远程地址 | 同上；点击后解析所属仓库并在默认浏览器打开远程网页 |
-| 8 | Git操作 → 复制 Git 远程地址 | 同上；复制选定 remote 的原始地址 |
-| 9 | Git操作 → 配置 Git 动态代理 | 同上；在 Terminal 安装、只读检查或恢复用户级动态 Git 入口 |
-| 10 | Git操作 → 在终端创建空白 Commit 并 Push | 同上；Terminal 再检查分支、暂存区及远程后创建空白提交并推送 |
+| 5 | Git操作 → [➕ 仅add](../【MacOS】仅add/README.md) | 在工作树内选择普通文件夹。暂存整个工作树，完成后停止 |
+| 6 | Git操作 → [📝 add+commit](../【MacOS】add+commit/README.md) | 在工作树内选择普通文件夹。暂存整个工作树，询问提交说明后提交到本地 |
+| 7 | Git操作 → [🚀 add+commit+push](../【MacOS】add+commit+push/README.md) | 在工作树内选择普通文件夹。暂存整个工作树，询问提交说明，提交后再询问是否推送 |
+| 8 | Git操作 → [📤 commit+push](../【MacOS】commit+push/README.md) | 在工作树内选择普通文件夹。只用已有暂存区，询问提交说明，提交后再询问是否推送 |
+| 9 | Git操作 → [⏫ 仅push](../【MacOS】仅push/README.md) | 单选实际工作树根目录或右键其侧边栏收藏。本层须有有效的 `.git` 目录或 `gitdir:` 指针文件 |
+| 10 | Git操作 → Git 提交回退 | 有效工作树内的普通文件夹；独立 Terminal 中选择远端快照 soft、历史 soft 或历史 hard，hard 必须精确输入 `YES` |
+| 11 | Git操作 → 打开 Git 远程地址 | 同上；点击后解析所属仓库并在默认浏览器打开远程网页 |
+| 12 | Git操作 → 复制 Git 远程地址 | 同上；复制选定 remote 的原始地址 |
+| 13 | Git操作 → 配置 Git 动态代理 | 同上；在 Terminal 安装、只读检查或恢复用户级动态 Git 入口 |
 
 所有 IDE 入口先验证所选对象是可读取的非空目录；仅含 `.DS_Store`、`Thumbs.db`、`desktop.ini` 时视为空，其余隐藏项（包括 `.git`）仍算内容。普通文件、符号链接、多选、失效路径和不支持的目录包不显示；不把普通文件或无效工程包归一到父目录。菜单生成、点击及宿主派发前共用同一规则，目录被清空或项目类型改变时停止打开，也不先查询 IDE 安装或进入下载页。
 
@@ -52,11 +55,32 @@ iOS 资格要求本层 `.xcodeproj/project.pbxproj` 明确配置 `SDKROOT = ipho
 
 读取 Xcode 元数据时单文件上限为 1 MiB；已存在但不可读、编码 / XML 损坏、超过上限或明确的工程引用无法解析时，按未知类型处理，隐藏 VSCode / Android Studio 项目入口，不把读取失败当作非 iOS。可正常读取的 macOS 工程、SDK 宏以及纯 Swift Package 不因此禁用 VSCode。
 
+**暂存与提交**　从工作树内任一普通目录开始，先在终端核对最近的仓库根。带 add 的三项在根目录执行 `git add -A -- .`，覆盖新增、修改和删除，也包含未被忽略的隐藏文件。仅想提交已挑选的内容时，使用「commit+push」。提交说明直接回车即为空，无改动也可创建提交。含推送的组合预先检查上游，没有上游时检查 `origin` 同名分支。
+
+```mermaid
+flowchart TD
+  A["核对工作树根目录"] -->|仅add 或 add 组合| B["暂存整个工作树"]
+  A -->|commit+push| C["保留已有暂存区"]
+  B -->|仅add| D["查看暂存摘要并结束"]
+  B -->|含 commit| E["输入说明，直接回车留空"]
+  C --> E
+  E --> F["提交暂存区"]
+  F -->|add+commit| G["保留本地提交"]
+  F -->|含 push| H{"是否推送到所示分支？"}
+  H -->|输入任意字符| G
+  H -->|直接回车| I["推送本次提交"]
+  I -->|失败后按回车| I
+  I -->|失败后输入任意字符| G
+  I -->|成功| J["可选打开远端"]
+```
+
+**首次配置远端**　已执行 `git init` 但还没有远端时，「打开 Git 远程地址」和「复制 Git 远程地址」会打开终端。粘贴 HTTPS 或 SSH 仓库地址并回车，或直接回车进入建仓确认。再次回车同意在当前 GitHub 账号下创建公开空仓库，输入其他内容取消。仓库名默认取工作树根目录名，可手动修改。地址写入并核实为 `origin` 后继续原操作，不提交、不上传。
+
 打开 Git 远程地址时，唯一 remote 直接打开默认浏览器；多个 remote 才进入 Terminal 的 [**fzf**](https://formulae.brew.sh/formula/fzf) 列表，显示远程名称与网页地址。↑/↓ 或 Tab 选择，回车打开。←、Esc 或 Ctrl+C 取消，空选和选择器失败也会直接结束。多远程需要健康的 fzf（`brew install fzf`）和 Terminal 自动化授权，缺失时停止并提示；复制远程地址保留原有优先规则。
 
 **仅推送已有提交**　选中仓库根目录，依次点击「🌿 Git操作 → ⏫ 仅push」。终端查询 `origin`，用 [**fzf**](https://formulae.brew.sh/formula/fzf) 的 ↑／↓ 选远端分支，回车确认推送同名本地分支。← 返回，Esc 取消。远端没有分支时可输入分支名，直接回车默认 `main`。缺少同名本地分支时停止。推送成功后设置上游，终端分别显示文件检查、对象传输和远端确认，操作不会自动提交或强推。推送成功后显示仓库网页并询问「是否打开远端？」。直接回车用默认浏览器打开，输入任意字符再回车跳过。跳过或打开失败不影响已完成的推送。
 
-「仅push」只认选中目录自己的工作树，支持普通仓库、嵌套仓库、子模块与独立工作树。仅父目录有仓库、伪造或损坏的标记、元数据目录、背景和多选均隐藏。菜单、点击、宿主及业务执行时复核路径与身份，目录或 Git 元数据被替换后需重新右键。其余六项 Git 操作可从有效工作树内的普通文件夹及内部空白处使用。旧 `git-sourcetree` 配置仅保留卸载兼容，菜单与宿主均拒绝此动作。
+「仅push」只认选中目录自己的工作树，支持普通仓库、嵌套仓库、子模块与独立工作树。仅父目录有仓库、伪造或损坏的标记、元数据目录、背景和多选均隐藏。菜单、点击、宿主及业务执行时复核路径与身份，目录或 Git 元数据被替换后需重新右键。其余九项 Git 操作可从有效工作树内的普通文件夹及内部空白处使用。旧 `git-sourcetree` 配置仅保留卸载兼容，菜单与宿主均拒绝此动作。
 
 Finder 只控制本扩展内的顺序；整组相对其他扩展的位置由系统决定。
 
@@ -70,7 +94,7 @@ Finder 只控制本扩展内的顺序；整组相对其他扩展的位置由系�
 
 每项失败后，点击红色带下划线的“失败，见日志”，会新建 Terminal 会话并用 `cat` 显示本次完整会话日志；现有任务继续，已有终端保留。“日志文件”按钮仍用于在 Finder 中定位原始日志。
 
-保留完整仓库，双击 [管理入口（安装模式）](./【MacOS】管理项目工具Finder扩展.command)，或在根管理器中勾选需要的 IDE / Git 功能。IDE、Git 拉取 / [仅push](../【MacOS】仅push/【MacOS】管理仅pushFinder扩展.command) / 提交回退、远程地址及动态代理的单项安装入口也转到此包，并且只增加所选功能。
+保留完整仓库，双击 [管理入口（安装模式）](./【MacOS】管理项目工具Finder扩展.command)，或在根管理器中勾选需要的 IDE / Git 功能。IDE、Git 拉取 / 暂存 / 提交 / [仅push](../【MacOS】仅push/【MacOS】管理仅pushFinder扩展.command) / 提交回退、远程地址及动态代理的单项安装入口也转到此包，并且只增加所选功能。
 
 首次安装读取已经启用的旧 IDE / Git 功能，以及 Terminal 中的空白提交选择，以及已经启用的旧独立提交回退菜单，将它们连同本次选择保存到当前用户 Application Support 下的 `JobsProjectTools/EnabledFeatures.txt`。统一扩展成功启用后，停止对应旧宿主、停用旧独立扩展并刷新 Finder。构建或注册失败不会先关闭旧菜单。以后重新安装会合并功能，保留其他选择；动态代理不再从系统桌面空白处单独显示。
 
@@ -127,10 +151,10 @@ xcodebuild \
 
 ## <span id="jobs-toc-heading-6" data-jobs-toc="v2">四、输入、状态与副作用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-管理入口省略 `--features` 时，面板显示十项且默认空选；后台编排保留旧标识的卸载兼容；指定逗号分隔的 ID 则仅处理对应项：`android_studio_opener`、`vscode_opener`、`xcode_opener`、`git-pull`、`git-push`、`git-rollback`、`git_remote`、`git_remote_copier`、`git-proxy-configure`、`git_empty_commit_push`。`--action install|uninstall` 可预设操作，普通运行打开 GUI，由面板按钮最终确认；`--non-interactive` 仅属于内部 `Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh` 的已确认编排协议，公开启动器不接受，普通操作始终在 GUI 确认。需要面板逐项或多项勾选时使用 [总管理器](../【MacOS】🧩管理Finder扩展.command)。旧 `git-sourcetree` 不能重新安装；如需清除旧选择，显式执行 `/bin/zsh ./Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh uninstall git-sourcetree`，只清除此标识并保留其它选择。
+管理入口省略 `--features` 时，面板显示十三项且默认空选；后台编排保留旧标识的卸载兼容；指定逗号分隔的 ID 则仅处理对应项：`android_studio_opener`、`vscode_opener`、`xcode_opener`、`git-pull`、`git-add`、`git-add-commit`、`git-add-commit-push`、`git_empty_commit_push`、`git-push`、`git-rollback`、`git_remote`、`git_remote_copier`、`git-proxy-configure`。`--action install|uninstall` 可预设操作，普通运行打开 GUI，由面板按钮最终确认；`--non-interactive` 仅属于内部 `Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh` 的已确认编排协议，公开启动器不接受，普通操作始终在 GUI 确认。需要面板逐项或多项勾选时使用 [总管理器](../【MacOS】🧩管理Finder扩展.command)。旧 `git-sourcetree` 不能重新安装；如需清除旧选择，显式执行 `/bin/zsh ./Scripts/【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh uninstall git-sourcetree`，只清除此标识并保留其它选择。
 
 构建输出位于 `./work/DerivedData/`。安装先成功注册并确认统一扩展启用，再保存配置、停用对应单项扩展；其它启用选择保留。卸载移除所选功能，全部关闭后注销统一扩展，保留源码、构建缓存和空配置。两种模式均刷新 Finder，会影响当前 Finder 窗口；脚本没有单独文件日志，诊断保留在终端。
 
-代理配置的安装 / C 检查 / R 恢复及精确快照边界见[业务说明](<../【MacOS】配置 Git 动态代理/README.md#usage>)。空白提交执行 `git commit --allow-empty -m 'chore: empty commit'` 后 Push，暂存区必须为空；Push 失败保留本地提交并打印哈希，详见[Terminal 动作说明](../【MacOS】用终端打开/README.md)。提交回退只读取已有本地远端跟踪快照，不 Fetch、不 Push；目标和模式由终端内 fzf 选择，非根选择按 `←` 返回上一层，`Esc` 取消。soft 保持索引及工作区，hard 舍弃选定工作树的已跟踪改动并保留子仓工作区；行为和限制见[提交回退说明](<../【MacOS】Git 提交回退/README.md>)。安装或注册菜单不会自动执行回退、代理配置、拉取或推送。隔离回归不替代真实 Finder、Terminal 自动化权限和网络业务验收。
+代理配置的安装 / C 检查 / R 恢复及精确快照边界见[业务说明](<../【MacOS】配置 Git 动态代理/README.md#usage>)。[commit+push](../【MacOS】commit+push/README.md) 沿用旧开关 `git_empty_commit_push`，提交说明由用户输入。提交回退只读取已有本地远端跟踪快照，不 Fetch、不 Push；目标和模式由终端内 fzf 选择，非根选择按 `←` 返回上一层，`Esc` 取消。soft 保持索引及工作区，hard 舍弃选定工作树的已跟踪改动并保留子仓工作区；行为和限制见[提交回退说明](<../【MacOS】Git 提交回退/README.md>)。安装或注册菜单不会自动执行回退、代理配置、拉取或推送。隔离回归不替代真实 Finder、Terminal 自动化权限和网络业务验收。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

@@ -12,7 +12,7 @@
 - [🔥 前言](#jobs-toc-heading-1)
 - [一、适用场景](#jobs-toc-heading-2)
 - [二、环境先决条件](#jobs-toc-heading-3)
-- [三、运行方式](#jobs-toc-heading-4)
+- [三、独立工程调试](#jobs-toc-heading-4)
 - [四、实现边界](#jobs-toc-heading-5)
 - [五、排查说明](#jobs-toc-heading-6)
 - [六、安装与卸载](#install-uninstall)
@@ -27,9 +27,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：101（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：122（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-`JobsGitRemoteCopier` 是一个 [**Swift**](https://www.swift.org/) macOS App + Finder Sync Extension 工程，用来把 `复制 Git 远程地址` 放到 Finder 右键一级菜单区域。
+在 Finder 中右键仓库目录或工作树中的子目录，选择「Git操作 → 复制 Git 远程地址」。剪贴板保留远程地址原文，包括协议和已有的 `.git` 后缀。刚执行过 `git init` 的目录也能用。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、适用场景 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -37,10 +37,8 @@
 
 **侧边栏：** 统一工具组与保留的独立扩展均接入真实本地文件夹的侧边栏右键；复制动作读取右键目标，不使用主区域选中项。常规安装仍由 JobsProjectTools 按 Git 工作树条件筛选。
 
-- 在 Finder 中右键一个 Git 仓库文件夹、仓库子目录或仓库内文件。
-- 点击一级右键菜单里的 `复制 Git 远程地址`。
-- 扩展会把当前仓库匹配到的 remote 原始地址写入系统剪贴板，不做网页化转换。
-- remote 选择顺序：当前分支 upstream remote、`origin`、第一个 remote。
+- 仅有一个远端时直接复制该地址。
+- 多个远端时，依次查找当前分支的上游、`origin`、第一个可用远端。
 - 支持常见地址原样复制：
 
   | remote 形式 | 复制结果 |
@@ -50,14 +48,42 @@
   | `ssh://git@gitlab.com/org/repo.git` | `ssh://git@gitlab.com/org/repo.git` |
   | `git@ssh.dev.azure.com:v3/org/project/repo` | `git@ssh.dev.azure.com:v3/org/project/repo` |
 
+**第一次配置远端**
+
+1. 已有远程仓库时，在终端粘贴 `HTTPS` 或 `SSH` 地址。不要包含密码、令牌、查询参数或片段。
+2. 需要新仓库时，在地址提示处直接回车。再次回车同意创建 GitHub **公开空仓库**，输入其他内容则取消。核对当前 `gh` 账号，仓库名可手填，留空使用工作树根目录名。
+3. 脚本会校验地址，新建仓库时还会核对公开状态。确认本地仍无远端后，添加并复核 `origin`，随后复制原始地址。整个流程不暂存、不提交、不推送。
+
+按 `Ctrl+C` 可中止，已经创建的仓库或写入的地址会保留。
+
+```mermaid
+flowchart TD
+    A["复制 Git 远程地址"] --> B{"已配置远端？"}
+    B -->|是| C["读取单个远端或按优先级选择地址"]
+    B -->|否| D["终端询问远程地址"]
+    D -->|粘贴| E{"HTTPS 或 SSH 地址有效？"}
+    E -->|否| D
+    D -->|空回车| F{"创建公开 GitHub 仓库？"}
+    F -->|取消| X["停止，不写入 origin"]
+    F -->|回车同意| G["核对账号与仓库名<br/>默认工作树根目录名"]
+    G --> H["创建公开空仓，核对公开状态和地址"]
+    H --> I{"校验通过且本仓仍无远端？"}
+    E -->|是| I
+    I -->|否| X
+    I -->|是| J["新增并复核 origin"]
+    J --> K["复制原始地址"]
+    C --> K
+```
+
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、环境先决条件 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 检查项 | 要求 | 说明 |
 | --- | --- | --- |
 | 系统版本 | macOS `12.0` 及以上 | 工程 `MACOSX_DEPLOYMENT_TARGET` 为 `12.0`，功能依赖 Finder Sync Extension。 |
 | 开发工具 | [**Xcode**](https://developer.apple.com/xcode) + `xcodebuild` | 手动运行用 Xcode；根目录批量安装脚本会调用 `xcodebuild` 构建主 App 和扩展。 |
-| Finder 扩展 | 系统设置中启用 `复制 Git 远程地址` | 构建阶段会注册并尝试启用扩展；如果菜单未出现，先确认系统设置里的 Finder 扩展开关。 |
-| Git 仓库结构 | 目标目录存在可解析的 `.git` 信息 | 支持普通仓库、子模块和 worktree；优先读取真实 Git 配置，子模块 `.git` 指针失效时回退读取父仓 `.gitmodules`，不依赖 `/usr/bin/git`。 |
+| Finder 扩展 | 启用 JobsProjectTools 对应的 Finder 扩展 | 构建阶段会注册并尝试启用扩展；如果菜单未出现，先确认系统设置里的 Finder 扩展开关。 |
+| 未配置远端 | Terminal 和 Git | 只有新建 GitHub 公开空仓库时才需要登录 [**GitHub CLI**](https://cli.github.com/)。 |
+| Git 仓库结构 | 目标目录存在可解析的 `.git` 信息 | 支持普通仓库、子模块和 worktree；优先读取真实 Git 配置，子模块 `.git` 指针失效时回退读取父仓 `.gitmodules`。 |
 | 系统剪贴板 | 系统剪贴板可正常写入 | 点击菜单后会把 remote 原始地址写入 `NSPasteboard.general`。 |
 
 建议运行前先做基础自检：
@@ -68,7 +94,7 @@ xcodebuild -version
 pluginkit -m -p com.apple.FinderSync -A -v | grep JobsGitRemoteCopier
 ```
 
-## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、独立工程调试 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 1. 用 [**Xcode**](https://developer.apple.com/xcode) 打开 `JobsGitRemoteCopier.xcodeproj`。
 2. 选择 `JobsGitRemoteCopier` Scheme，直接运行主 App。
@@ -79,7 +105,9 @@ pluginkit -m -p com.apple.FinderSync -A -v | grep JobsGitRemoteCopier
 
 ## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、实现边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-本工程源码、文档与版本由 [MacOS@Extension](../README.md) 统一管理，工程目录随总仓一起取得，保留独立构建、安装与卸载能力。
+常规安装由[项目工具宿主](<../【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools/AppDelegate.swift>)读取远端列表。只有列表为空时，才调用[终端配置脚本](../【MacOS】仅push/Scripts/【MacOS】PushGitRepository.zsh/【MacOS】PushGitRepository.zsh)。读取出错会停止。
+
+以下说明仅供调试 [MacOS@Extension](../README.md) 保留的独立工程。
 
 - Finder Sync Extension 可以进入 Finder 右键一级菜单区域，但最终位置由 macOS 决定，不能保证排在系统菜单项前面。
 - 扩展默认监控 `/`，用于覆盖 Finder 中任意位置的文件和文件夹右键菜单。
@@ -107,8 +135,8 @@ pluginkit -m -p com.apple.FinderSync -A -v | grep JobsGitRemoteCopier
     ```
 
 - 点击后剪贴板没有变化：
-  - 确认 Finder 中只选中了一个本地 Git 仓库、仓库子目录或仓库内文件。
-  - 确认仓库存在 `remote`。
+  - 确认 Finder 中只选中一个本地 Git 仓库文件夹或子目录。
+  - 用 `git remote` 检查远端。若没有输出，请从「Git操作」进入并查看终端提示。若已写入 `origin`，直接重选本项即可，无需重复建仓。
   - 确认 `JobsGitRemoteCopyFinderSync.entitlements` 里有 `com.apple.security.temporary-exception.files.absolute-path.read-only`，并包含 `/`。
   - 如果右键的是子模块目录，且子模块 `.git` 文件指向的 `../.git/modules/...` 不存在，确认父仓 `.gitmodules` 仍保留该子模块的 `path` 和 `url`。
   - 如果通知没有弹出，先直接粘贴检查剪贴板；通知只是辅助提示，不影响复制结果。

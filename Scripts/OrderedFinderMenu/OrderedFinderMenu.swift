@@ -243,8 +243,9 @@ final class OrderedFinderMenu: FIFinderSync {
 
     // 同一组中同时有一级动作和子菜单时，子菜单取全部成员中最靠前的位置。
     private static let submenuMembers = [
-        "JobsProjectTools": ["git-pull", "git-push", "git-rollback", "git_remote",
-                             "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"],
+        "JobsProjectTools": ["git-pull", "git-add", "git-add-commit", "git-add-commit-push",
+                             "git_empty_commit_push", "git-push", "git-rollback", "git_remote",
+                             "git_remote_copier", "git-proxy-configure"],
         "JobsIOSTools": ["pod_install", "ios-pod-update", "ios-disable-sandbox", "ios-install-cocoapods",
                          "ios-pods-source-github", "ios-extract-pods", "ios-xcode-dependencies",
                          "ios-pod-repo-update", "ios-pod-build-check", "ios-code-snippets",
@@ -299,11 +300,25 @@ final class OrderedFinderMenu: FIFinderSync {
                     if count == bytes.count, let text = String(bytes: bytes, encoding: .utf8) {
                         var keys = text.split(whereSeparator: { $0.isNewline }).map(String.init)
                         if Set(keys).count == keys.count {
-                            // 与管理面板一致，旧版排序只补入缺少的过滤器入口。
+                            // 与管理面板一致，补入旧版排序缺少的入口。
                             if !keys.contains("git-filter"),
                                let anchor = keys.firstIndex(of: "github-init-push") {
                                 keys.insert("git-filter",
                                             at: anchor + 1)
+                            }
+                            // 旧版默认顺序把提交排在组尾。只迁移未改动的顺序，保留用户自定义的相对位置。
+                            let previous = ["git-pull", "git-push", "git-rollback", "git_remote",
+                                            "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"]
+                            let added = ["git-add", "git-add-commit", "git-add-commit-push"]
+                            if !keys.contains(where: added.contains),
+                               let anchor = keys.firstIndex(of: "git-pull") {
+                                var inserted = added
+                                if keys.filter({ previous.contains($0) }) == previous {
+                                    keys.removeAll { $0 == "git_empty_commit_push" }
+                                    inserted.append("git_empty_commit_push")
+                                }
+                                keys.insert(contentsOf: inserted,
+                                             at: anchor + 1)
                             }
                             for key in keys {
                                 positions[key] = positions.count

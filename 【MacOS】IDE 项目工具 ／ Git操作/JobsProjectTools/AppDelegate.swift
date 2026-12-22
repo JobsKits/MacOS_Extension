@@ -64,11 +64,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 launchInBackground {
                     try GitPullTerminalLauncher().launch(projectURL: request.fileURL, menuTitle: request.action.title)
                 }
-            case .gitPush:
+            case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush:
                 guard let target = request.pushTarget else {
                     throw CocoaError(.fileReadUnknown)
                 }
-                try launchPush(target)
+                try launchGit(target,
+                              action: request.action)
             case .gitRollback:
                 launchInBackground {
                     try GitRollbackTerminalLauncher().launch(projectURL: request.fileURL, menuTitle: request.action.title)
@@ -77,22 +78,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 launchInBackground {
                     try GitProxyTerminalLauncher().launch(menuTitle: request.action.title)
                 }
-            case .gitEmptyCommitPush:
-                launchInBackground {
-                    _ = try TerminalOpener().openTerminal(from: request.fileURL, action: .gitEmptyCommitPush)
+            case .gitRemote, .gitRemoteCopy:
+                guard let target = request.pushTarget else {
+                    throw CocoaError(.fileReadUnknown)
                 }
-            case .gitRemote:
-                launchInBackground {
-                    try GitRemoteBrowserOpener().open(from: request.fileURL)
-                }
-            case .gitRemoteCopy:
-                let remote = try GitRemoteResolver().remoteURLString(from: request.fileURL)
-                NSPasteboard.general.clearContents()
-                guard NSPasteboard.general.setString(remote, forType: .string) else {
-                    throw NSError(domain: "JobsProjectTools", code: 3,
-                                  userInfo: [NSLocalizedDescriptionKey: "写入剪贴板失败。"])
-                }
-                finish()
+                resolveRemote(target,
+                              action: request.action)
             }
         } catch {
             Self.showFailure(error.localizedDescription)
@@ -100,16 +91,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func launchPush(_ target: GitPushTarget) throws {
+    /// 只在 Git 确认没有远端时引导配置。配置读取错误和地址格式错误保留原诊断。
+    private func resolveRemote(
+        _ target: GitPushTarget,
+        action: ProjectMenuAction
+    ) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = Result {
+                try GitRemoteBrowserOpener().configuredRemotes(at: target.folder)
+            }
+            DispatchQueue.main.async {
+                do {
+                    guard GitRepositoryValidator().pushTarget(at: target.folder) == target else {
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    let remotes = try outcome.get()
+                    if remotes.isEmpty {
+                        try self.launchGit(target,
+                                           action: action)
+                        return
+                    }
+                    if action == .gitRemote {
+                        self.launchInBackground {
+                            try GitRemoteBrowserOpener().open(remotes: remotes)
+                        }
+                        return
+                    }
+                    let remote = try remotes.count == 1
+                        ? remotes[0].address
+                        : GitRemoteResolver().remoteURLString(from: target.folder)
+                    NSPasteboard.general.clearContents()
+                    guard NSPasteboard.general.setString(remote, forType: .string) else {
+                        throw NSError(domain: "JobsProjectTools",
+                                      code: 3,
+                                      userInfo: [NSLocalizedDescriptionKey: "写入剪贴板失败。"])
+                    }
+                } catch {
+                    Self.showFailure(error.localizedDescription)
+                }
+                self.finish()
+            }
+        }
+    }
+
+    private func launchGit(
+        _ target: GitPushTarget,
+        action: ProjectMenuAction
+    ) throws {
         guard let resource = Bundle.main.url(forResource: "PushGitRepository",
                                              withExtension: "zsh"),
               let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
             throw NSError(domain: "JobsProjectTools",
                           code: 5,
-                          userInfo: [NSLocalizedDescriptionKey: "未找到终端或随包推送脚本，请检查安装。"])
+                          userInfo: [NSLocalizedDescriptionKey: "未找到终端或随包 Git 脚本，请检查安装。"])
         }
         let request = try GitPushTerminal(target: target,
-                                          resource: resource)
+                                          resource: resource,
+                                          action: action)
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.addsToRecentItems = false
         configuration.allowsRunningApplicationSubstitution = false

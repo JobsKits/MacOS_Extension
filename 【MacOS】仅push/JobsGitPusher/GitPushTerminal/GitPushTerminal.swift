@@ -15,8 +15,12 @@ struct GitPushTerminal {
 
     init(
         target: GitPushTarget,
-        resource: URL
+        resource: URL,
+        action: ProjectMenuAction = .gitPush
     ) throws {
+        guard action.requiresRepositoryIdentity else {
+            throw CocoaError(.fileReadUnsupportedScheme)
+        }
         var template = Array(FileManager.default.temporaryDirectory
             .appendingPathComponent("JobsGitPusher-XXXXXX")
             .path.utf8CString)
@@ -35,9 +39,11 @@ struct GitPushTerminal {
             }
             try data.write(to: script,
                            options: .withoutOverwriting)
-            try Self.command(for: target).write(to: launcher,
-                                                atomically: false,
-                                                encoding: .utf8)
+            let command = Self.command(for: target,
+                                       action: action)
+            try command.write(to: launcher,
+                              atomically: false,
+                              encoding: .utf8)
             guard chmod(launcher.path,
                         0o700) == 0 else {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EACCES)
@@ -54,7 +60,10 @@ struct GitPushTerminal {
         rmdir(launcher.deletingLastPathComponent().path)
     }
 
-    private static func command(for target: GitPushTarget) -> String {
+    private static func command(
+        for target: GitPushTarget,
+        action: ProjectMenuAction
+    ) -> String {
         let folder = target.folder.path.replacingOccurrences(of: "'",
                                                             with: "'\\''")
         return """
@@ -69,7 +78,8 @@ struct GitPushTerminal {
           return "$result"
         }
         main() {
-          export JOBS_GIT_PUSH_MENU_TITLE='\(ProjectMenuAction.gitPush.title)'
+          export JOBS_GIT_ACTION='\(action.rawValue)'
+          export JOBS_GIT_PUSH_MENU_TITLE='\(action.title)'
           export JOBS_GIT_PUSH_EXPECTED_ID='\(target.identity)'
           export JOBS_GIT_PUSH_REPOSITORY_ID='\(target.repository)'
           /bin/zsh -f "$runtime/PushGitRepository.zsh" '\(folder)'

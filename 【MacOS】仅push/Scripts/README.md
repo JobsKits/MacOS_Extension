@@ -19,9 +19,11 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：8（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：9（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 从[单项管理入口](../【MacOS】管理仅pushFinder扩展.command)启停 `git-push`。右键菜单通过 [JobsProjectTools](<../../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 调用[推送脚本](./【MacOS】PushGitRepository.zsh/README.md)。
+
+业务脚本也处理「仅add」「add+commit」「add+commit+push」「commit+push」及打开和复制地址时的首次远端配置。各入口独立勾选。组合操作提交后询问是否推送，回车同意，输入任意字符只保留本地提交。
 
 ## 一、<span id="install">安装与执行</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>
 

@@ -11,7 +11,7 @@
 - [一、脚本导航](#jobs-toc-heading-2)
 - [二、联合 App 自定义菜单验证](#jobs-toc-heading-3)
 - [三、独立构建目录背景菜单顺序验证](#jobs-toc-heading-4)
-- [四、工作树根目录的仅推送菜单](#git-push-tests)
+- [四、Git 菜单与终端启动器](#git-push-tests)
 
 </details>
 <!-- jobs-toc:end -->
@@ -31,7 +31,7 @@
 - [编程语言原生菜单测试](../【MacOS】编程语言开发辅助工具/README.md#tests)及[命令测试](../【MacOS】编程语言开发辅助工具/Tests/【MacOS】LanguageCommands.zsh/README.md)覆盖七种语言、52 个开关、混合工程、普通目录隐藏及顺序偏好。
 - [管理器动作映射](./FinderManagerTests.rb/README.md)及[面板逐行编辑](./ManagerFeatureRowTests.rb/README.md)覆盖独立勾选、箭头移动、拖动插入位置和排序文件。
 - [Git 建仓菜单与启动器](./GitInitializerTests.swift)（[编译方式](../【MacOS】新建Git本地仓并同步/README.md#tests)）和[终端业务回归](./GitInitializerScriptTests.rb/README.md)
-- [仅push 菜单与启动器](./GitPusherTests.swift)（[编译方式](#git-push-tests)），共用[推送与 GitHub 业务回归](./GitInitializerScriptTests.rb/README.md)
+- [Git 菜单与启动器](./GitPusherTests.swift)（[编译方式](#git-push-tests)），共用[推送与 GitHub 业务回归](./GitInitializerScriptTests.rb/README.md)
 - [ManagementGUIBackendTests.rb](./ManagementGUIBackendTests.rb/README.md)
 - [PortableLauncherTests.rb](./PortableLauncherTests.rb/README.md)
 - [HiddenFilesInstallerIntegrationTests.rb](./HiddenFilesInstallerIntegrationTests.rb/README.md)
@@ -98,9 +98,9 @@ xcrun swiftc -parse-as-library \
 ruby Tests/OrderedDesktopPrincipalTests.rb/OrderedDesktopPrincipalTests.rb
 ```
 
-## 四、<span id="git-push-tests">工作树根目录的仅推送菜单</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+## 四、<span id="git-push-tests">Git 菜单与终端启动器</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-在当前 `Tests/` 目录运行。测试注入选中项和功能开关，检查实际菜单中只有一个「🌿 Git操作」分组，以及「⏫ 仅push」紧随拉取。临时目录覆盖嵌套仓、子模块、独立工作树与过期请求，替代脚本校验终端参数。测试不会登记扩展或访问远端。
+在当前 `Tests/` 目录运行。测试注入选中项和功能开关，检查实际菜单中只有一个「🌿 Git操作」分组，并核对拉取、仅add、add+commit、add+commit+push、commit+push、仅push 的默认顺序和独立开关。仅push 限工作树根目录，暂存和提交支持从子目录定位工作树根。临时目录覆盖嵌套仓、子模块、独立工作树与过期请求，替代脚本校验终端参数。测试不会登记扩展或访问远端。
 
 ```shell
 output="$(mktemp -d)/GitPusherTests"

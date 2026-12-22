@@ -322,7 +322,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n25|221\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n25|224\n", output
     end
   end
 
@@ -336,7 +336,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n25|221\n", output
+      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n25|224\n", output
     end
   end
 
@@ -384,6 +384,21 @@ class FinderManagerTests < Minitest::Test
         assert_equal ["#{operation}|#{id}|#{id}", "#{app}|#{identifier}|#{identifier}.findersync",
                       File.join(ROOT, directory, "#{app}.xcodeproj")], output.lines.map(&:chomp)
       end
+    end
+  end
+
+  def test_git_add_and_commit_switches_work_individually
+    %w[git-add git-add-commit git-add-commit-push git_empty_commit_push].product(%w[install uninstall]).each do |id, operation|
+      output, errors, status = run_definitions(<<~'ZSH', operation, id)
+        parse_management_options --action "$1" --scope "$2" --features "$2" --non-interactive || exit $?
+        select_management_features || exit $?
+        print -r -- "$MANAGEMENT_ACTION|${(j:,:)SELECTED_KEYS}|${(j:,:)SELECTED_FUNCTION_IDS}"
+        print -r -- "terminal:$TERMINAL_OPENER_ENABLED_FEATURES"
+        validate_feature_scope git-push 2>/dev/null && exit 96
+        exit 0
+      ZSH
+      assert status.success?, output + errors
+      assert_equal ["#{operation}|project-tools|#{id}", "terminal:"], output.lines.map(&:chomp)
     end
   end
 

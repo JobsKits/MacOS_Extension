@@ -15,19 +15,33 @@ enum ProjectMenuAction: String, CaseIterable {
     case xcode = "xcode_opener"
     case gitSourcetree = "git-sourcetree"
     case gitPull = "git-pull"
+    case gitAdd = "git-add"
+    case gitAddCommit = "git-add-commit"
+    case gitAddCommitPush = "git-add-commit-push"
+    case gitCommitPush = "git_empty_commit_push"
     case gitPush = "git-push"
     case gitRollback = "git-rollback"
     case gitRemote = "git_remote"
     case gitRemoteCopy = "git_remote_copier"
     case gitProxy = "git-proxy-configure"
-    case gitEmptyCommitPush = "git_empty_commit_push"
 
     var isGitAction: Bool {
         switch self {
-        /// 包含旧配置兼容标识；实际菜单最多显示七项 Git 动作。
-        case .gitSourcetree, .gitPull, .gitPush, .gitRollback, .gitRemote, .gitRemoteCopy, .gitProxy, .gitEmptyCommitPush:
+        case .gitSourcetree, .gitPull, .gitAdd, .gitAddCommit, .gitAddCommitPush,
+             .gitCommitPush, .gitPush, .gitRollback, .gitRemote, .gitRemoteCopy, .gitProxy:
             return true
         /// IDE 入口保留一级菜单。
+        default:
+            return false
+        }
+    }
+
+    /// 打开、复制在没有远端时也可能写入 origin，和暂存、提交一样锁定点击时的仓库。
+    var requiresRepositoryIdentity: Bool {
+        switch self {
+        case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush,
+             .gitRemote, .gitRemoteCopy:
+            return true
         default:
             return false
         }
@@ -50,6 +64,14 @@ enum ProjectMenuAction: String, CaseIterable {
         /// 拉取当前仓库。
         case .gitPull:
             return "⬇️ 拉取 Git 到最新"
+        case .gitAdd:
+            return "➕ 仅add"
+        case .gitAddCommit:
+            return "📝 add+commit"
+        case .gitAddCommitPush:
+            return "🚀 add+commit+push"
+        case .gitCommitPush:
+            return "📤 commit+push"
         /// 仅推送选中的工作树根目录。
         case .gitPush:
             return "⏫ 仅push"
@@ -65,9 +87,6 @@ enum ProjectMenuAction: String, CaseIterable {
         /// 配置 Git 代理。
         case .gitProxy:
             return "📡 配置 Git 动态代理"
-        /// 创建空白提交。
-        case .gitEmptyCommitPush:
-            return "📤 在终端创建空白 Commit 并 Push"
         }
     }
 
@@ -80,7 +99,9 @@ enum ProjectMenuAction: String, CaseIterable {
         let isXcode = isDirectory && XcodeProjectDetector.canOpen(url)
         let canOpenAndroid = isDirectory && IDEProjectDirectory.canOpenInAndroidStudio(url)
         let canOpenVSCode = isDirectory && IDEProjectDirectory.canOpenInVSCode(url)
-        let isGit = GitRepositoryValidator().isWorkingDirectory(at: url)
+        let validator = GitRepositoryValidator()
+        let root = validator.workingDirectory(at: url)
+        let target = root.flatMap { validator.pushTarget(at: $0) }
         return allCases.filter { action in
             guard enabled.contains(action) else {
                 return false
@@ -99,10 +120,12 @@ enum ProjectMenuAction: String, CaseIterable {
             case .gitSourcetree:
                 return false
             /// Git 菜单沿用独立的工作树门禁。
-            case .gitPull, .gitRemote, .gitRemoteCopy, .gitProxy, .gitEmptyCommitPush:
-                return isGit
+            case .gitPull, .gitProxy:
+                return root != nil
+            case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitRemote, .gitRemoteCopy:
+                return target != nil
             case .gitPush:
-                return GitRepositoryValidator().pushTarget(at: url) != nil
+                return target != nil && root?.path == url.standardizedFileURL.resolvingSymlinksInPath().path
             /// 回退额外核对实际 Git 元数据。
             case .gitRollback:
                 return GitRollbackMenuContext().isWorkingDirectory(at: url)
@@ -188,7 +211,7 @@ struct ProjectMenuRequest {
         components.host = "perform"
         components.queryItems = [URLQueryItem(name: "action", value: action.rawValue),
                                  URLQueryItem(name: "path", value: fileURL.path)]
-        if action == .gitPush {
+        if action.requiresRepositoryIdentity {
             guard let pushTarget else {
                 return nil
             }
@@ -201,7 +224,15 @@ struct ProjectMenuRequest {
     init(action: ProjectMenuAction, fileURL: URL) {
         self.action = action
         self.fileURL = fileURL
-        pushTarget = action == .gitPush ? GitRepositoryValidator().pushTarget(at: fileURL) : nil
+        let validator = GitRepositoryValidator()
+        if action == .gitPush {
+            pushTarget = validator.pushTarget(at: fileURL)
+        } else if action.requiresRepositoryIdentity,
+                  let root = validator.workingDirectory(at: fileURL) {
+            pushTarget = validator.pushTarget(at: root)
+        } else {
+            pushTarget = nil
+        }
     }
 
     init?(url: URL) {
@@ -214,14 +245,14 @@ struct ProjectMenuRequest {
               items.filter({ $0.name == "path" }).count == 1,
               let rawAction = items.first(where: { $0.name == "action" })?.value,
               let action = ProjectMenuAction(rawValue: rawAction),
-              items.count == (action == .gitPush ? 3 : 2),
+              items.count == (action.requiresRepositoryIdentity ? 3 : 2),
               let path = items.first(where: { $0.name == "path" })?.value,
               path.hasPrefix("/"), !path.contains("\0") else {
             return nil
         }
         self.init(action: action,
                   fileURL: URL(fileURLWithPath: path).standardizedFileURL)
-        if action == .gitPush {
+        if action.requiresRepositoryIdentity {
             guard let pushTarget,
                   items.first(where: { $0.name == "identity" })?.value == pushTarget.fingerprint else {
                 return nil

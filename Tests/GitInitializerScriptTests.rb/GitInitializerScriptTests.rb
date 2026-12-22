@@ -481,6 +481,158 @@ class GitInitializerScriptTests < Minitest::Test
     refute File.exist?(@opened)
   end
 
+
+  # 使用和 Finder 相同的单文件终端入口，不调用真实的 GitHub、浏览器或剪贴板。
+  def worktree_action(action, remote: false)
+    use_entry('仅push', 'PushGitRepository')
+    @env['JOBS_GIT_ACTION'] = action
+    git(@target, 'init', '-q', '-b', 'main')
+    git(@target, 'remote', 'add', 'origin', HTTPS) if remote
+    command_stub('pbcopy', 'cat > "$HOME/copied"')
+  end
+
+  def test_stage_only_includes_deletions_but_not_ignored
+    worktree_action('git-add')
+    git(@target, 'add', 'visible/doc.txt')
+    git(@target, 'commit', '-qm', 'before')
+    File.delete(File.join(@target, 'visible/doc.txt'))
+    sub = git(@target, 'rev-parse', 'HEAD')
+    code, out = interact(START)
+    assert_equal 0, code, out
+    assert_equal sub, git(@target, 'rev-parse', 'HEAD')
+    assert_equal %w[-file .env .github/job .gitignore visible/.nested], git(@target, 'ls-files').lines.map(&:chomp)
+    assert_empty git(@root, 'ls-files')
+  end
+
+  def test_stage_commit_custom
+    worktree_action('git-add-commit')
+    message = '中文 "quotes" & $HOME'
+    code, out = interact(START, ['请输入提交说明', message + "\n"])
+    assert_equal 0, code, out
+    assert_equal message, git(@target, 'log', '-1', '--format=%s')
+    assert_empty git(@target, 'status', '--porcelain')
+  end
+
+  def test_stage_commit_retry_push_empty_message
+    worktree_action('git-add-commit-push', remote: true)
+    simulate_timeouts
+    code, out = interact(START, ['请输入提交说明', "\n"], ['是否推送', "\n"], RETRY_PUSH, RETRY_PUSH)
+    assert_equal 0, code, out
+    check_push_retries(out, 'main')
+    assert_empty git(@bare, 'log', '-1', '--format=%s', 'main')
+    assert_equal '1', git(@target, 'rev-list', '--count', 'HEAD')
+    assert_empty git(@target, 'status', '--porcelain')
+  end
+
+  def test_commit_push_respects_index_and_upstream
+    worktree_action('git_empty_commit_push')
+    git(@target, 'remote', 'add', 'work', HTTPS)
+    git(@target, 'config', 'branch.main.remote', 'work')
+    git(@target, 'config', 'branch.main.merge', 'refs/heads/local-test')
+    git(@target, 'add', 'visible/doc.txt')
+    code, out = interact(START, ['请输入提交说明', "one\n"], ['work/local-test？', "\n"])
+    assert_equal 0, code, out
+    assert_equal 'visible/doc.txt', git(@bare, 'ls-tree', '-r', '--name-only', 'local-test')
+    assert_equal 'one', git(@bare, 'log', '-1', '--format=%s', 'local-test')
+    code, out = interact(START, ['请输入提交说明', "\n"], ['是否推送', "\n"])
+    assert_equal 0, code, out
+    assert_empty git(@target, 'log', '-1', '--format=%s')
+    assert_equal git(@target, 'rev-parse', 'HEAD^:visible/doc.txt'), git(@bare, 'rev-parse', 'local-test:visible/doc.txt')
+    assert_equal '2', git(@bare, 'rev-list', '--count', 'local-test')
+  end
+
+  def test_combined_push_checks_remote_before_staging
+    worktree_action('git-add-commit-push')
+    code, out = interact(START)
+    refute_equal 0, code, out
+    assert_includes out, '未配置 origin'
+    assert_empty git(@target, 'ls-files')
+    assert_empty git(@target, 'branch')
+  end
+
+  def test_declining_push_keeps_just_the_local_commit
+    worktree_action('git-add-commit-push', remote: true)
+    code, out = interact(START, ['请输入提交说明', "local only\n"], ['是否推送', "no\n"])
+    assert_equal 0, code, out
+    assert_equal 'local only', git(@target, 'log', '-1', '--format=%s')
+    assert_empty git(@bare, 'branch')
+    refute File.exist?(@opened)
+  end
+
+  def test_changed_index_aborts_commit
+    worktree_action('git_empty_commit_push', remote: true)
+    code, out = interact(START, ['请输入提交说明', lambda {
+      git(@target, 'add', 'visible/doc.txt')
+      "\n"
+    }])
+    refute_equal 0, code, out
+    assert_includes out, '暂存区已变化'
+    assert_empty git(@target, 'branch')
+  end
+
+  def test_paste_and_open_ssh
+    worktree_action('git_remote')
+    code, out = interact(['请粘贴 Git 远程地址', "https://a:b@host.invalid/test.git\n"],
+                         ['请粘贴 Git 远程地址', "ssh://a:b@host.invalid/test.git\n"],
+                         ['请粘贴 Git 远程地址', SSH + "\n"])
+    assert_equal 0, code, out
+    assert_equal SSH, git(@target, 'config', '--local', 'remote.origin.url')
+    assert_equal 'https://host.invalid/group/project', File.read(@opened).chomp
+    assert_empty git(@target, 'ls-files')
+  end
+
+  def test_paste_and_copy_remote
+    worktree_action('git_remote_copier')
+    code, out = interact(['请粘贴 Git 远程地址', HTTPS + "\n"])
+    assert_equal 0, code, out
+    assert_equal HTTPS, File.read(File.join(@root, 'copied'))
+    assert_equal HTTPS, git(@target, 'config', '--local', 'remote.origin.url')
+    refute File.exist?(@opened)
+  end
+
+  def test_public_origin_and_copy_or_open
+    github_entry
+    select_project('Project')
+    worktree_action('git_remote_copier')
+    %w[git_remote_copier git_remote].each do |action|
+      code, out = interact(['请粘贴 Git 远程地址', "\n"], ['是否创建 GitHub 公开空仓库', "\n"],
+                           ['默认：Project', "\n"], env: { 'JOBS_GIT_ACTION' => action })
+      assert_equal 0, code, out
+      assert_equal @url + '.git', git(@target, 'config', '--local', 'remote.origin.url')
+      assert_empty git(@target, 'branch')
+      assert_empty git(@target, 'ls-files')
+      git(@target, 'remote', 'remove', 'origin')
+    end
+    assert_equal @url + '.git', File.read(File.join(@root, 'copied'))
+    assert_equal @url, File.read(@opened).chomp
+    assert_equal 2, File.readlines(@calls).size
+  end
+
+  def test_cancel_creation_or_inconsistent_receipt
+    github_entry
+    worktree_action('git_remote')
+    code, out = interact(['请粘贴 Git 远程地址', "\n"], ['是否创建 GitHub 公开空仓库', "n\n"])
+    assert_equal 130, code, out
+    refute File.exist?(@calls)
+    code, out = interact(['请粘贴 Git 远程地址', "\n"], ['是否创建 GitHub 公开空仓库', "\n"],
+                         ['GitHub 仓库名', "Project\n"], env: { 'TEST_RECEIPT' => JSON.generate(private: true, visibility: 'private', html_url: @url) })
+    refute_equal 0, code, out
+    assert_equal 1, File.readlines(@calls).size
+    assert_empty git(@target, 'remote')
+    refute File.exist?(@opened)
+  end
+
+  def test_do_not_override_remote_added_during_entry
+    worktree_action('git_remote')
+    code, out = interact(['请粘贴 Git 远程地址', lambda {
+      git(@target, 'remote', 'add', 'other', HTTPS)
+      SSH + "\n"
+    }])
+    refute_equal 0, code, out
+    assert_equal 'other', git(@target, 'remote')
+    refute File.exist?(@opened)
+  end
+
   # 登录账号及建仓接口都用本地替身，拒绝不符合约定的 API 请求。
   def github_entry(full = false)
     full ? use_entry('创建GitHub仓库并同步', 'CreateAndSyncGitHub') : use_entry('仅创建GitHub远程仓库', 'CreateGitHubRepository')
@@ -610,10 +762,14 @@ class GitInitializerScriptTests < Minitest::Test
     check_markdown
   end
 
-  # 预置文件、已安装驱动均须二次确认，普通目录不借用父仓。
-  def test_filter_confirmation
+  def filter_entry
     use_entry('配置 Git 过滤器', 'ConfigureGitFilter')
     include_markdown_tools(File.expand_path('../../【MacOS】配置 Git 过滤器/Scripts/【MacOS】ConfigureGitFilter.zsh/【MacOS】ConfigureGitFilter.zsh', __dir__))
+  end
+
+  # 预置文件、已安装驱动均须二次确认，普通目录不借用父仓。
+  def test_filter_confirmation
+    filter_entry
     parent_config = File.binread(File.join(@root, '.git/config'))
     code, out = interact(START)
     assert_equal 0, code, out
@@ -643,6 +799,39 @@ class GitInitializerScriptTests < Minitest::Test
     assert_equal 130, code, out
     assert_equal config, File.binread(File.join(@target, '.git/config'))
     assert_equal before, File.binread(index)
+  end
+
+  def test_filter_upgrade_and_unknown_tool
+    filter_entry
+    git(@target, 'init', '-q')
+    git(@target, 'add', 'visible/doc.txt')
+    index = File.binread(File.join(@target, '.git/index'))
+    code, out = interact(START)
+    assert_equal 0, code, out
+    tool = File.join(@target, '.jobs-markdown-toc/MarkdownToc.mjs')
+    bundled = File.binread(File.join(@root, 'MarkdownToc/MarkdownToc.mjs'))
+    fixture = ENV['JOBS_TEST_MARKDOWN_TOC']
+    source = fixture ? File.binread(fixture).gsub("\r\n", "\n") : bundled
+    confirm = ['输入大写 YES', "YES\n"]
+    [source.gsub("\n", "\r\n"), source].uniq.each do |version|
+      File.binwrite(tool, version)
+      code, out = interact(START, confirm)
+      assert_equal 0, code, out
+      assert_equal bundled, File.binread(tool)
+      assert_equal index, File.binread(File.join(@target, '.git/index'))
+    end
+
+    # 相同模板多一行也不能执行或覆盖。
+    File.binwrite(tool, source + "\nimport { writeFileSync as mark } from 'node:fs'; mark('ran-unknown', '1');\n")
+    paths = %w[.git/index .git/config .git/jobs-markdown-toc.json .gitattributes
+               .jobs-markdown-toc/manifest.json .jobs-markdown-toc/README.md .jobs-markdown-toc/MarkdownToc.mjs]
+    snapshot = -> { paths.map { |path| File.binread(File.join(@target, path)) } }
+    before = snapshot.call
+    code, out = interact(START, confirm)
+    assert_equal 1, code, out
+    assert_includes out, '无法识别现有转换工具'
+    refute File.exist?(File.join(@target, 'ran-unknown'))
+    assert_equal before, snapshot.call
   end
 
   def test_github_confirmed_line_only
@@ -740,7 +929,7 @@ class GitInitializerScriptTests < Minitest::Test
   def push_with_web_origin
     push_entry
     command_stub('git', <<~'SH')
-      if test "$*" = 'remote get-url --push --all origin'; then
+      if test "$*" = 'remote get-url --push --all -- origin'; then
         printf '%s\n' "$TEST_PUSH_URL"
         exit 0
       fi

@@ -166,14 +166,57 @@ struct GitPusherTests {
                "two valid repositories are not one selectable root")
         expect(selection(link) == nil,
                "symbolic links to real repositories stay hidden")
-        try verifyTerminal(request,
-                           fixture: file)
+        selected = [folder]
+        let actions: [ProjectMenuAction] = [.gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush,
+                                            .gitPush, .gitRemote, .gitRemoteCopy]
+        let expected = ["➕ 仅add", "📝 add+commit", "🚀 add+commit+push", "📤 commit+push",
+                        "⏫ 仅push", "🌐 打开 Git 远程地址", "🔗 复制 Git 远程地址"]
+        let active = provider.menu(for: .contextualMenuForItems,
+                                   enabled: Set(actions))?.items.first?.submenu?.items ?? []
+        expect(active.map(\.title) == expected,
+               "independent menu titles and default order")
+        expect(Set(active.map(\.tag)).count == actions.count,
+               "every Git action has its own pinned click")
+        let child = folder.appendingPathComponent("Sources",
+                                                 isDirectory: true)
+        try manager.createDirectory(at: child,
+                                    withIntermediateDirectories: false)
+        selected = [child]
+        let nestedMenu = provider.menu(for: .contextualMenuForItems,
+                                       enabled: Set(actions))?.items.first?.submenu?.items ?? []
+        expect(nestedMenu.map(\.title) == expected.filter { $0 != "⏫ 仅push" },
+               "push remains root-only, other actions resolve nearest nested working tree")
+        let config = file.deletingLastPathComponent().appendingPathComponent("menu.conf")
+        try "git_empty_commit_push,git-add-commit".write(to: config,
+                                                        atomically: true,
+                                                        encoding: .utf8)
+        expect(ProjectMenuConfiguration.enabledFeatures(at: config) == [.gitCommitPush, .gitAddCommit],
+               "old commit preference survives separately from new switches")
+        var clicked: [URL] = []
+        for action in actions {
+            guard let event = ProjectMenuRequest(action: action,
+                                                 fileURL: action == .gitPush ? folder : child).url else {
+                fatalError("unable to encode \(action.rawValue)")
+            }
+            clicked.append(event)
+            let parsed = ProjectMenuRequest(url: event)
+            expect(parsed?.action == action && parsed?.pushTarget == request,
+                   "request pin for \(action.rawValue)")
+            let unsigned = event.absoluteString.components(separatedBy: "&identity=")[0]
+            expect(ProjectMenuRequest(url: URL(string: unsigned)!) == nil,
+                   "missing identity for \(action.rawValue)")
+            try verifyTerminal(request,
+                               fixture: file,
+                               action: action)
+        }
         let external = root.appendingPathComponent("外部仓库",
                                                   isDirectory: true)
         try manager.moveItem(at: marker,
                              to: external)
         expect(selection(folder) == nil && ProjectMenuRequest(url: url) == nil,
                "missing marker invalidates stale clicks")
+        expect(clicked.allSatisfy { ProjectMenuRequest(url: $0) == nil },
+               "no stale request may switch to the parent repository")
         try Data("gitdir: ../外部仓库\n".utf8).write(to: marker)
         expect(selection(folder) != nil,
                "relative gitfile")
@@ -229,18 +272,20 @@ struct GitPusherTests {
 
     private static func verifyTerminal(
         _ target: GitPushTarget,
-        fixture: URL
+        fixture: URL,
+        action: ProjectMenuAction
     ) throws {
         let source = """
         [[ "$#" == 1 ]] || exit 97
-        print -rn -- "$JOBS_GIT_PUSH_MENU_TITLE|$JOBS_GIT_PUSH_EXPECTED_ID|$JOBS_GIT_PUSH_REPOSITORY_ID|$1"
+        print -rn -- "$JOBS_GIT_ACTION|$JOBS_GIT_PUSH_MENU_TITLE|$JOBS_GIT_PUSH_EXPECTED_ID|$JOBS_GIT_PUSH_REPOSITORY_ID|$1"
         exit 27
         """
         try source.write(to: fixture,
                          atomically: true,
                          encoding: .utf8)
         let request = try GitPushTerminal(target: target,
-                                           resource: fixture)
+                                           resource: fixture,
+                                           action: action)
         defer {
             request.cleanup()
         }
@@ -254,7 +299,7 @@ struct GitPusherTests {
         process.waitUntilExit()
         expect(process.terminationStatus == 27,
                "preserve exit status")
-        expect(String(decoding: bytes, as: UTF8.self) == "\(ProjectMenuAction.gitPush.title)|\(target.identity)|\(target.repository)|\(target.folder.path)",
+        expect(String(decoding: bytes, as: UTF8.self) == "\(action.rawValue)|\(action.title)|\(target.identity)|\(target.repository)|\(target.folder.path)",
                "raw path and identity")
         expect(!FileManager.default.fileExists(atPath: request.launcher.deletingLastPathComponent().path),
                "clean private files")

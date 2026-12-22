@@ -307,7 +307,7 @@ class SingleFeatureManagerTests < Minitest::Test
   end
 
   def test_every_feature_has_one_parseable_manager_and_no_paired_entry
-    assert_equal 45, MANAGERS.length
+    assert_equal 49, MANAGERS.length
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】*', '【MacOS】安装*Finder扩展.command'))
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】*', '【MacOS】卸载*Finder扩展.command'))
     MANAGERS.each do |path|
@@ -330,6 +330,22 @@ class SingleFeatureManagerTests < Minitest::Test
     output, result = run_stubbed(manager, '--action', 'install', '--non-interactive', '--features', 'file-hash')
     assert_equal 2, result.exitstatus, output
     refute_match(/BUSINESS=/, output)
+  end
+
+  def test_git_stage_and_commit_managers_are_scoped_to_one_action
+    {'仅add' => 'git-add', 'add+commit' => 'git-add-commit',
+     'add+commit+push' => 'git-add-commit-push', 'commit+push' => 'git_empty_commit_push'}.each do |name, id|
+      manager = MANAGERS.find { |path| path.include?("/【MacOS】#{name}/") }
+      refute_nil manager
+      %w[install uninstall].each do |operation|
+        output, result = run_stubbed(manager, '--action', operation, '--non-interactive', '--features', id)
+        assert result.success?, output
+        assert_includes output, "BUSINESS=#{operation}"
+        output, result = run_stubbed(manager, '--action', operation, '--non-interactive', '--features', 'git-push')
+        assert_equal 2, result.exitstatus, output
+        refute_match(/BUSINESS=/, output)
+      end
+    end
   end
 
   def test_git_push_manager_rejects_other_feature_scopes_before_dispatch
