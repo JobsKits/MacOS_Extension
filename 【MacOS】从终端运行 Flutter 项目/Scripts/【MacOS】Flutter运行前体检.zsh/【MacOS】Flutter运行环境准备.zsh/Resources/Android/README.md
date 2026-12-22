@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：14（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供 [**Flutter**](https://flutter.dev/) 运行环境准备模块加载的 [**Android**](https://developer.android.com/) 内部资源，不单独执行。完整功能入口与后台隔离边界见[运行环境准备说明](../../README.md)。
 
 ## 一、<span id="sources">来源与调用</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

@@ -248,7 +248,6 @@ require 'fileutils'
 class ManagementGUIBackendTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   MANAGER = File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh')
-  STANDALONE = %w[JobsFlutterTools JobsIOSTools JobsIPAResigner JobsPathCopier JobsRunAuthorizationRevoker JobsRunAuthorizer JobsTerminalOpener JobsProjectTools JobsDesktopTools JobsFileCreator JobsFileVisibility JobsSendTo].freeze
 
   def definitions(path)
     File.read(path).sub(/^(?:manager_)?main "\$@"\s*\z/, '')
@@ -301,7 +300,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_all_functional_entrypoints_open_gui_and_never_dispatch_business_by_default
     entries = Dir.glob(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
-    assert_equal 40, entries.length
+    assert_equal 45, entries.length
     entries.each do |path|
       boundaries = if File.read(path).match?(/^main "\$@"\s*\z/)
                      <<~'ZSH'
@@ -447,7 +446,7 @@ class ManagementGUIBackendTests < Minitest::Test
   end
 
   def test_flutter_precache_native_action_keeps_its_canonical_gui_identifier
-    {'JobsProjectTools' => 9, 'JobsDesktopTools' => 6, 'JobsFlutterTools' => 57, 'JobsTerminalOpener' => 6, 'JobsIOSTools' => 15}.each do |name, count|
+    {'JobsProjectTools' => 10, 'JobsDesktopTools' => 6, 'JobsFlutterTools' => 63, 'JobsTerminalOpener' => 6, 'JobsIOSTools' => 15}.each do |name, count|
       entry = File.join(ROOT, JobsSourceLayout.package_directory(name), 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh')
       output, errors, result = execute(definitions(entry) + <<~'ZSH', entry)
         MANAGER_ENTRY_DIR="$(jobs_layout_directory "$1" 1)"
@@ -487,16 +486,29 @@ class ManagementGUIBackendTests < Minitest::Test
     end
   end
 
-  def test_standalone_packages_keep_identical_panel_source_and_launch_support
-    STANDALONE.each do |name|
-      assert_equal File.binread(File.join(ROOT, 'Scripts', 'SelectFinderExtensionFeatures.swift')), File.binread(File.join(ROOT, JobsSourceLayout.package_directory(name), 'Scripts', 'ManagementPanel.swift')), name
-      assert_equal File.binread(File.join(ROOT, 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')), File.binread(File.join(ROOT, JobsSourceLayout.package_directory(name), 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')), name
+  def test_standalone_scopes_and_combined_manager_resources
+    count = 0
+    JobsSourceLayout.each_panel_resource do |standard, copy|
+      assert FileUtils.compare_file(standard, copy), copy
+      count += 1
+    end
+    assert_equal 3 + 45 * 4 + 23, count
+    # 单项面板只有本包 worker，校验它实际可选的每个 ID。
+    panels = Dir[File.join(ROOT, '【MacOS】*/Scripts/ManagementPanel.swift')]
+    assert_equal 23, panels.length
+    panels.each do |panel|
+      directory = File.dirname(panel)
+      worker = File.read(File.join(directory, '【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
+      scope = worker[/^MANAGER_UI_SCOPE="([^"]+)"/, 1] || worker[/jobs_launch_finder_manager_gui "[^"]+" ([\w-]+)/, 1]
+      refute_nil scope, directory
+      known = File.read(panel).scan(/FeatureOption\(identifier: "([^"]+)"/).flatten
+      assert_empty scope.split(',') - known, directory
     end
   end
 
   def test_app_bundles_are_text_only_launchers_with_executable_relative_entrypoints
     apps = Dir.glob(File.join(ROOT, '{,【MacOS】*/}【MacOS】*Finder扩展.app'))
-    assert_equal 41, apps.length
+    assert_equal 46, apps.length
     apps.each do |app|
       launcher = File.join(app, 'Contents', 'MacOS', 'LaunchManager')
       assert File.executable?(launcher), app
@@ -528,6 +540,7 @@ class ManagementGUIBackendTests < Minitest::Test
       panel = File.join(directory, 'work', 'SelectFinderExtensionFeatures')
       File.write(panel, "#!/bin/zsh\nprintf '%s\n' \"$@\"\n")
       File.chmod(0o755, panel)
+      JobsSourceLayout.stamp_panel(File.join(scripts, 'SelectFinderExtensionFeatures.swift'), panel)
       helper = File.read(File.join(ROOT, 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh'))
       worker = File.join(scripts, 'ManageFinderExtensions.zsh')
       output, errors, result = execute(helper + <<~'ZSH', worker)
@@ -558,7 +571,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_original_command_entries_only_open_the_full_gui
     entries = Dir.glob(File.join(ROOT, '{,【MacOS】*/}【MacOS】*Finder扩展.app')).map { |app| app.sub(/\.app\z/, '.command') }
-    assert_equal 41, entries.count
+    assert_equal 46, entries.count
     entries.each do |entry|
       source = definitions(entry).gsub('/usr/bin/open', 'fake_open')
       output, errors, result = execute(source + <<~'ZSH', entry)
@@ -627,17 +640,44 @@ class ManagementGUIBackendTests < Minitest::Test
     end
   end
 
+  def test_cached_panel_requires_original_binary_and_regular_digest
+    Dir.mktmpdir('jobs-panel-digest-') do |directory|
+      source = File.join(directory, 'panel.swift')
+      binary = File.join(directory, 'panel')
+      File.write(source, '// fixture')
+      File.write(binary, 'original')
+      File.chmod(0o755, binary)
+      helper = File.read(File.join(ROOT, 'Scripts/【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh'))
+      matches = lambda do
+        _, errors, result = execute(helper + "\njobs_manager_cache_matches \"$1\" \"$2\"", binary, Digest::SHA256.file(source).hexdigest)
+        assert_empty errors
+        result.success?
+      end
+      refute matches.call
+      JobsSourceLayout.stamp_panel(source, binary)
+      assert matches.call
+      File.write(binary, 'modified')
+      refute matches.call
+      File.write(binary, 'original')
+      File.rename(binary + '.sha256', binary + '.stamp')
+      File.symlink(binary + '.stamp', binary + '.sha256')
+      refute matches.call
+    end
+  end
+
   def test_changed_panel_source_replaces_stale_cached_binary_without_opening_gui
     Dir.mktmpdir('jobs-panel-source-update-') do |directory|
       scripts = File.join(directory, 'Scripts')
       FileUtils.mkdir_p([scripts, File.join(directory, 'work')])
       prepare_gui_icon(scripts)
       source = File.join(scripts, 'SelectFinderExtensionFeatures.swift')
-      FileUtils.cp(File.join(ROOT, 'Scripts', 'SelectFinderExtensionFeatures.swift'), source)
+      FileUtils.cp(File.join(ROOT, '管理面板', 'SelectFinderExtensionFeatures.swift'), source)
       binary = File.join(directory, 'work', 'SelectFinderExtensionFeatures')
       File.write(binary, "#!/bin/zsh\nprint STALE-PANEL\n")
       File.chmod(0o755, binary)
-      File.utime(Time.now - 10, Time.now - 10, binary)
+      JobsSourceLayout.stamp_panel(source, binary)
+      File.open(source, 'a') { |f| f.puts '// new revision with older mtime' }
+      File.utime(Time.now - 10, Time.now - 10, source)
       helper = File.read(File.join(ROOT, 'Scripts', '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')).gsub('/usr/bin/xcrun', 'fake_compiler')
       output, errors, result = execute(helper + <<~'ZSH', File.join(scripts, 'ManageFinderExtensions.zsh'), env: { 'TMPDIR' => "#{directory}/" })
         fake_compiler() {

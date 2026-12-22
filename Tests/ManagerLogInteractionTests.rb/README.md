@@ -20,6 +20,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：29（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 使用 [**Ruby**](https://www.ruby-lang.org) 的 Minitest 驱动临时 [**Swift**](https://www.swift.org/) 进程，验证 [**AppKit**](https://developer.apple.com/documentation/appkit) 日志颜色、原生滚动和自动追尾。提取真实面板源码，确认并移除生产入口后才编译，不启动后台 worker、安装或注册扩展。
 
 ## 一、<span id="run">运行</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
@@ -53,7 +55,7 @@ JOBS_LOG_TEST_ARTIFACTS_DIR="${TMPDIR:-/tmp}/jobs-log-artifacts-$(date +%Y%m%d-%
   ruby ./ManagerLogInteractionTests.rb
 ```
 
-产物为日志滚动区截图 `log-light.png`、`log-dark.png`，完整纯文本夹具 `test-plain.log`、验证进程输出 `appkit-stdout.log` 及 `receipt.json`，仅含测试数据。`JOBS_FINDER_PANEL_TEST_SOURCE` 可显式指定另一份源码验证独立包副本；默认使用 `../../Scripts/SelectFinderExtensionFeatures.swift`。
+产物为日志滚动区截图 `log-light.png`、`log-dark.png`，完整纯文本夹具 `test-plain.log`、验证进程输出 `appkit-stdout.log` 及 `receipt.json`，仅含测试数据。`JOBS_FINDER_PANEL_TEST_SOURCE` 可显式指定另一份源码验证独立包副本；默认使用 `../../管理面板/SelectFinderExtensionFeatures.swift`。
 
 ## 四、<span id="flow">流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：8（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 使用系统 Ruby / Minitest 和 `/bin/zsh` 隔离验证34个独立管理器的范围校验、取消、失败与安装后验传播。全部业务命令使用替身与临时文件，不安装、卸载或登记真实扩展。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

@@ -18,13 +18,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-[实际测试脚本](./ManagementGUIBackendTests.rb)验证同包功能的接口和边界；保留原回归协议，不增加重复确认。
+> 当前总行数：26（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-公开 App 入口检查同时覆盖全部 35 个 `Info.plist` 的 `LSUIElement=true`：启动壳从一开始作为后台 agent，Dock 图标只由后续实际原生管理面板持有。此处检查元数据、路径与转交协议，不操作用户正在执行的管理会话。
-
-缓存面板参数／标准输出回归明确使用内部兼容模式；实际 GUI 的 LaunchServices 独立 PID、启动身份交接及联合快照等待由[原生宿主身份回归](../GUIHostIdentityTests.rb/README.md)验证，不再将兼容模式的 `exec` 输出测试作为单 Dock 身份证明。
-
-独立卸载矩阵覆盖项目、桌面、Flutter、终端和 iOS 五包的全无需卸载、混合、App 缺失、失败码、缺配置兼容、损坏／链接／身份及另一位置保护；Flutter 平台缓存另外核对 GUI `flutter-flutter-precache` 与原生 `flutter-precache` 的双向映射，防止预检与结果事件使用不同标识。
+核对 22 个独立面板的可选范围和 201 对标准源与随包副本。测试旧时间戳、程序变化、缺失凭据及链接凭据，使用临时编译器和 GUI 替身。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -38,10 +34,18 @@ ruby "./ManagementGUIBackendTests.rb"
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+[实际测试脚本](./ManagementGUIBackendTests.rb)验证同包功能的接口和边界；保留原回归协议，不增加重复确认。
+
+公开 App 入口检查同时覆盖全部 35 个 `Info.plist` 的 `LSUIElement=true`：启动壳从一开始作为后台 agent，Dock 图标只由后续实际原生管理面板持有。此处检查元数据、路径与转交协议，不操作用户正在执行的管理会话。
+
+缓存面板参数／标准输出回归明确使用内部兼容模式；实际 GUI 的 LaunchServices 独立 PID、启动身份交接及联合快照等待由[原生宿主身份回归](../GUIHostIdentityTests.rb/README.md)验证，不再将兼容模式的 `exec` 输出测试作为单 Dock 身份证明。
+
+独立卸载矩阵覆盖项目、桌面、Flutter、终端和 iOS 五包的全无需卸载、混合、App 缺失、失败码、缺配置兼容、损坏／链接／身份及另一位置保护；Flutter 平台缓存另外核对 GUI `flutter-flutter-precache` 与原生 `flutter-precache` 的双向映射，防止预检与结果事件使用不同标识。
+
 - `test_root_emits_success_and_failure_for_each_leaf_and_continues_after_failure`
 - `test_single_package_worker_reports_real_failure_exit_and_uses_gui_leaf_identifier`
 - `test_all_functional_entrypoints_open_gui_and_never_dispatch_business_by_default`
-- `test_standalone_packages_keep_identical_panel_source_and_launch_support`
+- `test_standalone_scopes_and_combined_manager_resources`
 - `test_app_bundles_are_text_only_launchers_with_executable_relative_entrypoints`
 - `test_gui_bootstrap_executes_cached_panel_with_worker_scope`
 - `test_actual_launchers_resolve_script_paths_inside_zsh_functions`

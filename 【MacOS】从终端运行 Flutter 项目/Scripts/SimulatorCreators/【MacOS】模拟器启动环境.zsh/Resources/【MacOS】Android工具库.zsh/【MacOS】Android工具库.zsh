@@ -755,16 +755,9 @@ android_help() {
 # 首屏写死用途、影响和取消方法，再按入口区分只读请求与交互确认。
 show_script_intro_and_wait() {
     android_prepare_context
-    local jobs_android_intro=1
-    android_log '━━━━━━━━━━ Android 模拟器：新建 / 启动 ━━━━━━━━━━' '1;32'
-    android_log '1、双击可启动已有 AVD，也可新建；桌面右键使用 --create 直接新建。'
-    android_log '2、新建时先选完整设备清单，再选匹配 Apple Silicon / Intel 的手机或平板系统映像。'
-    android_log '3、自动补齐 SDK、Java、命令行工具及模拟器。工具约数百 MB，系统映像可能数 GB。'
-    android_log '4、不覆盖或清理任何现有 AVD，不安装 Homebrew，不改 Shell 配置或系统代理。'
-    android_log '下载失败会重试，Ctrl+C 停止。'
-    android_log '5、无映像时自动读取官方清单，选中后直接安装；SDK 许可证仍须本人阅读接受。列表回车选首项，q / Esc / Ctrl+C 取消；最后回车才创建。'
-    android_log "日志位置：${LOG_FILE}（确认后创建；--check / --help 不写日志）"
-    jobs_android_intro=0
+    ANDROID_INTRO_TITLE="${JOBS_CONTEXT_MENU_TITLE:-新建 / 启动 Android 模拟器}"
+    unset JOBS_CONTEXT_MENU_TITLE
+    android_show_intro
     if (( $# > 1 )); then
         android_log '✖ 参数过多。' '1;31'
         exit 2
@@ -781,6 +774,17 @@ show_script_intro_and_wait() {
         android_log '✖ 请在可交互终端或双击 .command 执行；无交互检查请用 --check。' '1;31'
         exit 1
     fi
+    android_wait_for_enter
+}
+android_show_intro() {
+    android_log "$ANDROID_INTRO_TITLE" '1;32'
+    android_log '选择机型、系统映像，再输入模拟器名。空回车采用默认名，核对清单后确认创建并启动。' '0;32'
+    android_log '按需补齐 Android SDK、Java、模拟器与 fzf，可能安装 Homebrew 并写入 shellenv。' '0;32'
+    android_log '镜像可能需要数 GB，许可由本人确认。保留已有 AVD。← 逐层返回，Esc 取消菜单，Ctrl+C 停止。' '0;32'
+    android_log "日志位置：${LOG_FILE}（--check / --help 不写日志）" '0;32'
+    android_log "脚本来源：$SCRIPT_PATH" '0;32'
+}
+android_wait_for_enter() {
     local jobs_intro_answer=""
     while true; do
         IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
@@ -1791,7 +1795,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up,load:pos(2)' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -1834,7 +1838,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -1853,7 +1857,7 @@ jobs_fzf_ensure() {
 }
 # 返回、取消和选择器失败分别传播。
 jobs_fzf_pick() {
-  local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
+  local title="$1" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
   local -a choices=("$@") menu=()
   JOBS_FZF_SELECTED=""
@@ -1862,24 +1866,12 @@ jobs_fzf_pick() {
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
-  [[ "$level" != confirm-root ]] || confirm_root=1
-  if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
-  if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
-  if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
   jobs_fzf_ensure >&2 || return $?
-  if [[ "$level" == root ]]; then
-    header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
-    if (( confirm_root )); then
-      header='先按 ↑/↓ 或 Tab 选择，再按回车确认；← / Esc / Ctrl+C 取消'
-      bindings='start:unbind(enter),up:up+rebind(enter),down:down+rebind(enter),tab:down+rebind(enter),shift-tab:up+rebind(enter)'
-    fi
-  else
-    menu+=($'B\t← 返回上一层')
-    header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
-  fi
+  local bindings='up:up,down:down,tab:down,shift-tab:up'
+  menu+=($'B\t← 返回上一层')
+  header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
+  [[ -n "$JOBS_FZF_QUERY" ]] || bindings+=',load:pos(2)'
   for choice in "${choices[@]}"; do
-    [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
     (( index += 1 ))
     menu+=("D${index}"$'\t'"$choice")
   done
@@ -1892,18 +1884,17 @@ jobs_fzf_pick() {
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
-    local queued_key=''
+  if [[ "$record" == B$'\t'←* || "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+    local queued_key='' remaining=64
     # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
     if [[ -t 0 || -t 2 ]]; then
-      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+      while (( remaining-- > 0 )) && IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
     fi
-    [[ "$level" == root ]] && return 130 || return 20
+    return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
   [[ -n "$record" ]] || return 130
-  [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"
   (( index >= 1 && index <= ${#choices[@]} )) && [[ "$record" == "D${index}"$'\t'"${choices[index]}" ]] || {
@@ -1924,12 +1915,11 @@ jobs_fzf_menu() {
   if [[ "${JOBS_FZF_SAVED_ROWS[$cache_key]-}" == "$signature" ]]; then
     JOBS_FZF_INITIAL_QUERY="${JOBS_FZF_SAVED_QUERIES[$cache_key]-}"
   fi
-  jobs_fzf_pick "$title" "force-$level" "${choices[@]}" || result=$?
+  jobs_fzf_pick "$title" "$level" "${choices[@]}" || result=$?
   JOBS_FZF_SAVED_ROWS[$cache_key]="$signature"
   JOBS_FZF_SAVED_QUERIES[$cache_key]="$JOBS_FZF_QUERY"
   return "$result"
 }
-# 为单层旧调用保留纯数据 stdout；多层调用直接使用 pick 的结果和查询字段。
 jobs_fzf_choose() {
   jobs_fzf_pick "$@" || return $?
   print -r -- "$JOBS_FZF_SELECTED"
@@ -2033,9 +2023,9 @@ android_remote_images_once() {
     fi
     return "$result"
 }
-# 优先使用已装映像，允许显式另选下载；安装成功后确认映像文件实际存在。
+# 优先显示已装映像，选中远程版本时保留包名，确认后再安装。
 android_select_image() {
-    local installed="$(android_installed_images)" rows="" package image_path result=0
+    local installed="$(android_installed_images)" rows="" package result=0
     while true; do
         if [[ -n "$installed" ]]; then
             rows="$(print -r -- "$installed" | android_image_rows)"
@@ -2047,24 +2037,30 @@ android_select_image() {
             package=__download__
         fi
         if [[ "$package" == __download__ ]]; then
-            android_remote_images || return $?
+            [[ -n "${ANDROID_SIM_IMAGES:-}" ]] || android_remote_images || return $?
             rows="$(print -r -- "$ANDROID_SIM_IMAGES" | android_image_rows)"
             result=0
             android_choose '选择要安装的系统映像' "$rows" child || result=$?
             if (( result == 20 )); then [[ -n "$installed" ]] && continue; return 20; fi
             (( result == 0 )) || return "$result"
             package="${ANDROID_SIM_SELECTED#*$'	'}"
-            image_path="$ANDROID_SIM_SDK/${(j:/:)${(s:;:)package}}/system.img"
-            [[ -f "$image_path" ]] || android_install_package "$package" || return $?
         fi
-        break
+        ANDROID_SIM_IMAGE="$package"
+        return 0
     done
-    image_path="$ANDROID_SIM_SDK/${(j:/:)${(s:;:)package}}/system.img"
-    if [[ ! -f "$image_path" || ! -f "${image_path:h}/source.properties" ]]; then
-        android_log "✖ 映像安装后复检失败：${image_path}；已停止创建设备。" '1;31'
-        return 1
+}
+# 用户确认前只查询候选，下载与创建都留在清单确认之后。
+android_confirm_creation() {
+    android_log 'Android 模拟器创建清单' '1;32'
+    android_log "机型：$1" '0;32'
+    android_log "系统：$ANDROID_SIM_IMAGE" '0;32'
+    android_log "模拟器名：$ANDROID_SIM_NEW_AVD" '0;32'
+    android_log "仅新增并启动，不覆盖已有 AVD。日志：$LOG_FILE" '0;33'
+    if [[ ! -f "$ANDROID_SIM_SDK/${(j:/:)${(s:;:)ANDROID_SIM_IMAGE}}/system.img" ]]; then
+        android_log '确认后将从 Google 官方源下载镜像，可能需要数 GB。SDK 许可由本人确认。' '0;33'
     fi
-    ANDROID_SIM_IMAGE="$package"
+    android_log '回车确认创建，← 返回命名，Esc / Ctrl+C 取消。' '0;33'
+    jobs_fzf_pick '确认创建并启动' confirm-child "创建并启动 ${ANDROID_SIM_NEW_AVD}"
 }
 # 检查 AVD 元数据和实际目录，禁止同名覆盖，包括未能列出的损坏设备。
 android_name_exists() {
@@ -2072,16 +2068,57 @@ android_name_exists() {
     if [[ -e "$avd_home/$name.ini" || -L "$avd_home/$name.ini" || -e "$avd_home/$name.avd" || -L "$avd_home/$name.avd" ]]; then
         return 0
     fi
-    print -r -- "$ANDROID_SIM_AVDS" | /usr/bin/grep -Fxq -- "$name"
+    print -r -- "$ANDROID_SIM_AVDS" | /usr/bin/grep -Fxiq -- "$name"
 }
+# 命名页用独立键位，← 返回系统选择，避免把转义序列写入名称。
+jobs_simulator_back_widget() {
+    simulator_back=1
+    BUFFER=''
+    local pending_key='' remaining=64
+    while (( remaining-- > 0 )) && IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+        :
+    done
+    zle accept-line
+}
+jobs_simulator_read_name() {
+    local KEYTIMEOUT=30 sequence='' keymap=jobs-simulator-name
+    local prompt="$1" answer='' simulator_back=0 rc=0
+    if [[ -t 0 ]]; then
+        zle -N jobs_simulator_back_widget || return 1
+        bindkey -N "$keymap" emacs || { zle -D jobs_simulator_back_widget; return 1; }
+        for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+            bindkey -M "$keymap" "$sequence" jobs_simulator_back_widget || { rc=1; break; }
+        done
+        # vared 按可见列定位光标，颜色码不能占用列宽。
+        prompt="${prompt//\%/%%}"
+        if [[ -t 2 && "${JOBS_PLAIN_OUTPUT:-0}" != 1 ]] && jobs_prompt_color_ready; then
+            prompt=$'%{\033[1;31m%}'"$prompt"$'%{\033[0m%}'
+        fi
+        (( rc != 0 )) || vared -e -M "$keymap" -m "$keymap" -p "$prompt" answer || rc=$?
+        bindkey -D "$keymap"
+        zle -D jobs_simulator_back_widget
+        (( simulator_back )) && return 20
+        (( rc == 0 )) || return 130
+    else
+        print -rn -- "$prompt" >&2
+        IFS= read -r answer || return 130
+    fi
+    REPLY="$answer"
+}
+
 # 提供可读默认名；名称仅允许 AVD 安全字符，冲突时要求重新选择。
 android_choose_name() {
-    local default_name="$1" answer=""
+    local base="${1//[^a-zA-Z0-9_.-]/_}" default_name="" answer="" suffix=2
+    [[ "$base" == [A-Za-z0-9]* ]] || base="AVD_$base"
+    base="${base[1,70]}"
+    default_name="$base"
+    while android_name_exists "$default_name"; do
+        default_name="${base}_${suffix}"
+        (( suffix += 1 ))
+    done
     while true; do
-        if ! IFS= read -r "?$(jobs_prompt_render "新 AVD 名称（回车用 ${default_name}；q 取消）：")" answer || [[ "$answer" == [qQ] ]]; then
-            return 130
-        fi
-        [[ -n "$answer" ]] || answer="$default_name"
+        jobs_simulator_read_name "新 AVD 名称（回车使用 ${default_name}，← 返回系统，Ctrl+C 取消）：" || return $?
+        answer="${REPLY:-$default_name}"
         if [[ ! "$answer" =~ '^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$' ]]; then
             android_log '⚠ 名称须为 1–80 位字母、数字、下划线、点或连字符，首位须为字母 / 数字。' '1;33'
         elif android_name_exists "$answer"; then
@@ -2130,36 +2167,47 @@ android_publish_created_device() (
 )
 # 按实际 SDK 型号、架构映像和无冲突名称新增 AVD，不使用 --force 或 wipe。
 android_create() {
-    local rows="" device_id api default_name answer="" result=0 level="${1:-root}"
+    local rows="" model="" device_id="" api="" default_name="" image_path="" result=0 step=model
     [[ -n "$ANDROID_SIM_SDKMANAGER" ]] || { android_ensure_java && android_ensure_command_tools || return 1; }
     rows="$(android_device_rows)"
-    if [[ -z "$rows" ]]; then
-        android_log '✖ SDK 中没有可解析的设备定义，请在 SDK Tools 修复命令行工具。' '1;31'
+    [[ -n "$rows" ]] || { android_log '✖ SDK 中没有可解析的设备定义，未进入创建。' '1;31'; return 1; }
+    while true; do
+        result=0
+        case "$step" in
+            model)
+                android_choose '选择 Android 设备型号' "$rows" child || return $?
+                model="${ANDROID_SIM_SELECTED%%$'\t'*}"
+                device_id="${ANDROID_SIM_SELECTED#*$'\t'}"
+                step=image
+                ;;
+            image)
+                android_select_image || result=$?
+                if (( result == 20 )); then step=model; continue; fi
+                (( result == 0 )) || return "$result"
+                api="${ANDROID_SIM_IMAGE#system-images;android-}"
+                default_name="${device_id}_API_${api%%;*}_${ANDROID_SIM_ABI//-/_}"
+                step=name
+                ;;
+            name)
+                android_choose_name "$default_name" || result=$?
+                if (( result == 20 )); then step=image; continue; fi
+                (( result == 0 )) || return "$result"
+                step=confirm
+                ;;
+            confirm)
+                android_confirm_creation "$model" || result=$?
+                if (( result == 20 )); then step=name; continue; fi
+                (( result == 0 )) || return "$result"
+                break
+                ;;
+        esac
+    done
+    image_path="$ANDROID_SIM_SDK/${(j:/:)${(s:;:)ANDROID_SIM_IMAGE}}/system.img"
+    [[ -f "$image_path" ]] || android_install_package "$ANDROID_SIM_IMAGE" || return $?
+    if [[ ! -f "$image_path" || ! -f "${image_path:h}/source.properties" ]]; then
+        android_log "✖ 映像安装后复检失败：${image_path}；已停止创建设备。" '1;31'
         return 1
     fi
-    local select_model=1
-    while true; do
-        if (( select_model )); then
-            android_choose '选择 Android 设备型号' "$rows" "$level" || return $?
-            device_id="${ANDROID_SIM_SELECTED#*$'\t'}"
-            select_model=0
-        fi
-        result=0
-        android_select_image || result=$?
-        if (( result == 20 )); then select_model=1; continue; fi
-        (( result == 0 )) || return "$result"
-        api="${ANDROID_SIM_IMAGE#system-images;android-}"
-        api="${api%%;*}"
-        default_name="${device_id}_API_${api}_${ANDROID_SIM_ABI//-/_}"
-        android_choose_name "$default_name" || return $?
-        android_log "➤ 即将新建：${ANDROID_SIM_NEW_AVD}；设备：${device_id}；系统：${ANDROID_SIM_IMAGE}"
-        result=0
-        jobs_fzf_pick '确认新建并启动（默认返回；↓ 选择创建）' confirm-child \
-            "创建并启动 ${ANDROID_SIM_NEW_AVD}" || result=$?
-        if (( result == 20 )); then continue; fi
-        (( result == 0 )) || return "$result"
-        break
-    done
     if android_name_exists "$ANDROID_SIM_NEW_AVD"; then
         android_log '✖ 创建前发现同名设备，已停止以保留现有内容。' '1;31'
         return 1
@@ -2269,18 +2317,27 @@ android_run_requested_action() {
         else
             android_find_selector || return $?
             ANDROID_SIM_STAGE='设备与系统映像选择 / 创建 / 启动'
-            if [[ "$ANDROID_SIM_MODE" == create ]]; then
-                android_create || result=$?
-            else
-                android_menu || result=$?
-            fi
+            while true; do
+                result=0
+                if [[ "$ANDROID_SIM_MODE" == create ]]; then
+                    android_create || result=$?
+                else
+                    android_menu || result=$?
+                fi
+                (( result == 20 )) || break
+                [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || break
+                android_show_intro
+                android_wait_for_enter || return $?
+            done
         fi
     else
         result=$?
     fi
     if (( result == 130 )); then
         android_log '➤ 已取消；未删除或覆盖现有 AVD。'
-        result=0
+        [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" == 1 ]] || result=0
+    elif (( result == 20 )); then
+        android_log '↩ 返回 Android 虚拟设备。'
     elif (( result != 0 )); then
         android_log "✖ 自动补齐或操作失败：${ANDROID_SIM_STAGE}；退出码 ${result}。请查看失败命令 / 官方来源输出。" '1;31'
     fi

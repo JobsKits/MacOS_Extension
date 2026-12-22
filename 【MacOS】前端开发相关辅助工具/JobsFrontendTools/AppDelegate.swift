@@ -61,12 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func launch(_ request: FrontendRequest) throws {
-        guard let script = Bundle.main.url(forResource: "JobsFrontendTools", withExtension: "sh", subdirectory: "Support") else {
+        guard let tools = Bundle.main.resourceURL?.appendingPathComponent("Support",
+                                                                         isDirectory: true),
+              let script = FrontendRequest.worker(in: tools) else {
             throw NSError(domain: "JobsFrontendTools", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "找不到开发工具脚本，请重新安装。"])
         }
         if request.action == .setup {
-            let tools = script.deletingLastPathComponent()
             let window = Process()
             window.executableURL = tools.appendingPathComponent("JobsRNSetup")
             window.arguments = request.setupArguments(tools: tools)

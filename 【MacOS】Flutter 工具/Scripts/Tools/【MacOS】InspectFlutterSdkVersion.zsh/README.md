@@ -18,17 +18,17 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 脚本名称：InspectFlutterSdkVersion.zsh。
 
 核心用途：查询指定 Flutter 项目当前实际使用的 Flutter SDK 版本与来源；FVM 管理的项目显示 FVM 版本，其它项目显示系统 SDK 版本。
 
-影响范围：读取项目配置与实际 SDK 版本；不安装或切换 SDK，Flutter 首次执行可能补齐缓存，实时显示进度。
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 运行提示：由 Finder 右键在 Terminal 中打开；首屏自述后按回车开始，Ctrl+C 取消，全程日志直接输出在终端。
 
 自动获取公开 Flutter SDK 时，按当前网络出口选择已验证的路线。只有中国大陆出口优先使用可信大陆镜像。境外和地区未知时只测官方线路，慢速和失败重试也遵守地区限制。显式源、代理及空值保持原样。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】InspectFlutterSdkVersion.zsh](./【MacOS】InspectFlutterSdkVersion.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 
@@ -41,6 +41,8 @@
 ```
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、路径、风险和验证 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+影响范围：读取项目配置与实际 SDK 版本；不安装或切换 SDK，Flutter 首次执行可能补齐缓存，实时显示进度。
 
 源码采用同名目录；Bundle、后台会话和旧状态清单中的原资源名称由发布复制阶段保留。实际自身文件与逻辑资源目录分别解析，支持目录整体搬迁、中文和空格路径及工程外启动目录。
 

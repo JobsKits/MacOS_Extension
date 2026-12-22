@@ -21,6 +21,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：22（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 从 Markdown 中逐张导出完整的 Mermaid 图，长流程图也能保留全部内容。放大查看选 SVG，粘贴分享选 PNG，打印选 PDF。源文档保持原样。
 
 ## 一、<span id="launch">使用入口</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>
@@ -50,15 +52,6 @@
 
 功能 ID 是 `mermaid-export`。[菜单](./JobsMermaidExporterFinderSync/FinderSync.swift)在点击时复核选择，只唤起所属宿主。[请求](./Shared/MermaidTarget/MermaidTarget.swift)逐个传递文件路径，[终端入口](./JobsMermaidExporter/MermaidTerminal/MermaidTerminal.swift)为每次点击创建私有启动文件，启动即清理。安装不会自动运行导出工具。
 
-在当前目录编译[隔离测试](./Tests/MermaidExportTests.swift)，用临时脚本验证菜单范围、多选、特殊文件名、失效请求和清理。测试不调用安装器，不打开 Terminal。
-
-```zsh
-stage="$(mktemp -d)" &&
-  xcrun swiftc -D JOBS_ORDERED_FINDER_MENU Shared/*/*.swift \
-    JobsMermaidExporterFinderSync/FinderSync.swift \
-    JobsMermaidExporter/MermaidTerminal/MermaidTerminal.swift \
-    Tests/MermaidExportTests.swift -o "$stage/MenuTests" &&
-  "$stage/MenuTests"
-```
+验证菜单时应覆盖多选、特殊文件名、失效请求和临时文件清理。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

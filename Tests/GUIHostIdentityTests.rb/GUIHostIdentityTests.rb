@@ -244,6 +244,7 @@ require 'open3'
 require 'tmpdir'
 require 'fileutils'
 require 'digest'
+require_relative '../SourceLayoutHelper.rb/SourceLayoutHelper'
 require 'json'
 require 'timeout'
 
@@ -265,7 +266,7 @@ class GUIHostIdentityTests < Minitest::Test
       File.write(entry, '# never executed')
       binary = File.join(cache, 'SelectFinderExtensionFeatures')
       compile_native(directory, binary, 'original')
-      File.utime(Time.now + 60, Time.now + 60, binary)
+      JobsSourceLayout.stamp_panel(File.join(package, 'Scripts/SelectFinderExtensionFeatures.swift'), binary)
       yield directory, package, cache, entry, binary
     end
   end
@@ -352,6 +353,39 @@ class GUIHostIdentityTests < Minitest::Test
     end
   end
 
+  def test_project_app_after_relocation_and_out_of_date_source
+    fixture do |_directory, package, _cache, entry, binary|
+      panel = File.join(package, '管理面板')
+      app = File.join(panel, 'JobsFinderManager.app')
+      source = File.join(panel, 'SelectFinderExtensionFeatures.swift')
+      main = File.join(panel, 'FinderManagerProject/FinderManagerProject.swift')
+      FileUtils.mkdir_p(File.dirname(main))
+      FileUtils.mv(File.join(package, 'Scripts/SelectFinderExtensionFeatures.swift'), source)
+      File.write(main, '// project entry')
+      FileUtils.mkdir_p(File.join(package, 'work'))
+      FileUtils.cp(binary, File.join(package, 'work/SelectFinderExtensionFeatures'), preserve: true)
+      JobsSourceLayout.stamp_panel(source, File.join(package, 'work/SelectFinderExtensionFeatures'))
+      script = <<~'ZSH'
+        set -eu
+        source "$1"
+        unset JOBS_FINDER_MANAGER_CACHE_DIR
+        jobs_manager_launch_error() { print -u2 -- "$*"; return 1; }
+        jobs_manager_open_gui_app() { print -r -- "$1"; }
+        jobs_manager_stage_gui_app "$3" "$4" fixture "$7" fixture
+        { /usr/bin/shasum -a 256 < "$5"; /usr/bin/shasum -a 256 < "$6"; } > "$4/Contents/Resources/PanelSource.sha256"
+        /usr/bin/codesign --force --sign - "$4"
+        cd /
+        jobs_launch_finder_manager_gui "$2" '' install 1
+        print -r -- '// updated project entry' >> "$6"
+        jobs_launch_finder_manager_gui "$2" '' install 1
+      ZSH
+      output, errors, status = Open3.capture3('/bin/zsh', '-fc', script, 'test-project',
+                                              HELPER, entry, binary, app, source, main, source_icon(package))
+      assert status.success?, output + errors
+      assert_equal [app, File.join(package, 'work/Jobs右键菜单管理面板.app')], output.lines.map(&:chomp)
+    end
+  end
+
   def test_public_agent_launcher_hands_off_to_one_regular_native_host
     Dir.mktmpdir('jobs-single-dock-host-') do |directory|
       directory = File.realpath(directory)
@@ -433,7 +467,7 @@ class GUIHostIdentityTests < Minitest::Test
         <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>#{native_id}</string><key>CFBundleExecutable</key><string>DockIdentity</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>
       PLIST
       FileUtils.cp(binary, File.join(cache, 'SelectFinderExtensionFeatures'))
-      File.utime(Time.now + 60, Time.now + 60, File.join(cache, 'SelectFinderExtensionFeatures'))
+      JobsSourceLayout.stamp_panel(File.join(scripts, 'SelectFinderExtensionFeatures.swift'), File.join(cache, 'SelectFinderExtensionFeatures'))
       worker_code = <<~'ZSH'
         #!/bin/zsh
         package="${ZSH_ARGZERO:A:h:h}"

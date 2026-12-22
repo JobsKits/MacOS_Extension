@@ -12,10 +12,11 @@
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
 - [一、使用方式](#jobs-toc-heading-2)
 - [二、安装与卸载](#jobs-toc-heading-3)
-- [三、构建与隔离验证](#jobs-toc-heading-4)
-- [四、目录与维护入口](#jobs-toc-heading-5)
-  - [EnableFinderExtension.zsh](#jobs-toc-heading-6)
-- [五、排查与实现依据](#jobs-toc-heading-7)
+  - [2.1、安装位置、卸载与清理](#%E5%AE%89%E8%A3%85%E4%BD%8D%E7%BD%AE%E3%80%81%E5%8D%B8%E8%BD%BD%E4%B8%8E%E6%B8%85%E7%90%86)
+- [三、构建与隔离验证](#jobs-toc-heading-5)
+- [四、目录与维护入口](#jobs-toc-heading-6)
+  - [EnableFinderExtension.zsh](#jobs-toc-heading-7)
+- [五、排查与实现依据](#jobs-toc-heading-8)
 
 </details>
 <!-- jobs-toc:end -->
@@ -24,41 +25,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 安装与卸载由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 统一管理，同一 Finder 扩展固定 IDE / Git 菜单顺序。此目录的管理入口仅启停对应单项；请保留完整仓库。下文说明本目录保留的源码工程与构建方式；常规菜单安装使用统一包。
-
-**菜单范围：桌面空白处不显示本功能；文件夹与项目菜单仍按下文条件显示。桌面上选中的项目文件夹不受此空白菜单规则影响。**
+> 当前总行数：89（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 独立 <u>[**Swift**](https://www.swift.org/)</u> macOS App + [**Finder Sync Extension**](https://developer.apple.com/documentation/findersync) 工程，为 Finder 增加“用 VSCode 打开项目”。点击前检查 [**Visual Studio Code**](https://code.visualstudio.com)，没有可用安装时停止项目打开流程，转到[官方下载网页](https://code.visualstudio.com/download)。
 
-**常规菜单通过 [管理入口](./【MacOS】管理用VSCode打开Finder扩展.command) 启停对应功能，由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 承载；请保留完整仓库。**
-
-| 项目 | 当前配置 |
-| --- | --- |
-| 宿主 App / Scheme | `JobsVSCodeOpener` |
-| 宿主 Bundle ID | `com.jobs.JobsVSCodeOpener` |
-| 扩展产物 | `JobsVSCodeFinderSync.appex` |
-| 扩展 Bundle ID | `com.jobs.JobsVSCodeOpener.FinderSyncExtension` |
-| 内部唤起通道 | `jobsvscodeopener://open?p=<base64url 路径>` |
-| 系统要求 | macOS `12.0` 及以上 |
-| Git 挂载 | [MacOS@Extension](../README.md) 中的普通源码目录，由总仓统一管理 |
-
-源码、文档与版本由 [MacOS@Extension](../README.md) 统一管理，取得总仓即可获得本工程。工程仍保留自己的 Xcode 工程、Scheme、宿主、Finder 扩展与卸载入口。文档目录使用总仓的 [外置目录工具](../README.md#external-markdown-toc)。
-
-
-**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
-
-**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
-
-卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
-
-
-**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
-
-安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
-
-**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
-
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、使用方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+**菜单范围：桌面空白处不显示本功能；文件夹与项目菜单仍按下文条件显示。桌面上选中的项目文件夹不受此空白菜单规则影响。**
 
 1、用 [**Xcode**](https://developer.apple.com/xcode) 打开 `./JobsVSCodeOpener.xcodeproj`，选择 `JobsVSCodeOpener` Scheme 后运行宿主 App。
 
@@ -82,6 +55,24 @@
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、安装与卸载 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+> 安装与卸载由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 统一管理，同一 Finder 扩展固定 IDE / Git 菜单顺序。此目录的管理入口仅启停对应单项；请保留完整仓库。下文说明本目录保留的源码工程与构建方式；常规菜单安装使用统一包。
+
+
+
+**常规菜单通过 [管理入口](./【MacOS】管理用VSCode打开Finder扩展.command) 启停对应功能，由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 承载；请保留完整仓库。**
+
+| 项目 | 当前配置 |
+| --- | --- |
+| 宿主 App / Scheme | `JobsVSCodeOpener` |
+| 宿主 Bundle ID | `com.jobs.JobsVSCodeOpener` |
+| 扩展产物 | `JobsVSCodeFinderSync.appex` |
+| 扩展 Bundle ID | `com.jobs.JobsVSCodeOpener.FinderSyncExtension` |
+| 内部唤起通道 | `jobsvscodeopener://open?p=<base64url 路径>` |
+| 系统要求 | macOS `12.0` 及以上 |
+| Git 挂载 | [MacOS@Extension](../README.md) 中的普通源码目录，由总仓统一管理 |
+
+源码、文档与版本由 [MacOS@Extension](../README.md) 统一管理，取得总仓即可获得本工程。工程仍保留自己的 Xcode 工程、Scheme、宿主、Finder 扩展与卸载入口。文档目录使用总仓的 [外置目录工具](../README.md#external-markdown-toc)。
+
 菜单安装与卸载统一使用 [图形管理入口](./【MacOS】管理用VSCode打开Finder扩展.app)。直接打开面板，选择“安装 / 更新”或“卸载”并勾选当前范围内的功能；默认空选，点击操作按钮即确认。功能整行可切换勾选，失败日志入口保留独立动作，拖动、滚动和执行中不误选。每项显示等待、正在安装 / 卸载、成功或失败；底部日志实时滚动，可选择复制或复制全部。运行中锁定选择，关闭直接退到 Dock（程序坞）及系统状态栏，不询问、不打断任务；空闲关闭时选择后台或完全退出，默认后台。状态项可恢复原面板，完成后继续驻留供查看结果与日志。首次打开或面板源码更新后会在后台编译，失败以桌面提示和启动日志说明。
 
 原同名 `.command` 入口保留，终端只负责唤起独立 GUI，随后结束启动脚本；本次启动任务结束后自动关闭对应终端页，安装 / 卸载、进度与实时日志均由 GUI 后台处理。已有交互 Shell 中手工调用时保留原工作会话。内部实现为 `Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh`；完整仓内单功能入口使用总面板的受限范围。可独立复制的包须整体保留 `.command`、`.app`、Scripts、工程源码和资源。
@@ -96,7 +87,22 @@
 
 也可从 [总管理面板](../【MacOS】🧩管理Finder扩展.command) 选择一个或多个功能，在同一面板切换安装 / 更新或卸载。
 
-## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、构建与隔离验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+### 2.1、<span id="安装位置、卸载与清理">安装位置、卸载与清理</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
+
+**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
+
+卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
+
+
+**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
+
+安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
+
+**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
+
+## <span id="jobs-toc-heading-5" data-jobs-toc="v2">三、构建与隔离验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - 集成安装可使用父目录的 `../【MacOS】🧩管理Finder扩展.command`；也可独立运行本工程，不依赖其它工程的源码。
 - `./Scripts/【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh` 由 Xcode Build Phase 调用，默认注册扩展并重启 Finder；日志为系统临时目录中的 `JobsVSCodeOpenerBuildPhase.log`。
@@ -111,25 +117,12 @@
     CODE_SIGNING_ALLOWED=NO build
   ```
 
-- 行为回归使用 `./Tests/ProjectOpenerBehaviorTests.swift`，通过临时目录和打开器替身验证非空目录、iOS 排除、普通文件 / 链接拒绝、特殊路径、应用健康检查、下载失败及点击时复核；VSCode 同时验证请求编码和主线程完成回调。不会启动真实 IDE 或浏览器：
-
-  ```shell
-  xcrun swiftc -parse-as-library \
-    './JobsVSCodeFinderSync/ProjectOpener.swift' \
-    './JobsVSCodeFinderSync/ProjectRequest.swift' \
-    './JobsVSCodeFinderSync/XcodeProjectDetector.swift' \
-    './JobsVSCodeFinderSync/FlutterProjectValidator.swift' \
-    './Tests/ProjectOpenerBehaviorTests.swift' \
-    -o "${TMPDIR}JobsVSCodeOpenerBehaviorTests"
-  "${TMPDIR}JobsVSCodeOpenerBehaviorTests"
-  ```
-
 - 验证记录（2026-10-19）：Debug ad-hoc 签名完整构建、`codesign --verify --deep --strict` 和上述行为测试通过；通过 `jobsvscodeopener` URL 冷启动宿主已成功在 VSCode 打开 `JobsBaseConfig@JobsFlutterBaseConfigDemo` [**Flutter**](https://flutter.dev/) 项目，宿主随后正常退出；真实 Finder 右键功能已由用户确认可用。早期无签名构建基线通过，最新修复采用上述 ad-hoc 构建验证；真实用户证书签名未验证。
 - 源码修复后必须重新编译并部署宿主 App 和其内置扩展，再刷新 Finder；仅重新勾选扩展不会替换系统正在使用的旧二进制。隔离验证结束后，应按精确路径注销该次临时 App 的 LaunchServices 记录；正式部署路径应保留登记。
 - 扩展保留 App Sandbox，沿用本机自用模板的 `/` 只读例外，用于读取项目和已安装应用；不修改所选项目。面向商店分发前需重新设计文件授权。
 - 路径以 `URL` 直接传给 [**NSWorkspace**](<https://developer.apple.com/documentation/appkit/nsworkspace/open(_:withapplicationat:configuration:completionhandler:)>)，不拼接 Shell、AppleScript 或 IDE 命令行。
 
-## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、目录与维护入口 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-6" data-jobs-toc="v2">四、目录与维护入口 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 ```text
 .
@@ -150,12 +143,11 @@
 ├── JobsVSCodeOpener.xcodeproj/
 │   └── xcshareddata/xcschemes/JobsVSCodeOpener.xcscheme
 ├── Scripts/【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh
-├── Tests/ProjectOpenerBehaviorTests.swift
 ├── 【MacOS】管理用VSCode打开Finder扩展.command
 └── README.md
 ```
 
-### <span id="jobs-toc-heading-6" data-jobs-toc="v2">[EnableFinderExtension.zsh](./Scripts/【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-7" data-jobs-toc="v2">[EnableFinderExtension.zsh](./Scripts/【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 构建后注册、启用内置扩展，刷新 Finder 菜单。
 
@@ -163,7 +155,7 @@
 - 普通 Xcode 构建会等待系统异步登记并请求启用，成功后重启 Finder。
 - 超时则保留运行标记，交给宿主 App 继续尝试；构建成功不等于菜单已经启用。
 
-## <span id="jobs-toc-heading-7" data-jobs-toc="v2">五、排查与实现依据 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-8" data-jobs-toc="v2">五、排查与实现依据 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - 菜单未出现：先排除空目录、iOS 项目、普通文件或符号链接；符合范围的目标再在宿主 App 打开扩展设置，确认“用 VSCode 打开项目”已启用，再重新打开 Finder 窗口。
 - 点击后完全没反应：先确认已重新编译、部署完整 App 并刷新 Finder，再运行一次宿主，让系统登记 `jobsvscodeopener` 唤起通道；查看系统临时目录中的 `JobsVSCodeOpener.log` 是否收到 `open request`。没有记录时，结合宿主启动日志及“控制台”里 `JobsVSCodeFinderSync` 的 `request host` / `handoff` 日志定位请求停在哪一段。

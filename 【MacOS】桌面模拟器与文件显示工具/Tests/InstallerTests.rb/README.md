@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：24（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [实际测试脚本](./InstallerTests.rb)验证同包功能的接口和边界；保留原回归协议，不增加重复确认。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
@@ -43,6 +45,7 @@ ruby "./InstallerTests.rb"
 - `test_malformed_configuration_never_becomes_default_all`
 - `test_temporary_root_accepts_both_trailing_slash_forms`
 - `test_bundled_sources_match_manifest_and_canonical_sources`
+- `test_finder_simulator_terminal_colors` 在伪终端中验证五份资源的绿色自述、红色确认与复位，覆盖继承禁色变量和显式纯文本两种情形。仅执行显示函数，不访问模拟器。
 - `test_total_installer_deduplicates_six_leaves_into_one_project`
 
 终端输出通过、失败和跳过；非零退出表示失败。临时夹具、日志及子进程按用例输出定位。目录迁移与语法检查不代表真实安装、设备、GUI或目标系统业务已验收。

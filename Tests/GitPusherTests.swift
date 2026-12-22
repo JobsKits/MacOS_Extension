@@ -1,0 +1,262 @@
+//
+//  GitPusherTests.swift
+//  MacOS@Extension
+//
+//  Created by Jobs on 2026年12月21日，星期一.
+//
+
+import AppKit
+import FinderSync
+import Foundation
+
+private var selected: [URL]?
+private var targetFolder: URL?
+
+func orderedFinderTarget() -> URL? {
+    return targetFolder
+}
+
+func orderedFinderSelection() -> [URL]? {
+    return selected
+}
+
+/// 使用临时目录和替代脚本，测试菜单判定、宿主交接与终端参数，不触发安装或同步。
+@main
+struct GitPusherTests {
+    private static var checks = 0
+
+    private static func expect(
+        _ condition: Bool,
+        _ description: String
+    ) {
+        precondition(condition,
+                     description)
+        checks += 1
+    }
+
+    private static let provider = FinderSync()
+
+    private static func selection(_ folders: URL...) -> GitPushTarget? {
+        selected = folders
+        targetFolder = folders.first?.deletingLastPathComponent()
+        guard provider.menu(for: .contextualMenuForItems,
+                            enabled: [.gitPush]) != nil,
+              let folder = folders.first else {
+            return nil
+        }
+        return GitRepositoryValidator().pushTarget(at: folder)
+    }
+
+    private static func makeGitDirectory(at path: URL) throws {
+        let manager = FileManager.default
+        for name in ["objects", "refs"] {
+            try manager.createDirectory(at: path.appendingPathComponent(name),
+                                        withIntermediateDirectories: true)
+        }
+        try Data("ref: refs/heads/main\n".utf8).write(to: path.appendingPathComponent("HEAD"))
+        try Data("[core]\n\tbare = false\n".utf8).write(to: path.appendingPathComponent("config"))
+    }
+
+    static func main() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("Git-测试-" + UUID().uuidString,
+                                    isDirectory: true)
+        let folder = root.appendingPathComponent("中文 & ' \n $(echo danger) #?%",
+                                                 isDirectory: true)
+        try manager.createDirectory(at: folder,
+                                    withIntermediateDirectories: true)
+        defer {
+            try? manager.removeItem(at: root)
+        }
+        let marker = folder.appendingPathComponent(".git")
+        let alias = root.appendingPathComponent("替身")
+        let file = root.appendingPathComponent("普通文件")
+        let link = root.appendingPathComponent("符号链接")
+        let package = root.appendingPathComponent("Test.app",
+                                                  isDirectory: true)
+        try manager.createDirectory(at: root.appendingPathComponent(".git"),
+                                    withIntermediateDirectories: false)
+        try manager.createDirectory(at: package,
+                                    withIntermediateDirectories: false)
+        try manager.createSymbolicLink(at: link,
+                                       withDestinationURL: folder)
+        try Data().write(to: file)
+        expect(selection() == nil,
+               "no selection")
+        expect(selection(file) == nil,
+               "file")
+        expect(selection(URL(fileURLWithPath: "/")) == nil,
+               "volume root")
+        expect(selection(folder, root) == nil,
+               "multiple selections")
+        expect(selection(link) == nil,
+               "symlink")
+        expect(selection(package) == nil,
+               "app bundle")
+        let metadata = root.appendingPathComponent(".git",
+                                                   isDirectory: true)
+        let nested = metadata.appendingPathComponent("objects",
+                                                     isDirectory: true)
+        let upper = folder.appendingPathComponent("sub/.GiT",
+                                                  isDirectory: true)
+        try manager.createDirectory(at: nested,
+                                    withIntermediateDirectories: false)
+        try manager.createDirectory(at: upper,
+                                    withIntermediateDirectories: true)
+        try makeGitDirectory(at: nested.appendingPathComponent(".git"))
+        try makeGitDirectory(at: upper.appendingPathComponent(".git"))
+        expect(selection(metadata) == nil && selection(nested) == nil,
+               "never push from inside .git")
+        expect(selection(upper) == nil,
+               "metadata path case-insensitive")
+        expect(selection(root) == nil,
+               "incomplete .git directory")
+        try makeGitDirectory(at: metadata)
+        expect(selection(root) != nil,
+               "ordinary .git")
+        expect(selection(folder) == nil,
+               "parent repository does not authorize a subdirectory")
+        try makeGitDirectory(at: marker)
+        targetFolder = folder
+        selected = [folder]
+        expect(provider.menu(for: .contextualMenuForContainer,
+                             enabled: [.gitPush]) == nil,
+               "background")
+        selected = [file]
+        expect(provider.menu(for: .contextualMenuForSidebar,
+                             enabled: [.gitPush]) != nil,
+               "sidebar ignores content selection")
+        guard let request = selection(folder),
+              let url = ProjectMenuRequest(action: .gitPush,
+                                           fileURL: folder).url else {
+            fatalError("a nested repository must be selectable")
+        }
+        let bookmark = try folder.bookmarkData(options: [.suitableForBookmarkFile])
+        try URL.writeBookmarkData(bookmark,
+                                  to: alias)
+        let resolved = try URL(resolvingAliasFileAt: alias,
+                               options: [.withoutUI, .withoutMounting])
+        expect(selection(resolved)?.identity == request.identity,
+               "alias resolves to the actual folder")
+        expect(ProjectMenuRequest(url: url)?.pushTarget == request,
+               "request round-trip")
+        expect(ProjectMenuRequest(url: URL(string: url.absoluteString + "&extra=1")!) == nil,
+               "extra arguments")
+        let unsigned = url.absoluteString.components(separatedBy: "&identity=")[0]
+        expect(ProjectMenuRequest(url: URL(string: unsigned)!) == nil,
+               "missing directory identity")
+        let pull = ProjectMenuRequest(action: .gitPull,
+                                      fileURL: folder).url!
+        expect(ProjectMenuRequest(url: pull)?.action == .gitPull,
+               "original request format still works")
+        let menu = provider.menu(for: .contextualMenuForItems,
+                                 enabled: [.gitPush, .gitPull, .gitRollback])
+        expect(menu?.items.map(\.title) == ["🌿 Git操作"],
+               "only the existing Git group is visible")
+        let children = menu?.items.first?.submenu?.items ?? []
+        expect(children.map(\.title) == ["⬇️ 拉取 Git 到最新", "⏫ 仅push", "⏪ Git 提交回退"],
+               "push is directly after pull")
+        expect(children[1].target === provider && children[1].action != nil,
+               "delegates push to the same Finder provider")
+        expect(provider.menu(for: .contextualMenuForItems,
+                             enabled: [.gitPull])?.items.first?.submenu?.items.map(\.title) == ["⬇️ 拉取 Git 到最新"],
+               "disabling push preserves pull")
+        expect(selection(folder, root) == nil,
+               "two valid repositories are not one selectable root")
+        expect(selection(link) == nil,
+               "symbolic links to real repositories stay hidden")
+        try verifyTerminal(request,
+                           fixture: file)
+        let external = root.appendingPathComponent("外部仓库",
+                                                  isDirectory: true)
+        try manager.moveItem(at: marker,
+                             to: external)
+        expect(selection(folder) == nil && ProjectMenuRequest(url: url) == nil,
+               "missing marker invalidates stale clicks")
+        try Data("gitdir: ../外部仓库\n".utf8).write(to: marker)
+        expect(selection(folder) != nil,
+               "relative gitfile")
+        try Data("gitdir: \(external.path)\n".utf8).write(to: marker)
+        expect(selection(folder) != nil,
+               "absolute gitfile")
+        try Data("gitdir: ../.git\n".utf8).write(to: marker)
+        expect(selection(folder) != nil && ProjectMenuRequest(url: url) == nil,
+               "different Git directory invalidates an old selection")
+        let linked = external.appendingPathComponent("worktrees/example",
+                                                      isDirectory: true)
+        try manager.createDirectory(at: linked,
+                                    withIntermediateDirectories: true)
+        try Data((String(repeating: "a", count: 40) + "\n").utf8).write(to: linked.appendingPathComponent("HEAD"))
+        try Data("../..\n".utf8).write(to: linked.appendingPathComponent("commondir"))
+        try Data("gitdir: ../外部仓库/worktrees/example\n".utf8).write(to: marker)
+        expect(selection(folder) != nil,
+               "linked worktree with detached HEAD")
+        try Data("no repo".utf8).write(to: linked.appendingPathComponent("HEAD"))
+        expect(selection(folder) == nil,
+               "invalid HEAD")
+        try Data("[core]\n bare = true\n".utf8).write(to: external.appendingPathComponent("config"))
+        try Data("gitdir: ../外部仓库\n".utf8).write(to: marker)
+        expect(selection(folder) == nil,
+               "bare repository")
+        try Data("gitdir: ../missing".utf8).write(to: marker)
+        expect(selection(folder) == nil && selection(alias) == nil,
+               "dangling gitfile")
+        expect(ProjectMenuRequest(url: url) == nil,
+               "new .git invalidates the old request")
+        try manager.removeItem(at: marker)
+        try manager.createSymbolicLink(at: marker,
+                                       withDestinationURL: root.appendingPathComponent("missing"))
+        expect(selection(folder) == nil,
+               "dangling .git link")
+        try manager.removeItem(at: marker)
+        try manager.moveItem(at: folder,
+                             to: root.appendingPathComponent("moved"))
+        try manager.createDirectory(at: folder,
+                                    withIntermediateDirectories: false)
+        try makeGitDirectory(at: marker)
+        expect(selection(folder) != nil && ProjectMenuRequest(url: url) == nil,
+               "replacement folder rejects stale request")
+        if CommandLine.arguments.count == 2 {
+            let app = URL(fileURLWithPath: CommandLine.arguments[1],
+                          isDirectory: true)
+            let script = app.appendingPathComponent("Contents/Resources/PushGitRepository.zsh")
+            expect(manager.fileExists(atPath: script.path),
+                   "JobsProjectTools contains the push script")
+        }
+        print("GitPusherTests: \(checks) checks passed")
+    }
+
+    private static func verifyTerminal(
+        _ target: GitPushTarget,
+        fixture: URL
+    ) throws {
+        let source = """
+        [[ "$#" == 1 ]] || exit 97
+        print -rn -- "$JOBS_GIT_PUSH_MENU_TITLE|$JOBS_GIT_PUSH_EXPECTED_ID|$JOBS_GIT_PUSH_REPOSITORY_ID|$1"
+        exit 27
+        """
+        try source.write(to: fixture,
+                         atomically: true,
+                         encoding: .utf8)
+        let request = try GitPushTerminal(target: target,
+                                           resource: fixture)
+        defer {
+            request.cleanup()
+        }
+        let result = Pipe()
+        let process = Process()
+        process.executableURL = request.launcher
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = result
+        try process.run()
+        let bytes = result.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        expect(process.terminationStatus == 27,
+               "preserve exit status")
+        expect(String(decoding: bytes, as: UTF8.self) == "\(ProjectMenuAction.gitPush.title)|\(target.identity)|\(target.repository)|\(target.folder.path)",
+               "raw path and identity")
+        expect(!FileManager.default.fileExists(atPath: request.launcher.deletingLastPathComponent().path),
+               "clean private files")
+    }
+}

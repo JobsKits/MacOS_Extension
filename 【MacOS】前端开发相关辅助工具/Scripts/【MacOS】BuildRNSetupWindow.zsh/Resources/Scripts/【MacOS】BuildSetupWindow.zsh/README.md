@@ -16,6 +16,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：7（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [编译脚本](./【MacOS】BuildSetupWindow.zsh)供上层 [RN 窗口构建入口](../../../README.md)调用。独立构建时从同包读取[窗口源码](../Tools/SetupProjectWindow.swift)，在临时目录编译、合并目标架构并签名。上层脚本将产物打包为 `Support/JobsRNSetup`。
 
 本文件夹内的脚本来自公共源。修改公共源后按[同步说明](../../../README.md#sync)更新并校验副本。

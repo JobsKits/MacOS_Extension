@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-# 比较 SourceTree 共用业务主体；仅终端 ANSI 过滤采用本仓流式适配，不执行业务。
+# 比较 SourceTree 共用业务主体，并用隔离工程检查 Flutter 维护分发与锁文件顺序。
 
 # JOBS_TERMINAL_STYLE_GUARD_V1_BEGIN
 if $PROGRAM_NAME == __FILE__
@@ -242,6 +242,9 @@ end
 
 require 'minitest/autorun'
 require 'open3'
+require 'io/console'
+require 'pty'
+require 'timeout'
 require 'tmpdir'
 
 require_relative '../SourceLayoutHelper.rb/SourceLayoutHelper'
@@ -295,8 +298,111 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
     end
   end
 
+  # 仅用已安装的 Dart 解释器。Flutter 的 bin/dart 外壳可能触发 SDK 下载。
+  def maintenance_dart
+    path = ENV['DART_BIN'] || Open3.capture2('/usr/bin/which', 'dart').first.strip
+    skip '请设置 DART_BIN 指向已安装的 Dart 可执行文件' unless File.executable?(path)
+    binary = File.realpath(path)
+    bin = File.dirname(binary)
+    binary = File.join(bin, 'cache/dart-sdk/bin/dart') if File.file?(File.join(bin, 'flutter'))
+    skip '当前 Flutter 缺少同源 Dart，测试不下载 SDK' unless File.executable?(binary)
+    binary
+  end
+
+  # 发布链走真实分发器和 Dart 逻辑，所有缓存、命令和锁文件都限定在临时工程。
+  def test_maintenance_direct_actions
+    dart = maintenance_dart
+    package = File.join(ROOT, '【MacOS】Flutter 工具')
+    tools = File.join(package, 'Scripts/Tools')
+    dispatch = JobsSourceLayout.file(File.join(tools, 'DispatchFlutterTools.zsh'))
+    swift = File.read(File.join(package, 'JobsFlutterToolsShared/FlutterToolsRequest/FlutterToolsRequest.swift'))
+    actions = %w[global clean ios android ohos web macos windows linux clean-get get upgrade repair pub gradle sdk]
+    ids = actions.map { |name| "maint-#{name}" }.sort
+    assert_equal ids, swift.scan(/case \w+ = "(maint-[a-z-]+)"/).flatten.sort
+    assert_equal ids, File.read(dispatch).scan(/\bmaint-[a-z-]+/).uniq.sort
+
+    Dir.mktmpdir('JobsMaintenance-') do |tmp|
+      home = File.realpath(tmp)
+      project = File.join(home, '工程 [A]')
+      bin = File.join(project, '.fvm/flutter_sdk/bin')
+      lock = File.join(project, 'pubspec.lock')
+      trace = File.join(home, 'commands')
+      fzf = File.join(home, 'fzf')
+      env = { 'HOME' => home, 'TMPDIR' => home, 'PATH' => '/usr/bin:/bin', 'NO_COLOR' => '1',
+              'TERM' => 'xterm-256color', 'LANG' => 'en_US.UTF-8',
+              'PUB_CACHE' => "#{home}/pub", 'GRADLE_USER_HOME' => "#{home}/gradle",
+              'JOBS_FZF_BIN' => fzf, 'FZF_DEFAULT_OPTS' => '--select-1', 'TRACE' => trace }
+      FileUtils.mkdir_p(["#{project}/lib", "#{bin}/cache/dart-sdk/bin", env['PUB_CACHE']])
+      File.write("#{project}/pubspec.yaml", "dependencies: {flutter: {sdk: flutter}}\n")
+      File.write("#{project}/.fvmrc", '{"flutter":"fixture"}')
+      File.symlink(dart, "#{bin}/cache/dart-sdk/bin/dart")
+      File.write("#{bin}/flutter", <<~'SH')
+        #!/bin/sh
+        state=absent
+        if [ -f pubspec.lock ]; then state=kept; fi
+        printf '%s %s\n' "$state" "$*" >> "$TRACE"
+      SH
+      File.write(fzf, <<~'SH')
+        #!/bin/sh
+        [ -z "$FZF_DEFAULT_OPTS" ] || exit 10
+        case "$*" in
+          --version) echo 0.76.0 ;;
+          *--filter=*) tail -1 | awk '{print; print}' ;;
+          *--expect=*,space*) printf '\nspace\n'; cat ;;
+          *) exit 11 ;;
+        esac
+      SH
+      FileUtils.chmod(0o700, [fzf, "#{bin}/flutter"])
+      File.write(lock, 'original')
+      ids.each do |id|
+        output, status = Open3.capture2e(env, dart, "#{tools}/FlutterProjectTools.dart", id, project,
+                                        '--dry-run', unsetenv_others: true)
+        assert status.success? && output.include?('计划：'), "#{id} #{output}"
+      end
+      refute File.exist?(trace)
+      assert_equal 'original', File.read(lock)
+      {
+        'global' => [" \n", ['absent pub cache clean --force']],
+        'get' => ["\n", ['kept pub get']],
+        'repair' => ['', ['kept pub cache repair']],
+        'clean' => ['', ['kept clean']],
+        'clean-get' => ['', ['kept clean', 'kept pub get']],
+        'upgrade' => ['', ['kept pub upgrade --major-versions']]
+      }.each do |name, (answer, expected)|
+        File.write(lock, 'original')
+        File.write(trace, '')
+        output = ''.b
+        PTY.spawn(env, '/bin/zsh', '-f', dispatch, "maint-#{name}", project, unsetenv_others: true) do |reader, writer, pid|
+          begin
+            Timeout.timeout(10) do
+              reader.winsize = [30, 120]
+              writer.write("\n" + answer)
+              loop { output << reader.readpartial(4096).b }
+            end
+          rescue EOFError, Errno::EIO
+            assert Process.wait2(pid).last.success?, output
+          rescue Timeout::Error
+            Process.kill('TERM', -pid) rescue nil
+            Process.wait(pid) rescue nil
+            flunk "maint-#{name} 超时 #{output}"
+          end
+        end
+        assert_equal expected, File.readlines(trace, chomp: true), output
+      end
+    end
+  end
+
   def test_codegen_selects_project_with_multiple_font_families
-    resource = '【MacOS】Flutter 自动化生产代码/Scripts/GenerateFlutterCode.zsh'
+    assert_project_with_fonts('【MacOS】Flutter 自动化生产代码/Scripts/GenerateFlutterCode.zsh',
+                              '计划：dart run build_runner build')
+  end
+
+  def test_doctor_selects_project_with_multiple_font_families
+    assert_project_with_fonts('【MacOS】Flutter 项目体检/Scripts/InspectFlutterProject.zsh',
+                              '计划：flutter doctor -v')
+  end
+
+  def assert_project_with_fonts(resource, plan)
     scripts = [resource, AGGREGATED.fetch(resource)].map { |name| JobsSourceLayout.file(File.join(ROOT, name)) }
     scripts << File.join(SOURCE_REPO, 'SourceTree@MacOS', SOURCES.fetch(resource)) if File.directory?(SOURCE_REPO)
     Dir.mktmpdir do |directory|
@@ -330,7 +436,7 @@ class FlutterMaintenanceResourceParityTests < Minitest::Test
         output, status = Open3.capture2e('/bin/zsh', '-f', script, '--check', project)
         assert status.success?, "#{script}\n#{output}"
         assert_includes output.lines.map(&:chomp), "ℹ 工程目录：#{project}"
-        assert_includes output, '计划：dart run build_runner build'
+        assert_includes output, plan
       end
     end
   end

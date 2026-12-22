@@ -17,9 +17,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 > [创建脚本](./【MacOS】CreateHarmonySimulator.zsh) 基于[桌面创建内核](<../../../../【MacOS】新建 Harmony 模拟器/Scripts/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh>)，复用 [**HarmonyOS**](https://developer.huawei.com/consumer/cn/) 官方模拟器流程。
 
 ## 一、<span id="usage">运行与影响</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+先选机型，再选系统。输入模拟器名或直接回车采用默认名，核对清单后再按回车确认创建。清单用绿色显示机型、系统和模拟器名，用黄色显示工具来源、存储位置及日志等提示。确认页可按 ← 返回改名，命名页可按 ← 重选系统。
+
+[**fzf**](https://formulae.brew.sh/formula/fzf) 首行是「← 返回上一层」时，未筛选默认选中下一行。用 ↑ / ↓ 或 Tab 移动，回车确认。按 ← 逐层返回，退到绿色自述后须再次回车。Esc 在菜单中取消，Ctrl+C 可中止流程。
 
 ```shell
 /bin/zsh ./CreateHarmonySimulator.zsh --create
@@ -27,7 +33,7 @@
 /bin/zsh ./CreateHarmonySimulator.zsh --check
 ```
 
-- 在「从终端运行 Flutter 项目」中新建鸿蒙模拟器时，选好机型和系统后，可输入名称，也可直接回车采用提示中的默认名。名称有效即创建并启动，重名或格式有误时可重新输入。按 `←` 返回系统选择，按 `Ctrl+C` 取消。名称最多 64 个字符，以英文字母开头，其余可用英文字母、数字、空格、下划线和加号，末尾不能有空格。
+- 在「从终端运行 Flutter 项目」中新建鸿蒙模拟器时，选好机型和系统后，可输入名称，也可直接回车采用提示中的默认名。核对绿色清单中的机型、系统和模拟器名，阅读黄色提示后按回车确认创建并启动，重名或格式有误时可重新输入。按 `←` 返回系统选择，按 `Ctrl+C` 取消。名称最多 64 个字符，以英文字母开头，其余可用英文字母、数字、空格、下划线和加号，末尾不能有空格。
 - 独立调用时，交互首屏空回车继续，非空输入重等，`Ctrl+C` 取消；按设备类型、已下载 Release 镜像、唯一名称选择并最终确认，新建后核验唯一实例再交给官方工具启动，不覆盖或删除既有实例。
 - 缺工具时沿原流程准备命令行工具，缺镜像沿官方获取流程补齐并复检。SDK 获取显示真实进度并持续重试至就绪或主动结束；许可和额外账号授权仍由本人完成。`--prepare` 只准备工具和镜像，不创建设备；`--check` / `--help` 只读。
 - `HARMONY_EMULATOR_BIN` 可显式指定官方工具；`DEVECO_STUDIO_HOME` / `TOOL_HOME` 指定已有工具根目录；`--name 名称` 指定新名称，`--no-start` 只创建不启动。日志显示系统临时目录中的实际路径。

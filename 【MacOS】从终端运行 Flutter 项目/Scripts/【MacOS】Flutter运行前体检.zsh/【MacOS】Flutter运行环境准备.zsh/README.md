@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供 [**Flutter**](https://flutter.dev/) 终端运行器加载的内部模块，不单独执行。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、准备与隔离 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

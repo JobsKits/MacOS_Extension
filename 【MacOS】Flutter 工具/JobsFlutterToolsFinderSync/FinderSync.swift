@@ -9,6 +9,23 @@ import AppKit
 import FinderSync
 import Darwin
 
+private extension NSMenu {
+
+    @discardableResult
+    func byAddFinderGroup(_ children: NSMenu) -> Self {
+        autoenablesItems = false
+        let group = NSMenuItem(title: children.title,
+                               action: nil,
+                               keyEquivalent: "")
+        // AppKit 关联子菜单时会自动填入 submenuAction:，Finder 组名只负责展开。
+        group.submenu = children
+        group.action = nil
+        group.target = nil
+        addItem(group)
+        return self
+    }
+}
+
 // Each Finder extension carries the resolver so it can still build independently.
 private extension FinderSync {
 
@@ -173,7 +190,7 @@ final class FinderSync: FIFinderSync {
                  enabled: enabled,
                  kind: menuKind,
                  to: development)
-        addGroup(title: "🧹 Flutter清理维护工具",
+        addGroup(title: "🧹 Flutter清理维护",
                  actions: FlutterToolsAction.cleaning,
                  enabled: enabled,
                  kind: menuKind,
@@ -182,9 +199,7 @@ final class FinderSync: FIFinderSync {
             item.menu?.removeItem(item)
             menu.addItem(item)
         } else {
-            let parent = NSMenuItem(title: development.title, action: nil, keyEquivalent: "")
-            parent.submenu = development
-            menu.addItem(parent)
+            menu.byAddFinderGroup(development)
         }
         recordMenuDiagnostic(menuKind, candidate: projectURL, valid: true, enabled: configuredCount,
                              available: enabled.count, returned: leafCount(in: menu), reason: "returned")
@@ -268,7 +283,11 @@ final class FinderSync: FIFinderSync {
     }
 
     private func addGroup(title: String, actions: [FlutterToolsAction], enabled: Set<FlutterToolsAction>, kind: FIMenuKind, to parent: NSMenu) {
-        let actions = actions.filter { enabled.contains($0) }
+        #if JOBS_ORDERED_FINDER_MENU
+        // 用完整成员表定位子菜单，关闭其中一项不会移动整个入口。
+        let identifiers = actions.map { "flutter-" + $0.installationFeature.rawValue }
+        #endif
+        let actions = actions.filter { FlutterFeatureConfiguration.permits($0, enabled: enabled) }
         guard !actions.isEmpty else {
             return
         }
@@ -276,9 +295,10 @@ final class FinderSync: FIFinderSync {
         for action in actions {
             submenu.addItem(makeItem(action, kind))
         }
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.submenu = submenu
-        parent.addItem(item)
+        parent.byAddFinderGroup(submenu)
+        #if JOBS_ORDERED_FINDER_MENU
+        parent.items.last?.identifier = NSUserInterfaceItemIdentifier(identifiers.joined(separator: ","))
+        #endif
     }
 
     private func makeItem(_ action: FlutterToolsAction, _ kind: FIMenuKind) -> NSMenuItem {
@@ -309,6 +329,38 @@ final class FinderSync: FIFinderSync {
             selector = selected ? #selector(cleanBuildArtifactsSelected(_:)) : #selector(cleanBuildArtifactsContainer(_:))
         case .maintenance:
             selector = selected ? #selector(maintenanceSelected(_:)) : #selector(maintenanceContainer(_:))
+        case .maintainGlobal:
+            selector = selected ? #selector(maintainGlobalSelected(_:)) : #selector(maintainGlobalContainer(_:))
+        case .maintainClean:
+            selector = selected ? #selector(maintainCleanSelected(_:)) : #selector(maintainCleanContainer(_:))
+        case .maintainIOS:
+            selector = selected ? #selector(maintainIOSSelected(_:)) : #selector(maintainIOSContainer(_:))
+        case .maintainAndroid:
+            selector = selected ? #selector(maintainAndroidSelected(_:)) : #selector(maintainAndroidContainer(_:))
+        case .maintainHarmony:
+            selector = selected ? #selector(maintainHarmonySelected(_:)) : #selector(maintainHarmonyContainer(_:))
+        case .maintainWeb:
+            selector = selected ? #selector(maintainWebSelected(_:)) : #selector(maintainWebContainer(_:))
+        case .maintainMacOS:
+            selector = selected ? #selector(maintainMacOSSelected(_:)) : #selector(maintainMacOSContainer(_:))
+        case .maintainWindows:
+            selector = selected ? #selector(maintainWindowsSelected(_:)) : #selector(maintainWindowsContainer(_:))
+        case .maintainLinux:
+            selector = selected ? #selector(maintainLinuxSelected(_:)) : #selector(maintainLinuxContainer(_:))
+        case .maintainCleanGet:
+            selector = selected ? #selector(maintainCleanGetSelected(_:)) : #selector(maintainCleanGetContainer(_:))
+        case .maintainGet:
+            selector = selected ? #selector(maintainGetSelected(_:)) : #selector(maintainGetContainer(_:))
+        case .maintainUpgrade:
+            selector = selected ? #selector(maintainUpgradeSelected(_:)) : #selector(maintainUpgradeContainer(_:))
+        case .maintainRepair:
+            selector = selected ? #selector(maintainRepairSelected(_:)) : #selector(maintainRepairContainer(_:))
+        case .maintainPub:
+            selector = selected ? #selector(maintainPubSelected(_:)) : #selector(maintainPubContainer(_:))
+        case .maintainGradle:
+            selector = selected ? #selector(maintainGradleSelected(_:)) : #selector(maintainGradleContainer(_:))
+        case .maintainSDK:
+            selector = selected ? #selector(maintainSDKSelected(_:)) : #selector(maintainSDKContainer(_:))
         case .repairNamespace:
             selector = selected ? #selector(repairNamespaceSelected(_:)) : #selector(repairNamespaceContainer(_:))
         case .projectSetup:
@@ -416,6 +468,9 @@ final class FinderSync: FIFinderSync {
         }
         let item = NSMenuItem(title: action.title, action: selector, keyEquivalent: "")
         item.target = self
+        #if JOBS_ORDERED_FINDER_MENU
+        item.identifier = NSUserInterfaceItemIdentifier("flutter-" + action.installationFeature.rawValue)
+        #endif
         item.tag = kind == .contextualMenuForSidebar ? 1 : 0
         return item
     }
@@ -544,6 +599,135 @@ final class FinderSync: FIFinderSync {
 
     @objc private func maintenanceContainer(_ sender: NSMenuItem) {
         perform(.maintenance, for: targetedMenuKind(for: sender))
+    }
+
+    // 固定 selector 标识操作，Finder 复制条目或协调器重写 tag 都不会改变命令。
+    @objc private func maintainGlobalSelected(_ sender: NSMenuItem) {
+        perform(.maintainGlobal, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainGlobalContainer(_ sender: NSMenuItem) {
+        perform(.maintainGlobal, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainCleanSelected(_ sender: NSMenuItem) {
+        perform(.maintainClean, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainCleanContainer(_ sender: NSMenuItem) {
+        perform(.maintainClean, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainIOSSelected(_ sender: NSMenuItem) {
+        perform(.maintainIOS, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainIOSContainer(_ sender: NSMenuItem) {
+        perform(.maintainIOS, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainAndroidSelected(_ sender: NSMenuItem) {
+        perform(.maintainAndroid, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainAndroidContainer(_ sender: NSMenuItem) {
+        perform(.maintainAndroid, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainHarmonySelected(_ sender: NSMenuItem) {
+        perform(.maintainHarmony, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainHarmonyContainer(_ sender: NSMenuItem) {
+        perform(.maintainHarmony, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainWebSelected(_ sender: NSMenuItem) {
+        perform(.maintainWeb, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainWebContainer(_ sender: NSMenuItem) {
+        perform(.maintainWeb, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainMacOSSelected(_ sender: NSMenuItem) {
+        perform(.maintainMacOS, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainMacOSContainer(_ sender: NSMenuItem) {
+        perform(.maintainMacOS, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainWindowsSelected(_ sender: NSMenuItem) {
+        perform(.maintainWindows, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainWindowsContainer(_ sender: NSMenuItem) {
+        perform(.maintainWindows, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainLinuxSelected(_ sender: NSMenuItem) {
+        perform(.maintainLinux, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainLinuxContainer(_ sender: NSMenuItem) {
+        perform(.maintainLinux, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainCleanGetSelected(_ sender: NSMenuItem) {
+        perform(.maintainCleanGet, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainCleanGetContainer(_ sender: NSMenuItem) {
+        perform(.maintainCleanGet, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainGetSelected(_ sender: NSMenuItem) {
+        perform(.maintainGet, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainGetContainer(_ sender: NSMenuItem) {
+        perform(.maintainGet, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainUpgradeSelected(_ sender: NSMenuItem) {
+        perform(.maintainUpgrade, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainUpgradeContainer(_ sender: NSMenuItem) {
+        perform(.maintainUpgrade, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainRepairSelected(_ sender: NSMenuItem) {
+        perform(.maintainRepair, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainRepairContainer(_ sender: NSMenuItem) {
+        perform(.maintainRepair, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainPubSelected(_ sender: NSMenuItem) {
+        perform(.maintainPub, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainPubContainer(_ sender: NSMenuItem) {
+        perform(.maintainPub, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainGradleSelected(_ sender: NSMenuItem) {
+        perform(.maintainGradle, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainGradleContainer(_ sender: NSMenuItem) {
+        perform(.maintainGradle, for: targetedMenuKind(for: sender))
+    }
+
+    @objc private func maintainSDKSelected(_ sender: NSMenuItem) {
+        perform(.maintainSDK, for: .contextualMenuForItems)
+    }
+
+    @objc private func maintainSDKContainer(_ sender: NSMenuItem) {
+        perform(.maintainSDK, for: targetedMenuKind(for: sender))
     }
 
     @objc private func repairNamespaceSelected(_ sender: NSMenuItem) {

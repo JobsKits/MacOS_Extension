@@ -786,6 +786,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -1204,7 +1206,7 @@ jobs_brew_choose_installation() {
   print -u2 -r -- "   这表示你准备向系统目录安装；官方安装器可能随后要求管理员密码，并自行验证权限。"
   jobs_prompt_output print -u2 -r -- "2、其它输入或直接回车：选择用户目录 ${JOBS_HOMEBREW_INSTALL_PREFIX:-$HOME/.local/homebrew}，不使用 sudo；有管理员权限也可选此路径。"
   print -u2 -r -- "本步骤只选择路径，不收集或验证密码；选定路径失败就停止，不自动切换。按 Ctrl+C 取消整个任务。"
-  print -u2 -n -r -- "➤ 安装路径选择："
+  jobs_prompt_output --question print -u2 -n -r -- "➤ 安装路径选择："
   if ! IFS= read -r answer; then
     jobs_brew_note "输入已取消或结束，停止安装。"
     return 1
@@ -1402,9 +1404,7 @@ jobs_brew_install_or_exit() {
 # <<< Jobs Homebrew install choice <<<
 jobs_intro_style() {
   local intro_color=0
-  if [ -t 1 ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
-     [ -z "${NO_COLOR+x}" ] && [ "${PLAIN_OUTPUT:-0}" != 1 ] &&
-     [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]; then
+  if [ -t 1 ] && jobs_prompt_color_ready; then
     intro_color=1
   fi
   /usr/bin/awk -v color="$intro_color" -v role="${1:-body}" '
@@ -1581,7 +1581,7 @@ prompt_target_dir() {
 
   while true; do
     warm_echo ""
-    jobs_prompt_output bold_echo "请把要分析的工程文件夹拖到这里，然后按 Enter（该目录下必须包含 Podfile）："
+    jobs_prompt_output --question bold_echo "请把要分析的工程文件夹拖到这里，然后按 Enter（该目录下必须包含 Podfile）："
     IFS= read -r raw_path
 
     if [[ -z "${raw_path//[[:space:]]/}" ]]; then
@@ -1684,8 +1684,8 @@ install_homebrew() {
     success_echo "Homebrew 已安装：$brew_bin"
 
     info_echo "是否执行 Homebrew 更新与自检？"
-    jobs_prompt_output warm_echo "直接按 Enter：跳过 Homebrew 更新，只执行 brew -v 轻量检查"
-    jobs_prompt_output warm_echo "输入任意字符后回车：执行 brew update && brew upgrade && brew cleanup && brew doctor && brew -v"
+    jobs_prompt_output --question warm_echo "直接按 Enter：跳过 Homebrew 更新，只执行 brew -v 轻量检查"
+    jobs_prompt_output --question warm_echo "输入任意字符后回车：执行 brew update && brew upgrade && brew cleanup && brew doctor && brew -v"
     IFS= read -r confirm
 
     if [[ -z "$confirm" ]]; then
@@ -1730,7 +1730,7 @@ ensure_graphviz() {
 
   if command -v brew >/dev/null 2>&1; then
     if brew list --versions graphviz >/dev/null 2>&1; then
-      jobs_prompt_output info_echo "检测到 Graphviz 已通过 Homebrew 安装，是否开始升级？回车跳过，任意输入开始升级"
+      jobs_prompt_output --question info_echo "检测到 Graphviz 已通过 Homebrew 安装，是否开始升级？回车跳过，任意输入开始升级"
       IFS= read -r graphviz_upgrade_input
 
       if [[ -n "$graphviz_upgrade_input" ]]; then

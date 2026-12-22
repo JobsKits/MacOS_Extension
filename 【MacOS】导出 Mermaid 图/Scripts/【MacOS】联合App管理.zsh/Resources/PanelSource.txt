@@ -10,15 +10,22 @@ import Darwin
 import QuartzCore
 
 // MARK: - Entry point
-// 标准输出只返回操作和功能 ID；错误写入标准错误，取消不产生业务计划。
-do {
-    let selectionController = try FeatureSelectionController.parseArguments(Array(CommandLine.arguments.dropFirst()))
-    print(try selectionController.run())
-    exit(0)
-} catch {
-    FileHandle.standardError.write(Data("错误：\(error.localizedDescription)\n".utf8))
-    exit(2)
+// Xcode 的 App 入口和单文件 swiftc 入口共用参数校验与单实例管理。
+func runFinderPanel(_ arguments: [String]) {
+    do {
+        let selectionController = try FeatureSelectionController.parseArguments(arguments)
+        print(try selectionController.run())
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data("错误：\(error.localizedDescription)\n".utf8))
+        exit(2)
+    }
 }
+
+#if !JOBS_FINDER_XCODE
+private let startFinderPanel: Void = runFinderPanel(Array(CommandLine.arguments.dropFirst()))
+#endif
+
 // MARK: - Feature catalog
 
 /// 共用功能清单；安装和卸载使用相同的叶子标识。
@@ -47,7 +54,22 @@ struct FeatureOption {
         FeatureOption(identifier: "android_studio_opener", title: "用 Android Studio 打开项目", icon: "🧭"),
         FeatureOption(identifier: "vscode_opener", title: "用 VSCode 打开项目", icon: "📝"),
         FeatureOption(identifier: "xcode_opener", title: "用 Xcode 打开项目", icon: "🛠️"),
+        FeatureOption(identifier: "git-init",
+                      title: "新建Git本地仓并同步",
+                      icon: "🌱"),
+        FeatureOption(identifier: "github-create",
+                      title: "仅创建GitHub远程仓库",
+                      icon: "🐙"),
+        FeatureOption(identifier: "github-init-push",
+                      title: "创建GitHub仓库并同步",
+                      icon: "🚀"),
+        FeatureOption(identifier: "git-filter",
+                      title: "配置 Git 过滤器",
+                      icon: "🧰"),
         FeatureOption(identifier: "git-pull", title: "拉取 Git 到最新", icon: "⬇️"),
+        FeatureOption(identifier: "git-push",
+                      title: "仅push",
+                      icon: "⏫"),
         FeatureOption(identifier: "git-rollback", title: "Git 提交回退", icon: "⏪"),
         FeatureOption(identifier: "git_remote", title: "打开 Git 远程地址", icon: "🌐"),
         FeatureOption(identifier: "git_remote_copier", title: "复制 Git 远程地址", icon: "🔗"),
@@ -58,6 +80,9 @@ struct FeatureOption {
         FeatureOption(identifier: "mermaid-export",
                       title: "导出 Mermaid 图",
                       icon: "🧜"),
+        FeatureOption(identifier: "open-readme",
+                      title: "打开 README.md",
+                      icon: "📖"),
         FeatureOption(identifier: "file-visibility", title: "隐藏 / 显示所选项目", icon: "🙈"),
         FeatureOption(identifier: "permanent-delete", title: "永久删除所选项目", icon: "🗑️"),
         FeatureOption(identifier: "send-to", title: "发送到外部磁盘或网络卷", icon: "💾"),
@@ -174,7 +199,11 @@ struct FeatureOption {
         return FrontendFeatureCatalog.options(in: group.identifier)
     }
 
-    static let all: [FeatureOption] = independent + terminal + ios + flutter + frontend
+    static let languages = LanguageFeatureCatalog.groups.flatMap { group in
+        return LanguageFeatureCatalog.options(in: group)
+    }
+
+    static let all: [FeatureOption] = independent + terminal + ios + flutter + frontend + languages
     static let byIdentifier = Dictionary(uniqueKeysWithValues: all.map { option in
         return (option.identifier, option)
     })
@@ -218,6 +247,88 @@ enum FrontendFeatureCatalog {
     }
 }
 
+// 一个开关对应一个可执行动作。同一语言的子项独立安装与卸载。
+enum LanguageFeatureCatalog {
+    typealias Action = (identifier: String, title: String)
+    typealias Group = (identifier: String, title: String, actions: [Action])
+
+    static let groups: [Group] = [
+        ("language-rust", "🦀 Rust 开发辅助工具", [
+                ("doctor", "🩺 工具链体检"),
+                ("fetch", "📥 拉取依赖"),
+                ("check", "🔍 检查代码"),
+                ("build", "📦 调试构建"),
+                ("release", "🚀 发布构建"),
+                ("run", "▶️ 运行项目"),
+                ("test", "🧪 运行测试"),
+                ("fmt", "📐 检查格式"),
+                ("clippy", "🔎 代码检查"),
+                ("doc", "📚 生成文档"),
+                ("clean", "🧹 清理构建产物")
+        ]),
+        ("language-java", "☕ Java 开发辅助工具", [
+                ("doctor", "🩺 工具链体检"),
+                ("deps", "📥 解析依赖"),
+                ("build", "📦 构建项目"),
+                ("run", "▶️ 运行项目"),
+                ("test", "🧪 运行测试"),
+                ("clean", "🧹 清理构建产物")
+        ]),
+        ("language-go", "🐹 Go 开发辅助工具", [
+                ("doctor", "🩺 工具链体检"),
+                ("deps", "📥 下载依赖"),
+                ("build", "📦 构建项目"),
+                ("run", "▶️ 运行项目"),
+                ("test", "🧪 运行测试"),
+                ("vet", "🔍 检查代码"),
+                ("fmt", "📐 检查格式"),
+                ("tidy", "🧩 整理依赖")
+        ]),
+        ("language-cpp", "🔷 C++ 开发辅助工具", [
+                ("doctor", "🩺 工具链体检"),
+                ("configure", "⚙️ 配置构建"),
+                ("build", "📦 调试构建"),
+                ("release", "🚀 发布构建"),
+                ("run", "▶️ 运行项目"),
+                ("test", "🧪 运行测试"),
+                ("clean", "🧹 清理构建产物")
+        ]),
+        ("language-c", "🔹 C 开发辅助工具", [
+                ("doctor", "🩺 工具链体检"),
+                ("configure", "⚙️ 配置构建"),
+                ("build", "📦 调试构建"),
+                ("release", "🚀 发布构建"),
+                ("run", "▶️ 运行项目"),
+                ("test", "🧪 运行测试"),
+                ("clean", "🧹 清理构建产物")
+        ]),
+        ("language-ruby", "💎 Ruby 开发辅助工具", [
+                ("doctor", "🩺 工具链体检"),
+                ("deps", "📥 安装依赖"),
+                ("check", "🔍 检查依赖"),
+                ("run", "▶️ 运行项目"),
+                ("test", "🧪 运行测试"),
+                ("tasks", "📋 列出任务")
+        ]),
+        ("language-python", "🐍 Python 开发辅助工具", [
+                ("doctor", "🩺 工具链体检"),
+                ("venv", "🐍 创建虚拟环境"),
+                ("deps", "📥 安装依赖"),
+                ("check", "🔍 检查依赖"),
+                ("run", "▶️ 运行项目"),
+                ("test", "🧪 运行测试"),
+                ("build", "📦 构建分发包")
+        ])
+    ]
+
+    static func options(in group: Group) -> [FeatureOption] {
+        return group.actions.map { action in
+            FeatureOption(identifier: "\(group.identifier)-\(action.identifier)",
+                          titleWithIcon: action.title)
+        }
+    }
+}
+
 /// 按用途组织选项；安装工程及输出标识的顺序仍由 FeatureOption.all 决定。
 struct FeatureGroup {
     let identifier: String
@@ -241,11 +352,13 @@ struct FeatureGroup {
             "android_studio_opener", "vscode_opener", "xcode_opener"
         ], icon: "🛠️"),
         FeatureGroup(identifier: "git", title: "Git 工具", identifiers: [
-            "git-pull", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"
+            "git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"
         ], icon: "🔀"),
         FeatureGroup(identifier: "general", title: "文件与通用工具", identifiers: [
-            "path_copier", "command-shortcut-create", "file-create", "file-hash", "mermaid-export", "file-visibility", "permanent-delete", "send-to", "disk-space-info", "environment-update", "run-authorize", "run-revoke", "hidden-files-toggle", "terminal_open", "file_content", "file_merge", "file_split",
-            "clean_build_artifacts", "codegraph_bootstrap"
+            "file-create", "command-shortcut-create", "open-readme", "terminal_open", "send-to",
+            "file-visibility", "file-hash", "mermaid-export", "path_copier", "run-authorize", "run-revoke",
+            "hidden-files-toggle", "file_content", "file_merge", "file_split", "environment-update",
+            "codegraph_bootstrap", "disk-space-info", "clean_build_artifacts", "permanent-delete"
         ], icon: "📁"),
         FeatureGroup(identifier: "flutter", title: "Flutter 工具",
                      identifiers: FeatureOption.flutter.map { $0.identifier }, icon: "🦋"),
@@ -258,11 +371,108 @@ struct FeatureGroup {
             "ios-simulator-create", "android-simulator-create", "harmony-simulator-create", "android-simulator-repair", "harmony-simulator-repair"
         ], icon: "🖥️")
     ] + FrontendFeatureCatalog.groups.map { group in
-        let identifiers = FrontendFeatureCatalog.options(in: group.identifier).map { option in
+        var identifiers = FrontendFeatureCatalog.options(in: group.identifier).map { option in
             return option.identifier
+        }
+        if let index = identifiers.firstIndex(of: "frontend-harmony-open-deveco") {
+            identifiers.insert(identifiers.remove(at: index), at: 0)
         }
         return FeatureGroup(identifier: group.identifier, title: group.title, identifiers: identifiers,
                             icon: String(group.title.prefix(1)))
+    } + LanguageFeatureCatalog.groups.map { group in
+        return FeatureGroup(identifier: group.identifier,
+                            title: group.title,
+                            identifiers: LanguageFeatureCatalog.options(in: group).map { $0.identifier },
+                            icon: String(group.title.prefix(1)))
+    }
+}
+
+/// 面板和 Finder 共享动作 ID，组间的排版偏好不参与真实菜单顺序。
+private struct ManagerFeatureOrder {
+    var url = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/JobsFinderExtensions/feature-order.conf")
+
+    func groups() throws -> [FeatureGroup] {
+        let manager = FileManager.default
+        var metadata = stat()
+        guard lstat(url.path, &metadata) == 0 else {
+            if errno == ENOENT {
+                return FeatureGroup.all
+            }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard metadata.st_mode & S_IFMT == S_IFREG, metadata.st_size <= 65_536,
+              !manager.isDirectoryLink(url.deletingLastPathComponent()) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        var saved = try String(contentsOf: url, encoding: .utf8)
+            .split(whereSeparator: { $0.isNewline })
+            .map(String.init)
+        guard Set(saved).count == saved.count else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        // 旧版顺序缺少新入口。只补这个位置，保留用户已有的排序。
+        if !saved.contains("git-filter"),
+           let anchor = saved.firstIndex(of: "github-init-push") {
+            saved.insert("git-filter",
+                         at: anchor + 1)
+        }
+        return FeatureGroup.all.map { group in
+            let allowed = Set(group.identifiers)
+            let present = saved.filter { allowed.contains($0) }
+            let missing = group.identifiers.filter { !present.contains($0) }
+            return FeatureGroup(identifier: group.identifier,
+                                title: group.title,
+                                identifiers: present + missing,
+                                icon: group.icon)
+        }
+    }
+
+    // 局部面板只替换自己能看见的槽位，保留未勾选项、未显示项和其它组。
+    func save(
+        _ identifiers: [String],
+        in groupID: String
+    ) throws {
+        let manager = FileManager.default
+        let folder = url.deletingLastPathComponent()
+        guard !manager.isDirectoryLink(folder) else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        try manager.createDirectory(at: folder,
+                                    withIntermediateDirectories: true,
+                                    attributes: [.posixPermissions: 0o700])
+        let descriptor = open(folder.path, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW)
+        guard descriptor >= 0 else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        defer {
+            close(descriptor)
+        }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let current = try groups()
+        let visible = Set(identifiers)
+        guard let target = current.first(where: { $0.identifier == groupID }),
+              identifiers.count == visible.count, !identifiers.isEmpty,
+              visible.isSubset(of: Set(target.identifiers)) else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        var iterator = identifiers.makeIterator()
+        let ids = current.flatMap { group in
+            group.identifiers.map { id in
+                visible.contains(id) ? (iterator.next() ?? id) : id
+            }
+        }
+        let text = ids.joined(separator: "\n") + "\n"
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+private extension FileManager {
+    func isDirectoryLink(_ url: URL) -> Bool {
+        var metadata = stat()
+        return lstat(url.path, &metadata) == 0 && metadata.st_mode & S_IFMT == S_IFLNK
     }
 }
 
@@ -399,8 +609,35 @@ private final class ManagerLogSplitView: NSSplitView {
     }
 }
 
+/// 自绘按钮底色，避免系统外观覆盖方向色。事件和辅助功能继续交给 NSButton。
+private final class ManagerMoveButton: NSButton {
+    override func draw(_ dirtyRect: NSRect) {
+        let up = title == "↑"
+        let fill = up ? NSColor(srgbRed: 0.78, green: 0.94, blue: 0.81, alpha: 1)
+                      : NSColor(srgbRed: 1, green: 0.93, blue: 0.66, alpha: 1)
+        let ink = up ? NSColor(srgbRed: 0.08, green: 0.32, blue: 0.18, alpha: 1)
+                     : NSColor(srgbRed: 0.38, green: 0.25, blue: 0.03, alpha: 1)
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
+                                 xRadius: 5,
+                                 yRadius: 5)
+        let paint = isHighlighted ? fill.blended(withFraction: 0.18, of: ink) ?? fill : fill
+        paint.withAlphaComponent(isEnabled ? 1 : 0.30).setFill()
+        shape.fill()
+        ink.withAlphaComponent(isEnabled ? 0.28 : 0.12).setStroke()
+        shape.stroke()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
+            .foregroundColor: isEnabled ? ink : NSColor.secondaryLabelColor
+        ]
+        let size = (title as NSString).size(withAttributes: attributes)
+        let origin = NSPoint(x: (bounds.width - size.width) / 2,
+                             y: (bounds.height - size.height) / 2)
+        (title as NSString).draw(at: origin, withAttributes: attributes)
+    }
+}
+
 /// 复选框保留原生事件；普通行区域只在一次未拖动的按下/抬起后转交勾选。
-private final class ManagerFeatureColumn: NSView {
+private final class ManagerFeatureColumn: NSView, NSDraggingSource {
 
     static let statusIconSize: CGFloat = 16
     static let statusIconGap: CGFloat = 8
@@ -415,6 +652,10 @@ private final class ManagerFeatureColumn: NSView {
     struct Row {
         let button: NSButton
         let status: NSTextField
+        let icon: NSImageView
+        let spinner: NSProgressIndicator
+        let up: NSButton
+        let down: NSButton
         let height: CGFloat
     }
 
@@ -422,6 +663,196 @@ private final class ManagerFeatureColumn: NSView {
     var rowSpacing: CGFloat = 0
     private weak var pressedButton: NSButton?
     private var pressOrigin = NSPoint.zero
+
+    private static let rowType = NSPasteboard.PasteboardType("com.jobs.finderextensions.feature-row")
+    var persistOrder: (([String]) -> Bool)?
+    private(set) var editingRows = false
+    private var insertion: NSRect? {
+        didSet {
+            needsDisplay = true
+        }
+    }
+
+    func setEditingRows(_ editing: Bool) {
+        guard editingRows != editing else {
+            return
+        }
+        cancelPendingSelection()
+        editingRows = editing
+        insertion = nil
+        if editing {
+            registerForDraggedTypes([Self.rowType])
+        } else {
+            unregisterDraggedTypes()
+        }
+        for row in rows {
+            row.status.isHidden = editing
+            row.icon.isHidden = editing
+            row.up.isHidden = !editing
+            row.down.isHidden = !editing
+        }
+        layoutRows()
+        window?.invalidateCursorRects(for: self)
+    }
+
+    func layoutRows() {
+        var top = bounds.maxY
+        for (index, row) in rows.enumerated() {
+            let middle = top - row.height / 2
+            for view in [row.button, row.status, row.icon, row.spinner] as [NSView] {
+                view.setFrameOrigin(NSPoint(x: view.frame.minX,
+                                            y: middle - view.frame.height / 2))
+            }
+            row.up.frame = NSRect(x: bounds.maxX - 60, y: middle - 10, width: 28, height: 20)
+            row.down.frame = NSRect(x: bounds.maxX - 28, y: middle - 10, width: 28, height: 20)
+            row.up.isEnabled = canMove(from: index, to: index - 1)
+            row.down.isEnabled = canMove(from: index, to: index + 1)
+            top -= row.height + rowSpacing
+        }
+    }
+
+    @objc func moveOne(_ sender: NSButton) {
+        guard let source = rows.firstIndex(where: { $0.up === sender || $0.down === sender }) else {
+            return
+        }
+        let destination = source + (rows[source].up === sender ? -1 : 1)
+        if moveRow(from: source, to: destination) {
+            let button = rows[destination].button
+            scrollToVisible(button.frame.insetBy(dx: 0, dy: -rowSpacing))
+        }
+    }
+
+    private func canMove(
+        from source: Int,
+        to destination: Int
+    ) -> Bool {
+        return source != destination && rows.indices.contains(source)
+            && rows.indices.contains(destination)
+    }
+
+    @discardableResult
+    func moveRow(
+        from source: Int,
+        to destination: Int
+    ) -> Bool {
+        guard editingRows, canMove(from: source, to: destination) else {
+            return false
+        }
+        var updated = rows
+        updated.insert(updated.remove(at: source), at: destination)
+        let identifiers = updated.compactMap { $0.button.identifier?.rawValue }
+        guard identifiers.count == updated.count, persistOrder?(identifiers) == true else {
+            return false
+        }
+        rows = updated
+        layoutRows()
+        return true
+    }
+
+    override func resetCursorRects() {
+        if editingRows {
+            var area = bounds
+            area.size.width = max(0, bounds.width - 64)
+            addCursorRect(area, cursor: .openHand)
+        }
+    }
+
+    private func beginRowDrag(
+        button: NSButton,
+        event: NSEvent
+    ) {
+        guard let identifier = button.identifier?.rawValue else {
+            return
+        }
+        let item = NSPasteboardItem()
+        item.setString(identifier, forType: Self.rowType)
+        let drag = NSDraggingItem(pasteboardWriter: item)
+        let image = NSImage(size: button.frame.size)
+        guard let bitmap = button.bitmapImageRepForCachingDisplay(in: button.bounds) else {
+            return
+        }
+        button.cacheDisplay(in: button.bounds, to: bitmap)
+        image.addRepresentation(bitmap)
+        drag.setDraggingFrame(button.frame, contents: image)
+        beginDraggingSession(with: [drag], event: event, source: self)
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession,
+        sourceOperationMaskFor context: NSDraggingContext
+    ) -> NSDragOperation {
+        return context == .withinApplication ? .move : []
+    }
+
+    // 按鼠标相对各行中线的位置插入，目标索引须扣除已移开的源行。
+    func rowDrop(
+        source: ManagerFeatureColumn,
+        identifier: String,
+        point: NSPoint
+    ) -> (from: Int, to: Int, indicator: NSRect)? {
+        guard source === self, editingRows, bounds.contains(point),
+              let index = rows.firstIndex(where: { $0.button.identifier?.rawValue == identifier }) else {
+            return nil
+        }
+        let slot = rows.firstIndex { point.y >= $0.button.frame.midY } ?? rows.count
+        let destination = slot > index ? slot - 1 : slot
+        guard canMove(from: index, to: destination) else {
+            return nil
+        }
+        let edge = slot < rows.count ? rows[slot].button.frame.midY + (rows[slot].height + rowSpacing) / 2 : 0
+        let line = NSRect(x: 0, y: min(max(0, edge - 1), bounds.height - 2), width: bounds.width, height: 2)
+        return (index, destination, line)
+    }
+
+    private func proposal(_ sender: NSDraggingInfo) -> (from: Int, to: Int, indicator: NSRect)? {
+        guard let source = sender.draggingSource as? ManagerFeatureColumn,
+              let identifier = sender.draggingPasteboard.string(forType: Self.rowType) else {
+            return nil
+        }
+        return rowDrop(source: source,
+                       identifier: identifier,
+                       point: convert(sender.draggingLocation, from: nil))
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        return draggingUpdated(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        if sender.draggingSource as? ManagerFeatureColumn === self, let event = NSApp.currentEvent {
+            autoscroll(with: event)
+        }
+        insertion = proposal(sender)?.indicator
+        return insertion == nil ? [] : .move
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        insertion = nil
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        insertion = nil
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        return proposal(sender) != nil
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        insertion = nil
+        guard let move = proposal(sender) else {
+            return false
+        }
+        return moveRow(from: move.from, to: move.to)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        if let insertion {
+            NSColor.systemBlue.setFill()
+            insertion.fill()
+        }
+    }
 
     private func row(at point: NSPoint) -> Row? {
         return rows.first { row in
@@ -453,6 +884,9 @@ private final class ManagerFeatureColumn: NSView {
             return hit
         }
         let local = convert(point, from: superview)
+        if editingRows {
+            return hit === row.up || hit === row.down ? hit : self
+        }
         if hit === row.button || hit.isDescendant(of: row.button) || isLogAction(row, at: local) {
             return hit
         }
@@ -473,6 +907,12 @@ private final class ManagerFeatureColumn: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if editingRows, let button = pressedButton,
+           hypot(event.locationInWindow.x - pressOrigin.x, event.locationInWindow.y - pressOrigin.y) >= 4 {
+            pressedButton = nil
+            beginRowDrag(button: button, event: event)
+            return
+        }
         if !bounds.contains(point) || row(at: point)?.button !== pressedButton ||
             hypot(event.locationInWindow.x - pressOrigin.x, event.locationInWindow.y - pressOrigin.y) >= 4 {
             pressedButton = nil
@@ -493,7 +933,7 @@ private final class ManagerFeatureColumn: NSView {
             pressedButton = nil
         }
         let point = convert(event.locationInWindow, from: nil)
-        guard event.type == .leftMouseUp, bounds.contains(point), let button = pressedButton,
+        guard !editingRows, event.type == .leftMouseUp, bounds.contains(point), let button = pressedButton,
               let row = row(at: point), row.button === button,
               button.isEnabled, !button.isHiddenOrHasHiddenAncestor,
               !isLogAction(row, at: point), event.window === window,
@@ -818,6 +1258,59 @@ private final class ManagerFeatureGroupHeader: NSView {
     let summary: NSTextField
     let iconLabel: NSTextField
     let selectionIcon: ManagerGroupSelectionIcon?
+    let editButton = NSButton(title: "编辑", target: nil, action: nil)
+    private static let writingHand = buttonIcon("✍️")
+    private static let checkmark = buttonIcon("✅")
+    private var buttonLanguage: String?
+    private var editTitle = "编辑"
+    private var doneTitle = "完成"
+    private var isEditing = false
+
+    private static func buttonIcon(_ symbol: String) -> NSImage {
+        return NSImage(size: NSSize(width: 16,
+                                    height: 16),
+                       flipped: false) { bounds in
+            let emoji = symbol as NSString
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13)]
+            let size = emoji.size(withAttributes: attributes)
+            emoji.draw(at: NSPoint(x: bounds.midX - size.width / 2,
+                                   y: bounds.midY - size.height / 2),
+                       withAttributes: attributes)
+            return true
+        }
+    }
+
+    // 只为当前语言的两种状态留宽，切换编辑时不挤动标题和拖动手柄。
+    func sizeEditButton(
+        using preferences: ManagerPanelPreferences,
+        language: String
+    ) {
+        guard buttonLanguage != language else {
+            return
+        }
+        buttonLanguage = language
+        editTitle = preferences.text("编辑", language: language)
+        doneTitle = preferences.text("完成", language: language)
+        let editing = isEditing
+        showEditing(false)
+        editButton.sizeToFit()
+        let editSize = editButton.frame.size
+        showEditing(true)
+        editButton.sizeToFit()
+        let doneSize = editButton.frame.size
+        showEditing(editing)
+        editButton.setFrameSize(NSSize(width: max(editSize.width, doneSize.width),
+                                       height: max(editSize.height, doneSize.height)))
+        needsLayout = true
+    }
+
+    func showEditing(_ editing: Bool) {
+        isEditing = editing
+        editButton.title = editing ? doneTitle : editTitle
+        editButton.image = editing ? Self.checkmark : Self.writingHand
+        editButton.imagePosition = .imageLeading
+    }
+
     weak var sourceBox: ManagerFeatureBox?
     private var mouseDownEvent: NSEvent?
 
@@ -841,6 +1334,10 @@ private final class ManagerFeatureGroupHeader: NSView {
         }
         addSubview(titleField)
         addSubview(summary)
+        editButton.bezelStyle = .rounded
+        editButton.controlSize = .small
+        editButton.font = .systemFont(ofSize: 12, weight: .medium)
+        addSubview(editButton)
     }
 
     required init?(coder: NSCoder) {
@@ -849,7 +1346,7 @@ private final class ManagerFeatureGroupHeader: NSView {
 
     var idealSize: NSSize {
         return NSSize(width: checkbox.frame.width + 6 + displayedIcon.frame.width + 4 + titleField.frame.width + 12 +
-                      summary.frame.width + ManagerFeatureDragHandle.reservedWidth,
+                      summary.frame.width + 10 + editButton.frame.width + ManagerFeatureDragHandle.reservedWidth,
                       height: max(30, checkbox.frame.height + 6, titleField.frame.height + 6, summary.frame.height + 6))
     }
 
@@ -877,9 +1374,11 @@ private final class ManagerFeatureGroupHeader: NSView {
         checkbox.setFrameOrigin(NSPoint(x: rowContentBounds.minX, y: bounds.midY - checkbox.frame.height / 2))
         let icon = displayedIcon
         icon.setFrameOrigin(NSPoint(x: checkbox.frame.maxX + 6, y: bounds.midY - icon.frame.height / 2))
+        editButton.setFrameOrigin(NSPoint(x: dragHandleMinX - editButton.frame.width,
+                                          y: bounds.midY - editButton.frame.height / 2))
         let titleX = icon.frame.maxX + 4
         let titleWidth = min(ceil(titleField.fittingSize.width) + 4,
-                             max(0, dragHandleMinX - titleX - 12 - summary.frame.width))
+                             max(0, editButton.frame.minX - titleX - 22 - summary.frame.width))
         titleField.frame = NSRect(x: titleX, y: bounds.midY - titleField.frame.height / 2,
                                   width: titleWidth, height: titleField.frame.height)
         summary.setFrameOrigin(NSPoint(x: titleField.frame.maxX + 12, y: bounds.midY - summary.frame.height / 2))
@@ -939,6 +1438,9 @@ private final class ManagerFeatureGroupHeader: NSView {
         guard let hit = super.hitTest(point) else {
             return nil
         }
+        if hit === editButton || hit.isDescendant(of: editButton) {
+            return hit
+        }
         return hit === checkbox || hit.isDescendant(of: checkbox) ? hit : self
     }
 
@@ -946,6 +1448,7 @@ private final class ManagerFeatureGroupHeader: NSView {
         let dragArea = NSRect(x: checkbox.frame.maxX, y: bounds.minY,
                               width: max(0, bounds.width - checkbox.frame.maxX), height: bounds.height)
         addCursorRect(dragArea, cursor: sourceBox?.canMove() == true ? .openHand : .arrow)
+        addCursorRect(editButton.frame, cursor: .arrow)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -1565,6 +2068,7 @@ final class FeatureSelectionController: NSObject,
     private var deploymentRowHeight: CGFloat = 0
     private var buttonRow: NSView?
     private var featureDocument: ManagerFeatureList?
+    private var featureOrder = ManagerFeatureOrder()
     private var featureBoxes: [String: ManagerFeatureBox] = [:]
     private var featureBoxSizes: [String: NSSize] = [:]
     private var displayedGroupColumns: [[String]] = []
@@ -1597,16 +2101,108 @@ final class FeatureSelectionController: NSObject,
     private var cleanupNowButton: NSButton?
     private var privacySettingsButton: NSButton?
     private var privacySettingsOpener: (() -> Void)?
-    private var appManagementBlocked = false
-    private var activeWorkerAction: String?
-    private var lastWorkerAction: String?
+    /// 清理与卸载各自持有执行计划、输出和结果。切换页签只切换展示对象。
+    final class ManagerRun {
+
+        var appManagementBlocked = false
+        var activeWorkerAction: String?
+        var lastWorkerAction: String?
+        var worker: Process?
+        var runningIdentifiers: [String] = []
+        var featureStates: [String: String] = [:]
+        var logURL: URL?
+        var logHandle: FileHandle?
+        var lastExitStatus: Int32?
+        var summary: String?
+        var gate: URL?
+        var liveOutputLength = 0
+        var logOrigin = NSPoint.zero
+        var logSelection = NSRange(location: 0, length: 0)
+        var followsLog = true
+        let savedLog = NSTextStorage()
+    }
+
+    private var currentRun = ManagerRun()
+    private var otherRun: ManagerRun?
+
+    // 已有视图绑定和菜单操作始终针对当前页，异步输出则持有启动时的会话。
+    private var appManagementBlocked: Bool {
+        get {
+            return currentRun.appManagementBlocked
+        }
+        set {
+            currentRun.appManagementBlocked = newValue
+        }
+    }
+    private var activeWorkerAction: String? {
+        get {
+            return currentRun.activeWorkerAction
+        }
+        set {
+            currentRun.activeWorkerAction = newValue
+        }
+    }
+    private var lastWorkerAction: String? {
+        get {
+            return currentRun.lastWorkerAction
+        }
+        set {
+            currentRun.lastWorkerAction = newValue
+        }
+    }
+    private var worker: Process? {
+        get {
+            return currentRun.worker
+        }
+        set {
+            currentRun.worker = newValue
+        }
+    }
+    private var runningIdentifiers: [String] {
+        get {
+            return currentRun.runningIdentifiers
+        }
+        set {
+            currentRun.runningIdentifiers = newValue
+        }
+    }
+    private var featureStates: [String: String] {
+        get {
+            return currentRun.featureStates
+        }
+        set {
+            currentRun.featureStates = newValue
+        }
+    }
+    private var logURL: URL? {
+        get {
+            return currentRun.logURL
+        }
+        set {
+            currentRun.logURL = newValue
+        }
+    }
+    private var logHandle: FileHandle? {
+        get {
+            return currentRun.logHandle
+        }
+        set {
+            currentRun.logHandle = newValue
+        }
+    }
+    private(set) var lastExitStatus: Int32? {
+        get {
+            return currentRun.lastExitStatus
+        }
+        set {
+            currentRun.lastExitStatus = newValue
+        }
+    }
+
     private var stopRequestURL: URL?
     private var stopRequested = false
     private var workerReportedStopped = false
     private var managerPath: String?
-    private var worker: Process?
-    private var runningIdentifiers: [String] = []
-    private var featureStates: [String: String] = [:]
     private var statusLabels: [String: NSTextField] = [:]
     private var statusIcons: [String: NSImageView] = [:]
     private var activityIndicators: [String: NSProgressIndicator] = [:]
@@ -1621,6 +2217,14 @@ final class FeatureSelectionController: NSObject,
         var hasStarted = false
         var startedAt: TimeInterval?
         var elapsed: TimeInterval = 0
+
+        mutating func finish() -> TimeInterval {
+            if let start = startedAt {
+                elapsed = max(0, ProcessInfo.processInfo.systemUptime - start)
+            }
+            startedAt = nil
+            return elapsed
+        }
     }
     private var installationTiming = ExecutionTiming()
     private var uninstallationTiming = ExecutionTiming()
@@ -1674,12 +2278,10 @@ final class FeatureSelectionController: NSObject,
     private var logSplitView: ManagerLogSplitView?
     private var featureScrollView: NSScrollView?
     private var minimumUpperPaneHeight: CGFloat = 220
-    private var logURL: URL?
-    private var logHandle: FileHandle?
     private var logErrorPresenter: ((String) -> Void)?
-    private var liveOutputLength = 0
     private var followLogButton: NSButton?
-    private(set) var lastExitStatus: Int32?
+    private var logHeading: NSTextField?
+    private var maximumLogHeadingWidth: CGFloat = 0
     private var backgroundStatusItem: NSStatusItem?
     private var backgroundStateItem: NSMenuItem?
     private var backgroundShowItem: NSMenuItem?
@@ -1693,7 +2295,44 @@ final class FeatureSelectionController: NSObject,
     private var closeChoicePresenter: ((@escaping (CloseChoice) -> Void) -> Void)?
 
     private var isRunning: Bool {
-        worker != nil
+        return worker != nil || otherRun?.worker != nil
+    }
+
+    /// 只能给一个持有会话锁的任务追加另一种操作，已结束的另一页不占用执行名额。
+    private var singleActiveRun: ManagerRun? {
+        guard let run = worker == nil ? otherRun : currentRun,
+              run.worker != nil,
+              run.gate != nil,
+              worker == nil || otherRun?.worker == nil else {
+            return nil
+        }
+        return run
+    }
+
+    private var canSelectAction: Bool {
+        return !isRunning || singleActiveRun != nil || otherRun != nil
+    }
+
+    private func canStartAction(_ action: String) -> Bool {
+        if action == "cleanup" && (managerPath == nil || installLocation != "applications") {
+            return false
+        }
+        if !isRunning {
+            return true
+        }
+        switch singleActiveRun?.activeWorkerAction {
+        case "cleanup":
+            return action == "uninstall" && managementAction == "uninstall"
+        case "uninstall":
+            return action == "cleanup"
+        default:
+            return false
+        }
+    }
+
+    /// 变更勾选只影响待提交的计划，正在运行的任务使用各自的标识快照。
+    private var canChangeSelection: Bool {
+        return canStartAction(managementAction) || canStartAction("cleanup")
     }
 
     init(action: String = "install",
@@ -1780,7 +2419,8 @@ final class FeatureSelectionController: NSObject,
     }
 
     private var visibleGroups: [FeatureGroup] {
-        FeatureGroup.all.compactMap { group in
+        let ordered = (try? featureOrder.groups()) ?? FeatureGroup.all
+        return ordered.compactMap { group in
             let identifiers = group.identifiers.filter { scopeIdentifiers.contains($0) }
             return identifiers.isEmpty ? nil : FeatureGroup(identifier: group.identifier, title: group.title,
                                                              identifiers: identifiers, icon: group.icon)
@@ -2181,6 +2821,9 @@ final class FeatureSelectionController: NSObject,
             return
         }
         var state = executionLabel?.stringValue ?? preferences.text("安装 / 更新就绪")
+        if let otherRun, let action = otherRun.activeWorkerAction {
+            state += " · " + preferences.text(action == "cleanup" ? "清理中…" : "卸载中…")
+        }
         if !elapsedValueLabel.isHidden {
             state += " · \(elapsedTitleLabel.stringValue) \(elapsedValueLabel.stringValue)"
         }
@@ -2323,7 +2966,7 @@ final class FeatureSelectionController: NSObject,
     }
 }
 
-private extension FeatureSelectionController {
+extension FeatureSelectionController {
     func buildWindow(screenSize: NSSize? = nil) {
         checkboxes.removeAll()
         featureSearchMatches.removeAll()
@@ -2409,7 +3052,6 @@ private extension FeatureSelectionController {
                                          action: #selector(openPrivacySettingsClicked))
             privacyButton.bezelStyle = .rounded
             privacyButton.font = .systemFont(ofSize: 12)
-            privacyButton.toolTip = "在“隐私与安全性 → App 管理”中添加并启用 Jobs右键菜单管理面板.app；此按钮只打开设置。"
             privacyButton.isHidden = !appManagementBlocked
             privacySettingsButton = privacyButton
             header.addSubview(privacyButton)
@@ -2616,7 +3258,9 @@ private extension FeatureSelectionController {
         refreshSelectionState()
         applyPanelPreferences()
     }
+}
 
+private extension FeatureSelectionController {
     func refreshFeatureSearch(showResults: Bool) {
         guard let search = featureSearchField, let results = featureSearchResults else {
             return
@@ -2811,6 +3455,7 @@ private extension FeatureSelectionController {
                 box.needsLayout = true
                 box.layoutSubtreeIfNeeded()
                 if let content = box.contentView {
+                    (content as? ManagerFeatureColumn)?.layoutRows()
                     for (key, status) in statusLabels where status.superview === content {
                         let x = content.bounds.maxX - ManagerFeatureColumn.statusTrailingWidth - status.frame.width
                         status.setFrameOrigin(NSPoint(x: x, y: status.frame.minY))
@@ -2921,6 +3566,25 @@ private extension FeatureSelectionController {
             return "已选 \(count) / \(group.identifiers.count)"
         })
         let groupHeader = ManagerFeatureGroupHeader(group: group, checkbox: checkbox, titleField: title, summary: summary)
+        let edit = groupHeader.editButton
+        edit.target = self
+        edit.action = #selector(toggleRowEditing(_:))
+        edit.identifier = NSUserInterfaceItemIdentifier(group.identifier)
+        edit.isEnabled = group.identifiers.count > 1
+        groupHeader.sizeEditButton(using: preferences,
+                                   language: interfaceLanguage)
+        column.persistOrder = { [weak self] ids in
+            guard let self, !self.isRunning else {
+                return false
+            }
+            do {
+                try self.featureOrder.save(ids, in: group.identifier)
+                return true
+            } catch {
+                self.appendLog(error.localizedDescription + "\n", kind: .error)
+                return false
+            }
+        }
         let headerSize = groupHeader.idealSize
         groupHeader.setFrameSize(headerSize)
         groupControls.append((group, checkbox, summary))
@@ -2976,7 +3640,6 @@ private extension FeatureSelectionController {
             status.addGestureRecognizer(click)
             column.addSubview(status)
             statusLabels[identifier] = status
-            column.rows.append(ManagerFeatureColumn.Row(button: checkbox, status: status, height: rowHeight))
             // 固定在右对齐文字后方，图标和活动指示器切换时仍共用同一位置。
             let iconSize = ManagerFeatureColumn.statusIconSize
             let iconFrame = NSRect(x: status.frame.maxX + ManagerFeatureColumn.statusIconGap,
@@ -2992,6 +3655,23 @@ private extension FeatureSelectionController {
             activity.isDisplayedWhenStopped = false
             column.addSubview(activity)
             activityIndicators[identifier] = activity
+            let up = ManagerMoveButton(title: "↑", target: column, action: #selector(ManagerFeatureColumn.moveOne(_:)))
+            let down = ManagerMoveButton(title: "↓", target: column, action: #selector(ManagerFeatureColumn.moveOne(_:)))
+            for button in [up, down] {
+                button.isBordered = false
+                button.font = .systemFont(ofSize: 14, weight: .semibold)
+                button.isHidden = true
+                button.toolTip = button === up ? "向上移动" : "向下移动"
+                button.setAccessibilityLabel(button.toolTip)
+                column.addSubview(button)
+            }
+            column.rows.append(ManagerFeatureColumn.Row(button: checkbox,
+                                                        status: status,
+                                                        icon: icon,
+                                                        spinner: activity,
+                                                        up: up,
+                                                        down: down,
+                                                        height: rowHeight))
             y -= spacing
         }
         box.configure(body: column, header: groupHeader, spacing: spacing)
@@ -3132,8 +3812,13 @@ private extension FeatureSelectionController {
                              height: label.frame.height)
         label.autoresizingMask = [.minYMargin]
         panel.addSubview(label)
+        logHeading = label
+        maximumLogHeadingWidth = label.frame.width
+        follow.autoresizingMask = [.minYMargin]
+        panel.addSubview(follow)
+        layoutLogHeading()
         var right = panelWidth
-        for button in buttons {
+        for button in [copy, reveal] {
             right -= button.frame.width
             button.setFrameOrigin(NSPoint(x: right, y: toolbarCenterY - button.frame.height / 2))
             button.autoresizingMask = [.minXMargin, .minYMargin]
@@ -3210,6 +3895,17 @@ private extension FeatureSelectionController {
         pauseLogFollowing()
     }
 
+    private func layoutLogHeading() {
+        guard let label = logHeading, let follow = followLogButton else {
+            return
+        }
+        let title = label.attributedStringValue
+        let width = min(maximumLogHeadingWidth, ceil(title.size().width) + 6)
+        label.setFrameSize(NSSize(width: width, height: label.frame.height))
+        follow.setFrameOrigin(NSPoint(x: label.frame.maxX + 8,
+                                      y: label.frame.midY - follow.frame.height / 2))
+    }
+
     @objc func followLogChanged() {
         if followLogButton?.state == .on {
             logTextView?.scrollToEndOfDocument(nil)
@@ -3270,13 +3966,55 @@ private extension FeatureSelectionController {
         }
     }
 
-    func appendLog(_ message: String, kind: ManagerLogKind? = nil) {
-        removeLiveOutput()
+    private func preserveDisplayedLog() {
+        guard let text = logTextView, let storage = text.textStorage else {
+            return
+        }
+        currentRun.savedLog.setAttributedString(storage)
+        currentRun.logSelection = text.selectedRange()
+        currentRun.logOrigin = logScrollView?.contentView.bounds.origin ?? .zero
+        currentRun.followsLog = followLogButton?.state == .on
+    }
+
+    private func switchDisplayedRun(to next: ManagerRun) {
+        preserveDisplayedLog()
+        otherRun = currentRun
+        currentRun = next
+        guard let text = logTextView, let storage = text.textStorage else {
+            return
+        }
+        storage.setAttributedString(next.savedLog)
+        next.savedLog.setAttributedString(NSAttributedString(string: ""))
+        ManagerLogStyling.recolor(storage,
+                                  palette: logPalette)
+        followLogButton?.state = next.followsLog ? .on : .off
+        if NSMaxRange(next.logSelection) <= storage.length {
+            text.setSelectedRange(next.logSelection)
+        }
+        if next.followsLog {
+            text.scrollToEndOfDocument(nil)
+        } else if let scroll = logScrollView {
+            scroll.contentView.scroll(to: next.logOrigin)
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
+    private func storage(for run: ManagerRun) -> NSTextStorage? {
+        return run === currentRun ? logTextView?.textStorage : run.savedLog
+    }
+
+    func appendLog(
+        _ message: String,
+        kind: ManagerLogKind? = nil,
+        to session: ManagerRun? = nil
+    ) {
+        let run = session ?? currentRun
+        removeLiveOutput(from: run)
         let clean = ManagerLogStyling.plainText(message)
         if let data = clean.data(using: .utf8) {
-            logHandle?.write(data)
+            run.logHandle?.write(data)
         }
-        guard let text = logTextView, let storage = text.textStorage else {
+        guard let storage = storage(for: run) else {
             return
         }
         storage.append(ManagerLogStyling.attributed(clean, palette: logPalette, kind: kind))
@@ -3284,72 +4022,104 @@ private extension FeatureSelectionController {
         if storage.length > 600_000 {
             storage.deleteCharacters(in: NSRange(location: 0, length: storage.length - 500_000))
         }
-        if followLogButton?.state == .on {
-            text.scrollToEndOfDocument(nil)
+        if run === currentRun, followLogButton?.state == .on {
+            logTextView?.scrollToEndOfDocument(nil)
         }
     }
 
-    func removeLiveOutput() {
-        if liveOutputLength > 0, let storage = logTextView?.textStorage {
-            storage.deleteCharacters(in: NSRange(location: storage.length - liveOutputLength, length: liveOutputLength))
+    func removeLiveOutput(from session: ManagerRun? = nil) {
+        let run = session ?? currentRun
+        if run.liveOutputLength > 0, let storage = storage(for: run), storage.length >= run.liveOutputLength {
+            storage.deleteCharacters(in: NSRange(location: storage.length - run.liveOutputLength,
+                                                  length: run.liveOutputLength))
         }
-        liveOutputLength = 0
+        run.liveOutputLength = 0
     }
 
-    func showLiveOutput(_ text: String) {
-        removeLiveOutput()
+    func showLiveOutput(
+        _ text: String,
+        in session: ManagerRun? = nil
+    ) {
+        let run = session ?? currentRun
+        removeLiveOutput(from: run)
         guard !text.isEmpty, !text.hasPrefix("JOBS_MANAGER_EVENT"), !"JOBS_MANAGER_EVENT".hasPrefix(text),
               !text.hasPrefix("JOBS_MANAGER_STOPPED"), !"JOBS_MANAGER_STOPPED".hasPrefix(text),
               !text.hasPrefix("JOBS_MANAGER_BLOCKED"), !"JOBS_MANAGER_BLOCKED".hasPrefix(text),
-              let storage = logTextView?.textStorage else {
+              let storage = storage(for: run) else {
             return
         }
         let clean = ManagerLogStyling.plainText(text)
         let visible = String(clean.suffix(100_000))
         storage.append(ManagerLogStyling.attributed(visible, palette: logPalette))
-        liveOutputLength = (visible as NSString).length
-        if followLogButton?.state == .on {
+        run.liveOutputLength = (visible as NSString).length
+        if run === currentRun, followLogButton?.state == .on {
             logTextView?.scrollToEndOfDocument(nil)
         }
     }
 
-    func consumeOutputLine(_ line: String) {
+    func consumeOutputLine(
+        _ line: String,
+        in session: ManagerRun? = nil
+    ) {
+        let run = session ?? currentRun
         let parts = line.split(separator: "\t", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
         if parts.count >= 2, parts[0] == "JOBS_MANAGER_BLOCKED", parts[1] == "app-management" {
-            appManagementBlocked = true
+            run.appManagementBlocked = true
             let responsibleApp = ProcessInfo.processInfo.environment["JOBS_FINDER_RESPONSIBLE_APP"] ?? "Jobs右键菜单管理面板.app"
-            appendLog("应用修改被权限阻止：请检查“隐私与安全性 → App 管理”授权及目标目录权限；负责应用：\(responsibleApp)。处理后重新执行，面板不会自动更改授权。\n")
+            appendLog("应用修改被权限阻止：请检查“隐私与安全性 → App 管理”授权及目标目录权限；负责应用：\(responsibleApp)。处理后重新执行，面板不会自动更改授权。\n",
+                      to: run)
             refreshSelectionState()
-        } else if parts.first == "JOBS_MANAGER_STOPPED", activeWorkerAction == "install" {
+        } else if parts.first == "JOBS_MANAGER_STOPPED", run.activeWorkerAction == "install" {
             workerReportedStopped = true
             appendLog("已收到停止确认；当前安装单元已经完成。\n")
             refreshExecutionState()
-        } else if parts.count >= 3, parts[0] == "JOBS_MANAGER_EVENT", runningIdentifiers.contains(parts[1]),
+        } else if parts.count >= 3, parts[0] == "JOBS_MANAGER_EVENT", run.runningIdentifiers.contains(parts[1]),
            ["running", "succeeded", "failed", "skipped", "not-installed"].contains(parts[2]),
-           parts[2] != "not-installed" || activeWorkerAction == "uninstall" {
-            featureStates[parts[1]] = parts[2]
+           parts[2] != "not-installed" || run.activeWorkerAction == "uninstall" {
+            run.featureStates[parts[1]] = parts[2]
             if parts.count == 4, !parts[3].isEmpty {
                 let kind: ManagerLogKind = parts[2] == "failed" ? .error :
                     (parts[2] == "succeeded" ? .success : (parts[2] == "running" ? .info : .warning))
-                appendLog(parts[3] + "\n", kind: kind)
+                appendLog(parts[3] + "\n",
+                          kind: kind,
+                          to: run)
             }
-            refreshExecutionState()
+            if run === currentRun {
+                refreshExecutionState()
+            }
         } else {
-            appendLog(line + "\n")
+            appendLog(line + "\n",
+                      to: run)
         }
     }
 
-    func startWorker(identifiers: [String], path: String, action: String? = nil) {
-        guard !isRunning else {
+    func startWorker(
+        identifiers: [String],
+        path: String,
+        action: String? = nil
+    ) {
+        let requested = action ?? managementAction
+        guard !identifiers.isEmpty, canStartAction(requested) else {
             return
         }
-        activeWorkerAction = action ?? managementAction
+        let partner = singleActiveRun
+        if let partner {
+            if partner === currentRun {
+                preserveDisplayedLog()
+            }
+            // 双任务时固定两页归属，让刚提交的操作显示自己的进度和日志。
+            managementAction = requested == "cleanup" ? "install" : "uninstall"
+            actionControl?.selectedSegment = managementAction == "uninstall" ? 1 : 0
+        }
+        otherRun = partner
+        let run = ManagerRun()
+        currentRun = run
+        activeWorkerAction = requested
         lastWorkerAction = activeWorkerAction
         stopRequested = false
         workerReportedStopped = false
         appManagementBlocked = false
         stopRequestURL = nil
-        executionTimer?.invalidate()
         executionTiming.hasStarted = true
         executionTiming.startedAt = ProcessInfo.processInfo.systemUptime
         executionTiming.elapsed = 0
@@ -3357,8 +4127,6 @@ private extension FeatureSelectionController {
         featureStates = Dictionary(uniqueKeysWithValues: identifiers.map { ($0, "waiting") })
         lastExitStatus = nil
         logTextView?.string = ""
-        liveOutputLength = 0
-        try? logHandle?.close()
         let session = FileManager.default.temporaryDirectory.appendingPathComponent("JobsFinderManager-\(UUID().uuidString)", isDirectory: true)
         let url = session.appendingPathComponent("manager.log")
         do {
@@ -3370,6 +4138,14 @@ private extension FeatureSelectionController {
             logHandle = try FileHandle(forWritingTo: url)
             if activeWorkerAction == "install" {
                 stopRequestURL = session.appendingPathComponent("stop-request")
+            } else if let partner {
+                run.gate = partner.gate
+            } else if installLocation == "applications" {
+                // 首个任务就要传锁给后台，不能等另一项提交后再追加。
+                let gate = session.appendingPathComponent("cleanup.lock")
+                try Data().write(to: gate,
+                                 options: .withoutOverwriting)
+                run.gate = gate
             }
         } catch {
             appendLog("无法准备管理会话：\(error.localizedDescription)\n")
@@ -3402,16 +4178,25 @@ private extension FeatureSelectionController {
         environment["TERM"] = "dumb"
         environment["NSUnbufferedIO"] = "YES"
         environment["JOBS_FINDER_CLEANUP_BUILD_PRODUCTS"] = requestCleanup ? "1" : "0"
+        environment["JOBS_FINDER_CLEANUP_GATE"] = run.gate?.path
+        if run.gate != nil {
+            // 旧脚本按 TMPDIR 生成固定文件名，两个任务不可截断同一日志。
+            environment["TMPDIR"] = session.path + "/"
+        }
         process.environment = environment
         worker = process
         refreshSelectionState()
         refreshExecutionState()
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            self?.refreshElapsedTime()
-            self?.updateBackgroundStatus()
+        if executionTimer == nil {
+            let timer = Timer(timeInterval: 1,
+                              repeats: true) { [weak self] _ in
+                self?.refreshElapsedTime()
+                self?.updateBackgroundStatus()
+            }
+            executionTimer = timer
+            RunLoop.main.add(timer,
+                             forMode: .common)
         }
-        executionTimer = timer
-        RunLoop.main.add(timer, forMode: .common)
         do {
             try process.run()
         } catch {
@@ -3432,46 +4217,64 @@ private extension FeatureSelectionController {
                 let preview = decoder.preview
                 DispatchQueue.main.async { [weak self] in
                     for line in lines {
-                        self?.consumeOutputLine(line)
+                        self?.consumeOutputLine(line,
+                                                in: run)
                     }
                     if !overflow.isEmpty {
-                        self?.appendLog(overflow)
+                        self?.appendLog(overflow,
+                                        to: run)
                     }
-                    self?.showLiveOutput(preview)
+                    self?.showLiveOutput(preview,
+                                         in: run)
                 }
             }
             let tail = decoder.finish()
             process.waitUntilExit()
             DispatchQueue.main.async { [weak self] in
                 for line in tail {
-                    self?.consumeOutputLine(line)
+                    self?.consumeOutputLine(line,
+                                            in: run)
                 }
-                self?.finishWorker(exitStatus: process.terminationStatus)
+                self?.finishWorker(exitStatus: process.terminationStatus,
+                                   in: run)
             }
         }
     }
 
-    func finishWorker(exitStatus: Int32) {
-        defer {
-            localizeInterface()
+    func finishWorker(
+        exitStatus: Int32,
+        in session: ManagerRun? = nil
+    ) {
+        let run = session ?? currentRun
+        let completedAction = run.activeWorkerAction ?? run.lastWorkerAction ?? managementAction
+        let duration: String
+        switch completedAction {
+        /// 使用启动动作计时，不受当前页签影响。
+        case "cleanup":
+            duration = "清理总用时 " + formattedElapsedTime(cleanupTiming.finish())
+        /// 单独冻结卸载耗时。
+        case "uninstall":
+            duration = "卸载总用时 " + formattedElapsedTime(uninstallationTiming.finish())
+        /// 安装和更新共用计时。
+        default:
+            duration = "安装总用时 " + formattedElapsedTime(installationTiming.finish())
         }
-        let completedAction = executionAction
-        if let startedAt = executionTiming.startedAt {
-            executionTiming.elapsed = max(0, ProcessInfo.processInfo.systemUptime - startedAt)
+        run.worker = nil
+        run.activeWorkerAction = nil
+        run.lastWorkerAction = completedAction
+        if !isRunning {
+            executionTimer?.invalidate()
+            executionTimer = nil
         }
-        executionTiming.startedAt = nil
-        executionTimer?.invalidate()
-        executionTimer = nil
-        lastExitStatus = exitStatus
-        appManagementBlocked = appManagementBlocked || exitStatus == 77
+        run.lastExitStatus = exitStatus
+        run.appManagementBlocked = run.appManagementBlocked || exitStatus == 77
+        let appManagementBlocked = run.appManagementBlocked
+        let runningIdentifiers = run.runningIdentifiers
+        var featureStates = run.featureStates
         for identifier in runningIdentifiers where !["succeeded", "failed", "skipped", "not-installed"].contains(featureStates[identifier] ?? "") {
             featureStates[identifier] = workerReportedStopped || appManagementBlocked ? "skipped" : "failed"
         }
-        worker = nil
-        activeWorkerAction = nil
-        lastWorkerAction = completedAction
-        refreshSelectionState()
-        refreshExecutionState()
+        run.featureStates = featureStates
         let succeeded = runningIdentifiers.filter { featureStates[$0] == "succeeded" }.count
         let failed = runningIdentifiers.filter { featureStates[$0] == "failed" }.count
         let skipped = runningIdentifiers.filter { featureStates[$0] == "skipped" }.count
@@ -3480,7 +4283,8 @@ private extension FeatureSelectionController {
         let percentage = completionPercentage(completed: succeeded + failed + notInstalled, total: runningIdentifiers.count)
         let notInstalledDescription = notInstalled > 0 ? "，无需卸载 \(notInstalled)" : ""
         let skippedDescription = skipped > 0 ? "，未执行 \(skipped)" : ""
-        executionLabel?.stringValue = "\(result)：成功 \(succeeded)，失败 \(failed)\(notInstalledDescription)\(skippedDescription)；退出码 \(exitStatus)；进度 \(percentage)"
+        let summary = "\(result)：成功 \(succeeded)，失败 \(failed)\(notInstalledDescription)\(skippedDescription)；退出码 \(exitStatus)；进度 \(percentage)"
+        run.summary = summary
         let summaryKind: ManagerLogKind
         if appManagementBlocked {
             summaryKind = .error
@@ -3489,12 +4293,13 @@ private extension FeatureSelectionController {
         } else {
             summaryKind = exitStatus == 0 && failed == 0 ? .success : .error
         }
-        let duration = "\(timingTitle)总用时 \(formattedElapsedTime(executionTiming.elapsed))"
-        appendLog("\n\(executionLabel?.stringValue ?? "")；\(duration)\n",
-                  kind: summaryKind)
-        try? logHandle?.synchronize()
-        try? logHandle?.close()
-        logHandle = nil
+        appendLog("\n\(summary)；\(duration)\n",
+                  kind: summaryKind,
+                  to: run)
+        try? run.logHandle?.synchronize()
+        try? run.logHandle?.close()
+        run.logHandle = nil
+        refreshSelectionState()
     }
 
     func refreshExecutionState() {
@@ -3533,7 +4338,7 @@ private extension FeatureSelectionController {
             /// 未开始执行时仅反映当前勾选状态。
             default:
                 text = state == "selected" ? "已选择" : "未选择"
-                color = .secondaryLabelColor
+                color = state == "selected" ? .systemBlue : .secondaryLabelColor
             }
             if let label = statusLabels[identifier] {
                 let canOpenLog = state == "failed" && logURL != nil
@@ -3568,7 +4373,7 @@ private extension FeatureSelectionController {
                 }
                 icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
                 icon.contentTintColor = color
-                icon.isHidden = state == "running"
+                icon.isHidden = state == "running" || (icon.superview as? ManagerFeatureColumn)?.editingRows == true
             }
             if state == "running" {
                 activityIndicators[identifier]?.startAnimation(nil)
@@ -3586,7 +4391,7 @@ private extension FeatureSelectionController {
         defer {
             localizeInterface()
         }
-        if isRunning {
+        if worker != nil {
             let completed = runningIdentifiers.filter { ["succeeded", "failed", "not-installed"].contains(featureStates[$0] ?? "") }.count
             let percentage = completionPercentage(completed: completed, total: runningIdentifiers.count)
             if stopRequested && activeWorkerAction == "install" {
@@ -3596,6 +4401,8 @@ private extension FeatureSelectionController {
             executionLabel?.stringValue = "\(executionActionTitle)中；已处理 \(completed) / \(runningIdentifiers.count) 项（\(percentage)，按完成项计数）"
         } else if lastExitStatus == nil {
             executionLabel?.stringValue = "\(actionTitle)就绪"
+        } else if let summary = currentRun.summary {
+            executionLabel?.stringValue = summary
         }
     }
 
@@ -3629,7 +4436,7 @@ private extension FeatureSelectionController {
             return
         }
         let elapsed = timing.startedAt.map { ProcessInfo.processInfo.systemUptime - $0 } ?? timing.elapsed
-        let title = timingTitle + (isRunning ? "用时" : "总用时")
+        let title = timingTitle + (worker != nil ? "用时" : "总用时")
         elapsedTitleLabel.stringValue = preferences.text(title,
                                                          language: interfaceLanguage)
         elapsedValueLabel.stringValue = formattedElapsedTime(elapsed)
@@ -3689,7 +4496,8 @@ private extension FeatureSelectionController {
     }
 
     @objc func actionChanged() {
-        guard !isRunning else {
+        guard canSelectAction else {
+            actionControl?.selectedSegment = managementAction == "uninstall" ? 1 : 0
             return
         }
         let nextAction = actionControl?.selectedSegment == 1 ? "uninstall" : "install"
@@ -3697,6 +4505,15 @@ private extension FeatureSelectionController {
             return
         }
         managementAction = nextAction
+        if let otherRun {
+            switchDisplayedRun(to: otherRun)
+            refreshSelectionState()
+            return
+        }
+        if isRunning {
+            refreshSelectionState()
+            return
+        }
         runningIdentifiers.removeAll()
         featureStates.removeAll()
         lastExitStatus = nil
@@ -3725,7 +4542,7 @@ private extension FeatureSelectionController {
         let standaloneAvailable = managerPath != nil && installLocation == "applications"
         // 保留入口可发现性；构建目录仍执行原有禁用保护。
         cleanupNowButton?.isHidden = managerPath == nil
-        cleanupNowButton?.isEnabled = standaloneAvailable && !isRunning && !checkedIdentifiers().isEmpty
+        cleanupNowButton?.isEnabled = canStartAction("cleanup") && !checkedIdentifiers().isEmpty
         cleanupNowButton?.toolTip = standaloneAvailable
             ? "只清理当前勾选功能的构建产物，不执行安装或卸载。"
             : installLocationDescription
@@ -3756,6 +4573,7 @@ private extension FeatureSelectionController {
         }
         installLocation = installLocationButton?.state == .on ? "applications" : "build"
         installLocationLabel?.stringValue = installLocationDescription
+        otherRun = nil
         runningIdentifiers.removeAll()
         featureStates.removeAll()
         lastExitStatus = nil
@@ -3768,7 +4586,7 @@ private extension FeatureSelectionController {
     }
 
     @objc func toggleAllClicked() {
-        guard !isRunning else {
+        guard canChangeSelection else {
             refreshSelectionState()
             return
         }
@@ -3793,8 +4611,21 @@ private extension FeatureSelectionController {
         refreshSelectionState()
     }
 
+    @objc func toggleRowEditing(_ sender: NSButton) {
+        guard !isRunning, let identifier = sender.identifier?.rawValue,
+              let box = featureBoxes[identifier],
+              box.groupHeader?.editButton === sender,
+              let column = box.contentView as? ManagerFeatureColumn,
+              column.rows.count > 1 else {
+            return
+        }
+        column.setEditingRows(!column.editingRows)
+        box.groupHeader?.showEditing(column.editingRows)
+        refreshExecutionState()
+    }
+
     @objc func toggleGroupClicked(_ sender: NSButton) {
-        guard !isRunning, let controls = groupControls.first(where: { $0.checkbox === sender }) else {
+        guard canChangeSelection, let controls = groupControls.first(where: { $0.checkbox === sender }) else {
             refreshSelectionState()
             return
         }
@@ -3830,9 +4661,9 @@ private extension FeatureSelectionController {
         }
     }
 
-    /// 独立清理只使用当前功能选择，不改变安装 / 卸载页签及其计时。
+    /// 独立清理只使用提交时的功能选择，不重置安装或卸载计时。
     @objc func cleanupNowClicked() {
-        guard !isRunning, installLocation == "applications", let managerPath else {
+        guard canStartAction("cleanup"), let managerPath else {
             return
         }
         let identifiers = checkedIdentifiers()
@@ -3859,7 +4690,7 @@ private extension FeatureSelectionController {
     }
 
     @objc func installClicked() {
-        if isRunning {
+        if !canStartAction(managementAction) {
             requestInstallationStop()
             return
         }
@@ -3891,23 +4722,30 @@ private extension FeatureSelectionController {
         let checkedCount = selectedIdentifiers.count
         let canStop = isRunning && activeWorkerAction == "install"
         installButton?.title = canStop ? (stopRequested ? "停止中…" : "停止安装") : actionTitle
-        installButton?.isEnabled = canStop ? !stopRequested : (checkedCount > 0 && !isRunning)
+        let canEditSelection = canChangeSelection
+        installButton?.isEnabled = canStop ? !stopRequested : (checkedCount > 0 && canStartAction(managementAction))
         selectAllButton?.state = bulkSelectionState(selected: checkedCount, total: checkboxes.count)
-        selectAllButton?.isEnabled = !checkboxes.isEmpty && !isRunning
-        actionControl?.isEnabled = !isRunning
+        selectAllButton?.isEnabled = !checkboxes.isEmpty && canEditSelection
+        actionControl?.isEnabled = canSelectAction
         installLocationButton?.isEnabled = !isRunning
         refreshCleanupBuildProductsOption()
         for checkbox in checkboxes {
-            checkbox.button.isEnabled = !isRunning
+            checkbox.button.isEnabled = canEditSelection
         }
         summaryLabel?.stringValue = "已选 \(checkedCount) / \(checkboxes.count) 项；空选不能执行，切换操作保留勾选。"
         for controls in groupControls {
             let identifiers = controls.group.identifiers
             let count = identifiers.filter { selectedIdentifiers.contains($0) }.count
             controls.checkbox.state = bulkSelectionState(selected: count, total: identifiers.count)
-            controls.checkbox.isEnabled = !isRunning
+            controls.checkbox.isEnabled = canEditSelection
             controls.summary.stringValue = "已选 \(count) / \(identifiers.count)"
-            let header = featureBoxes[controls.group.identifier]?.groupHeader
+            let box = featureBoxes[controls.group.identifier]
+            let header = box?.groupHeader
+            header?.editButton.isEnabled = !isRunning && identifiers.count > 1
+            if isRunning {
+                (box?.contentView as? ManagerFeatureColumn)?.setEditingRows(false)
+                header?.showEditing(false)
+            }
             let isSelected = controls.checkbox.state == .on
             if controls.group.identifier == animatedGroup {
                 header?.animateSelection(isSelected: isSelected)
@@ -3966,8 +4804,9 @@ final class ManagerPanelPreferences {
 
     /// 以完整面板中各组的实际高度为基准，缩短两列底部的高度差。
     static let defaultFeatureGroupColumns = [
-        ["general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"],
-        ["git", "flutter", "ide", "frontend-web"]
+        ["general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp",
+         "language-rust", "language-go", "language-python"],
+        ["git", "flutter", "ide", "frontend-web", "language-java", "language-cpp", "language-c", "language-ruby"]
     ]
 
     private static let previousDefaultFeatureGroupColumns = [
@@ -4059,6 +4898,9 @@ final class ManagerPanelPreferences {
 
     /// 固定产品名也是磁盘名称，繁体界面不改写其路径。
     static func traditional(_ source: String) -> String {
+        if source == "配置 Git 过滤器" {
+            return "設定 Git 篩選器"
+        }
         let names = ["Jobs自定义右键菜单.app", "Jobs右键菜单管理面板.app", "简体中文", "繁體中文"]
         var text = source
         for (index, name) in names.enumerated() {
@@ -4280,6 +5122,11 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "VSCode ནང་ལས་གཞི་ཁ་ཕྱེ།",
         "Open project in Xcode": "Xcode ནང་ལས་གཞི་ཁ་ཕྱེ།",
         "Pull latest Git changes": "Git གི་གསར་ཤོས་འགྱུར་བ་ལེན།",
+        "Create and sync a Git repository": "Git མཛོད་གསར་བཟོ་དང་མཉམ་འགྲོས།",
+        "Create a remote GitHub repository only": "GitHub རྒྱང་རིང་མཛོད་ཁོ་ན་གསར་བཟོ།",
+        "Create and sync a GitHub repository": "GitHub མཛོད་ཁང་གསར་འཛུགས་དང་མཉམ་སྒྲིག",
+        "Configure Git filters": "Git འཚག་ཆས་སྒྲིག་པ།",
+        "Push only": "འབུལ་བ་ཁོ་ན།",
         "Roll back Git commit": "Git འབུལ་བ་ཕྱིར་ལོག",
         "Open Git remote URL": "Git ཐག་རིང་མཛོད་ཀྱི་དྲ་གནས་ཁ་ཕྱེ།",
         "Copy Git remote URL": "Git ཐག་རིང་མཛོད་ཀྱི་དྲ་གནས་འདྲ་བཤུས།",
@@ -4287,6 +5134,7 @@ final class ManagerPanelPreferences {
         "Create file": "ཡིག་ཆ་གསར་བཟོ།",
         "View file fingerprint Hash (SHA-256)": "ཡིག་ཆའི་མཛུབ་རྗེས་ཨང་ (SHA-256) སྟོན།",
         "Export Mermaid diagrams": "Mermaid རི་མོ་ཕྱིར་འདོན།",
+        "Open README.md": "README.md ཁ་ཕྱེ།",
         "Grant execute permission (chmod +x)": "ལག་བསྟར་ཆོག་མཆན་སྤྲོད། (chmod +x)",
         "Remove execute permission (chmod -x)": "ལག་བསྟར་ཆོག་མཆན་ཕྱིར་འཐེན། (chmod -x)",
         "Re-sign IPA without building": "སྒྲིག་སྒྱུར་མ་བྱས་པར་ IPA ལ་སླར་མིང་རྟགས་འགོད།",
@@ -4566,7 +5414,37 @@ final class ManagerPanelPreferences {
         "A task is running. You can quit after it finishes.": "ལས་ཀ་འཁོར་སྐྱོད་བཞིན་ཡོད། ལེགས་འགྲུབ་རྗེས་རྦད་དེ་ཕྱིར་འདོན་བྱེད་ཆོག",
         "Hide / show selected items": "བདམས་པའི་རྣམ་གྲངས་སྦེད / སྟོན།",
         "Send to external disk or network volume": "ཕྱིའི་སྡེར་མའམ་དྲ་རྒྱའི་གསོག་སྡུད་སྡེ་ཚན་ལ་གཏོང་།",
-        "Permanently delete selected items": "བདམས་པ་རྩ་བ་ནས་སུབ།"
+        "Permanently delete selected items": "བདམས་པ་རྩ་བ་ནས་སུབ།",
+        "🦀 Rust development tools": "🦀 Rust གསར་སྤེལ་ལག་ཆ།",
+        "☕ Java development tools": "☕ Java གསར་སྤེལ་ལག་ཆ།",
+        "🐹 Go development tools": "🐹 Go གསར་སྤེལ་ལག་ཆ།",
+        "🔷 C++ development tools": "🔷 C++ གསར་སྤེལ་ལག་ཆ།",
+        "🔹 C development tools": "🔹 C གསར་སྤེལ་ལག་ཆ།",
+        "💎 Ruby development tools": "💎 Ruby གསར་སྤེལ་ལག་ཆ།",
+        "🐍 Python development tools": "🐍 Python གསར་སྤེལ་ལག་ཆ།",
+        "🩺 Check toolchain": "🩺 ལག་ཆའི་རྒྱུད་ལ་བརྟག་པ།",
+        "📥 Fetch dependencies": "📥 རྟེན་ཆ་ལེན་པ།",
+        "🔍 Check code": "🔍 ཨང་རྟགས་ལ་བརྟག་པ།",
+        "📦 Build for debugging": "📦 ནོར་སེལ་ཆེད་བཟོ་བ།",
+        "🚀 Build for release": "🚀 འགྲེམས་སྤེལ་ཆེད་བཟོ་བ།",
+        "▶️ Run project": "▶️ ལས་གཞི་འཁོར་སྐྱོད།",
+        "🧪 Run tests": "🧪 ཚོད་ལྟ་བྱེད་པ།",
+        "📐 Check formatting": "📐 རྣམ་གཞག་ལ་བརྟག་པ།",
+        "🔎 Lint code": "🔎 ཨང་རྟགས་སྐྱོན་བཤེར།",
+        "📚 Generate documentation": "📚 ཡིག་ཆ་བཟོ་བ།",
+        "📥 Resolve dependencies": "📥 རྟེན་ཆ་ཐག་གཅོད།",
+        "📦 Build project": "📦 ལས་གཞི་བཟོ་བ།",
+        "📥 Download dependencies": "📥 རྟེན་ཆ་ཕབ་ལེན།",
+        "🧩 Tidy dependencies": "🧩 རྟེན་ཆ་སྒྲིག་པ།",
+        "⚙️ Configure build": "⚙️ བཟོ་སྐྲུན་སྒྲིག་འགོད།",
+        "📥 Install dependencies": "📥 རྟེན་ཆ་སྒྲིག་འཇུག",
+        "🔍 Check dependencies": "🔍 རྟེན་ཆ་ལ་བརྟག་པ།",
+        "📋 List tasks": "📋 ལས་ཀའི་ཐོ་གཞུང་སྟོན་པ།",
+        "🐍 Create virtual environment": "🐍 རྟོག་བཟོས་ཁོར་ཡུག་བཟོ་བ།",
+        "📦 Build distribution packages": "📦 འགྲེམས་སྤེལ་ཐུམ་བུ་བཟོ་བ།",
+        "Done": "གྲུབ།",
+        "Move up": "ཡར་སྤོ།",
+        "Move down": "མར་སྤོ།"
       },
       "ja": {
         "Update development environment (update)": "開発環境を更新（update）",
@@ -4690,6 +5568,11 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "VSCode でプロジェクトを開く",
         "Open project in Xcode": "Xcode でプロジェクトを開く",
         "Pull latest Git changes": "Git の最新変更を取得",
+        "Create and sync a Git repository": "Git リポジトリを作成して同期",
+        "Create a remote GitHub repository only": "GitHub リモートリポジトリの作成のみ",
+        "Create and sync a GitHub repository": "GitHub リポジトリを作成して同期",
+        "Configure Git filters": "Git フィルターを設定",
+        "Push only": "プッシュのみ",
         "Roll back Git commit": "Git コミットを巻き戻す",
         "Open Git remote URL": "Git リモート URL を開く",
         "Copy Git remote URL": "Git リモート URL をコピー",
@@ -4697,6 +5580,7 @@ final class ManagerPanelPreferences {
         "Create file": "ファイルを作成",
         "View file fingerprint Hash (SHA-256)": "ファイルのハッシュを表示（SHA-256）",
         "Export Mermaid diagrams": "Mermaid 図を書き出す",
+        "Open README.md": "README.md を開く",
         "Grant execute permission (chmod +x)": "実行権限を付与（chmod +x）",
         "Remove execute permission (chmod -x)": "実行権限を削除（chmod -x）",
         "Re-sign IPA without building": "ビルドせずに IPA を再署名",
@@ -4976,7 +5860,37 @@ final class ManagerPanelPreferences {
         "A task is running. You can quit after it finishes.": "タスクを実行中です。完了後に完全に終了できます。",
         "Hide / show selected items": "選択した項目を非表示 / 表示",
         "Send to external disk or network volume": "外部ディスクまたはネットワークボリュームに送る",
-        "Permanently delete selected items": "選択項目を完全に削除"
+        "Permanently delete selected items": "選択項目を完全に削除",
+        "🦀 Rust development tools": "🦀 Rust 開発ツール",
+        "☕ Java development tools": "☕ Java 開発ツール",
+        "🐹 Go development tools": "🐹 Go 開発ツール",
+        "🔷 C++ development tools": "🔷 C++ 開発ツール",
+        "🔹 C development tools": "🔹 C 開発ツール",
+        "💎 Ruby development tools": "💎 Ruby 開発ツール",
+        "🐍 Python development tools": "🐍 Python 開発ツール",
+        "🩺 Check toolchain": "🩺 ツールチェーンを診断",
+        "📥 Fetch dependencies": "📥 依存関係を取得",
+        "🔍 Check code": "🔍 コードをチェック",
+        "📦 Build for debugging": "📦 デバッグビルド",
+        "🚀 Build for release": "🚀 リリースビルド",
+        "▶️ Run project": "▶️ プロジェクトを実行",
+        "🧪 Run tests": "🧪 テストを実行",
+        "📐 Check formatting": "📐 書式をチェック",
+        "🔎 Lint code": "🔎 静的解析を実行",
+        "📚 Generate documentation": "📚 ドキュメントを生成",
+        "📥 Resolve dependencies": "📥 依存関係を解決",
+        "📦 Build project": "📦 プロジェクトをビルド",
+        "📥 Download dependencies": "📥 依存関係をダウンロード",
+        "🧩 Tidy dependencies": "🧩 依存関係を整理",
+        "⚙️ Configure build": "⚙️ ビルドを構成",
+        "📥 Install dependencies": "📥 依存関係をインストール",
+        "🔍 Check dependencies": "🔍 依存関係をチェック",
+        "📋 List tasks": "📋 タスクを一覧表示",
+        "🐍 Create virtual environment": "🐍 仮想環境を作成",
+        "📦 Build distribution packages": "📦 配布パッケージをビルド",
+        "Done": "完了",
+        "Move up": "上へ移動",
+        "Move down": "下へ移動"
       },
       "fr": {
         "Update development environment (update)": "Mettre à jour l’environnement de développement (update)",
@@ -5100,6 +6014,11 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Ouvrir le projet dans VSCode",
         "Open project in Xcode": "Ouvrir le projet dans Xcode",
         "Pull latest Git changes": "Récupérer les dernières modifications Git",
+        "Create and sync a Git repository": "Créer et synchroniser un dépôt Git",
+        "Create a remote GitHub repository only": "Créer uniquement un dépôt distant GitHub",
+        "Create and sync a GitHub repository": "Créer et synchroniser un dépôt GitHub",
+        "Configure Git filters": "Configurer les filtres Git",
+        "Push only": "Pousser uniquement",
         "Roll back Git commit": "Revenir à un commit Git",
         "Open Git remote URL": "Ouvrir l’URL distante Git",
         "Copy Git remote URL": "Copier l’URL distante Git",
@@ -5107,6 +6026,7 @@ final class ManagerPanelPreferences {
         "Create file": "Créer un fichier",
         "View file fingerprint Hash (SHA-256)": "Afficher l’empreinte du fichier (SHA-256)",
         "Export Mermaid diagrams": "Exporter les diagrammes Mermaid",
+        "Open README.md": "Ouvrir README.md",
         "Grant execute permission (chmod +x)": "Accorder le droit d’exécution (chmod +x)",
         "Remove execute permission (chmod -x)": "Retirer le droit d’exécution (chmod -x)",
         "Re-sign IPA without building": "Signer à nouveau l’IPA sans compiler",
@@ -5386,7 +6306,37 @@ final class ManagerPanelPreferences {
         "A task is running. You can quit after it finishes.": "Une tâche est en cours. Vous pourrez quitter une fois celle-ci terminée.",
         "Hide / show selected items": "Masquer / afficher les éléments sélectionnés",
         "Send to external disk or network volume": "Envoyer vers un disque externe ou un volume réseau",
-        "Permanently delete selected items": "Supprimer définitivement la sélection"
+        "Permanently delete selected items": "Supprimer définitivement la sélection",
+        "🦀 Rust development tools": "🦀 Outils de développement Rust",
+        "☕ Java development tools": "☕ Outils de développement Java",
+        "🐹 Go development tools": "🐹 Outils de développement Go",
+        "🔷 C++ development tools": "🔷 Outils de développement C++",
+        "🔹 C development tools": "🔹 Outils de développement C",
+        "💎 Ruby development tools": "💎 Outils de développement Ruby",
+        "🐍 Python development tools": "🐍 Outils de développement Python",
+        "🩺 Check toolchain": "🩺 Vérifier la chaîne d’outils",
+        "📥 Fetch dependencies": "📥 Récupérer les dépendances",
+        "🔍 Check code": "🔍 Vérifier le code",
+        "📦 Build for debugging": "📦 Compiler pour le débogage",
+        "🚀 Build for release": "🚀 Compiler pour la publication",
+        "▶️ Run project": "▶️ Exécuter le projet",
+        "🧪 Run tests": "🧪 Exécuter les tests",
+        "📐 Check formatting": "📐 Vérifier le formatage",
+        "🔎 Lint code": "🔎 Analyser le code",
+        "📚 Generate documentation": "📚 Générer la documentation",
+        "📥 Resolve dependencies": "📥 Résoudre les dépendances",
+        "📦 Build project": "📦 Compiler le projet",
+        "📥 Download dependencies": "📥 Télécharger les dépendances",
+        "🧩 Tidy dependencies": "🧩 Organiser les dépendances",
+        "⚙️ Configure build": "⚙️ Configurer la compilation",
+        "📥 Install dependencies": "📥 Installer les dépendances",
+        "🔍 Check dependencies": "🔍 Vérifier les dépendances",
+        "📋 List tasks": "📋 Lister les tâches",
+        "🐍 Create virtual environment": "🐍 Créer un environnement virtuel",
+        "📦 Build distribution packages": "📦 Créer les paquets de distribution",
+        "Done": "Terminer",
+        "Move up": "Monter",
+        "Move down": "Descendre"
       },
       "es": {
         "Update development environment (update)": "Actualizar el entorno de desarrollo (update)",
@@ -5510,6 +6460,11 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Abrir proyecto en VSCode",
         "Open project in Xcode": "Abrir proyecto en Xcode",
         "Pull latest Git changes": "Obtener los últimos cambios de Git",
+        "Create and sync a Git repository": "Crear y sincronizar un repositorio Git",
+        "Create a remote GitHub repository only": "Solo crear un repositorio remoto de GitHub",
+        "Create and sync a GitHub repository": "Crear y sincronizar un repositorio de GitHub",
+        "Configure Git filters": "Configurar filtros de Git",
+        "Push only": "Solo enviar",
         "Roll back Git commit": "Revertir a un commit de Git",
         "Open Git remote URL": "Abrir URL remota de Git",
         "Copy Git remote URL": "Copiar URL remota de Git",
@@ -5517,6 +6472,7 @@ final class ManagerPanelPreferences {
         "Create file": "Crear archivo",
         "View file fingerprint Hash (SHA-256)": "Ver la huella del archivo (SHA-256)",
         "Export Mermaid diagrams": "Exportar diagramas Mermaid",
+        "Open README.md": "Abrir README.md",
         "Grant execute permission (chmod +x)": "Conceder permiso de ejecución (chmod +x)",
         "Remove execute permission (chmod -x)": "Quitar permiso de ejecución (chmod -x)",
         "Re-sign IPA without building": "Volver a firmar el IPA sin compilar",
@@ -5796,7 +6752,37 @@ final class ManagerPanelPreferences {
         "A task is running. You can quit after it finishes.": "Hay una tarea en curso. Podrá salir cuando termine.",
         "Hide / show selected items": "Ocultar / mostrar los elementos seleccionados",
         "Send to external disk or network volume": "Enviar a un disco externo o volumen de red",
-        "Permanently delete selected items": "Eliminar permanentemente la selección"
+        "Permanently delete selected items": "Eliminar permanentemente la selección",
+        "🦀 Rust development tools": "🦀 Herramientas de desarrollo de Rust",
+        "☕ Java development tools": "☕ Herramientas de desarrollo de Java",
+        "🐹 Go development tools": "🐹 Herramientas de desarrollo de Go",
+        "🔷 C++ development tools": "🔷 Herramientas de desarrollo de C++",
+        "🔹 C development tools": "🔹 Herramientas de desarrollo de C",
+        "💎 Ruby development tools": "💎 Herramientas de desarrollo de Ruby",
+        "🐍 Python development tools": "🐍 Herramientas de desarrollo de Python",
+        "🩺 Check toolchain": "🩺 Comprobar la cadena de herramientas",
+        "📥 Fetch dependencies": "📥 Obtener dependencias",
+        "🔍 Check code": "🔍 Comprobar código",
+        "📦 Build for debugging": "📦 Compilar para depuración",
+        "🚀 Build for release": "🚀 Compilar para distribución",
+        "▶️ Run project": "▶️ Ejecutar proyecto",
+        "🧪 Run tests": "🧪 Ejecutar pruebas",
+        "📐 Check formatting": "📐 Comprobar formato",
+        "🔎 Lint code": "🔎 Analizar código",
+        "📚 Generate documentation": "📚 Generar documentación",
+        "📥 Resolve dependencies": "📥 Resolver dependencias",
+        "📦 Build project": "📦 Compilar proyecto",
+        "📥 Download dependencies": "📥 Descargar dependencias",
+        "🧩 Tidy dependencies": "🧩 Organizar dependencias",
+        "⚙️ Configure build": "⚙️ Configurar compilación",
+        "📥 Install dependencies": "📥 Instalar dependencias",
+        "🔍 Check dependencies": "🔍 Comprobar dependencias",
+        "📋 List tasks": "📋 Listar tareas",
+        "🐍 Create virtual environment": "🐍 Crear entorno virtual",
+        "📦 Build distribution packages": "📦 Crear paquetes de distribución",
+        "Done": "Listo",
+        "Move up": "Subir",
+        "Move down": "Bajar"
       },
       "de": {
         "Update development environment (update)": "Entwicklungsumgebung aktualisieren (update)",
@@ -5920,6 +6906,11 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Projekt in VSCode öffnen",
         "Open project in Xcode": "Projekt in Xcode öffnen",
         "Pull latest Git changes": "Neueste Git-Änderungen abrufen",
+        "Create and sync a Git repository": "Git-Repository anlegen und synchronisieren",
+        "Create a remote GitHub repository only": "Nur GitHub-Remoterepository erstellen",
+        "Create and sync a GitHub repository": "GitHub-Repository erstellen und synchronisieren",
+        "Configure Git filters": "Git-Filter konfigurieren",
+        "Push only": "Nur pushen",
         "Roll back Git commit": "Git-Commit zurücksetzen",
         "Open Git remote URL": "Git-Remote-URL öffnen",
         "Copy Git remote URL": "Git-Remote-URL kopieren",
@@ -5927,6 +6918,7 @@ final class ManagerPanelPreferences {
         "Create file": "Datei erstellen",
         "View file fingerprint Hash (SHA-256)": "Dateiprüfsumme anzeigen (SHA-256)",
         "Export Mermaid diagrams": "Mermaid-Diagramme exportieren",
+        "Open README.md": "README.md öffnen",
         "Grant execute permission (chmod +x)": "Ausführungsrecht erteilen (chmod +x)",
         "Remove execute permission (chmod -x)": "Ausführungsrecht entziehen (chmod -x)",
         "Re-sign IPA without building": "IPA ohne Build erneut signieren",
@@ -6206,7 +7198,37 @@ final class ManagerPanelPreferences {
         "A task is running. You can quit after it finishes.": "Eine Aufgabe wird ausgeführt. Nach ihrem Abschluss können Sie beenden.",
         "Hide / show selected items": "Ausgewählte Elemente ausblenden / einblenden",
         "Send to external disk or network volume": "An externen Datenträger oder Netzwerkvolume senden",
-        "Permanently delete selected items": "Auswahl endgültig löschen"
+        "Permanently delete selected items": "Auswahl endgültig löschen",
+        "🦀 Rust development tools": "🦀 Rust-Entwicklungswerkzeuge",
+        "☕ Java development tools": "☕ Java-Entwicklungswerkzeuge",
+        "🐹 Go development tools": "🐹 Go-Entwicklungswerkzeuge",
+        "🔷 C++ development tools": "🔷 C++-Entwicklungswerkzeuge",
+        "🔹 C development tools": "🔹 C-Entwicklungswerkzeuge",
+        "💎 Ruby development tools": "💎 Ruby-Entwicklungswerkzeuge",
+        "🐍 Python development tools": "🐍 Python-Entwicklungswerkzeuge",
+        "🩺 Check toolchain": "🩺 Toolchain prüfen",
+        "📥 Fetch dependencies": "📥 Abhängigkeiten abrufen",
+        "🔍 Check code": "🔍 Code prüfen",
+        "📦 Build for debugging": "📦 Debug-Build erstellen",
+        "🚀 Build for release": "🚀 Release-Build erstellen",
+        "▶️ Run project": "▶️ Projekt ausführen",
+        "🧪 Run tests": "🧪 Tests ausführen",
+        "📐 Check formatting": "📐 Formatierung prüfen",
+        "🔎 Lint code": "🔎 Code analysieren",
+        "📚 Generate documentation": "📚 Dokumentation erstellen",
+        "📥 Resolve dependencies": "📥 Abhängigkeiten auflösen",
+        "📦 Build project": "📦 Projekt erstellen",
+        "📥 Download dependencies": "📥 Abhängigkeiten herunterladen",
+        "🧩 Tidy dependencies": "🧩 Abhängigkeiten bereinigen",
+        "⚙️ Configure build": "⚙️ Build konfigurieren",
+        "📥 Install dependencies": "📥 Abhängigkeiten installieren",
+        "🔍 Check dependencies": "🔍 Abhängigkeiten prüfen",
+        "📋 List tasks": "📋 Aufgaben auflisten",
+        "🐍 Create virtual environment": "🐍 Virtuelle Umgebung erstellen",
+        "📦 Build distribution packages": "📦 Distributionspakete erstellen",
+        "Done": "Fertig",
+        "Move up": "Nach oben",
+        "Move down": "Nach unten"
       },
       "ru": {
         "Update development environment (update)": "Обновить среду разработки (update)",
@@ -6330,6 +7352,11 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Открыть проект в VSCode",
         "Open project in Xcode": "Открыть проект в Xcode",
         "Pull latest Git changes": "Получить последние изменения Git",
+        "Create and sync a Git repository": "Создать и синхронизировать Git-репозиторий",
+        "Create a remote GitHub repository only": "Только создать удалённый репозиторий GitHub",
+        "Create and sync a GitHub repository": "Создать и синхронизировать репозиторий GitHub",
+        "Configure Git filters": "Настроить фильтры Git",
+        "Push only": "Только отправить",
         "Roll back Git commit": "Откатить коммит Git",
         "Open Git remote URL": "Открыть адрес удалённого репозитория Git",
         "Copy Git remote URL": "Копировать адрес удалённого репозитория Git",
@@ -6337,6 +7364,7 @@ final class ManagerPanelPreferences {
         "Create file": "Создать файл",
         "View file fingerprint Hash (SHA-256)": "Показать хеш файла (SHA-256)",
         "Export Mermaid diagrams": "Экспортировать диаграммы Mermaid",
+        "Open README.md": "Открыть README.md",
         "Grant execute permission (chmod +x)": "Разрешить выполнение (chmod +x)",
         "Remove execute permission (chmod -x)": "Запретить выполнение (chmod -x)",
         "Re-sign IPA without building": "Повторно подписать IPA без сборки",
@@ -6616,7 +7644,37 @@ final class ManagerPanelPreferences {
         "A task is running. You can quit after it finishes.": "Выполняется задача. Выйти можно после её завершения.",
         "Hide / show selected items": "Скрыть / показать выбранные объекты",
         "Send to external disk or network volume": "Отправить на внешний диск или сетевой том",
-        "Permanently delete selected items": "Удалить выбранное навсегда"
+        "Permanently delete selected items": "Удалить выбранное навсегда",
+        "🦀 Rust development tools": "🦀 Инструменты разработки Rust",
+        "☕ Java development tools": "☕ Инструменты разработки Java",
+        "🐹 Go development tools": "🐹 Инструменты разработки Go",
+        "🔷 C++ development tools": "🔷 Инструменты разработки C++",
+        "🔹 C development tools": "🔹 Инструменты разработки C",
+        "💎 Ruby development tools": "💎 Инструменты разработки Ruby",
+        "🐍 Python development tools": "🐍 Инструменты разработки Python",
+        "🩺 Check toolchain": "🩺 Проверить инструментарий",
+        "📥 Fetch dependencies": "📥 Получить зависимости",
+        "🔍 Check code": "🔍 Проверить код",
+        "📦 Build for debugging": "📦 Собрать для отладки",
+        "🚀 Build for release": "🚀 Собрать для выпуска",
+        "▶️ Run project": "▶️ Запустить проект",
+        "🧪 Run tests": "🧪 Запустить тесты",
+        "📐 Check formatting": "📐 Проверить форматирование",
+        "🔎 Lint code": "🔎 Выполнить статический анализ",
+        "📚 Generate documentation": "📚 Создать документацию",
+        "📥 Resolve dependencies": "📥 Разрешить зависимости",
+        "📦 Build project": "📦 Собрать проект",
+        "📥 Download dependencies": "📥 Скачать зависимости",
+        "🧩 Tidy dependencies": "🧩 Упорядочить зависимости",
+        "⚙️ Configure build": "⚙️ Настроить сборку",
+        "📥 Install dependencies": "📥 Установить зависимости",
+        "🔍 Check dependencies": "🔍 Проверить зависимости",
+        "📋 List tasks": "📋 Показать список задач",
+        "🐍 Create virtual environment": "🐍 Создать виртуальное окружение",
+        "📦 Build distribution packages": "📦 Собрать пакеты для распространения",
+        "Done": "Готово",
+        "Move up": "Вверх",
+        "Move down": "Вниз"
       },
       "ko": {
         "Update development environment (update)": "개발 환경 업데이트 (update)",
@@ -6740,6 +7798,11 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "VSCode에서 프로젝트 열기",
         "Open project in Xcode": "Xcode에서 프로젝트 열기",
         "Pull latest Git changes": "최신 Git 변경 사항 가져오기",
+        "Create and sync a Git repository": "Git 저장소 만들기 및 동기화",
+        "Create a remote GitHub repository only": "GitHub 원격 저장소만 만들기",
+        "Create and sync a GitHub repository": "GitHub 저장소 만들기 및 동기화",
+        "Configure Git filters": "Git 필터 설정",
+        "Push only": "푸시만 하기",
         "Roll back Git commit": "Git 커밋 되돌리기",
         "Open Git remote URL": "Git 원격 URL 열기",
         "Copy Git remote URL": "Git 원격 URL 복사",
@@ -6747,6 +7810,7 @@ final class ManagerPanelPreferences {
         "Create file": "파일 만들기",
         "View file fingerprint Hash (SHA-256)": "파일 해시 보기 (SHA-256)",
         "Export Mermaid diagrams": "Mermaid 다이어그램 내보내기",
+        "Open README.md": "README.md 열기",
         "Grant execute permission (chmod +x)": "실행 권한 부여 (chmod +x)",
         "Remove execute permission (chmod -x)": "실행 권한 제거 (chmod -x)",
         "Re-sign IPA without building": "빌드 없이 IPA 다시 서명",
@@ -7026,7 +8090,37 @@ final class ManagerPanelPreferences {
         "A task is running. You can quit after it finishes.": "작업이 실행 중입니다. 완료된 후 완전히 종료할 수 있습니다.",
         "Hide / show selected items": "선택한 항목 숨기기 / 표시",
         "Send to external disk or network volume": "외장 디스크 또는 네트워크 볼륨으로 보내기",
-        "Permanently delete selected items": "선택 항목 영구 삭제"
+        "Permanently delete selected items": "선택 항목 영구 삭제",
+        "🦀 Rust development tools": "🦀 Rust 개발 도구",
+        "☕ Java development tools": "☕ Java 개발 도구",
+        "🐹 Go development tools": "🐹 Go 개발 도구",
+        "🔷 C++ development tools": "🔷 C++ 개발 도구",
+        "🔹 C development tools": "🔹 C 개발 도구",
+        "💎 Ruby development tools": "💎 Ruby 개발 도구",
+        "🐍 Python development tools": "🐍 Python 개발 도구",
+        "🩺 Check toolchain": "🩺 도구 모음 진단",
+        "📥 Fetch dependencies": "📥 의존성 가져오기",
+        "🔍 Check code": "🔍 코드 검사",
+        "📦 Build for debugging": "📦 디버그 빌드",
+        "🚀 Build for release": "🚀 릴리스 빌드",
+        "▶️ Run project": "▶️ 프로젝트 실행",
+        "🧪 Run tests": "🧪 테스트 실행",
+        "📐 Check formatting": "📐 서식 검사",
+        "🔎 Lint code": "🔎 정적 코드 분석",
+        "📚 Generate documentation": "📚 문서 생성",
+        "📥 Resolve dependencies": "📥 의존성 해결",
+        "📦 Build project": "📦 프로젝트 빌드",
+        "📥 Download dependencies": "📥 의존성 다운로드",
+        "🧩 Tidy dependencies": "🧩 의존성 정리",
+        "⚙️ Configure build": "⚙️ 빌드 구성",
+        "📥 Install dependencies": "📥 의존성 설치",
+        "🔍 Check dependencies": "🔍 의존성 검사",
+        "📋 List tasks": "📋 작업 목록 보기",
+        "🐍 Create virtual environment": "🐍 가상 환경 만들기",
+        "📦 Build distribution packages": "📦 배포 패키지 빌드",
+        "Done": "완료",
+        "Move up": "위로 이동",
+        "Move down": "아래로 이동"
       }
     }
     """#
@@ -7059,6 +8153,9 @@ final class ManagerPanelPreferences {
     任务进行中，完成后可完全退出。|A task is running. You can quit after it finishes.
     取消|Cancel
     编辑|Edit
+    完成|Done
+    向上移动|Move up
+    向下移动|Move down
     复制|Copy
     全选|Select all
     全不选|Clear all
@@ -7131,6 +8228,33 @@ final class ManagerPanelPreferences {
     Flutter 工具|Flutter tools
     搜索功能|Search features
     没有匹配的功能|No matching features
+    🦀 Rust 开发辅助工具|🦀 Rust development tools
+    ☕ Java 开发辅助工具|☕ Java development tools
+    🐹 Go 开发辅助工具|🐹 Go development tools
+    🔷 C++ 开发辅助工具|🔷 C++ development tools
+    🔹 C 开发辅助工具|🔹 C development tools
+    💎 Ruby 开发辅助工具|💎 Ruby development tools
+    🐍 Python 开发辅助工具|🐍 Python development tools
+    🩺 工具链体检|🩺 Check toolchain
+    📥 拉取依赖|📥 Fetch dependencies
+    🔍 检查代码|🔍 Check code
+    📦 调试构建|📦 Build for debugging
+    🚀 发布构建|🚀 Build for release
+    ▶️ 运行项目|▶️ Run project
+    🧪 运行测试|🧪 Run tests
+    📐 检查格式|📐 Check formatting
+    🔎 代码检查|🔎 Lint code
+    📚 生成文档|📚 Generate documentation
+    📥 解析依赖|📥 Resolve dependencies
+    📦 构建项目|📦 Build project
+    📥 下载依赖|📥 Download dependencies
+    🧩 整理依赖|🧩 Tidy dependencies
+    ⚙️ 配置构建|⚙️ Configure build
+    📥 安装依赖|📥 Install dependencies
+    🔍 检查依赖|🔍 Check dependencies
+    📋 列出任务|📋 List tasks
+    🐍 创建虚拟环境|🐍 Create virtual environment
+    📦 构建分发包|📦 Build distribution packages
     ⚛️ RN开发相关辅助工具|⚛️ RN development tools
     🤖 Android开发相关辅助工具|🤖 Android development tools
     🕊️ 鸿蒙开发相关辅助工具|🕊️ HarmonyOS development tools
@@ -7153,6 +8277,11 @@ final class ManagerPanelPreferences {
     用 VSCode 打开项目|Open project in VSCode
     用 Xcode 打开项目|Open project in Xcode
     拉取 Git 到最新|Pull latest Git changes
+    新建Git本地仓并同步|Create and sync a Git repository
+    仅创建GitHub远程仓库|Create a remote GitHub repository only
+    创建GitHub仓库并同步|Create and sync a GitHub repository
+    配置 Git 过滤器|Configure Git filters
+    仅push|Push only
     Git 提交回退|Roll back Git commit
     打开 Git 远程地址|Open Git remote URL
     复制 Git 远程地址|Copy Git remote URL
@@ -7161,6 +8290,7 @@ final class ManagerPanelPreferences {
     新建文件|Create file
     查看文件指纹 Hash（SHA-256）|View file fingerprint Hash (SHA-256)
     导出 Mermaid 图|Export Mermaid diagrams
+    打开 README.md|Open README.md
     隐藏 / 显示所选项目|Hide / show selected items
     永久删除所选项目|Permanently delete selected items
     发送到外部磁盘或网络卷|Send to external disk or network volume
@@ -7637,13 +8767,26 @@ private extension FeatureSelectionController {
             originalPanelFonts[key] = original
             control.font = ManagerPanelPreferences.scriptFont(original, language: interfaceLanguage)
         }
+        if let header = view.superview as? ManagerFeatureGroupHeader, view === header.editButton {
+            header.sizeEditButton(using: preferences,
+                                  language: interfaceLanguage)
+            return
+        }
         if let search = view as? NSSearchField, search === featureSearchField {
             let title = preferences.text("搜索功能", language: interfaceLanguage)
             search.placeholderString = title
             search.setAccessibilityLabel(title)
             return
         }
-        if let tooltip = view.toolTip {
+        if view === privacySettingsButton {
+            // 授权提示须指向本次启动的宿主，兼容 Xcode 成品和旧缓存面板。
+            let template = preferences.text("在“隐私与安全性 → App 管理”中添加并启用 Jobs右键菜单管理面板.app；此按钮只打开设置。",
+                                            language: interfaceLanguage)
+            let bundle = Bundle.main.bundleURL
+            let name = bundle.pathExtension == "app" ? bundle.lastPathComponent : "Jobs右键菜单管理面板.app"
+            view.toolTip = template.replacingOccurrences(of: "Jobs右键菜单管理面板.app",
+                                                         with: name)
+        } else if let tooltip = view.toolTip {
             view.toolTip = localizedValue(tooltip, object: view, property: "tooltip")
         }
         if let label = view.accessibilityLabel() {
@@ -7712,6 +8855,7 @@ private extension FeatureSelectionController {
         if previousLanguage != interfaceLanguage && featureSearchField?.stringValue.isEmpty == false {
             refreshFeatureSearch(showResults: featureSearchResults?.isHidden == false)
         }
+        layoutLogHeading()
         featureDocument?.updatePinnedHeaders()
         refreshElapsedTime()
         updateBackgroundStatus()

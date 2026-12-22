@@ -18,11 +18,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 固定动作转发器，校验项目与动作后交给同包唯一业务脚本；保留参数数组与退出状态。确认和终端保护由真正业务入口负责，不再插入重复阻塞。
 
-`run` 动作额外接受 Flutter 工程内的单个 `.dart`：先定位最近 Flutter 包，在项目根目录检查 Java / FVM，再把原文件交给运行器作为 `-t`。其它动作继续仅接受项目根目录，不能通过文件请求触发维护、清理或依赖修改。
-
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+[Flutter清理维护](../../../README.md#maintenance) 的 16 个 `maint-*` 动作按固定名单分发到项目 SDK 运行的 `FlutterProjectTools.dart`。旧 `maintenance` 先用 fzf 筛选。旧 `clean-build-artifacts` 仍由静态清理脚本单独处理。
+
+`run` 动作额外接受 Flutter 工程内的单个 `.dart`：先定位最近 Flutter 包，在项目根目录检查 Java / FVM，再把原文件交给运行器作为 `-t`。其它动作继续仅接受项目根目录，不能通过文件请求触发维护、清理或依赖修改。
 
 实际源码：[./【MacOS】DispatchFlutterTools.zsh](./【MacOS】DispatchFlutterTools.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 

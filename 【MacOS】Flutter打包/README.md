@@ -12,10 +12,11 @@
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
 - [一、行为速览](#jobs-toc-heading-2)
 - [二、安装与卸载](#jobs-toc-heading-3)
-- [三、运行与日志](#jobs-toc-heading-4)
-- [四、目录与调用边界](#jobs-toc-heading-5)
-- [五、验证与维护基线](#jobs-toc-heading-6)
-  - [SDK获取前网络检测](#jobs-toc-heading-7)
+  - [2.1、安装位置、卸载与清理](#%E5%AE%89%E8%A3%85%E4%BD%8D%E7%BD%AE%E3%80%81%E5%8D%B8%E8%BD%BD%E4%B8%8E%E6%B8%85%E7%90%86)
+- [三、运行与日志](#jobs-toc-heading-5)
+- [四、目录与调用边界](#jobs-toc-heading-6)
+- [五、验证与维护基线](#jobs-toc-heading-7)
+  - [SDK获取前网络检测](#jobs-toc-heading-8)
 
 </details>
 <!-- jobs-toc:end -->
@@ -24,29 +25,19 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 本功能的右键入口已迁入 [JobsFlutterTools](<../【MacOS】Flutter 工具/README.md>)。以下保留旧独立工程的实现说明；新安装使用统一菜单与项目 FVM。当前平台入口为 `Flutter开发相关辅助工具 → Flutter打包 → iOS / Android / 鸿蒙`，Android 终端仅选择包型；鸿蒙的“📦 打包鸿蒙（HAP + APP）”一次生成两种 release 包，无需再次选择。
+> 当前总行数：112（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+> 本功能的右键入口已迁入 [JobsFlutterTools](<../【MacOS】Flutter 工具/README.md>)。
+
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、行为速览 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+> 以下保留旧独立工程的实现说明；新安装使用统一菜单与项目 FVM。当前平台入口为 `Flutter开发相关辅助工具 → Flutter打包 → iOS / Android / 鸿蒙`，Android 终端仅选择包型；鸿蒙的“📦 打包鸿蒙（HAP + APP）”一次生成两种 release 包，无需再次选择。
 
 **SDK 获取策略：** 必需 SDK 的下载、安装中的网络获取及 Flutter 首次启动补齐 Dart / 引擎组件，默认失败自动持续重试，直到成功或用户按 Ctrl+C / 结束进程；不再询问是否重试，也不设次数或总时长上限。退避默认为 2、4、8、16、30 秒；`JOBS_SDK_RETRY_DELAY` / `JOBS_SDK_RETRY_MAX_DELAY` 可配置。保留工具原生进度与已有缓存，每次获取输出追加保存到原日志旁的 `.attempts.log`；版本选择、真正的许可证 / 权限操作及原始入口确认保留。确定的权限、磁盘、架构、参数或不存在版本错误直接说明原因并停止；项目构建与代码生成失败不整体重放。`--check` / `--help` 继续只读。
 
 运行和打包在实际 `run` / `build` 前，先为已选设备 / 打包平台执行对应 `flutter precache --ios|--android|--web|--macos|--ohos`，平台资源获取失败持续重试；不会因此反复构建 App。鸿蒙先检查适配 SDK 是否支持 `--ohos`，不支持时在构建前明确说明。
 
 > Jobs 维护的独立 [**macOS**](https://www.apple.com/macos/) [**Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 扩展。仅在真实 [**Flutter**](https://flutter.dev/) 项目根文件夹或该目录背景显示一个“Flutter打包”菜单，点击后在 [**Terminal**](https://support.apple.com/guide/terminal/welcome/mac) 用 [**fzf**](https://github.com/junegunn/fzf) 选择 [**iOS**](https://developer.apple.com/ios/) / [**Android**](https://developer.android.com/) / [**HarmonyOS**](https://developer.huawei.com/consumer/cn/harmonyos/)（鸿蒙）。
-
-
-**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
-
-**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
-
-卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
-
-
-**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
-
-安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
-
-**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、行为速览 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 项目 | 实际行为 |
 | --- | --- |
@@ -80,7 +71,22 @@
 
 也可从 [总管理面板](../【MacOS】🧩管理Finder扩展.command) 选择一个或多个功能，在同一面板切换安装 / 更新或卸载。
 
-## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、运行与日志 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+### 2.1、<span id="安装位置、卸载与清理">安装位置、卸载与清理</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
+
+**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
+
+卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
+
+
+**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
+
+安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
+
+**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
+
+## <span id="jobs-toc-heading-5" data-jobs-toc="v2">三、运行与日志 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 右键入口不询问项目路径。也可以直接执行业务脚本：
 
@@ -129,7 +135,7 @@
 
 鸿蒙逐步核对非空 HAP / APP，全部构建完成后再次复核已记录的包仍存在且非空；允许构建命令成功后复用现有增量产物并提示核对模式和签名；`-unsigned` 包会明确警告。生成包不代表真机安装、签名校验或应用市场审核通过。工具路径仅作用于当前终端进程及子进程。
 
-## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、目录与调用边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-6" data-jobs-toc="v2">四、目录与调用边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 ```text
 ./
@@ -138,7 +144,6 @@
 ├── JobsFlutterPackagerFinderSync/       # 单项菜单、点击时重验上下文
 ├── JobsFlutterPackagingShared/          # 项目判定、URL、桌面策略、系统创建工厂
 ├── Scripts/                            # 自包含打包脚本与构建后启用，见就近 README
-├── Tests/                              # 隔离行为回归，不运行真实 Flutter 构建
 └── 【MacOS】管理Flutter打包Finder扩展.command
 ```
 
@@ -169,13 +174,13 @@ flowchart TD
 
 路径由 URLComponents 传输；Terminal 仅接收物理单行启动命令。每次载体目录权限为 `0700`、脚本为 `0600`，项目路径作为独立参数，退出只清理本次私有载体。宿主在同次运行中只接受首个合法打包请求，避免双 URL 回调重复弹出终端；后台派发完成后退出。
 
-## <span id="jobs-toc-heading-6" data-jobs-toc="v2">五、验证与维护基线 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-7" data-jobs-toc="v2">五、验证与维护基线 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 记录日期：2026-10-22。工程使用 Swift 5 语言模式，最低 macOS 12.0；宿主与 Finder 扩展两个 target，均为本仓 Jobs 自有源码。没有 CocoaPods、Swift Package 或其它直接链接的第三方依赖，也没有独立锁文件。Flutter / fzf / FVM / Xcode / Gradle / DevEco / ohpm / Hvigor 是用户环境工具，版本由目标机器及业务项目管理。
 
 本目录是父仓普通功能目录，没有独立 Git 历史或子模块；提交历史遵循 `../` 所在 macOS 扩展仓。它没有前端页面、网络接口、服务端、数据库或定时任务；系统交互为 Finder、Terminal、LaunchServices 和 PlugInKit，日志保存在系统临时目录，未采集遥测、证书或凭据。
 
-代码规模按 2026-10-22 本目录实际文件的物理行数（含注释 / 空行）统计；业务包含生产 Swift 与 `PackageFlutter.zsh`，测试包含 `Tests/` 的 Swift / Ruby，配置与脚本包含安装 / 卸载、启用脚本及 Xcode 工程 / scheme / plist / entitlements。排除文档、图片和构建产物；占比的分母是下表三类行数之和。
+代码规模按 2026-10-22 本目录实际文件的物理行数（含注释 / 空行）统计；业务包含生产 Swift 与 `PackageFlutter.zsh`，当时的测试包含 Swift / Ruby，配置与脚本包含安装 / 卸载、启用脚本及 Xcode 工程 / scheme / plist / entitlements。排除文档、图片和构建产物；占比的分母是下表三类行数之和。
 
 | 类别 | 文件数 | 行数 | 行数占比 |
 | --- | --- | --- | --- |
@@ -192,23 +197,15 @@ pie showData
     "配置与脚本" : 1146
 ```
 
-隔离回归覆盖 Flutter 判定、链接拒绝、单选 / 背景 / 桌面过滤、特殊路径 URL 往返、Terminal 私有载体权限 / 清理 / 退出码，以及独立安装的旧副本注销、失败停止与交互门禁。运行原生行为测试时编译共享源码、终端启动器和 `./Tests/FlutterProjectBehaviorTests.swift`；安装器测试为：
-
-```shell
-ruby Tests/InstallerRegistrationTests.rb/InstallerRegistrationTests.rb
-```
+隔离回归覆盖 Flutter 判定、链接拒绝、单选 / 背景 / 桌面过滤、特殊路径 URL 往返、Terminal 私有载体权限 / 清理 / 退出码，以及独立安装的旧副本注销、失败停止与交互门禁。
 
 打包业务假工具链回归为 55 项 / 507 断言，覆盖 Android / iOS 原流程和鸿蒙 HAP / APP / all、普通 SDK 拒绝、DevEco 健康检查、FVM / 显式 SDK 优先级、取消、失败退出码、空包、两类输出目录与增量产物提示；共享菜单边界回归 58 断言、AppDelegate 单次派发回归 5 断言通过。使用私有假工具与临时项目，没有运行真实 Flutter / Hvigor 构建、注册扩展或安装工具。
-
-```shell
-ruby Tests/PackagingShellTests.rb/PackagingShellTests.rb
-```
 
 隔离构建时设置 `JOBS_SKIP_FINDER_EXTENSION_BUILD_PHASE=1`，使用系统临时目录的独立 DerivedData，阻止本工程自定义阶段启用扩展或重启 Finder。本机 Xcode 27.1 仍会自动执行 LaunchServices 登记，`REGISTER_APP_WITH_LAUNCH_SERVICES=NO` 和 `LS_REGISTER_URL=NO` 不能阻止它；验证结束后须只注销本次临时 App 的精确路径，并确认其 PlugInKit 记录已移除。构建与资源验证不能替代真实安装、Finder 菜单、Terminal 自动化权限或真实签名打包验收。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
 
 
-### <span id="jobs-toc-heading-7" data-jobs-toc="v2">SDK获取前网络检测</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-8" data-jobs-toc="v2">SDK获取前网络检测</span><!-- jobs-toc:heading-end -->
 
 Flutter SDK源码、Dart首次补齐及平台制品获取前，先以目标版本/engine/架构的小Range正文核对来源与现有网络路线；显式源和代理（包含空值）保留。AUTO只在获准的官方/CFUG等价公开对象及当前已配置网络中选择，配置仅传当前SDK子进程，不持久修改Shell、Git或系统代理。健康本地Dart缓存可直接复用；获取失败自动使路线缓存失效并持续退避重测，Ctrl+C结束。构建、运行及项目依赖业务不因SDK网络错误被整段重放。

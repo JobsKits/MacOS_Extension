@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 此入口由本功能 Xcode Build Phase 调用，依据构建环境定位当前宿主与 Finder 扩展，处理登记、启用和刷新。它是构建钩子，不读取终端确认；缺少有效构建上下文时停止。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与依赖 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

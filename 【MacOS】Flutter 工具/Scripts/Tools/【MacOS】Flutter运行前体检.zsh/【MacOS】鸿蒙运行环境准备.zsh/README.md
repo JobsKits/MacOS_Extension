@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：18（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供 [**Flutter**](https://flutter.dev/) 运行器在同一终端承接鸿蒙设备选择。`source` 同名脚本后调用 `jobs_flutter_prepare_harmony_for_run <设备诊断键>`；模块准备环境并返回原诊断键，不启动 App，不要求改到其它菜单。
 
 ## 一、<span id="workflow">准备流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

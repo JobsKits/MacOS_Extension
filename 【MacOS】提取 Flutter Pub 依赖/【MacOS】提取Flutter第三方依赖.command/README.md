@@ -19,7 +19,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-双击同目录的 [【MacOS】提取Flutter第三方依赖.command](./【MacOS】提取Flutter第三方依赖.command)，输入或拖入 [**Flutter**](https://flutter.dev/) 项目文件夹，再选择输出父目录。**目标直接回车使用系统桌面**。无需先安装 Finder 扩展，整个文件夹可以整体复制到其它 Mac 使用。
+> 当前总行数：57（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+双击同目录的 [【MacOS】提取Flutter第三方依赖.command](./【MacOS】提取Flutter第三方依赖.command)，输入或拖入 [**Flutter**](https://flutter.dev/) 项目文件夹，再选择输出父目录。**目标直接回车使用系统桌面**。
+
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、目录与运行 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+无需先安装 Finder 扩展，整个文件夹可以整体复制到其它 Mac 使用。
 
 | 输入或情况 | 实际结果 |
 | --- | --- |
@@ -31,8 +37,6 @@
 | 重复提取同一项目 | 每次产生不同名称，不覆盖旧结果。 |
 | 完成后是否 ZIP | 回车默认压缩，非空不压缩；ZIP 校验成功后回车保留目录，非空才删除本次原目录。 |
 | 缓存缺失、版本不匹配、解析过期 | 停止并提示先执行 `flutter pub get`；不会自动下载或更新依赖。 |
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、目录与运行 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 ```text
 【MacOS】提取Flutter第三方依赖.command/
@@ -96,7 +100,7 @@ Pub 的解析与缓存机制见 [Dart pub get](https://dart.dev/tools/pub/cmd/pu
 | 输出权限或磁盘空间不足 | 改选可写目录、留足空间；此前结果保留。 |
 | 桌面隐私权限阻止写入 | 在系统设置允许 Terminal 访问桌面，或手动指定可写目录。 |
 
-引擎与交互均经过临时项目验证，交互回归入口为完整工程的 `Tests/ExtractionShellTests.rb`。该三件套可独立运行，不注册右键菜单；需要 Finder 菜单时，另用完整 `JobsFlutterDependencyExtractor` 工程的独立安装入口。
+引擎与交互均经过临时项目验证。该三件套可独立运行，不注册右键菜单；需要 Finder 菜单时，另用完整 `JobsFlutterDependencyExtractor` 工程的独立安装入口。
 
 **终端配色保护：** 独立运行时，在支持完整保存与恢复配色的交互终端中临时使用黑底白字及统一强调色；正常结束、失败或可捕获中断后恢复进入前的配色，不修改终端全局偏好或 Shell 启动配置。不支持完整保护、无交互终端、`NO_COLOR`、既有纯文本模式和 Sourcetree 场景不切换配色，并沿用纯文本输出约定。强制终止（如 `kill -9`）无法由脚本自身保证恢复，请使用运行时显示的独立恢复入口。
 

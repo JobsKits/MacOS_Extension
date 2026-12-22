@@ -20,6 +20,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：30（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 使用 [**Ruby**](https://www.ruby-lang.org) 的 Minitest 编译真实 [**Swift**](https://www.swift.org/) 管理控制器，在独立 [**AppKit**](https://developer.apple.com/documentation/appkit) 进程中验证关闭、保留 Dock 图标并退到菜单栏、恢复和完全退出。仅启动本测试创建的有界假 worker，不执行真实安装、卸载或系统扩展注册。
 
 ## 一、<span id="run">运行</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
@@ -54,7 +56,7 @@ JOBS_MANAGER_LIFECYCLE_ARTIFACTS_DIR="${TMPDIR:-/tmp}/jobs-lifecycle-artifacts-$
   ruby ./ManagerLifecycleTests.rb
 ```
 
-`JOBS_FINDER_PANEL_TEST_SOURCE` 可指定另一份生产源码验证随包副本；默认读取 `../../Scripts/SelectFinderExtensionFeatures.swift`。假 worker 的回执位置通过测试子进程专用变量传入，`ZDOTDIR` 指向独立空目录，不加载用户 Shell 配置。未改变真实面板偏好、系统主题或后台任务。
+`JOBS_FINDER_PANEL_TEST_SOURCE` 可指定另一份生产源码验证随包副本；默认读取 `../../管理面板/SelectFinderExtensionFeatures.swift`。假 worker 的回执位置通过测试子进程专用变量传入，`ZDOTDIR` 指向独立空目录，不加载用户 Shell 配置。未改变真实面板偏好、系统主题或后台任务。
 
 成功时打印真实 AppKit 内部断言总数及独立进程数；断言失败或看门狗触发均非零退出，输出具体场景和原因。
 

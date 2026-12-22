@@ -21,6 +21,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：28（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 在 [**MacOS**](https://www.apple.com/macos/) Finder 选中文件／文件夹，右键选择 **“🗑️ 永久删除（不经过回收站）”**。支持多选及文件／文件夹混选。确认框列出完整路径，隐藏左上角的关闭、最小化和缩放按钮。**左侧“确认”红底白字，右侧“取消”蓝底白字**。默认取消，回车或 Esc 可取消。文件夹递归删除，不能通过回收站恢复。
 
 ## 一、<span id="behavior">行为与保护</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>
@@ -49,7 +51,6 @@
 | `JobsPermanentDeleterFinderSync/` | 所选项菜单、选择快照与精确宿主投递 |
 | `Shared/` | 对象身份、URL 编码、十语言和系统 API 工厂 |
 | [Scripts](./Scripts/README.md) | 完整管理面板、安装／卸载及联合 App 事务源码 |
-| [Tests](./Tests/README.md) | 隔离删除、替换保护、原生确认框及后台完成回归 |
 | [已构建宿主](./work/DerivedData/Build/Products/Debug/JobsPermanentDeleter.app/) | 当前源码的 arm64／x86_64 双架构 Debug 成品，内嵌 FinderSync；未安装 |
 
 ```shell
@@ -58,6 +59,6 @@ xcodebuild -project ./JobsPermanentDeleter.xcodeproj -scheme JobsPermanentDelete
   ONLY_ACTIVE_ARCH=NO ARCHS='arm64 x86_64' build
 ```
 
-管理 App 启动壳与 `Scripts/ManagementPanel.swift`、原生编译入口及完整资源共同构成可运行管理包。[临时夹具预览](./work/confirmation-ui-tests/ConfirmationPreview.png)展示当前确认框布局。[资产盘点](../../../项目相关报告/永久删除资产盘点.md)记录构建、已安装副本和 Finder 菜单验证结果。
+管理 App 启动壳与 `Scripts/ManagementPanel.swift`、原生编译入口及完整资源共同构成可运行管理包。[临时夹具预览](./work/confirmation-ui-tests/ConfirmationPreview.png)展示当前确认框布局。[资产盘点](../../../.项目相关报告/永久删除资产盘点.md)记录构建、已安装副本和 Finder 菜单验证结果。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

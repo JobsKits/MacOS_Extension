@@ -9,6 +9,7 @@
 <details>
 <summary>📚 目录（点击展开 / 收起）</summary>
 
+- [🔥 前言](#jobs-toc-heading-1)
 - [一、配置和运行 RN 及其他项目](#usage)
   - [1.1、鸿蒙工具包与系统镜像的下载链路](#harmony-download-network)
   - [1.2、从终端运行鸿蒙工程](#harmony-run-from-terminal)
@@ -20,9 +21,15 @@
 
 ---
 
+## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 前言</span><!-- jobs-toc:heading-end -->
+
+> 当前总行数：61（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 ## 一、<span id="usage">配置和运行 RN 及其他项目</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 打开 [Finder 扩展总管理入口](../【MacOS】🧩管理Finder扩展.command)，在对应项目组勾选要安装的动作，再点「安装 / 更新」。在 [**Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 中单独选中项目根目录，右键打开对应的工具组。
+
+**模拟器操作**　在总管理面板的「模拟器工具」中启用所需功能后，右键单个 Android 或鸿蒙原生项目根文件夹，可在主菜单直接新建、检测或修复本平台的模拟器。[项目模拟器菜单](../【MacOS】桌面模拟器与文件显示工具/README.md#project-simulators)与桌面入口共用开关。
 
 **<span id="rn-setup">一键配置 RN 项目</span>**　在 RN 组勾选「🚀 配置开发环境」即可同时启用两个入口。右键 [**React Native**](https://reactnative.dev/) 或 [**Expo**](https://expo.dev/) 项目，选择「⚛️ RN开发相关辅助工具 → ⚙️ 一键配置 RN 项目」打开配置窗口。原「🚀 配置开发环境」仍在终端中单独操作。
 
@@ -50,7 +57,7 @@ Android 优先沿用显式网络设置。需要联网且没有单独指定代理
 
 **运行项目**　选择「⚛️ RN开发相关辅助工具 → ▶️ 从终端运行项目」。
 
-Terminal 自述以绿色显示所点击的菜单名和本次运行的项目目录名，私有运行日志也以项目名称开头。RN 先选择 iOS 或 Android，再选「真机」或「模拟器」。原生 Android 和鸿蒙直接选择设备类型。两种设备详情都可以在原页选择「刷新设备」。模拟器列表也包含未启动的实例，末项是「新建模拟器…」。新建 iOS 模拟器时，确认菜单上方以绿色显示机型和系统，默认停在「返回上一层」。选择「创建并启动」后等待设备就绪，再运行当前工程。按 `Esc` 或 `Ctrl+C` 取消。首次由宿主控制 Terminal 时，按系统弹窗允许此次权限。
+Terminal 自述以绿色显示所点击的菜单名和本次运行的项目目录名，私有运行日志也以项目名称开头。RN 先选择 iOS 或 Android，再选「真机」或「模拟器」。原生 Android 和鸿蒙直接选择设备类型。两种设备详情都可以在原页选择「刷新设备」。模拟器列表也包含未启动的实例，末项是「新建模拟器…」。新建 iOS 模拟器时，选定机型和系统后输入名称或按回车采用默认名。清单用绿色显示机型、系统和模拟器名，黄色显示提示。返回行在首位时默认高亮下一行。选择「创建并启动」后等待设备就绪，再运行当前工程。按 `Esc` 或 `Ctrl+C` 取消。首次由宿主控制 Terminal 时，按系统弹窗允许此次权限。
 
 鸿蒙组勾选「🛠️ 用 DevEco-Studio 打开」后，右键单个鸿蒙项目根目录即可从一级菜单直接打开 IDE。系统按 Bundle ID 查找已安装的 DevEco Studio，找不到时会显示提示。
 
@@ -95,11 +102,13 @@ Terminal 自述以绿色显示所点击的菜单名和本次运行的项目目�
 
 依次检查 Flutter 排除、uni-app、RN、鸿蒙、Android、Web。Finder 只检查真正选中的文件夹及其本层工程声明，普通目录、文件、多选和背景菜单不显示本工具。独立扩展和联合 App 内模块均采用同一识别规则。点击菜单后，宿主复核项目类型和开关，再打开配置窗口、DevEco Studio 或 Terminal。
 
+识别时只读取不超过 1 MiB 的工程声明。`package.json` 的依赖版本需要是字符串。Android 项目可以通过正式 Gradle 脚本中的插件、构建依赖，或该脚本搭配根目录或一级模块内的 `src/main/AndroidManifest.xml` 识别。备份脚本、注释和通过目录链接引入的清单均不作依据。
+
 - [FinderSync](./JobsFrontendToolsFinderSync/FinderSync.swift) 负责选中目标、菜单及派发。
 - [FrontendProject](./Shared/FrontendProject.swift) 处理类型识别、启用配置、请求解析。
-- [宿主](./JobsFrontendTools/AppDelegate.swift) 负责参数传递。RN 一键配置调用[随包窗口](./Scripts/【MacOS】BuildRNSetupWindow.zsh/README.md)，由内嵌终端执行[业务脚本](./Support/JobsFrontendTools.sh)的 `rn setup` 动作。无需另装 Flutter 工具。
-- [菜单测试](./Tests/FrontendProjectTests.swift) 检查项目识别、安装开关和窗口参数。[脚本测试](./Tests/JobsFrontendActionsTests.sh) 检查公共配置、平台选择和依赖操作。[Gradle 回归](./Tests/【MacOS】RNGradleResolution.zsh/README.md)验证离线与联网分支。[鸿蒙版本回归](./Tests/ResolveRNOHTests.cjs/README.md)验证[版本选择器](./Support/ResolveRNOH.cjs/README.md)的兼容规则。
-- [随包模拟器创建器](./Support/SimulatorCreators/) 使用桌面模拟器工具的 iOS、Android 和鸿蒙创建脚本。更新桌面创建脚本时同步这三份随包资源，保留设备回执协议。鸿蒙已有实例由 [DevEco 清单解析器](./Support/HarmonySimulatorInventory.jxa) 核对。
-- [双端功能和验证记录](../../项目相关报告/大前端右键工具资产盘点.md)
+- [宿主](./JobsFrontendTools/AppDelegate.swift) 负责参数传递。RN 一键配置调用[随包窗口](./Scripts/【MacOS】BuildRNSetupWindow.zsh/README.md)，由内嵌终端执行[业务脚本](./Support/【MacOS】JobsFrontendTools.sh/README.md)的 `rn setup` 动作。无需另装 Flutter 工具。
+- [菜单测试](./Tests/FrontendProjectTests.swift) 检查项目识别、安装开关和窗口参数。[脚本测试](./Tests/【MacOS】JobsFrontendActionsTests.sh/README.md) 检查公共配置、平台选择和依赖操作。[Gradle 回归](./Tests/【MacOS】RNGradleResolution.zsh/README.md)验证离线与联网分支。[鸿蒙版本回归](./Tests/ResolveRNOHTests.cjs/README.md)验证[版本选择器](./Support/ResolveRNOH.cjs/README.md)的兼容规则。
+- [随包模拟器创建器](./Support/SimulatorCreators/) 使用桌面模拟器工具的 [iOS](./Support/SimulatorCreators/【MacOS】CreateIOSSimulator.zsh/README.md)、[Android](./Support/SimulatorCreators/【MacOS】CreateAndroidSimulator.zsh/README.md) 和[鸿蒙](./Support/SimulatorCreators/【MacOS】CreateHarmonySimulator.zsh/README.md)创建脚本。更新桌面创建脚本时同步这三份随包资源，保留设备回执协议。鸿蒙已有实例由 [DevEco 清单解析器](./Support/HarmonySimulatorInventory.jxa) 核对。
+- [双端功能和验证记录](../../.项目相关报告/大前端右键工具资产盘点.md)
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

@@ -401,7 +401,7 @@ jobs_sdk_stop_tree() {
 }
 # 状态写标准错误，机器可读的标准输出不混入重试提示。
 jobs_sdk_retry_note() {
-    print -u2 -r -- "$2"
+    print -r -- "$2" | jobs_url_stream >&2
     [[ -z "$1" ]] || print -r -- "$2" >> "$1"
 }
 # 本地确定错误应明确失败；下载超时、断流和未知获取失败则继续，无次数/总时长上限。

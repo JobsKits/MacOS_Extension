@@ -22,6 +22,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：50（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [主脚本](./【MacOS】清理磁盘空间.command)是随右键 App 打包的独立原生 zsh 实现，参考[终端 clean](../../../../../JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/【MacOS】clean.command/README.md)，运行时不引用原脚本、外置函数库或 README。业务使用系统原生命令，Xcode 分组选择要求已有健康 fzf；缺失时明确停止阶段，不先扫描或自动安装。Homebrew 与 Xcode 缺失时相应可选能力跳过，不自动升级。
 
 ## 一、<span id="flow">顺序与确认</span>
@@ -54,11 +56,14 @@ Xcode 阶段之后，检测到 Android AVD 目录或 DevEco Emulator 时分别�
 
 ### 1.2、<span id="project-artifacts">工程与依赖缓存</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-- 看到本阶段提示后，直接回车扫描，输入任意字符后回车跳过，EOF／`Ctrl+C` 取消本轮。默认只在当前用户的 `Documents/GitHub`、`Developer`、`Projects`、`Code`、`src`、`AndroidStudioProjects` 目录内查找，最深七层。用 `JOBS_CLEAN_PROJECT_ROOTS` 指定目录时，每行填一个当前用户目录内的真实绝对路径。
+- 看到本阶段提示后，直接回车扫描普通构建和依赖。输入大写 `PUB` 单独扫描公共包与哈希，其他非空输入后回车跳过。EOF／`Ctrl+C` 取消本轮。默认只在当前用户的 `Documents/GitHub`、`Developer`、`Projects`、`Code`、`src`、`AndroidStudioProjects` 目录内查找，最深七层。用 `JOBS_CLEAN_PROJECT_ROOTS` 指定目录时，每行填一个当前用户目录内的真实绝对路径。
+
+**Pub 深度清理**　仅在开发扫描提示输入大写 `PUB` 后回车，才会单独列出 `hosted/pub.dev`、`hosted-hashes/pub.dev` 和旧版 `hosted/pub.dartlang.org`。根目录取 `PUB_CACHE`，未设置时用 `~/.pub-cache`。按路径选择并再次确认后才删除，选择仅本轮有效。私有源、Git 缓存和工程 `.dart_tool` 保留。删除共享包会让多个工程的依赖路径失效，需在受影响的工程中联网执行 `flutter pub get` 或 `dart pub get`。
 
 **移植到其他电脑**　`jobs_clean_run_stages` 中只有一处 `jobs_clean_collect_private_paths "$@"`。注释这行即可关闭 `~/Documents/GitHub` 和 `~/Library/Application Support/JobsHarmonySimulator` 的探测。函数会跳过缺失、无权访问或不安全的路径，不创建目录。通用工程目录仍可用，显式指定的工程根目录或模拟器工具位置优先。
-- 识别 Flutter 的 `build`、`.dart_tool` 和各端临时产物，Android／Gradle 的 `build`、`.gradle`、`.cxx` 与 `.externalNativeBuild`，Xcode 工程内的构建产物，以及 SwiftPM 的 `.build`。带依赖锁文件的 React Native／前端工程还可清理 `node_modules`。候选须被 Git 忽略，且没有跟踪文件。扫描发现 IPA、归档、签名材料或独立 Git 仓时，会列出原因并排除整个候选，正常保护不计为失败。通过扫描后再发生变化或检查失败时，保留该目录并报告未完成。
-- 依赖缓存覆盖 Gradle、CocoaPods、SwiftPM 的下载仓库和下载产物、npm `_cacache`，以及 Dart 的 `pub.dev` 与旧版 `pub.dartlang.org` 公共缓存。清理前复检正在使用的文件，保留使用中的目录。工具链、SDK、签名、归档、配置、Pods 和私有 hosted 缓存保留。Flutter 构建目录包含 iOS 归档或 IPA 时，只列可重新生成的子目录。选中的缓存可在下次安装依赖时重新下载。
+
+- 识别 Flutter 的 `build` 和各端临时产物，保留 `.dart_tool`。可选范围还包括 Android／Gradle 的 `build`、`.gradle`、`.cxx` 与 `.externalNativeBuild`，Xcode 工程内的构建产物，以及 SwiftPM 的 `.build`。带依赖锁文件的 React Native／前端工程还可清理 `node_modules`。候选须被 Git 忽略，且没有跟踪文件。扫描发现 IPA、归档、签名材料或独立 Git 仓时，会列出原因并排除整个候选，正常保护不计为失败。通过扫描后再发生变化或检查失败时，保留该目录并报告未完成。
+- 依赖缓存覆盖 Gradle、CocoaPods、SwiftPM 的下载仓库和下载产物和 npm `_cacache`。常规全选和 `--scan-developer` 均排除 Pub 公共包及哈希。清理前复检正在使用的文件，保留使用中的目录。工具链、SDK、签名、归档、配置、Pods 和私有 hosted 缓存保留。Flutter 构建目录包含 iOS 归档或 IPA 时，只列可重新生成的子目录。选中的缓存可在下次安装依赖时重新下载。
 - **npm 清理残留**单独成组。即使 `_cacache` 已消失，也检查 `~/.npm` 和 `npm_config_cache`／`NPM_CONFIG_CACHE` 指定的用户目录。仅列出当前用户拥有、权限为 `700`、名称为 `.JobsXcodeClean.` 加八位英数字的目录。其内只能有 `payload` 和符合 `content-v2/sha512` 或 `index-v5` 层级的缓存，至少含一个散列文件。系统 Perl 负责核对路径及文件类型。新下载缓存与历史残留可分别选择。
 - **管理员删除**仅适用于选中的 Xcode 普通目录、开发构建产物与依赖缓存。目录本身或子目录属于 `root`、非空且当前用户无法写入时，脚本在最终确认后另列路径。核对后输入大写 `YES`，按系统提示完成 `sudo` 认证。回车或其他输入保留这些项目，输入结束或 `Ctrl+C` 中止。确认范围仅本轮有效。常规缓存、归档、模拟器、只读预览和普通失败重试均不提权。
 - 管理员操作前复核目录身份与内容。链接、特殊文件、其他用户的文件或无法完整检查的目录均保留。只在私有隔离目录中删除已复核的 `payload`，不会修改权限或属主。认证失败时不移动目标。删除中断时，旧残留仍在原处，新隔离的剩余内容在原路径未被占用且身份一致时移回，否则报告隔离路径。已删除内容无法恢复。复核清单和操作记录见本轮日志目录的 `sudo-selected.txt` 与 `action.log`。
@@ -98,8 +103,8 @@ Xcode 阶段在扫描前取得当前用户的系统锁，已有任务占用时�
 
 原终端 clean 与 macOS／Windows 右键 clean 为对称维护关系；今后原 clean 的增删改须在同一任务同步两端独立实现、参数／交互、脚本内置自述、README、隔离回归及打包运输。保持独立自包含，不通过运行时引用或共享外部代码完成同步。平台能力不同可采用等价功能或明确标注不适用，不能静默漏项。
 
-本入口与 macOS 终端 `clean` 使用相同的扫描和清理规则。启动时显示功能与风险说明，回车进入阶段选择。常规阶段另行回车确认，任意非空输入或输入结束取消。Homebrew tap 信任、日志位置与 Windows 的开发清理映射见[双端资产盘点](../../../../../项目相关报告/磁盘空间信息资产盘点.md)。
+本入口与 macOS 终端 `clean` 使用相同的扫描和清理规则。启动时显示功能与风险说明，回车进入阶段选择。常规阶段另行回车确认，任意非空输入或输入结束取消。Homebrew tap 信任、日志位置与 Windows 的开发清理映射见[双端资产盘点](../../../../../.项目相关报告/磁盘空间信息资产盘点.md)。
 
-[隔离测试](../../Tests/DiskCleanupTests.rb/README.md)使用临时 HOME 与命令替身验证门禁、Android 缓存成对清理、鸿蒙独立日志选择、锁／快照／链接与运行状态变化保护、失败重试与取消传播。真实模拟器清理、安装后 Finder 菜单点击及完整 Finder→Terminal 操作待验。
+隔离测试使用临时 HOME 与命令替身验证门禁、Android 缓存成对清理、鸿蒙独立日志选择、锁／快照／链接与运行状态变化保护、失败重试与取消传播。真实模拟器清理、安装后 Finder 菜单点击及完整 Finder→Terminal 操作待验。
 
-交互终端把完整询问提示显示为红色粗体，并在读取输入前复位。普通输出中的 URL 显示为绿色下划线。纯文本模式和落盘日志保留可读文字。格式化进程使用 UTF-8，调用者的语言环境照常保留。两份 Mac 源码的[真实 PTY 展示回归](../../../../../JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/【MacOS】clean.command/Tests/PromptStyleTests.rb/README.md)同时核对输入及 EOF。
+交互终端把完整询问提示显示为红色粗体，并在读取输入前复位。普通输出中的 URL 显示为绿色下划线。纯文本模式和落盘日志保留可读文字。格式化进程使用 UTF-8，调用者的语言环境照常保留。两份 Mac 源码的真实 PTY 展示回归同时核对输入及 EOF。

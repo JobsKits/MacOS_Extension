@@ -7,14 +7,26 @@
 <details>
 <summary>📚 目录（点击展开 / 收起）</summary>
 
-暂无章节。
+- [🔥 前言](#jobs-toc-heading-1)
+- [一、重试间隔与日志](#%E9%87%8D%E8%AF%95%E9%97%B4%E9%9A%94%E4%B8%8E%E6%97%A5%E5%BF%97)
+- [二、适用范围与退出条件](#%E9%80%82%E7%94%A8%E8%8C%83%E5%9B%B4%E4%B8%8E%E9%80%80%E5%87%BA%E6%9D%A1%E4%BB%B6)
 
 </details>
 <!-- jobs-toc:end -->
 
 ---
 
-仅供同包脚本 `source` 的函数库，调用 `jobs_sdk_retry 标题 日志文件 命令 参数…`。获取失败自动以 2、4、8、16、30 秒间隔持续重试，无次数或总时长上限；`JOBS_SDK_RETRY_DELAY` / `JOBS_SDK_RETRY_MAX_DELAY` 可调整退避秒数。真实下载输出由原命令显示，尝试与间隔追加到调用方日志；每次获取的原始输出另追加到 `<日志>.attempts.log`，即使调用方重建解析文件也不丢失前次详情。调用方重建日志时设置 `JOBS_SDK_LOG_REPLACED=1`。
+## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 前言</span><!-- jobs-toc:heading-end -->
+
+> 当前总行数：9（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+仅供同包脚本 `source` 的函数库，调用 `jobs_sdk_retry 标题 日志文件 命令 参数…`。
+
+## 一、<span id="重试间隔与日志">重试间隔与日志</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+获取失败自动以 2、4、8、16、30 秒间隔持续重试，无次数或总时长上限；`JOBS_SDK_RETRY_DELAY` / `JOBS_SDK_RETRY_MAX_DELAY` 可调整退避秒数。真实下载输出由原命令显示，尝试与间隔追加到调用方日志；每次获取的原始输出另追加到 `<日志>.attempts.log`，即使调用方重建解析文件也不丢失前次详情。调用方重建日志时设置 `JOBS_SDK_LOG_REPLACED=1`。
+
+## 二、<span id="适用范围与退出条件">适用范围与退出条件</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 调用方只传入可重复执行的 SDK 下载、安装或首次补齐步骤；业务构建、版本选择和许可不在重试范围。工具自身许可交互保留。明确权限、磁盘、架构、参数、无效版本与拒绝许可错误直接失败；Ctrl+C、TERM、HUP 终止当前获取子树。调用方单次超时应清理子树并返回 124，继续下一次；中断状态返回而不再尝试。缓存与可续传文件由原工具保留，模块不清空缓存、不修改代理、全局源或系统配置。
 

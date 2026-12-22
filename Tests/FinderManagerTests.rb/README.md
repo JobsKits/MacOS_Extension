@@ -17,9 +17,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-使用系统 Ruby / Minitest 和 `/bin/zsh` 隔离验证总管理器的选择、分发、取消、失败与安装后验顺序。全部业务命令使用替身与临时文件，不安装、卸载或登记真实扩展。
+> 当前总行数：14（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+双端源码同级时，`test_cross_platform_catalog_matches_reviewed_menu_ids` 读取父目录的功能对照表，核对 Finder 后台的功能 ID 与清单顺序。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+安装了 `pwsh` 时继续读取 Windows 实际选项，列出缺项、重复及新增 ID。仅检出 Finder 仓库时跳过跨端检查。
+
+使用系统 Ruby / Minitest 和 `/bin/zsh` 隔离验证总管理器的选择、分发、取消、失败与安装后验顺序。全部业务命令使用替身与临时文件，不安装、卸载或登记真实扩展。
 
 ```shell
 ruby "./FinderManagerTests.rb"
@@ -28,6 +34,8 @@ ruby "./FinderManagerTests.rb"
 测试依据自身目录定位源码，支持目录整体搬迁；中文与空格路径和旧发布平铺协议分别由配套套件覆盖。失败保留真实退出状态，详细输出见当前终端。
 
 独立功能 `open-readme` 分别验证安装和卸载计划，重复勾选只保留一次，并检查含空格的真实源码目录、工程名和宿主及扩展标识。
+
+编程语言回归检查各组 ID、非法标识和重复项、精确合并与按动作卸载。使用临时菜单配置和替代执行器，不调用真实 Finder。
 
 共享模块的替身匹配实际 `jobs_layout_file` 调用，核对只转交所选叶 ID、真实 worker 失败码继续上报，以及共享单元失败按菜单项展开；不会因源码路径包装变化而误调用临时目录中的缺失脚本。
 

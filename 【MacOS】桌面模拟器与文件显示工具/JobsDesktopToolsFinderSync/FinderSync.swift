@@ -19,6 +19,11 @@ final class FinderSync: FIFinderSync {
     }
 
     private lazy var orderedDesktopMenu = OrderedDesktopMenuCoordinator(extensionURL: providerBundle.bundleURL)
+    private var projectRequests: [Int: (directory: URL, project: SimulatorProject, request: DesktopMenuRequest)] = [:]
+    private var nextProjectTag = 0
+    var projectLanguage: () -> String = {
+        return DesktopMenuAction.projectLanguage
+    }
     var enabledFeatures: () -> Set<DesktopMenuAction> = {
         return DesktopMenuConfiguration.enabledFeatures()
     }
@@ -54,6 +59,9 @@ final class FinderSync: FIFinderSync {
         }
         #endif
 
+        if menuKind == .contextualMenuForItems {
+            return projectMenu()
+        }
         guard menuKind == .contextualMenuForContainer else {
             return nil
         }
@@ -78,8 +86,84 @@ final class FinderSync: FIFinderSync {
             } else {
                 menu.byAddItem(NSMenuItem.make(title: action.title, action: selector(for: action), target: self))
             }
+            #if JOBS_ORDERED_FINDER_MENU
+            menu.items.last?.identifier = NSUserInterfaceItemIdentifier(action.rawValue)
+            #endif
         }
         return menu
+    }
+
+    private func selectedDirectory() -> URL? {
+        #if JOBS_ORDERED_FINDER_MENU
+        let selection = orderedFinderSelection()
+        #else
+        let selection = FIFinderSyncController.default().selectedItemURLs()
+        #endif
+        guard let selection, selection.count == 1, var source = selection.first, source.isFileURL,
+              source.host == nil || source.host == "" || source.host?.lowercased() == "localhost" else {
+            return nil
+        }
+        source.removeAllCachedResourceValues()
+        #if !JOBS_ORDERED_FINDER_MENU
+        let accessed = source.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                source.stopAccessingSecurityScopedResource()
+            }
+        }
+        guard let values = try? source.resourceValues(forKeys: [.isAliasFileKey, .isSymbolicLinkKey]) else {
+            return nil
+        }
+        if values.isAliasFile == true, values.isSymbolicLink != true {
+            return try? URL(resolvingAliasFileAt: source,
+                            options: [.withoutUI, .withoutMounting])
+        }
+        #endif
+        return source
+    }
+
+    private func projectMenu() -> NSMenu? {
+        guard let directory = selectedDirectory(),
+              let project = SimulatorProject.detect(at: directory) else {
+            return nil
+        }
+        let enabled = enabledFeatures()
+        let language = projectLanguage()
+        let menu = NSMenu.make(title: "")
+        for action in project.actions where enabled.contains(action) {
+            let request = DesktopMenuRequest(action: action,
+                                             projectLanguage: language)
+            let item = NSMenuItem.make(title: request.menuTitle,
+                                       action: #selector(performProjectAction(_:)),
+                                       target: self)
+            // Finder 复制菜单后只依赖 tag，过期或已消费的菜单不再派发。
+            nextProjectTag += 1
+            #if JOBS_ORDERED_FINDER_MENU
+            item.identifier = NSUserInterfaceItemIdentifier(action.rawValue)
+            #endif
+            item.tag = nextProjectTag
+            projectRequests[item.tag] = (directory, project, request)
+            projectRequests.removeValue(forKey: item.tag - 128)
+            menu.byAddItem(item)
+        }
+        return menu.items.isEmpty ? nil : menu
+    }
+
+    @objc private func performProjectAction(_ sender: NSMenuItem) {
+        guard let saved = projectRequests.removeValue(forKey: sender.tag),
+              let directory = selectedDirectory(), directory == saved.directory,
+              SimulatorProject.detect(at: directory) == saved.project,
+              enabledFeatures().contains(saved.request.action) else {
+            return
+        }
+        #if JOBS_ORDERED_FINDER_MENU
+        // 只更新了排序扩展时，旧宿主仍只接受原桌面动作 URL。
+        if providerBundle.object(forInfoDictionaryKey: "JobsProjectSimulatorTitles") as? Bool != true {
+            open(DesktopMenuRequest(action: saved.request.action))
+            return
+        }
+        #endif
+        open(saved.request)
     }
 
     // Finder 将菜单 selector 派发给扩展主对象，再由协调器核验原始 tag 快照。
@@ -117,13 +201,20 @@ final class FinderSync: FIFinderSync {
         }
     }
 
-    private func perform(_ action: DesktopMenuAction, showsHiddenFiles: Bool? = nil) {
-        guard visibleActions().contains(action),
-              let url = DesktopMenuRequest(action: action, showsHiddenFiles: showsHiddenFiles).url else {
+    private func perform(
+        _ action: DesktopMenuAction,
+        showsHiddenFiles: Bool? = nil
+    ) {
+        guard visibleActions().contains(action) else {
             DesktopAlert.show("上下文或功能选择已变化，请关闭菜单后重新右键。")
             return
         }
-        guard NSWorkspace.shared.open(url) else {
+        open(DesktopMenuRequest(action: action,
+                                showsHiddenFiles: showsHiddenFiles))
+    }
+
+    private func open(_ request: DesktopMenuRequest) {
+        guard let url = request.url, NSWorkspace.shared.open(url) else {
             DesktopAlert.show("无法打开 JobsDesktopTools，请重新运行安装入口注册完整宿主。")
             return
         }

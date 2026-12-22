@@ -21,13 +21,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：57（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 桌面空白右键提供 **🔄 更新开发环境（update）**。独立功能 ID 为 `environment-update`，通过本目录的[管理入口](./【MacOS】管理开发环境更新Finder扩展.command)或同名 [App](./【MacOS】管理开发环境更新Finder扩展.app)安装／更新及卸载；同时接入上级[总管理面板](../【MacOS】🧩管理Finder扩展.command)。本目录是 Finder 入口，Windows 在资源管理器面板单独管理。
 
-**可运行成品**。[JobsEnvironmentUpdater.app](./work/PubCacheChoice-20261201/Build/Products/Debug/JobsEnvironmentUpdater.app) 包含双架构宿主、FinderSync 与业务资源。源码、安装及运行验收见[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
-
-**固定顺序背景菜单：** 应用程序中的联合 App 通过包内 `Contents/Resources/DesktopMenu.json` 指定唯一展示扩展，依次生成“新建文件 → 新建 iOS / Android / Harmony 模拟器 → Android / Harmony 模拟器检测与修复 → 显示 / 隐藏文件 → 更新开发环境（update）→ 磁盘剩余”；只显示已安装且适用的项目。各功能独立宿主、叶开关和安装 / 卸载边界保留。普通文件夹背景按同一顺序显示新建文件、文件显示开关和磁盘剩余。跨模块固定顺序需要将这四个模块均更新到支持清单的版本；独立构建目录路线继续使用原菜单。系统手动停用当前展示扩展会暂时隐藏整组背景菜单，重新启用或从面板安装 / 更新可恢复；从管理面板卸载模块时自动重选展示扩展。损坏清单、身份变化及过期点击不会派发业务。详见[右键菜单顺序资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md)。
-
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、行为与确认 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+**固定顺序背景菜单：** 应用程序中的联合 App 通过包内 `Contents/Resources/DesktopMenu.json` 指定唯一展示扩展，依次生成“新建文件 → 新建 iOS / Android / Harmony 模拟器 → Android / Harmony 模拟器检测与修复 → 显示 / 隐藏文件 → 更新开发环境（update）→ 磁盘剩余”；只显示已安装且适用的项目。各功能独立宿主、叶开关和安装 / 卸载边界保留。普通文件夹背景按同一顺序显示新建文件、文件显示开关和磁盘剩余。跨模块固定顺序需要将这四个模块均更新到支持清单的版本；独立构建目录路线继续使用原菜单。系统手动停用当前展示扩展会暂时隐藏整组背景菜单，重新启用或从面板安装 / 更新可恢复；从管理面板卸载模块时自动重选展示扩展。损坏清单、身份变化及过期点击不会派发业务。详见[右键菜单顺序资产盘点](../../.项目相关报告/右键菜单顺序资产盘点.md)。
 
 - 仅在系统桌面的空白菜单展示；普通目录、文件或选中项不提供该动作。
 - Finder 观察根目录以接收桌面事件，再用桌面白名单过滤菜单；观察范围不会把更新入口显示到普通目录，也不增加全盘读取权限。每个插件进程仅在自身系统临时目录保留最近一次初始化／菜单回调状态，文件名为 `JobsEnvironmentUpdater-menu-进程号.log`，不记录文件名或目录内容。
@@ -61,11 +61,13 @@
 | Terminal 快照与启动 | [EnvironmentUpdateTerminalLauncher.swift](./JobsEnvironmentUpdater/EnvironmentUpdateTerminalLauncher.swift) |
 | 管理后台和资源 | [Scripts](./Scripts/README.md) |
 | 可运行成品 | `work/PubCacheChoice-20261201/Build/Products/Debug/JobsEnvironmentUpdater.app`（含 FinderSync 插件及全部业务资源） |
-| 验证与限制 | [Tests](./Tests/README.md)及[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update) |
+| 验证与限制 | [资产盘点](../../.项目相关报告/右键菜单顺序资产盘点.md#environment-update) |
 
 整体搬迁须保留工程、`Scripts/`、独立 `.command` 与同名 `.app`；启动器从自身位置定位资源，不依赖启动工作目录。本次源码和构建不等于本机已安装或菜单已人工验收。
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、构建与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+**可运行成品**。[JobsEnvironmentUpdater.app](./work/PubCacheChoice-20261201/Build/Products/Debug/JobsEnvironmentUpdater.app) 包含双架构宿主、FinderSync 与业务资源。源码、安装及运行验收见[资产盘点](../../.项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
 要求完整 [**Xcode**](https://developer.apple.com/xcode/) 及 MacOS 12+。从本目录构建：
 
@@ -96,6 +98,6 @@ Xcode 的 Mac App 构建可能自动登记构建路径。开发验证结束后�
 
 2026-12-14 已同步独立成品和本机联合 App 的更新脚本，核对签名、已启用路径和原有选择。下载量与可核实的百分比在一行内刷新。实际升级未作为验证操作，已打开的窗口沿用本轮启动时的快照。
 
-2026-11-30 曾将 URL 样式和缓存修复反馈定向部署到联合 App，并核验签名与 FinderSync 登记。2026-12-01 核对时，联合 App 中没有此安装单元，系统也无相应 FinderSync 登记。新版缓存选择随上方成品交付，已经打开的更新窗口继续使用启动时的私有快照。源码、成品和隔离测试见[资产盘点](../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
+2026-11-30 曾将 URL 样式和缓存修复反馈定向部署到联合 App，并核验签名与 FinderSync 登记。2026-12-01 核对时，联合 App 中没有此安装单元，系统也无相应 FinderSync 登记。新版缓存选择随上方成品交付，已经打开的更新窗口继续使用启动时的私有快照。源码、成品和隔离测试见[资产盘点](../../.项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

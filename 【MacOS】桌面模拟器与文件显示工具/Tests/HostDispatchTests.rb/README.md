@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [实际测试脚本](./HostDispatchTests.rb)验证同包功能的接口和边界；保留原回归协议，不增加重复确认。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
@@ -32,7 +34,7 @@ ruby "./HostDispatchTests.rb"
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、覆盖项与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-- `test_two_url_callbacks_dispatch_each_enabled_action_only_once`
+- `test_two_url_callbacks_dispatch_each_enabled_action_only_once` 检查桌面及项目菜单的两种 URL 回调、重复派发和关闭功能后的拦截。用替身接收宿主请求，不操作真实模拟器。
 
 终端输出通过、失败和跳过；非零退出表示失败。临时夹具、日志及子进程按用例输出定位。目录迁移与语法检查不代表真实安装、设备、GUI或目标系统业务已验收。
 

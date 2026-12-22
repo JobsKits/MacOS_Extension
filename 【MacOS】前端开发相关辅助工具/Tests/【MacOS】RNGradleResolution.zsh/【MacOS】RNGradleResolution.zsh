@@ -65,7 +65,9 @@ run_fixture() {
 
 main() (
   setopt pipefail no_nomatch
-  local worker="${${(%):-%x}:A:h:h:h}/Support/JobsFrontendTools.sh" root
+  local support="${${(%):-%x}:A:h:h:h}/Support"
+  local worker="$support/【MacOS】JobsFrontendTools.sh/【MacOS】JobsFrontendTools.sh" root
+  [[ -f "$worker" ]] || worker="$support/JobsFrontendTools.sh"
   [[ -s "$worker" ]] || abort_test '找不到业务脚本'
   source <(/usr/bin/sed '/^main "\$@"/,$d' "$worker")
   root="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/JobsRNGradleTest.XXXXXXXX")" || exit 1

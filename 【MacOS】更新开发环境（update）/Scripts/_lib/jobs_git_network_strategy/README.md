@@ -25,9 +25,13 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 为终端普通 Git 命令和 [**Sourcetree**](https://www.sourcetreeapp.com/) 的克隆、拉取、推送提供同一套网络策略：HTTP / HTTPS 的 `clone`、`fetch`、`pull`、`ls-remote`、`push` 默认优先使用当前系统中可达的代理；VPN 关闭、没有启用代理或候选代理不可达时，再短时探测直连。选定线路后，原始 Git 命令最多执行一次；实际业务失败不重放。代理地址每次按当前系统设置读取，不固定端口，也不持久写入 `http.proxy`。
+> 当前总行数：68（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+> 为终端普通 Git 命令和 [**Sourcetree**](https://www.sourcetreeapp.com/) 的克隆、拉取、推送提供同一套网络策略：HTTP / HTTPS 的 `clone`、`fetch`、`pull`、`ls-remote`、`push` 默认优先使用当前系统中可达的代理；VPN 关闭、没有启用代理或候选代理不可达时，再短时探测直连。
 
 ## 一、<span id="behavior">行为速览</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+> 选定线路后，原始 Git 命令最多执行一次；实际业务失败不重放。代理地址每次按当前系统设置读取，不固定端口，也不持久写入 `http.proxy`。
 
 | 情况 | 实际处理 |
 | --- | --- |
@@ -65,12 +69,7 @@ JOBS_GIT_ROUTE_PRIORITY=direct git ls-remote 'https://github.com/JobsKits/JobsGe
 jobs_git_network_strategy/
 ├── README.md            # 使用、边界与恢复说明
 ├── bin/git              # Git 命令入口，内部固定调用 /usr/bin/git
-├── 【MacOS】rollback.command/【MacOS】rollback.command     # 恢复本次挂载和 Sourcetree Git 选择
-└── tests/
-    ├── 【MacOS】run.zsh/【MacOS】run.zsh          # 路由与真实本地集成的统一验证入口
-    ├── 【MacOS】routes.zsh/【MacOS】routes.zsh       # 动态选路、单次执行与透传边界回归
-    ├── 【MacOS】integration.zsh/【MacOS】integration.zsh  # 真实系统 Git 元数据与本地 HTTP 集成
-    └── http_fixture.pl/http_fixture.pl  # 仅监听回环地址的 Git HTTP / 代理夹具
+└── 【MacOS】rollback.command/【MacOS】rollback.command     # 恢复本次挂载和 Sourcetree Git 选择
 ```
 
 本菜单源码位于 `Scripts/_lib/`，构建后位于 App 的 `Resources/Scripts/_lib/`。Git 的 [`http.proxy`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-httpproxy) 配置用于指定代理，不负责探测或自动回退；本模块用独立命令入口完成传输前选路。入口固定执行 `/usr/bin/git`，避免经 `PATH` 再次调用自己形成递归。
@@ -123,24 +122,6 @@ jobs_git_network_strategy/
 若另行安装过原终端环境的 Git 全局挂载，其检查、精确恢复和备份依据见[原模块恢复说明](../../../../../../JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/_lib/jobs_git_network_strategy/README.md#restore)。这属于原环境部署，不是本菜单的安装或卸载步骤；不要用它回退本功能。
 
 ## 七、<span id="validation">隔离验证与验收范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
-
-在本模块目录执行统一验证入口；它依次运行动态路由和真实本地集成，两套都通过才返回成功：
-
-```zsh
-/bin/zsh ./tests/【MacOS】run.zsh/【MacOS】run.zsh
-```
-
-也可以按需要单独运行两套验证：
-
-| 套件 | 范围 |
-| --- | --- |
-| `tests/【MacOS】routes.zsh/【MacOS】routes.zsh` | 从正式 `main` 验证五类网络命令、Sourcetree 参数、默认系统代理优先、代理不可用后的直连、可选直连优先、推送等待和恢复、单次执行、显式及空代理、旁路、TLS 交由原生校验、未知参数与多目标透传；外部 Git / curl 使用隔离夹具。 |
-| `tests/【MacOS】integration.zsh/【MacOS】integration.zsh` | 使用真实系统 Git / curl，验证非仓库目录 URL 解析、clone 父仓 local 配置隔离、用户级 URL 重写、递归配置边界，以及回环 HTTP 中的 `ls-remote`、clone、fetch 和 push 传输。 |
-
-```zsh
-/bin/zsh ./tests/【MacOS】routes.zsh/【MacOS】routes.zsh
-/bin/zsh ./tests/【MacOS】integration.zsh/【MacOS】integration.zsh
-```
 
 测试使用独立的临时用户目录、临时配置和仓库；HTTP / 代理夹具仅监听回环地址，不访问公网，不修改用户 Git 或系统代理，退出时清理专属夹具。真实 push 用例校验 `receive-pack` 请求仅发生一次，并确认代理参数没有写入克隆仓库。通过隔离验证不代表真实公网仓库已完成克隆或推送，实际结果须由普通命令或 Sourcetree 输出确认。
 

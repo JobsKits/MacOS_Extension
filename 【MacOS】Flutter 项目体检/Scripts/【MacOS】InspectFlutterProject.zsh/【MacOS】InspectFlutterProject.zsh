@@ -540,6 +540,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -2322,7 +2324,9 @@ for my $line (split /\n/, $text) {
   next if $line =~ /^\s*(?:#.*)?$/;
   exit 2 if $line =~ /^\s*(?:---|\.\.\.)\s*$/ || $line =~ /^ *\t/;
   my ($spaces) = $line =~ /^( *)/;
-  my ($key, $value) = pair(substr($line, length($spaces)));
+  my $content = substr($line, length($spaces));
+  # fonts 等列表允许各项重复使用 family；列表项及其下属键不参与映射查询。
+  my ($key, $value) = $content =~ /^-(?:\s|$)/ ? () : pair($content);
   push @entries, [length($spaces), $key, $value];
 }
 sub block {
@@ -2397,7 +2401,7 @@ resolve_flutter_project() {
     fi
     current="${current:h}"
   done
-  found_specs="$(find "$base" \( -type d \( -name .git -o -name node_modules -o -name Pods -o -name PodsManual -o -name 'ManualBy*Pods*' -o -name .dart_tool -o -name .fvm -o -name build -o -name DerivedData -o -name .import_backup -o -name vendor -o -name third_party -o -name ThirdParty \) -prune \) -o \( -type f -name pubspec.yaml -print0 \))" || { error_echo "扫描工程失败：$base"; return 1; }
+  found_specs="$(find "$base" \( -type d \( -name .git -o -name .codex -o -name .pub-cache -o -name pub-cache -o -name node_modules -o -name Pods -o -name PodsManual -o -name 'ManualBy*Pods*' -o -name .dart_tool -o -name .fvm -o -name build -o -name DerivedData -o -name .import_backup -o -name vendor -o -name third_party -o -name ThirdParty \) -prune \) -o \( -type f -name pubspec.yaml -print0 \))" || { error_echo "扫描工程失败：$base"; return 1; }
   for candidate in "${(@0)found_specs}"; do
     [[ -n "$candidate" ]] || continue
     is_flutter_project "${candidate:h}" && candidates+=("${candidate:h}")
@@ -2471,7 +2475,13 @@ show_usage() {
 }
 # Flutter doctor 可能在发现环境问题时返回 0，需同时检查诊断结论。
 run_flutter_doctor() {
-  run_flutter_step 'flutter doctor -v' "${FLUTTER_CMD[@]}" doctor -v || return $?
+  # doctor 还会从 PATH 查找 Flutter 和 Dart，只调整诊断子进程。
+  local sdk_bin="${FLUTTER_CMD[1]:A:h}" doctor_path="$PATH"
+  if [[ "$sdk_bin" != *:* ]]; then
+    doctor_path="$sdk_bin:$PATH"
+    info_echo "本次体检优先使用 SDK 目录：$sdk_bin"
+  fi
+  run_flutter_step 'flutter doctor -v' /usr/bin/env "PATH=$doctor_path" "${FLUTTER_CMD[@]}" doctor -v || return $?
   if grep -Eq '^[[:space:]]*\[(!|✗|✘|x|X)\]|Doctor found issues in|Doctor summary.*issues' "$LOG_FILE"; then
     warn_echo 'Flutter doctor 报告环境警告或错误；诊断未通过，请按上方输出处理。'
     return 1

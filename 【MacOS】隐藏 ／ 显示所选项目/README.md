@@ -22,11 +22,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-在 [**MacOS**](https://www.apple.com/macos/) 的 Finder 中选中文件或文件夹，右键使用 **“🙈 隐藏所选项目”** 或 **“👁️ 显示所选项目”**。对已设置隐藏标记的项目只显示「显示所选项目」，对未设置隐藏标记的项目只显示「隐藏所选项目」。两项都是明确动作，重复执行不会反转状态。
+> 当前总行数：33（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-点击后立即处理；成功不额外弹窗，失败按所选项汇总。只修改所选对象自身的 `UF_HIDDEN` 属性，不递归、不改名、不改变全局隐藏文件显示偏好。需要找回隐藏的项目时，可先用 Finder 的 `⌘⇧.` 显示隐藏项目，再选中并清除其隐藏属性。
+在 [**MacOS**](https://www.apple.com/macos/) 的 Finder 中选中文件或文件夹，右键使用 **“🙈 隐藏所选项目”** 或 **“👁️ 显示所选项目”**。
 
 ## 一、<span id="behavior">行为与边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+对已设置隐藏标记的项目只显示「显示所选项目」，对未设置隐藏标记的项目只显示「隐藏所选项目」。两项都是明确动作，重复执行不会反转状态。
+
+点击后立即处理；成功不额外弹窗，失败按所选项汇总。只修改所选对象自身的 `UF_HIDDEN` 属性，不递归、不改名、不改变全局隐藏文件显示偏好。需要找回隐藏的项目时，可先用 Finder 的 `⌘⇧.` 显示隐藏项目，再选中并清除其隐藏属性。
 
 - 文件及文件夹可混合多选。优先按实际右键点中的已选项目的隐藏标记决定显示哪个动作，执行时将本次所选项目统一设为该状态。缺少可信的点中项时，状态一致的选区只显示反向动作，状态混合的选区提供两个批量动作。
 - 菜单支持普通文件、文件夹及侧边栏中的真实文件夹；背景与虚拟位置不显示。最多128项，安全 URL 编码后不超过32 KiB；无法读取、符号链接、FIFO 等特殊对象不能执行。混合选择包含无效项时菜单禁用，不悄悄缩小选择范围。
@@ -54,7 +58,6 @@
 | `JobsFileVisibilityFinderSync/` | 文件／文件夹多选菜单、快照与精确宿主投递 |
 | `Shared/` | 对象身份、URL 编码、十语言和系统 API 工厂 |
 | [Scripts](./Scripts/README.md) | 管理面板完整源码、安装／卸载及联合 App 事务 |
-| [Tests](./Tests/README.md) | 隔离真实属性、传参和失败保护验证 |
 | [已构建宿主 App](./work/DerivedData/Build/Products/Debug/JobsFileVisibility.app/) | 独立管理入口使用的 Debug 产物，内嵌 FinderSync |
 
 ```shell
@@ -67,6 +70,6 @@ xcodebuild -project ./JobsFileVisibility.xcodeproj -scheme JobsFileVisibility \
 
 ## 四、<span id="validation">验证范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-已验证隐藏标记读写、单选与多选、真实替身、独立与联合 AppKit 菜单、请求编码和目标身份复核。MacOS 工程与联合菜单可生成 arm64／x86_64 成品并通过严格验签。本机联合 App 已更新并通过精确路径登记复核，Finder 实际右键点击待验。[双端验证及已安装状态](../../项目相关报告/右键真实目标资产盘点.md#file-visibility-menu)
+已验证隐藏标记读写、单选与多选、真实替身、独立与联合 AppKit 菜单、请求编码和目标身份复核。MacOS 工程与联合菜单可生成 arm64／x86_64 成品并通过严格验签。本机联合 App 已更新并通过精确路径登记复核，Finder 实际右键点击待验。[双端验证及已安装状态](../../.项目相关报告/右键真实目标资产盘点.md#file-visibility-menu)
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

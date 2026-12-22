@@ -5,7 +5,19 @@
 //  Created by Jobs on 2026年10月24日，星期六.
 //
 
+import Darwin
 import Foundation
+
+/// 目录和 Git 元数据任一被替换后，旧的菜单请求都应失效。
+struct GitPushTarget: Equatable {
+    let folder: URL
+    let identity: String
+    let repository: String
+
+    var fingerprint: String {
+        return identity + "/" + repository
+    }
+}
 
 /// Finder 同步回调只读检查元数据，兼容子目录、子模块和 linked worktree。
 struct GitRepositoryValidator {
@@ -13,6 +25,44 @@ struct GitRepositoryValidator {
 
     func isWorkingDirectory(at url: URL) -> Bool {
         return workingDirectory(at: url) != nil
+    }
+
+    /// 仅 push 不向上查找，父仓库及 .git 内部目录不能让子目录通过。
+    func pushTarget(at url: URL) -> GitPushTarget? {
+        guard url.isFileURL,
+              url.host.map({ $0.isEmpty || $0.lowercased() == "localhost" }) ?? true,
+              !url.path.contains("\0"),
+              let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isAliasFileKey, .isPackageKey]),
+              values.isDirectory == true,
+              values.isSymbolicLink != true,
+              values.isAliasFile != true,
+              values.isPackage != true else {
+            return nil
+        }
+        let folder = url.standardizedFileURL.resolvingSymlinksInPath()
+        guard folder.path != "/",
+              !folder.pathComponents.contains(where: { $0.lowercased() == ".git" }),
+              let identity = directoryIdentity(folder),
+              let directories = gitDirectories(folder.appendingPathComponent(".git"),
+                                               relativeTo: folder,
+                                               forPush: true),
+              let metadata = directoryIdentity(directories.git),
+              let common = directoryIdentity(directories.common) else {
+            return nil
+        }
+        return GitPushTarget(folder: folder,
+                             identity: identity,
+                             repository: metadata + "/" + common)
+    }
+
+    private func directoryIdentity(_ url: URL) -> String? {
+        var info = stat()
+        guard lstat(url.path,
+                    &info) == 0,
+              info.st_mode & S_IFMT == S_IFDIR else {
+            return nil
+        }
+        return "\(info.st_dev):\(info.st_ino)"
     }
 
     /// 返回最近的有效工作树，避免从子目录打开时选中外层仓库。
@@ -33,7 +83,8 @@ struct GitRepositoryValidator {
             }
             let marker = current.appendingPathComponent(".git")
             if (try? fileManager.attributesOfItem(atPath: marker.path)) != nil {
-                return validGitDirectory(marker, relativeTo: current) ? current : nil
+                return gitDirectories(marker,
+                                      relativeTo: current) != nil ? current : nil
             }
             guard !isBareRepositoryMetadata(current) else {
                 return nil
@@ -52,6 +103,14 @@ struct GitRepositoryValidator {
               let config = smallText(directory.appendingPathComponent("config")) else {
             return false
         }
+        return bareConfiguration(config,
+                                 allowBooleanAliases: false)
+    }
+
+    private func bareConfiguration(
+        _ config: String,
+        allowBooleanAliases: Bool
+    ) -> Bool {
         var isCoreSection = false
         for line in config.components(separatedBy: .newlines) {
             let value = line.trimmingCharacters(in: .whitespaces).lowercased()
@@ -61,7 +120,13 @@ struct GitRepositoryValidator {
                 let pair = value.split(separator: "=", maxSplits: 1).map {
                     $0.trimmingCharacters(in: .whitespaces)
                 }
-                if pair.count == 2, pair[0] == "bare", pair[1] == "true" {
+                guard pair.first == "bare" else {
+                    continue
+                }
+                if allowBooleanAliases && (pair.count == 1 || ["yes", "on", "1"].contains(pair[1])) {
+                    return true
+                }
+                if pair.count == 2 && pair[1] == "true" {
                     return true
                 }
             }
@@ -69,10 +134,14 @@ struct GitRepositoryValidator {
         return false
     }
 
-    private func validGitDirectory(_ marker: URL, relativeTo root: URL) -> Bool {
+    private func gitDirectories(
+        _ marker: URL,
+        relativeTo root: URL,
+        forPush: Bool = false
+    ) -> (git: URL, common: URL)? {
         guard let values = try? marker.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]),
               values.isSymbolicLink != true else {
-            return false
+            return nil
         }
         let gitDirectory: URL
         if values.isDirectory == true {
@@ -80,32 +149,50 @@ struct GitRepositoryValidator {
         } else {
             guard values.isRegularFile == true,
                   let text = smallText(marker),
-                  text.hasPrefix("gitdir:"),
+                  text.hasPrefix(forPush ? "gitdir: " : "gitdir:"),
                   let resolved = pathURL(String(text.dropFirst(7)), relativeTo: root) else {
-                return false
+                return nil
             }
             gitDirectory = resolved
         }
         guard ordinaryDirectory(gitDirectory),
               let head = smallText(gitDirectory.appendingPathComponent("HEAD")),
-              validHead(head) else {
-            return false
+              validHead(head),
+              !forPush || !head.hasPrefix("ref: ") || isPushReference(head) else {
+            return nil
         }
         let commonMarker = gitDirectory.appendingPathComponent("commondir")
         let commonDirectory: URL
-        if fileManager.fileExists(atPath: commonMarker.path) {
+        if fileManager.fileExists(atPath: commonMarker.path)
+            || (forPush && (try? fileManager.attributesOfItem(atPath: commonMarker.path)) != nil) {
             guard let text = smallText(commonMarker),
                   let resolved = pathURL(text, relativeTo: gitDirectory) else {
-                return false
+                return nil
             }
             commonDirectory = resolved
         } else {
             commonDirectory = gitDirectory
         }
-        return ordinaryDirectory(commonDirectory)
-            && ordinaryDirectory(commonDirectory.appendingPathComponent("objects"))
-            && ordinaryDirectory(commonDirectory.appendingPathComponent("refs"))
-            && smallText(commonDirectory.appendingPathComponent("config")) != nil
+        guard ordinaryDirectory(commonDirectory),
+              ordinaryDirectory(commonDirectory.appendingPathComponent("objects")),
+              ordinaryDirectory(commonDirectory.appendingPathComponent("refs")),
+              let config = smallText(commonDirectory.appendingPathComponent("config")) else {
+            return nil
+        }
+        // 允许从裸仓库创建的独立 worktree，但不允许把裸仓库自身当工作树推送。
+        if forPush && (config.isEmpty || (gitDirectory == commonDirectory
+            && bareConfiguration(config,
+                                 allowBooleanAliases: true))) {
+            return nil
+        }
+        return (gitDirectory, commonDirectory)
+    }
+
+    private func isPushReference(_ head: String) -> Bool {
+        let reference = head.dropFirst(5)
+        return !reference.hasSuffix("/")
+            && !reference.contains("..")
+            && !reference.contains(where: { $0.isWhitespace })
     }
 
     private func ordinaryDirectory(_ url: URL) -> Bool {

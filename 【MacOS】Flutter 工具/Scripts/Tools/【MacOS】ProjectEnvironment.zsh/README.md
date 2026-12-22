@@ -18,15 +18,17 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：19（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 只供 source：共享项目环境读取、日志和 fzf 选择，不运行安装或业务入口。
+
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 只读取普通小型配置，不执行项目配置；日志过滤 ANSI 与 URL 凭据。
 
 `pe_await_input` 在交互终端等候用户输入时向配置窗口发送成对的 `setup.input` 事件。返回、取消或输入结束也恢复计时。事件只含状态，不记录输入。
 
 在 Flutter 项目配置窗口内，首行为「返回上一层」且搜索栏为空时，光标落在第二行，按回车才确认。按 ↑ 再回车或按 ← 可退回。退到当前步骤的根菜单外时，终端提示按回车重新进入 fzf。等待和重新选择期间计时保持暂停，Esc 或 Ctrl+C 仍可取消。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】ProjectEnvironment.zsh](./【MacOS】ProjectEnvironment.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 

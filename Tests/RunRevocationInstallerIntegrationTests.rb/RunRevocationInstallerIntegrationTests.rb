@@ -258,7 +258,7 @@ class RunRevocationInstallerIntegrationTests < Minitest::Test
   APP_ID = 'com.jobs.JobsRunAuthorizationRevoker'
 
   def test_selector_contains_revocation_once_next_to_ios
-    selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    selector = File.read(JobsSourceLayout.file(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     options = selector.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"(?:, icon: "[^"]+")?\)/)
     assert_equal [[KEY, '移除执行权限（chmod -x）']], options.select { |identifier, _| identifier == KEY }
     identifiers = options.map(&:first)

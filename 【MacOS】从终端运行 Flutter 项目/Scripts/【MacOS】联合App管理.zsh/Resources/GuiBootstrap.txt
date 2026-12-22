@@ -1,12 +1,77 @@
 #!/bin/zsh
 # 脚本自述：
 # - 脚本名称：FinderManagerGUI.zsh（管理面板启动支持库）。
-# - 核心用途：缓存编译原生面板，以固定身份、标准签名的 App 启动，供用户识别授权宿主。
+# - 核心用途：校验并启动独立工程的面板成品，也支持按需编译缓存面板。
 # - 影响范围：仅当前工程或明确缓存目录中的面板二进制与 App，不执行扩展安装、登记或删除。
 # - 运行提示：由管理入口 source；隐私授权须用户在系统设置中操作，不自动更改授权。
 # shell: zsh
 
-# 启动失败时在桌面显示错误；详情保留在本次独立启动日志中。
+# JOBS_SOURCE_LAYOUT_V1：源码同名包装与发布旧平铺目录分别解析，不改变运行时资源名。
+# 保留实际文件路径；只有源码同名包装才向上还原原资源目录。
+jobs_layout_directory() {
+  local file="${1:A}" directory="${1:A:h}" levels="${2:-0}"
+  [[ "${directory:t}" != "${file:t}" ]] || directory="${directory:h}"
+  while (( levels > 0 )); do
+    directory="${directory:h}"
+    levels=$((levels - 1))
+  done
+  print -r -- "$directory"
+}
+# 只取内容，不把源目录、文件名或时间戳写入缓存凭据。
+jobs_manager_digest() {
+  local digest
+  [[ -f "$1" && ! -L "$1" ]] || return 1
+  digest="$(/usr/bin/shasum -a 256 < "$1")" || return 1
+  print -r -- "${digest%% *}"
+}
+# 旧缓存没有凭据时只重编一次。源码与产物必须同时匹配。
+jobs_manager_cache_matches() {
+  local binary="$1" stamp="$1.sha256" actual
+  [[ -x "$binary" && -f "$stamp" && ! -L "$stamp" ]] || return 1
+  actual="$(jobs_manager_digest "$binary")" || return 1
+  [[ "$(<"$stamp")" == "$2 $actual" ]]
+}
+# 在暂存文件编译，编译或复核失败时保留原缓存。
+jobs_manager_compile_panel() {
+  local source="$1" binary="$2" source_hash="$3" stage temporary launch_log compiled_hash result=0
+  /bin/mkdir -p "${binary:h}" || return 1
+  launch_log="$(/usr/bin/mktemp "${TMPDIR:-/tmp}/JobsFinderManagerLaunch.XXXXXXXX")" || return 1
+  stage="$(/usr/bin/mktemp -d "${binary}.XXXXXXXX")" || {
+    jobs_manager_launch_error '无法创建面板暂存目录' "${binary:h}"
+    /bin/rm -f "$launch_log"
+    return 1
+  }
+  temporary="$stage/panel"
+  {
+    /usr/bin/xcrun swiftc -O "$source" -o "$temporary" > "$launch_log" 2>&1 || result=$?
+    if (( result != 0 )); then
+      jobs_manager_launch_error '管理面板编译失败，请检查 Xcode 命令行工具。启动日志' "$launch_log"
+      return "$result"
+    fi
+    compiled_hash="$(jobs_manager_digest "$temporary")" || return 1
+    [[ -x "$temporary" && "$(jobs_manager_digest "$source")" == "$source_hash" ]] || return 1
+    print -r -- "$source_hash $compiled_hash" > "$temporary.sha256" &&
+      /bin/mv -f "$temporary" "$binary" &&
+      /bin/mv -f "$temporary.sha256" "$binary.sha256" &&
+      jobs_manager_cache_matches "$binary" "$source_hash" || return 1
+    /bin/rm -f "$launch_log"
+  } always {
+    /bin/rm -f "$temporary" "$temporary.sha256"
+    /bin/rmdir "$stage"
+  }
+}
+# 公开面板与同步选择器使用同一份缓存，检查失败不能继续执行旧版本。
+jobs_manager_prepare_panel_binary() {
+  local source="$1" binary="$2" cache_dir="${2:h}" source_hash
+  if [[ -L "$cache_dir" || -L "$binary" || -L "$binary.sha256" || -d "$binary" || -d "$binary.sha256" ]]; then
+    jobs_manager_launch_error '管理面板缓存路径异常，保留原有文件。' "$cache_dir"
+    return 1
+  fi
+  source_hash="$(jobs_manager_digest "$source")" || return 1
+  jobs_manager_cache_matches "$binary" "$source_hash" ||
+    jobs_manager_compile_panel "$source" "$binary" "$source_hash"
+}
+# 启动失败时在桌面显示错误，详情保留在本次启动日志中。
 jobs_manager_launch_error() {
   local message="$1" details="${2:-}"
   print -u2 -r -- "$message${details:+：$details}"
@@ -67,20 +132,20 @@ jobs_manager_prepare_gui_app() {
   [[ -f "$binary" && -x "$binary" && ! -L "$binary" && -d "$cache_dir" && ! -L "$cache_dir" ]] || return 1
   if [[ -n "$icon" ]]; then
     jobs_manager_gui_icon_is_valid "$icon" || { print -u2 -r -- "管理面板图标缺失、无效或为链接：$icon"; return 1; }
-    icon_hash="$(/usr/bin/shasum -a 256 "$icon" | /usr/bin/awk '{print $1}')" || return 1
+    icon_hash="$(jobs_manager_digest "$icon")" || return 1
     [[ ${#icon_hash} == 64 ]] || return 1
   fi
   app="$cache_dir/Jobs右键菜单管理面板.app"
   if [[ -e "$app" || -L "$app" ]]; then
     jobs_manager_gui_app_is_owned "$app" || { print -u2 -r -- "拒绝覆盖非自有管理 App：$app"; return 1; }
   fi
-  source_hash="$(/usr/bin/shasum -a 256 "$binary" | /usr/bin/awk '{print $1}')" || return 1
+  source_hash="$(jobs_manager_digest "$binary")" || return 1
   [[ ${#source_hash} == 64 ]] || return 1
   if [[ -n "$icon" ]]; then
     [[ -f "$app/Contents/Resources/IconSource.sha256" && ! -L "$app/Contents/Resources/IconSource.sha256" &&
        "$(<"$app/Contents/Resources/IconSource.sha256")" == "$icon_hash" &&
        -f "$app/Contents/Resources/JobsFinderManager.icns" && ! -L "$app/Contents/Resources/JobsFinderManager.icns" &&
-       "$(/usr/bin/shasum -a 256 "$app/Contents/Resources/JobsFinderManager.icns" | /usr/bin/awk '{print $1}')" == "$icon_hash" &&
+       "$(jobs_manager_digest "$app/Contents/Resources/JobsFinderManager.icns")" == "$icon_hash" &&
        "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist" 2>/dev/null)" == JobsFinderManager.icns ]] || icon_matches=0
   fi
   if [[ -f "$app/Contents/Resources/BinarySource.sha256" && ! -L "$app/Contents/Resources/BinarySource.sha256" &&
@@ -119,34 +184,43 @@ jobs_manager_open_gui_app() {
   [[ "$wait_for_exit" != 1 ]] || open_arguments+=(-W)
   /usr/bin/open "${open_arguments[@]}" --env "JOBS_FINDER_RESPONSIBLE_APP=$app" "$app" --args "$@"
 }
+# 校验签名内的两份源文件指纹，避免复制目录或切换版本后仅凭时间戳误用旧面板。
+jobs_manager_project_app_matches() {
+  local app="$1" source="$2" icon="$3"
+  local main="${app:h}/FinderManagerProject/FinderManagerProject.swift"
+  local resources="$app/Contents/Resources"
+  [[ -f "$main" && ! -L "$main" && ! -L "$source" && ! -L "${app:h}" &&
+     -f "$resources/PanelSource.sha256" && ! -L "$resources/PanelSource.sha256" ]] &&
+    jobs_manager_gui_app_is_owned "$app" &&
+    jobs_manager_verify_gui_app "$app" 2>/dev/null &&
+    /usr/bin/cmp -s "$icon" "$resources/JobsFinderManager.icns" &&
+    /usr/bin/cmp -s "$resources/PanelSource.sha256" <(/usr/bin/shasum -a 256 < "$source" && /usr/bin/shasum -a 256 < "$main")
+}
 # 从同名 App 进入后台会话，首次编译失败也通过 GUI 告知用户。
 jobs_launch_finder_manager_gui() {
   local entry="$1" scope="$2" action="${3:-install}" gui_session="${4:-0}"
-  local entry_dir="${1:A:h:h}" source="" binary="" launch_log="" temporary="" compile_status=0
+  local entry_dir="$(jobs_layout_directory "$1" 1)" source="" binary=""
   local cache_dir="${JOBS_FINDER_MANAGER_CACHE_DIR:-$entry_dir/work}"
   [[ "$cache_dir" == /* ]] || { jobs_manager_launch_error '管理面板缓存目录必须是绝对路径。' "$cache_dir"; return 1; }
-  if [[ -f "$entry_dir/Scripts/SelectFinderExtensionFeatures.swift" ]]; then
+  local native="$entry_dir/管理面板/JobsFinderManager.app" host_app=""
+  if [[ -f "$entry_dir/管理面板/SelectFinderExtensionFeatures.swift" ]]; then
+    source="$entry_dir/管理面板/SelectFinderExtensionFeatures.swift"
+    binary="$cache_dir/SelectFinderExtensionFeatures"
+  elif [[ -f "$entry_dir/Scripts/SelectFinderExtensionFeatures.swift" ]]; then
     source="$entry_dir/Scripts/SelectFinderExtensionFeatures.swift"
     binary="$cache_dir/SelectFinderExtensionFeatures"
   else
     source="$entry_dir/Scripts/ManagementPanel.swift"
     binary="$cache_dir/ManagementPanel"
   fi
-  [[ -f "$source" ]] || { jobs_manager_launch_error '缺少随包的管理面板源码。' "$source"; return 1; }
+  [[ -f "$source" && ! -L "$source" ]] || { jobs_manager_launch_error '缺少随包的管理面板源码。' "$source"; return 1; }
   local icon="$entry_dir/Scripts/【MacOS】AppDeployment.zsh/Resources/JobsFinderManager.icns"
   jobs_manager_gui_icon_is_valid "$icon" || { jobs_manager_launch_error '缺少有效的随包管理面板图标。' "$icon"; return 1; }
-  if [[ ! -x "$binary" || "$source" -nt "$binary" ]]; then
-    launch_log="$(/usr/bin/mktemp "${TMPDIR:-/tmp/}JobsFinderManagerLaunch.XXXXXXXX")" || return 1
-    /bin/mkdir -p "${binary:h}" || { jobs_manager_launch_error '无法建立管理面板缓存目录。' "${binary:h}"; return 1; }
-    temporary="$(/usr/bin/mktemp "${binary}.XXXXXXXX")" || return 1
-    /usr/bin/xcrun swiftc -O "$source" -o "$temporary" > "$launch_log" 2>&1
-    compile_status=$?
-    if (( compile_status != 0 )); then
-      /bin/rm -f "$temporary"
-      jobs_manager_launch_error '管理面板编译失败，请检查 Xcode 命令行工具。启动日志：' "$launch_log"
-      return "$compile_status"
-    fi
-    /bin/mv -f "$temporary" "$binary" || { jobs_manager_launch_error '无法保存管理面板。' "$binary"; return 1; }
+  if [[ "$gui_session" == 1 && -z "${JOBS_FINDER_MANAGER_CACHE_DIR:-}" && "${source:h}" == "${native:h}" ]] &&
+     jobs_manager_project_app_matches "$native" "$source" "$icon"; then
+    host_app="$native"
+  else
+    jobs_manager_prepare_panel_binary "$source" "$binary" || return $?
   fi
   local arguments=(--manager "$entry" --action "$action" --install-location "${JOBS_FINDER_INSTALL_LOCATION:-build}")
   if [[ "${JOBS_FINDER_CLEANUP_BUILD_PRODUCTS:-0}" == 1 ]]; then
@@ -155,11 +229,12 @@ jobs_launch_finder_manager_gui() {
     arguments+=(--no-cleanup-build-products)
   fi
   [[ -z "$scope" ]] || arguments+=(--scope "$scope")
-  local host_app=""
-  host_app="$(jobs_manager_prepare_gui_app "$binary" "$cache_dir" "$icon")" || {
-    jobs_manager_launch_error '无法准备可授权的管理面板 App，原缓存 App 已保留。' "$cache_dir"
-    return 1
-  }
+  if [[ -z "$host_app" ]]; then
+    host_app="$(jobs_manager_prepare_gui_app "$binary" "$cache_dir" "$icon")" || {
+      jobs_manager_launch_error '无法准备可授权的管理面板 App，原缓存 App 已保留。' "$cache_dir"
+      return 1
+    }
+  fi
   export JOBS_FINDER_RESPONSIBLE_APP="$host_app"
   if [[ "$gui_session" == 1 ]]; then
     jobs_manager_open_gui_app "$host_app" "${JOBS_FINDER_GUI_WAIT:-0}" "${arguments[@]}" || {

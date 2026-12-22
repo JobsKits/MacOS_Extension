@@ -3,7 +3,7 @@
 # - 脚本名称：ManageFlutterVersion.zsh。
 # - 核心用途：只对指定 Flutter 项目，通过 fzf 选择历史或最新版本，再由 FVM 安装 / 切换。
 # - 影响范围：经确认后准备缺失工具、FVM 缓存、目标 .fvmrc / .fvm 及 FVM 管理的 IDE / 忽略配置。
-# - 运行提示：先阅读自述并回车；依赖安装另行确认，最终确认菜单默认返回，明确选择后执行版本安装 / 切换；Ctrl+C 随时取消。
+# - 运行提示：先阅读自述并回车；依赖安装另行确认，版本清单按回车选择，最终安装或切换按空格确认。← 逐层返回自述，Esc 或 Ctrl+C 取消。
 
 # JOBS_SOURCE_LAYOUT_V1：源码同名包装与发布旧平铺目录分别解析，不改变运行时资源名。
 # 保留实际文件路径；只有源码同名包装才向上还原原资源目录。
@@ -807,6 +807,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -2661,6 +2663,7 @@ show_script_intro_and_wait() {
     fm_intro_line body '3、最终确认后可能修改目标 .fvmrc、.fvm、.gitignore、VSCode 配置及 FVM 缓存；跳过 pub get，不修改全局 SDK / Shell 配置 / 网络代理。'
     fm_intro_line body '4、版本清单按出口地区选路，不可达时尝试备用清单、FVM 内置接口。SDK 制品单独测速。'
     fm_intro_line body '5、日志和配置快照保留在系统临时目录 JobsFlutterVersionMgr.*；Ctrl+C 取消，fzf 按 Esc 退出。'
+    fm_intro_line body '版本清单按回车选择，最终安装或切换按空格确认。← 逐层返回自述，Esc 或 Ctrl+C 取消。'
     fm_validate_invocation "$@"
     fm_intro_line body "目标目录：$FM_PROJECT"
     [[ -t 0 && -t 1 ]] || { print -u2 -r -- '✖ 需要可交互 Terminal；没有 TTY，已停止。'; exit 1; }
@@ -3331,7 +3334,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='start:pos(2),up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -3374,7 +3377,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -3402,8 +3405,9 @@ jobs_fzf_pick() {
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
+  local confirm_key='' force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
   [[ "$level" != confirm-root ]] || confirm_root=1
+  [[ "$level" != confirm-child ]] || confirm_key=space,
   if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
@@ -3416,7 +3420,9 @@ jobs_fzf_pick() {
     fi
   else
     menu+=($'B\t← 返回上一层')
+    [[ -n "$JOBS_FZF_QUERY" ]] || bindings="start:pos(2),$bindings"
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
+    [[ -z "$confirm_key" ]] || header='空格确认安装 / 切换；← 返回上一层；Esc / Ctrl+C 取消'
   fi
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
@@ -3425,7 +3431,7 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
+      --bind="$bindings" --expect=${confirm_key}left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -3441,6 +3447,7 @@ jobs_fzf_pick() {
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
+  if [[ -n "$confirm_key" && "$key" != space && "$record" == D<->$'\t'* ]]; then return 21; fi
   key="${record%%$'\t'*}"
   [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
@@ -3669,7 +3676,7 @@ fm_select_version() {
     local -a channels=($'stable\t稳定版（默认）' $'beta\t预发布' $'dev\t历史开发版' $'all\t全部渠道' $'cached\t仅本机缓存') versions=()
     while true; do
         if (( FM_ONLINE && ! resume_version )); then
-            jobs_fzf_menu '渠道（stable 排首位）' root "${channels[@]}" || return $?
+            jobs_fzf_menu '渠道（stable 排首位）' child "${channels[@]}" || return $?
             FM_CHANNEL="${JOBS_FZF_SELECTED%%$'\t'*}"
         elif (( ! FM_ONLINE )); then
             FM_CHANNEL=cached
@@ -3685,10 +3692,8 @@ fm_select_version() {
         fm_list_has_rows "$rows" || { fm_log '当前渠道没有匹配版本。'; (( FM_ONLINE )) && continue; return 1; }
         versions=("${(@f)$(<"$rows")}")
         result=0
-        local level=root
-        (( ! FM_ONLINE )) || level=child
-        jobs_fzf_menu "Flutter：$channel_label" "$level" "${versions[@]}" || result=$?
-        (( result != 20 )) || continue
+        jobs_fzf_menu "Flutter：$channel_label" child "${versions[@]}" || result=$?
+        (( result != 20 || ! FM_ONLINE )) || continue
         (( result == 0 )) || return "$result"
         selection="$JOBS_FZF_SELECTED"
         break
@@ -3715,7 +3720,7 @@ fm_report_cache_state() {
         fm_log 'ℹ 目标版本未在本机缓存：FVM 会先下载并初始化 SDK；下载或初始化失败时，脚本会把 .fvmrc 对齐回项目真实状态。'
     fi
 }
-# 展示具体改动再确认；回车执行安装 / 切换，任意非空输入取消。
+# 展示具体改动再确认；按空格确认安装 / 切换，避免连续回车触发写入。
 fm_confirm_project_change() {
     local answer=""
     fm_log '━━━━━━━━━━ 即将安装 / 切换 ━━━━━━━━━━'
@@ -3734,9 +3739,11 @@ fm_confirm_project_change() {
     fi
     fm_log 'ℹ 切换完成后需另行执行 fvm flutter pub get 检查依赖兼容。'
     local result=0
-    jobs_fzf_pick '确认安装 / 切换本项目 SDK（默认返回；↓ 选择安装或切换）' confirm-child \
-        "安装 / 切换到 $FM_SELECTED" || result=$?
-    return "$result"
+    while true; do
+        result=0
+        jobs_fzf_pick '确认安装 / 切换本项目 SDK（按空格确认）' confirm-child "安装 / 切换到 $FM_SELECTED" || result=$?
+        (( result == 21 )) || return "$result"
+    done
 }
 # 保存可检查的原配置，再合并精确目标自身配置，防止 FVM 向上选中父项目。
 fm_prepare_project_config() {
@@ -3848,6 +3855,7 @@ fm_select_and_apply_version() {
         result=0
         fm_select_version "$resume_version" || result=$?
         resume_version=0
+        if (( result == 20 )); then show_script_intro_and_wait --project "$FM_PROJECT"; continue; fi
         if (( result == 130 )); then fm_log 'ℹ 已取消，项目版本配置未变更。'; return 0; fi
         (( result == 0 )) || return "$result"
         result=0

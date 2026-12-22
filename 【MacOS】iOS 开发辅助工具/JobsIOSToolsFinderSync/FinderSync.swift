@@ -8,6 +8,24 @@
 import AppKit
 import FinderSync
 
+private extension NSMenu {
+
+    @discardableResult
+    func byAddFinderGroup(_ children: NSMenu) -> Self {
+        autoenablesItems = false
+        let group = NSMenuItem.make(title: children.title,
+                                    action: nil,
+                                    keyEquivalent: "") {
+            $0.bySubmenu(children)
+        }
+        // AppKit 关联子菜单时会自动填入 submenuAction:，Finder 组名只负责展开。
+        group.action = nil
+        group.target = nil
+        addItem(group)
+        return self
+    }
+}
+
 // Each Finder extension carries the resolver so it can still build independently.
 private extension FinderSync {
 
@@ -96,16 +114,16 @@ final class FinderSync: FIFinderSync {
         }
         let menu = NSMenu.make(title: "")
         let tools = NSMenu.make(title: "🧑‍💻 iOS 开发辅助工具")
-        let group = NSMenuItem.make(title: tools.title, action: nil, keyEquivalent: "") {
-            $0.bySubmenu(tools)
-        }
-        menu.byAddItem(group)
+        menu.byAddFinderGroup(tools)
         for action in actions {
             let item = NSMenuItem.make(title: action.title, action: #selector(performAction(_:)), keyEquivalent: "") {
                 $0.byTarget(self)
             }
             // tag 只传固定动作和菜单种类，路径在点击时重新读取。
             let context = menuKind == .contextualMenuForSidebar ? 2 : (menuKind == .contextualMenuForItems ? 1 : 0)
+            #if JOBS_ORDERED_FINDER_MENU
+            item.identifier = NSUserInterfaceItemIdentifier(action == .podInstall ? "pod_install" : action.rawValue)
+            #endif
             item.tag = IOSToolsAction.allCases.firstIndex(of: action)! * 3 + context
             tools.byAddItem(item)
         }

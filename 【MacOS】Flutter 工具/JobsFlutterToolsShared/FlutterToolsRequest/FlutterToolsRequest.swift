@@ -68,6 +68,22 @@ enum FlutterToolsAction: String, CaseIterable {
     case harmonyDoctor = "harmony-doctor"
     case cleanBuildArtifacts = "clean-build-artifacts"
     case maintenance
+    case maintainGlobal = "maint-global"
+    case maintainClean = "maint-clean"
+    case maintainIOS = "maint-ios"
+    case maintainAndroid = "maint-android"
+    case maintainHarmony = "maint-ohos"
+    case maintainWeb = "maint-web"
+    case maintainMacOS = "maint-macos"
+    case maintainWindows = "maint-windows"
+    case maintainLinux = "maint-linux"
+    case maintainCleanGet = "maint-clean-get"
+    case maintainGet = "maint-get"
+    case maintainUpgrade = "maint-upgrade"
+    case maintainRepair = "maint-repair"
+    case maintainPub = "maint-pub"
+    case maintainGradle = "maint-gradle"
+    case maintainSDK = "maint-sdk"
     case repairNamespace = "repair-namespace"
     case repairAndroid = "repair-android"
     case repairImports = "repair-imports"
@@ -195,6 +211,38 @@ enum FlutterToolsAction: String, CaseIterable {
             return "🗑️ 清理当前 Flutter 项目构建产物"
         case .maintenance:
             return "♻️ 依赖与缓存维护"
+        case .maintainGlobal:
+            return "🗑️ 清空全局缓存（flutter pub cache clean）"
+        case .maintainClean:
+            return "🧹 清理构建产物（flutter clean）"
+        case .maintainIOS:
+            return "🍏 清理 iOS 构建产物"
+        case .maintainAndroid:
+            return "🤖 清理 Android 构建产物"
+        case .maintainHarmony:
+            return "🕊️ 清理鸿蒙构建产物"
+        case .maintainWeb:
+            return "🌐 清理 Web 构建产物"
+        case .maintainMacOS:
+            return "💻 清理 macOS 构建产物"
+        case .maintainWindows:
+            return "🪟 清理 Windows 构建产物"
+        case .maintainLinux:
+            return "🐧 清理 Linux 构建产物"
+        case .maintainCleanGet:
+            return "♻️ 清理构建产物后拉取依赖（flutter clean → flutter pub get）"
+        case .maintainGet:
+            return "📥 刷新依赖（flutter pub get）"
+        case .maintainUpgrade:
+            return "⬆️ 升级项目依赖（pub upgrade --major-versions）"
+        case .maintainRepair:
+            return "🛠️ 修复全局缓存（flutter pub cache repair）"
+        case .maintainPub:
+            return "📦 清理 Pub 共享下载缓存（多个项目共用的下载包）"
+        case .maintainGradle:
+            return "🧱 清理 Gradle 共享缓存（多个项目共用的构建依赖）"
+        case .maintainSDK:
+            return "🧰 清理 FVM SDK 共享缓存（同版本项目共用，含 Dart SDK）"
         case .repairNamespace:
             return "🏷️ 修复 Flutter 插件 namespace"
         case .repairAndroid:
@@ -232,7 +280,20 @@ enum FlutterToolsAction: String, CaseIterable {
     static let packaging: [Self] = [.packageIOS, .packageAndroid, .packageHarmony]
     static let doctors: [Self] = [.sdkVersion, .nativeDoctor, .harmonyDoctor, .androidDoctor, .iosDoctor, .webDoctor, .macosDoctor, .windowsDoctor, .linuxDoctor]
     static let repairs: [Self] = [.repairAndroid, .repairImports, .repairNamespace, .repairPackageImports]
-    static let cleaning: [Self] = [.cleanBuildArtifacts, .maintenance]
+    static let cleaning: [Self] = [
+        .maintainGlobal, .maintainClean, .maintainIOS, .maintainAndroid,
+        .maintainHarmony, .maintainWeb, .maintainMacOS, .maintainWindows, .maintainLinux,
+        .maintainCleanGet, .maintainGet, .maintainUpgrade, .maintainRepair,
+        .maintainPub, .maintainGradle, .maintainSDK
+    ]
+
+    // 维护命令共用原安装开关，既有配置和旧版 URL 继续生效。
+    var installationFeature: Self {
+        if self == .maintainClean {
+            return .cleanBuildArtifacts
+        }
+        return Self.cleaning.contains(self) ? .maintenance : self
+    }
 }
 
 enum FlutterToolsRequest {
@@ -253,6 +314,9 @@ enum FlutterToolsRequest {
     }
 
     static func menuTitle(from requestURL: URL) -> String? {
+        if let action = action(from: requestURL), FlutterToolsAction.cleaning.contains(action) {
+            return action.title
+        }
         let items = URLComponents(url: requestURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
         return validatedTitle(items.first(where: { $0.name == "title" })?.value)
     }

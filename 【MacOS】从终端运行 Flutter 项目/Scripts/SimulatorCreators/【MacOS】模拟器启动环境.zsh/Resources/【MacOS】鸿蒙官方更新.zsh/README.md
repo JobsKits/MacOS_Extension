@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 内部模块供模拟器启动环境加载，在下载旧版工具之前核验 [**HarmonyOS**](https://developer.huawei.com/consumer/cn/) 官方兼容正式版本。只查询版本和归档元数据，不下载 SDK 归档、不安装工具、不读取浏览器 Cookie，不修改工程或全局配置。
 
 ## 一、<span id="api">调用与结果</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
@@ -38,6 +40,6 @@ jobs_sim_harmony_official_update "$current_clt_version" "$empty_receipt" "$actua
 - 公开正文可匿名读取；下载目录或归档可能要求华为账号、实名及本人协议确认。当前匿名调用返回 `90910011` 时，明确报告缺少官方认证，不把它当作无更新、网络瞬断或可无限自动重试的下载错误。
 - 仅在浏览器登录不会给本模块匿名请求添加 CSRF，原样重试不保证成功；模块不读取用户浏览器凭据、不自动签署协议。需要获取新归档但未取得完整官方元数据时，本轮保持未就绪。
 - 每次 HTTP 最多 30 秒，外层等待最多 40 秒；解析最多 20 秒。DNS／连接失败、断流、超时、HTTP 408／425／429／5xx 仅重试元数据请求，以 1 秒起、最多 30 秒的可取消退避持续获取；不重放归档安装、创建或启动。401／403、证书与其它配置错误、普通 HTML 登录页、缺字段、认证返回及半成品元数据立即停止。
-- 原始正文、目录、下载响应、请求及 HTTP 状态保存在 `$LOG_FILE.harmony-official.*`，不清空失败证据。隔离测试位于 `MacOS@Extension/【MacOS】从终端运行 Flutter 项目/Tests/HarmonyOfficialUpdateTests.rb/`；从该测试目录执行 `ruby ./HarmonyOfficialUpdateTests.rb`。测试使用假 HTTP 和实际系统 JXA，覆盖健康现有版本、更新正向路径、网络恢复与取消、授权阻塞、版本与架构错误、来源及摘要检查；不下载或安装真实 SDK。
+- 原始正文、目录、下载响应、请求及 HTTP 状态保存在 `$LOG_FILE.harmony-official.*`，不清空失败证据。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

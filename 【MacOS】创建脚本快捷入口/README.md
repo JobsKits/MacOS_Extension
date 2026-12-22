@@ -22,7 +22,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-在 [**macOS Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 中，对内含同名脚本的 `.command` 文件夹右键，选择 **创建脚本快捷入口…**，即可在文件夹旁生成可双击运行的 `.command` 转发脚本。此功能由 Jobs 维护，使用独立功能标识 `command-shortcut-create`，可通过总面板或本包管理入口单独安装、更新和卸载。
+> 当前总行数：82（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+在 [**macOS Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 中，对内含同名脚本的 `.command` 文件夹右键，选择 **创建脚本快捷入口…**，即可在文件夹旁生成可双击运行的 `.command` 转发脚本。
+
+## 一、<span id="usage">使用方式</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+此功能由 Jobs 维护，使用独立功能标识 `command-shortcut-create`，可通过总面板或本包管理入口单独安装、更新和卸载。
 
 例如，选中 `split.command/`，其内部须有 `split.command` 普通脚本文件；创建后结构如下：
 
@@ -35,8 +41,6 @@
 ```
 
 入口是普通文本脚本，使用相对路径执行 `./split.command/split.command`，传递所有参数并保留真实退出码。它与 macOS 系统“制作替身”不同，也不是符号链接；生成时不执行内部业务脚本。入口与功能文件夹一起移动后仍可使用；只移动入口、或给功能文件夹 / 内部脚本改名，会导致配套路径失效。
-
-## 一、<span id="usage">使用方式</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 1、双击 [管理脚本快捷入口 Finder 扩展](./【MacOS】管理脚本快捷入口Finder扩展.command)，或打开旁边同名 [GUI App](./【MacOS】管理脚本快捷入口Finder扩展.app)。选择“安装 / 更新”，勾选“创建脚本快捷入口”，点击操作按钮。
 

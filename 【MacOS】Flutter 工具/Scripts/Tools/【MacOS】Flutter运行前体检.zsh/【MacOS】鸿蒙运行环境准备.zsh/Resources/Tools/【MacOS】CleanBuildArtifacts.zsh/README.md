@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：14（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 本功能随包原生 Shell 工具。按原有参数与调用协议执行，资源以自身来源位置定位；被 source 的库只提供原有定义或显式初始化，不接管调用者的交互和终端。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
@@ -25,6 +27,8 @@
 实际源码：[./【MacOS】CleanBuildArtifacts.zsh](./【MacOS】CleanBuildArtifacts.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 
 解释器为系统 `/bin/zsh`。独立交互入口保留原自述、确认和日志；后台 worker、转发器和 source 库遵守其原调用协议。需要 SDK、Xcode、Dart 或其它工具的能力继续按原入口检查，目录包装不新增 Python / Node / Ruby 业务依赖。
+
+只读识别使用 `--detect`，预览使用 `--dry-run`。Android 模块须有 Gradle 配置，并声明 Android 插件或具备同模块的 `src/main/AndroidManifest.xml`。注释、字符串示例、同前缀的其它插件及经链接访问的清单均不作为识别依据。
 
 仅检查语法：
 

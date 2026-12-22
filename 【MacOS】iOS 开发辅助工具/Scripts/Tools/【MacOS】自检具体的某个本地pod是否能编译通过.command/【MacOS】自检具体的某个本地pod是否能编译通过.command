@@ -539,6 +539,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -926,9 +928,7 @@ jobs_prompt_tee() {
 
 jobs_intro_style() {
   local intro_color=0
-  if [ -t 1 ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
-     [ -z "${NO_COLOR+x}" ] && [ "${PLAIN_OUTPUT:-0}" != 1 ] &&
-     [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]; then
+  if [ -t 1 ] && jobs_prompt_color_ready; then
     intro_color=1
   fi
   /usr/bin/awk -v color="$intro_color" -v role="${1:-body}" '
@@ -1507,10 +1507,10 @@ ensure_pod_command() {
 
     echo ""
     warm_echo "是否升级 CocoaPods？"
-    jobs_prompt_output gray_echo "• 直接回车：跳过升级"
-    jobs_prompt_output gray_echo "• 输入任意字符后回车：执行 sudo gem install cocoapods"
+    jobs_prompt_output --question gray_echo "• 直接回车：跳过升级"
+    jobs_prompt_output --question gray_echo "• 输入任意字符后回车：执行 sudo gem install cocoapods"
     { close_trace_noise; } >/dev/null 2>&1
-    /usr/bin/printf "👉 请选择："
+    jobs_prompt_output --question /usr/bin/printf "👉 请选择："
     {
         local choice_text
         local __TRIMMED_INPUT_VALUE
@@ -1798,20 +1798,20 @@ ask_for_workspace_root() {
 
     while true; do
         echo ""
-        highlight_echo "请输入本地 Pod 根目录地址"
+        jobs_prompt_output --question highlight_echo "请输入本地 Pod 根目录地址"
         gray_echo "示例：/Users/jobs/Developer/Pods"
         gray_echo "也可以直接把 Finder 里的目录拖进终端窗口。"
 
         if [[ -n "$cached_workspace_root" ]]; then
             gray_echo "已记住：${cached_workspace_root}"
-            jobs_prompt_output gray_echo "直接回车：沿用历史目录"
-            jobs_prompt_output gray_echo "输入新路径后回车：更改并记住新目录"
+            jobs_prompt_output --question gray_echo "直接回车：沿用历史目录"
+            jobs_prompt_output --question gray_echo "输入新路径后回车：更改并记住新目录"
         else
             gray_echo "首次使用时不能为空；请输入本地 Pod 根目录。"
         fi
 
         { close_trace_noise; } >/dev/null 2>&1
-        /usr/bin/printf "👉 本地 Pod 根目录："
+        jobs_prompt_output --question /usr/bin/printf "👉 本地 Pod 根目录："
 
         {
             local __NORMALIZED_INPUT_DIR=""
@@ -1922,7 +1922,7 @@ ask_for_target_pod_name() {
     fi
     while true; do
         echo ""
-        highlight_echo "请输入需要自检的 Pod 名"
+        jobs_prompt_output --question highlight_echo "请输入需要自检的 Pod 名"
         gray_echo "示例：JobsSuspend"
         { close_trace_noise; } >/dev/null 2>&1
         /usr/bin/printf "👉 Pod 名："
@@ -2095,11 +2095,11 @@ ask_next_pod_action() {
         echo ""
         print_divider
         highlight_echo "本次 Pod 自检已结束"
-        jobs_prompt_output gray_echo "直接回车：继续检查同一根目录下的下一个 Pod"
-        jobs_prompt_output gray_echo "输入 r 后回车：重新选择本地 Pod 根目录"
-        jobs_prompt_output gray_echo "输入 q 后回车：退出工具"
+        jobs_prompt_output --question gray_echo "直接回车：继续检查同一根目录下的下一个 Pod"
+        jobs_prompt_output --question gray_echo "输入 r 后回车：重新选择本地 Pod 根目录"
+        jobs_prompt_output --question gray_echo "输入 q 后回车：退出工具"
         { close_trace_noise; } >/dev/null 2>&1
-        /usr/bin/printf "👉 请选择："
+        jobs_prompt_output --question /usr/bin/printf "👉 请选择："
 
         {
             ASK_NEXT_POD_ANSWER=""

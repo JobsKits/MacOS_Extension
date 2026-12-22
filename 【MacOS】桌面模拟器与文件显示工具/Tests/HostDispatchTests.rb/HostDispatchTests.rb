@@ -256,7 +256,7 @@ class DesktopHostDispatchTests < Minitest::Test
       assert status.success?, output
       output, status = Open3.capture2e(binary)
       assert status.success?, output
-      assert_includes output, 'PASS: 12 desktop host assertions'
+      assert_includes output, 'PASS: 14 desktop host assertions'
     end
   end
 
@@ -319,6 +319,17 @@ class DesktopHostDispatchTests < Minitest::Test
       waitForCallbacks()
       expect(Operations.actions.last == .hiddenFiles, "separate explicit desired state remains usable")
       expect(DesktopAlert.count == 3, "invalid request and executor failure both surface")
+      Operations.fails = false
+      DesktopMenuConfiguration.enabled = [.repairHarmony]
+      let project = DesktopMenuRequest(action: .repairHarmony, projectLanguage: "zh-Hans")
+      delegate.application(NSApplication.shared, open: [project.url!])
+      deliverAppleEvent(project.url!, to: delegate)
+      waitForCallbacks()
+      expect(Operations.actions.count == 8 && Operations.actions.last == .repairHarmony, "project action executed once")
+      DesktopMenuConfiguration.enabled = []
+      delegate.application(NSApplication.shared, open: [project.url!])
+      waitForCallbacks()
+      expect(Operations.actions.count == 8 && DesktopAlert.count == 4, "project requests obey host configuration")
       print("PASS: \(checks) desktop host assertions")
     SWIFT
   end

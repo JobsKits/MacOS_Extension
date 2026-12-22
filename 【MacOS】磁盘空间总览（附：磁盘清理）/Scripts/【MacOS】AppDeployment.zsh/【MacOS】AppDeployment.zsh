@@ -57,10 +57,13 @@ jobs_deployment_mark_app_management_blocked() (
 jobs_deployment_error() {
   local displayed="$*"
   if [[ -t 2 && -z ${NO_COLOR+x} && ${TERM:-dumb} != dumb && ${PLAIN_OUTPUT:-0} != 1 &&
-        ${IS_SOURCETREE_RUNTIME:-0} != 1 && $displayed =~ '退出码 (-?[0-9]+)' ]]; then
+        ${IS_SOURCETREE_RUNTIME:-0} != 1 ]] &&
+        ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE '^(SOURCETREE|SOURCE_TREE)' >/dev/null &&
+        [[ $displayed =~ '退出码 (-?[0-9]+)' ]]; then
     local number="$match[1]" shade=$'\033[1;31m'
     [[ "$number" != 0 ]] || shade=$'\033[1;32m'
-    displayed="${displayed/退出码 $number/退出码 $shade$number$'\033[0m'}"
+    local restore_style=$'\033[0m'
+    displayed="${displayed/退出码 $number/退出码 $shade$number$restore_style}"
   fi
   print -u2 -r -- "✖ App 部署：$displayed"
   if [[ "$*" == *'Operation not permitted'* || "$*" == *EPERM* ]] && [[ "$*" == *.app* || "$*" == *_CodeSignature* ]]; then

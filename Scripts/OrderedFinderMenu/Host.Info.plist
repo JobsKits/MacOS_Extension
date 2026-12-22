@@ -8,6 +8,19 @@
     <string>JobsOrderedFinderMenu</string>
     <key>CFBundleName</key>
     <string>JobsOrderedFinderMenu</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.jobs.finderextensions.orderedmenu.groups</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>jobs-ordered-menu</string>
+            </array>
+        </dict>
+    </array>
+    <key>NSAccessibilityUsageDescription</key>
+    <string>让 Finder 中的 Jobs 右键分组在点击标题后保持展开。只核对 Finder 的分组，不记录输入。</string>
     <key>CFBundleDisplayName</key>
     <string>Jobs Finder 菜单</string>
     <key>CFBundlePackageType</key>
@@ -18,10 +31,20 @@
     <string>1</string>
     <key>JobsSupportsMermaidExport</key>
     <true/>
+    <key>JobsSupportsGitInitializer</key>
+    <true/>
+    <key>JobsSupportsGitHubCreator</key>
+    <true/>
+    <key>JobsSupportsGitHubSync</key>
+    <true/>
+    <key>JobsSupportsGitFilter</key>
+    <true/>
     <key>JobsSupportsReadmeOpener</key>
     <true/>
     <key>JobsOrderedFinderMenuVersion</key>
     <integer>1</integer>
+    <key>JobsLanguageToolsProvider</key>
+    <true/>
     <key>JobsFrontendToolsProvider</key>
     <true/>
     <key>JobsFrontendToolsLeafProvider</key>

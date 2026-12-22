@@ -8,7 +8,7 @@
 import Foundation
 import Darwin
 
-/// 模拟器入口只属于系统桌面的空白菜单，选中项目或普通文件夹时不提供。
+/// 背景菜单只认系统桌面，单选工程由 SimulatorProject 单独判断。
 enum DesktopMenuContext {
     static var desktopURLs: [URL] {
         var directories = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)

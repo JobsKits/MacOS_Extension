@@ -14,6 +14,7 @@
 - [四、版本查询与选择](#jobs-toc-heading-5)
 - [五、安装 / 切换与结果](#jobs-toc-heading-6)
 - [六、日志、故障与验证](#jobs-toc-heading-7)
+- [七、安装管理与清理参数](#%E5%AE%89%E8%A3%85%E7%AE%A1%E7%90%86%E4%B8%8E%E6%B8%85%E7%90%86%E5%8F%82%E6%95%B0)
 
 </details>
 <!-- jobs-toc:end -->
@@ -22,11 +23,13 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-**SDK 获取策略：** 必需 SDK 的下载、安装中的网络获取及 Flutter 首次启动补齐 Dart / 引擎组件，默认失败自动持续重试，直到成功或用户按 Ctrl+C / 结束进程；不再询问是否重试，也不设次数或总时长上限。退避默认为 2、4、8、16、30 秒；`JOBS_SDK_RETRY_DELAY` / `JOBS_SDK_RETRY_MAX_DELAY` 可配置。保留工具原生进度与已有缓存，每次获取输出追加保存到原日志旁的 `.attempts.log`；版本选择、真正的许可证 / 权限操作及原始入口确认保留。确定的权限、磁盘、架构、参数或不存在版本错误直接说明原因并停止；项目构建与代码生成失败不整体重放。`--check` / `--help` 继续只读。
+> 当前总行数：101（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-[ManageExtension.zsh](./【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh) 是本功能的内部管理器，由上级 `.command` 启动器唤起的独立 App 调用；启动器结束后，安装 / 卸载确认、逐项状态和实时日志都在 GUI 内处理。正常使用从上级管理入口进入，后台非交互参数仅由面板提交已确认的计划。
+`./【MacOS】ManageFlutterVersion.zsh/【MacOS】ManageFlutterVersion.zsh` 是 Finder“安装 / 切换 Flutter SDK（FVM）”的终端业务入口。
 
-`./【MacOS】ManageFlutterVersion.zsh/【MacOS】ManageFlutterVersion.zsh` 是 Finder“安装 / 切换 Flutter SDK（FVM）”的终端业务入口。先确认指定文件夹自身是 [**Flutter**](https://flutter.dev/) 项目，再检查工具链，通过 [**fzf**](https://formulae.brew.sh/formula/fzf) 选择历史或最新 SDK，最后使用 [**FVM**](https://fvm.app) 安装 / 切换精确版本。FVM 是电脑上的工具，每个项目通过自己的 `.fvmrc` 固定 SDK。
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、目录与调用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+先确认指定文件夹自身是 [**Flutter**](https://flutter.dev/) 项目，再检查工具链，通过 [**fzf**](https://formulae.brew.sh/formula/fzf) 选择历史或最新 SDK，最后使用 [**FVM**](https://fvm.app) 安装 / 切换精确版本。FVM 是电脑上的工具，每个项目通过自己的 `.fvmrc` 固定 SDK。
 
 ```zsh
 /bin/zsh ./ManageFlutterVersion.zsh \
@@ -42,22 +45,6 @@
 | 安装 / 切换 | 展示“当前 → 目标”和文件影响；直接回车执行，任意非空输入取消。 |
 | 依赖解析 | 传入 `--skip-pub-get`；SDK 就绪后可另行运行 `fvm flutter pub get`。 |
 | 离线回退 | 三个清单来源都失败时，只列 API 标记已初始化且 Flutter / 内置 Dart 文件可执行的精确版本缓存；最新版本明确未知。 |
-
-
-**安装位置参数：** 总 worker 与单功能 worker 接受 `--install-location build|applications`，非交互调用默认 `build`。GUI 首次打开默认使用应用程序中的联合 App，并勾选安装成功后清理；显式参数或环境设置优先，用户可在面板手动取消。GUI 将“使用「应用程序」文件夹安装 / 卸载”的勾选状态作为明确参数传入，执行期间锁定该选择。不勾选时登记本地构建目录，勾选后通过[部署库](./【MacOS】AppDeployment.zsh/README.md)将完整签名功能模块收进 `/Applications/Jobs自定义右键菜单.app` 再登记；构建器始终写原来的构建目录。缺少目录写权限、同名 App 身份不符、复制或签名校验失败均报告失败，不隐式切回另一位置。
-
-可选布尔参数 `--cleanup-build-products` 仅接受 `--action install --install-location applications`，其它组合在业务前报错。非交互 worker 默认不清理；GUI 首次打开默认勾选应用程序路线与安装成功后清理，用户可手动取消。UI 仅在应用程序安装模式显示自动清理选项，切换到卸载时隐藏但保留当前清理选择，返回安装时恢复；切换至构建目录才清空，切回应用程序路线不恢复旧勾选。成功提交之后才核验并清理该模块本轮 DerivedData，清理错误进入日志而不回滚已成功安装的联合 App。
-
-安装 / 更新切换登记位置而保留其它位置文件；卸载只处理本次位置，缺失副本不改另一位置的功能配置。共享宿主最后一叶移除后才注销并删除该模块，联合 App 中最后一个模块移除后才删除 `Jobs自定义右键菜单.app`。原有 SDK、业务文件与源码不删除。未使用 `--manager` 的旧选择预览模式保持原计划格式，不提供位置复选框。
-
-
-**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
-
-安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
-
-**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、目录与调用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 ```text
 ./
@@ -92,6 +79,8 @@ dependencies:
 `.fvmrc`、`.fvm`、`.gitignore`、VSCode 配置、旧版 FVM 配置、`.fvm/version`、`.fvm/release`、`.fvm/versions` 容器和目标 `*.code-workspace` 若是符号链接则停止；FVM 自己生成的 SDK 链接属于正常结构。
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、工具链体检 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+**SDK 获取策略：** 必需 SDK 的下载、安装中的网络获取及 Flutter 首次启动补齐 Dart / 引擎组件，默认失败自动持续重试，直到成功或用户按 Ctrl+C / 结束进程；不再询问是否重试，也不设次数或总时长上限。退避默认为 2、4、8、16、30 秒；`JOBS_SDK_RETRY_DELAY` / `JOBS_SDK_RETRY_MAX_DELAY` 可配置。保留工具原生进度与已有缓存，每次获取输出追加保存到原日志旁的 `.attempts.log`；版本选择、真正的许可证 / 权限操作及原始入口确认保留。确定的权限、磁盘、架构、参数或不存在版本错误直接说明原因并停止；项目构建与代码生成失败不整体重放。`--check` / `--help` 继续只读。
 
 完整路径为：
 
@@ -134,17 +123,11 @@ Homebrew 缺失时还有独立的安装路径选择：
 
 首次未配置项目时，私有临时影子 `.fvmrc` 用于查询目标自身将生效的全局设置，避免只读 FVM API 继承父项目的版本、仓库或缓存；该影子目录不写进业务项目。Git URL 重写只展开已有配置并脱敏展示，不把它视为验证了远端重定向终点或网络出口。
 
-在任一 fzf 界面按 `Esc`，或最终确认输入任意非空内容后回车，都会取消安装 / 切换项目 SDK；之前已经单独确认安装的工具仍保留。最终确认直接回车会执行，不作为取消方式。
+版本清单按回车选择，最终安装或切换按空格确认。← 逐层返回自述，Esc 或 Ctrl+C 取消。已经单独确认安装的工具仍保留。
 
 ## <span id="jobs-toc-heading-6" data-jobs-toc="v2">五、安装 / 切换与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-最终预览列出目标、当前 → 所选版本、版本依据、有效 SDK 源 / 缓存、影响文件和快照目录，并说明目标版本是否已在本机缓存：未缓存时明确提示 FVM 会先下载并初始化 SDK。确认提示为：
-
-```text
-👉 直接回车执行安装 / 切换；输入任意内容后回车取消：
-```
-
-直接回车执行；任意非空输入（包括空格）取消整个版本操作，项目版本配置保持原状。继续执行后：
+最终预览列出目标、当前 → 所选版本、版本依据、有效 SDK 源 / 缓存、影响文件和快照目录，并说明目标版本是否已在本机缓存：未缓存时明确提示 FVM 会先下载并初始化 SDK。最终选择默认指向安装或切换项，按空格确认后才执行下列操作。
 
 1、重新验证项目身份、配置文件和是否在等待期间发生变化。保存已有 `.fvmrc`、旧版配置、`.fvm/version` / `.fvm/release`、`.gitignore`、VSCode settings 和目标 workspace 到本次私有快照。
 
@@ -206,5 +189,24 @@ FVM 安装 / 切换过程和切换后的 `flutter --version --machine` 核验均
 ```
 
 自动化验证应使用隔离临时目录、假命令与版本清单夹具，覆盖健康复用、逐层缺失、安装失败、修复后复检失败、取消、架构去重、父配置保护和失败后的配置对齐。不得为普通验证执行真实 Homebrew 安装 / SDK 下载，或修改用户 Flutter 项目。构建和隔离测试之外，还须确认单独运行 App 只后台初始化后退出，并分别验证 Finder 冷启动、后台仍在派发时接收的 URL 请求均到达 Terminal 首个确认；到此可按 `Ctrl+C` 退出，单独确认菜单至终端的链路。宿主全程不出现管理窗口和 Dock 图标，退出不影响已派发业务。真实 fzf、网络安装和目标项目兼容性需在实际使用环境继续验收。
+
+## 七、<span id="安装管理与清理参数">安装管理与清理参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+[ManageExtension.zsh](./【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh) 是本功能的内部管理器，由上级 `.command` 启动器唤起的独立 App 调用；启动器结束后，安装 / 卸载确认、逐项状态和实时日志都在 GUI 内处理。正常使用从上级管理入口进入，后台非交互参数仅由面板提交已确认的计划。
+
+
+
+**安装位置参数：** 总 worker 与单功能 worker 接受 `--install-location build|applications`，非交互调用默认 `build`。GUI 首次打开默认使用应用程序中的联合 App，并勾选安装成功后清理；显式参数或环境设置优先，用户可在面板手动取消。GUI 将“使用「应用程序」文件夹安装 / 卸载”的勾选状态作为明确参数传入，执行期间锁定该选择。不勾选时登记本地构建目录，勾选后通过[部署库](./【MacOS】AppDeployment.zsh/README.md)将完整签名功能模块收进 `/Applications/Jobs自定义右键菜单.app` 再登记；构建器始终写原来的构建目录。缺少目录写权限、同名 App 身份不符、复制或签名校验失败均报告失败，不隐式切回另一位置。
+
+可选布尔参数 `--cleanup-build-products` 仅接受 `--action install --install-location applications`，其它组合在业务前报错。非交互 worker 默认不清理；GUI 首次打开默认勾选应用程序路线与安装成功后清理，用户可手动取消。UI 仅在应用程序安装模式显示自动清理选项，切换到卸载时隐藏但保留当前清理选择，返回安装时恢复；切换至构建目录才清空，切回应用程序路线不恢复旧勾选。成功提交之后才核验并清理该模块本轮 DerivedData，清理错误进入日志而不回滚已成功安装的联合 App。
+
+安装 / 更新切换登记位置而保留其它位置文件；卸载只处理本次位置，缺失副本不改另一位置的功能配置。共享宿主最后一叶移除后才注销并删除该模块，联合 App 中最后一个模块移除后才删除 `Jobs自定义右键菜单.app`。原有 SDK、业务文件与源码不删除。未使用 `--manager` 的旧选择预览模式保持原计划格式，不提供位置复选框。
+
+
+**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
+
+安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
+
+**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

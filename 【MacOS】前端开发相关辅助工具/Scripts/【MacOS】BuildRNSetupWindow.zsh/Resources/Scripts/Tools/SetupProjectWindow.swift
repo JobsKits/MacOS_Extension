@@ -64,7 +64,12 @@ enum SetupProjectKind: String {
         case .flutter:
             return [tools.appendingPathComponent("SetupFlutterProject.zsh").path, "--project", project]
         case .reactNative:
-            return [tools.appendingPathComponent("JobsFrontendTools.sh").path, "rn", "setup", project]
+            // 内嵌终端资源仍在 Support，业务脚本兼容新包装和旧版平铺目录。
+            let name = "【MacOS】JobsFrontendTools.sh"
+            let nested = tools.appendingPathComponent(name).appendingPathComponent(name)
+            let legacy = tools.appendingPathComponent("JobsFrontendTools.sh")
+            let script = (try? nested.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true ? nested : legacy
+            return [script.path, "rn", "setup", project]
         }
     }
 

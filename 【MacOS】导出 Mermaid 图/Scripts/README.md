@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 双击[导出工具](./【MacOS】导出Mermaid图.command/【MacOS】导出Mermaid图.command)可以直接使用。右键功能的安装、卸载和取消方法见[功能说明](../README.md#manage)。
 
 ## 一、<span id="resources">随包文件</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>

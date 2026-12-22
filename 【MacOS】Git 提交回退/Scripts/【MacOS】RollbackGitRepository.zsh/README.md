@@ -18,15 +18,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：19（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 脚本名称：【MacOS@SourceTree】♻️双击Git（识别子Git） 提交回退.command
 
 核心用途：soft 撤回所选远端快照或历史提交之后的提交；兼容子模块和嵌套 Git。
 
-影响范围：soft 保留工作区和索引；hard 舍弃已跟踪改动；均只处理选定工作树。
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 运行提示：多远端快照不同时，Sourcetree 转交终端选择；hard 必须输入 YES。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】RollbackGitRepository.zsh](./【MacOS】RollbackGitRepository.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 
@@ -39,6 +39,8 @@
 ```
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、路径、风险和验证 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+影响范围：soft 保留工作区和索引；hard 舍弃已跟踪改动；均只处理选定工作树。
 
 先按 ↑/↓ 或 Tab 选择回退模式，再回车确认。按 Esc 或 Ctrl+C 取消，子层按 ← 返回上一层。仍有效的查询会保留，候选变化后清空失效查询。返回、取消和选择器失败均不启动所选业务。
 

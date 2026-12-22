@@ -18,17 +18,17 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 脚本名称：ManageHarmonyFlutterVersion.zsh，Created by Jobs。
 
 核心用途：查询 CPF-Flutter 的鸿蒙适配 tag，安装或切换指定项目的 FVM SDK。
 
-影响范围：确认后准备缺失 FVM、隔离 SDK 缓存和项目绑定；保留 IDE / ignore 配置。
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 运行提示：先读自述并回车，选择版本后再按回车安装或切换当前项目。输入其它内容或按 Ctrl+C 取消。`--check` 仅本地只读检查。
 
 自动获取公开 Flutter SDK 时，按当前网络出口选择已验证的路线。只有中国大陆出口优先使用可信大陆镜像。境外和地区未知时只测官方线路，慢速和失败重试也遵守地区限制。显式源、代理及空值保持原样。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】ManageHarmonyFlutterVersion.zsh](./【MacOS】ManageHarmonyFlutterVersion.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 
@@ -41,6 +41,8 @@
 ```
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、路径、风险和验证 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+影响范围：确认后准备缺失 FVM、隔离 SDK 缓存和项目绑定；保留 IDE / ignore 配置。
 
 查询版本清单前，脚本核对 [**Git**](https://git-scm.com/) 对 `refs/tags/*` 返回的实际标签引用。随后读取并筛选鸿蒙版本，下载前继续核对所选标签的精确引用。 下载后把核验通过的发布标签保存到 SDK 本地 Git 仓库。旧缓存缺少标签时，优先复用已下载的 Git 对象。若当前提交的生成版本记录仍为 `0.0.0-unknown`，先将旧记录移到本轮日志目录，再由 Flutter 重新生成版本信息。
 

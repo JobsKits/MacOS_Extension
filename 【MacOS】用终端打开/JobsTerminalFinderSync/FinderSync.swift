@@ -115,6 +115,9 @@ final class FinderSync: FIFinderSync {
             let menu = NSMenu(title: "")
             let item = NSMenuItem(title: "🧩 合并分卷", action: #selector(mergeFiles(_:)), keyEquivalent: "")
             item.target = self
+            #if JOBS_ORDERED_FINDER_MENU
+            item.identifier = NSUserInterfaceItemIdentifier("file_merge")
+            #endif
             menu.addItem(item)
             return menu
         }
@@ -128,6 +131,9 @@ final class FinderSync: FIFinderSync {
             let openItem = NSMenuItem(title: "💻 用终端打开", action: action, keyEquivalent: "")
             openItem.target = self
             openItem.isEnabled = true
+            #if JOBS_ORDERED_FINDER_MENU
+            openItem.identifier = NSUserInterfaceItemIdentifier("terminal_open")
+            #endif
             menu.addItem(openItem)
         }
 
@@ -135,12 +141,18 @@ final class FinderSync: FIFinderSync {
            dependencyProjectValidator.isFileContentTarget(at: targets[0]) {
             let viewItem = NSMenuItem(title: "📄 用终端查看文件内容", action: #selector(viewFileContent(_:)), keyEquivalent: "")
             viewItem.target = self
+            #if JOBS_ORDERED_FINDER_MENU
+            viewItem.identifier = NSUserInterfaceItemIdentifier("file_content")
+            #endif
             menu.addItem(viewItem)
         }
 
         if !isContainer, enabledFeatures.contains(.fileSplit), FileVolumeSelection.canSplit(targets) {
             let item = NSMenuItem(title: "✂️ 拆分文件", action: #selector(splitFile(_:)), keyEquivalent: "")
             item.target = self
+            #if JOBS_ORDERED_FINDER_MENU
+            item.identifier = NSUserInterfaceItemIdentifier("file_split")
+            #endif
             menu.addItem(item)
         }
 
@@ -156,6 +168,9 @@ final class FinderSync: FIFinderSync {
             }
             let cleanItem = NSMenuItem(title: "🧯 清理 Android / OpenHarmony 构建产物", action: action, keyEquivalent: "")
             cleanItem.target = self
+            #if JOBS_ORDERED_FINDER_MENU
+            cleanItem.identifier = NSUserInterfaceItemIdentifier("clean_build_artifacts")
+            #endif
             menu.addItem(cleanItem)
         }
 
@@ -165,6 +180,9 @@ final class FinderSync: FIFinderSync {
             let codeGraphItem = NSMenuItem(title: "🗺️ 更新代码地图（.codegraph）", action: action, keyEquivalent: "")
             codeGraphItem.target = self
             codeGraphItem.isEnabled = true
+            #if JOBS_ORDERED_FINDER_MENU
+            codeGraphItem.identifier = NSUserInterfaceItemIdentifier("codegraph_bootstrap")
+            #endif
             menu.addItem(codeGraphItem)
         }
 

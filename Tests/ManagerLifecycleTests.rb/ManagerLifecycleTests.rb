@@ -255,7 +255,7 @@ class ManagerLifecycleTests < Minitest::Test
 
   # 一次编译真实控制器，各场景在独立进程中运行事件循环。
   def test_real_run_loop_and_worker_survive_backgrounding
-    original = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    original = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     marker = %r{// MARK: - Entry point.*?// MARK: - Feature catalog}m
     assert_match marker, original, 'refuse to compile the production interactive entrypoint'
     source = original.sub(marker, '')

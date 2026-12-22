@@ -20,6 +20,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：29（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 使用 [**Ruby**](https://www.ruby-lang.org) 的 Minitest 编译真实 [**Swift**](https://www.swift.org/) 管理面板，在 [**AppKit**](https://developer.apple.com/documentation/appkit) 窗口中验证功能行选择。复选框保持原生鼠标、键盘和辅助功能动作，普通状态、图标和空白区域统一切换同一项；测试不运行后台 worker、安装器或扩展注册。
 
 ## 一、<span id="run">运行</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
@@ -34,6 +36,8 @@ ruby ./ManagerFeatureRowTests.rb
 
 ## 二、<span id="coverage">覆盖范围</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
+- 遍历 18 组 220 行，检查「✍️ 编辑」与「✅ 完成」的前景图都在文字前、可见且互不相同。简体中文按钮宽度不超过 76 pt，切换状态时宽度保持一致，退出编辑后恢复原图标。每组仅首行禁用上移、末行禁用下移。对真实按钮绘制结果取样，核验上移浅绿、下移浅黄。复核选择状态文字颜色与自动滚动按钮位置。
+- 用临时顺序文件验证文件与通用工具、Git、模拟器和鸿蒙的相邻行移动、重新载入、受限范围和未勾选项。调用插入位置计算与移动回调验证向上、向下及跨类别插入，拒绝跨组及组外落点。物理拖放需另行验收。
 - 真实窗口命中复选框、标题、普通状态、图标和行内空白；预排原生 mouse-up 完成复选框跟踪，检查每次仅一个动作且只选中当前功能，并刷新全局计数。
 - `1440×900` 与 `800×600` 两种屏幕布局、十种语言及代表性功能分组；主题／语言切换保留原生控件，不依赖英文计数格式。
 - 原生 Space 与 unignored 原生复选框单元的辅助功能 press 各切换一次；任务忙碌、按下后开始任务均不可绕过禁用状态。
@@ -41,7 +45,7 @@ ruby ./ManagerFeatureRowTests.rb
 - 失败状态保留独立日志命中，忙碌时仍可查看诊断且不切换选择。使用不存在的私有临时日志与注入错误展示器观测动作，不启动真实 Terminal。
 - 实际分组移动与重新布局复用同一复选框、保留选择和行宽；分组标题按下／放开不切换功能。分组原生拖放完整流程继续由[已有偏好与布局回归](../PanelPreferencesTests.rb/README.md)覆盖，不把程序化重排当作物理拖动验收。
 
-测试仅在独立 UserDefaults 域保存布局，结束时清理测试偏好、编译目录和临时文件，不修改真实管理面板偏好。
+测试进程使用临时主目录、独立 UserDefaults 域与临时排序文件，结束时清理测试偏好、编译目录和临时文件，不修改真实管理面板偏好。
 
 ## 三、<span id="artifacts">产物与参数</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -52,7 +56,7 @@ JOBS_MANAGER_ROW_ARTIFACTS_DIR="${TMPDIR:-/tmp}/jobs-row-artifacts-$(date +%Y%m%
   ruby ./ManagerFeatureRowTests.rb
 ```
 
-产物为 `appkit-stdout.log` 与 `receipt.json`。`JOBS_FINDER_PANEL_TEST_SOURCE` 可显式指定其它面板源码验证随包副本；默认读取 `../../Scripts/SelectFinderExtensionFeatures.swift`。失败返回非零并输出具体断言，成功打印真实 AppKit 检查数量；隔离事件验证与已安装面板的人工点击验收分别记录。
+产物为 `appkit-stdout.log` 与 `receipt.json`。`JOBS_FINDER_PANEL_TEST_SOURCE` 可显式指定其它面板源码验证随包副本，默认读取[管理面板源码](../../管理面板/SelectFinderExtensionFeatures.swift)。失败返回非零并输出具体断言，成功打印真实 AppKit 检查数量。隔离事件验证与已安装面板的人工点击验收分别记录。
 
 ## 四、<span id="flow">验证流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

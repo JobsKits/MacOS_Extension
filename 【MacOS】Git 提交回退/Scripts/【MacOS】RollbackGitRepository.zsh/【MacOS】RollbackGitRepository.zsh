@@ -804,6 +804,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -1175,9 +1177,7 @@ jobs_prompt_tee() {
 
 jobs_intro_style() {
   local intro_color=0
-  if [ -t 1 ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
-     [ -z "${NO_COLOR+x}" ] && [ "${PLAIN_OUTPUT:-0}" != 1 ] &&
-     [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]; then
+  if [ -t 1 ] && jobs_prompt_color_ready; then
     intro_color=1
   fi
   /usr/bin/awk -v color="$intro_color" -v role="${1:-body}" '
@@ -1201,6 +1201,12 @@ SCRIPT_BASENAME=""
 LOG_FILE=""
 LOG_READY=0
 IS_SOURCETREE_RUNTIME=0
+# 为新开终端保留调用方的设置，避免把动作窗口的纯文本选项传给整个 Terminal。
+typeset -a jobs_terminal_env=(-u NO_COLOR -u FORCE_COLOR -u CLICOLOR -u ANSI_COLORS_DISABLED -u npm_config_color -u PLAIN_OUTPUT)
+for jobs_color_key in NO_COLOR FORCE_COLOR CLICOLOR ANSI_COLORS_DISABLED npm_config_color PLAIN_OUTPUT; do
+  [[ ${parameters[$jobs_color_key]-} != *export* ]] || jobs_terminal_env+=("$jobs_color_key=${(P)jobs_color_key}")
+done
+unset jobs_color_key
 PLAIN_OUTPUT=0
 REPO_ROOT=""
 UPSTREAM_REF=""
@@ -1347,7 +1353,7 @@ resolve_repository() {
       error_echo '未收到仓库路径；请在动作参数栏填写 $REPO。'
       return 1
     fi
-    jobs_prompt_output info_echo "输入或拖入仓库路径；直接回车使用当前目录：${PWD}"
+    jobs_prompt_output --question info_echo "输入或拖入仓库路径；直接回车使用当前目录：${PWD}"
     read -r "entered?$(jobs_prompt_render '仓库路径：')" || return 1
     candidate="${entered:-$PWD}"
   fi
@@ -1989,7 +1995,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -2155,9 +2161,21 @@ run_interactive_reset() {
 }
 # 使用 argv 与 shell 引号承接明确仓库，终端回退仍需确认和选择。
 open_terminal_for_selection() {
-  /usr/bin/osascript - "$SCRIPT_PATH" "$REPO_ROOT" <<'APPLESCRIPT'
+  # 新终端自行判断颜色能力，保留子进程退出码，不退出交互 Shell。
+  local exit_report='
+    if [[ -t 1 && -n ${TERM:-} && $TERM != dumb && -z ${NO_COLOR+x} && ${PLAIN_OUTPUT:-0} != 1 && ${IS_SOURCETREE_RUNTIME:-0} != 1 ]] &&
+        ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE "^(SOURCETREE|SOURCE_TREE)" >/dev/null; then
+      local tone=31
+      [[ $1 == 0 ]] && tone=32
+      printf "\n提交回退结束，退出码：\033[1;%sm%s\033[0m\n" "$tone" "$1"
+    else
+      printf "\n提交回退结束，退出码：%s\n" "$1"
+    fi
+    exit "$1"
+  '
+  /usr/bin/env "${jobs_terminal_env[@]}" /usr/bin/osascript - "$SCRIPT_PATH" "$REPO_ROOT" "$exit_report" <<'APPLESCRIPT'
 on run argv
-  set shellCommand to "/bin/zsh " & quoted form of item 1 of argv & " --terminal-soft " & quoted form of item 2 of argv & "; jobs_reset_result=$?; printf '\\n提交回退结束，退出码：%s\\n' \"$jobs_reset_result\""
+  set shellCommand to "/bin/zsh " & quoted form of item 1 of argv & " --terminal-soft " & quoted form of item 2 of argv & "; /bin/zsh -f -c " & quoted form of item 3 of argv & " jobs-status \"$?\""
   tell application "Terminal"
     activate
     do script shellCommand

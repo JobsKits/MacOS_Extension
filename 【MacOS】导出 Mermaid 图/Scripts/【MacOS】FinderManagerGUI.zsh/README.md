@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供本包管理器 source 的函数库，定位随包 Swift 面板，按内容与图标验证缓存，原子准备固定身份的原生管理 App，并传递范围、操作与安装位置。直接 source 只定义函数；安装和卸载由用户在面板确认后交给原管理器执行。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与依赖 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

@@ -548,10 +548,16 @@ pt_install_node_exact() {
     /bin/rmdir "$stage" || return $?
     pt_probe_node "$cache/$folder/bin/node"
 }
-# 普通工具安装先明确选择；默认返回，取消不落盘。
+# 空格确认安装，防止从上一层连续回车误触。
 pt_confirm_install() {
     pe_log "➤ $1"
-    pe_select '准备依赖工具' $'install\t安装上述工具并在当前流程重新验证' || return $?
+    local JOBS_SDK_CONFIRM_SPACE=1 result=0
+    while true; do
+        result=0
+        pe_select '准备依赖工具（按空格确认）' $'install\t安装上述工具并在当前流程重新验证' child || result=$?
+        (( result == 21 )) || break
+    done
+    (( result == 0 )) || return "$result"
     [[ "$PE_SELECTION" == install ]] || return 130
 }
 # 只读取数据；Node 版本文件与 packageManager 不作为 Shell 语句执行。

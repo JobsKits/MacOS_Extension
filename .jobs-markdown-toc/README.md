@@ -1,13 +1,3 @@
-> IDE 和 Git 九项功能由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 统一管理。IDE 先排除空目录：Android Studio 仅 Android / Flutter 官方或鸿蒙项目，VSCode 仅非 iOS 的非空普通目录，Xcode 仅明确的 iOS 工程；六项 Git 进入固定顺序的“Git操作”子菜单，仅有效 Git 工作树普通目录及其内部空白处显示。旧独立入口转交统一包。
-
-> Flutter 菜单由 [JobsFlutterTools](<../【MacOS】Flutter 工具/README.md>)：固定顺序的“Flutter开发相关辅助工具”，内含一键配置，以及“拉取Flutter项目工程相关依赖”“提取Flutter项目工程依赖”“导入Flutter项目工程依赖”“安装/切换Flutter运行环境”“Flutter 资源与构建依赖”五个直属分组、“Flutter项目修复”和 iOS / Android / OpenHarmony打包子菜单，以及原生/Harmony 双层体检与清理维护。“准备原生库与构建依赖（组合操作）”位于“Flutter 资源与构建依赖”组内，与 Gradle 下载、Flutter 平台资源下载并列。修复组包含“修复 Dart 相对 import 为 package 引用”，只在 Flutter 项目根文件夹或其内部空白处显示。旧 Flutter 单项安装入口转到统一包；普通构建、依赖和 SDK 维护使用项目 FVM；一键配置用 fzf 选择 FVM / 系统 Flutter 与 jEnv / 系统 Java，再准备项目固定 Gradle 和依赖。白名单产物清理与相对 import 修复无需 SDK。详细菜单、显示条件与执行边界见功能说明。
-
-分层依赖按当前宿主与目标处理；Apple 仅 macOS，Windows / Linux 桌面须对应宿主。SDK / precache、平台包源解析和真实原生构建分别验证，成功仅覆盖所选版本、target、flavor、模式和架构，不保证任意配置全部离线。Pub 源码继续使用原快照；平台缓存由“提取Flutter项目工程依赖”和“导入Flutter项目工程依赖”中的十四个配对动作承接，按宿主、工具版本、组件、工程锁指纹与完整 hash 预检，冲突不覆盖，不执行归档脚本。逐类范围与敏感缓存边界见[能力矩阵](<../【MacOS】Flutter 工具/README.md#dependency-archives>)。
-
-“Flutter项目体检”内包含“查看当前Flutter项目工程的SDK版本”。平台资源具体内容和组合操作重叠范围见 [Flutter FAQ](<../【MacOS】Flutter 工具/README.md#dependency-faq>)。
-
-> 桌面六项由 [JobsDesktopTools](../【MacOS】桌面模拟器与文件显示工具/README.md) 统一生成：新建 iOS → Android → Harmony 连续排列，再接 Android 修复 → Harmony 修复 → 动态显示／隐藏文件；六叶仍逐项安装。普通文件夹背景保留文件显示开关。旧六个独立入口转交同一聚合包。
-
 # `MacOS@Extension`
 
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
@@ -45,9 +35,62 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-<span id="sidebar-folder-menu">**侧边栏文件夹菜单：**</span> 支持对 Finder 侧边栏收藏的真实本地文件夹右键，显示与选中文件夹相同的适用菜单，包括终端、复制路径及符合条件的 IDE、Git、Flutter、iOS 工具。通过 [Apple 侧边栏菜单接口](https://developer.apple.com/documentation/findersync/fimenukind/contextualmenuforsidebar)读取实际右键目标，主区域选中其它项目不影响操作对象。功能开关与工程类型过滤继续生效；目标不可用、失效收藏及最近使用、标签、隔空投送等虚拟位置隐藏路径菜单。新建文件、文件显示开关和桌面模拟器工具保留原背景入口；文件专用动作不出现在文件夹菜单。更新安装后生效，隔离菜单测试与真实 Finder 交互分别验收。
+> 当前总行数：428（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 **项目定位：** 面向 Jobs 与 macOS 开发人员的 Finder 日常开发工具集合。**状态：维护中**（基于当前源码与提交活动）；负责人 **Jobs** / [**JobsKits**](https://github.com/JobsKits)，未登记其他维护团队。功能、工程与代码规模的复核日期见统计章。
+
+## 一、<span id="environment-prerequisites">环境先决条件</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+整文件暂存时，过滤器根据输入更新前言首行的有效行数。检出实际写入文件时再次计算。统计以本地 `[toc]` 形态为准，统计行本身和非空代码正文计入，空行、去掉行首空白后以 `#` 开头的行及代码围栏行不计。自动展开的目录不增加行数。普通保存和推送不触发过滤器，暂存不会回写编辑器。已暂存的内容用 `node ./MarkdownToc.mjs check` 核对。
+
+`manifest.json` 的 `files` 列出目录文档，`countOnly` 可单列只统计行数的文档。两类都按仓库相对路径精确登记到 `.gitattributes`。新增文档在前言第一段写 `> 当前总行数：0` 并完成登记，整文件暂存时自动补齐数字和说明。
+
+| 检查项 | 最低要求 | 说明 |
+| --- | --- | --- |
+| 系统版本 | macOS `12.0` 及以上 | 31 个源码工程的 `MACOSX_DEPLOYMENT_TARGET` 均为 `12.0`（2026-10-29 按工程配置核对），并依赖 macOS 的 Finder Sync Extension 机制。 |
+| 开发工具 | [**Xcode**](https://developer.apple.com/xcode) 可正常打开 `.xcodeproj` | 手动运行需要 Xcode；批量安装脚本还需要 `xcodebuild`。首次换机器构建时，按 Xcode 提示完成本机签名配置。 |
+| 命令行工具 | `xcodebuild`、`pluginkit`、`pkill`、`killall` 可用 | `xcodebuild` 负责构建 App，`pluginkit` 负责注册和启用 Finder Sync Extension，`pkill pkd` 和 `killall Finder` 用来刷新扩展发现索引与 Finder 菜单缓存。 |
+| 总面板选择 | 系统 `osascript` 与 AppKit 可用 | 根目录统一管理脚本打开原生复选框窗口，同时支持安装 / 更新和卸载。 |
+| 管理面板 | AppKit 与 Swift 编译工具 | 总入口与单功能入口统一 GUI；首次或源码更新后后台编译，缓存复用；管理操作无需 fzf 或终端输入。 |
+| 扩展工程 | 本仓现行安装工程源码完整 | 源码随本仓一起取得。安装脚本会列出缺失的 `.xcodeproj` 路径并停止；恢复完整源码后重试。 |
+| Finder 扩展权限 | 系统设置中允许对应 Finder 扩展 | 构建或安装后，如果右键菜单未出现，先到系统设置的扩展管理里确认对应 Finder 扩展已启用，再重新打开 Finder 窗口。 |
+| 功能权限 | 按扩展 README 单独确认 | `JobsTerminalOpener` 需要允许控制 `Terminal.app`，iOS / Flutter 依赖操作还要求终端环境已安装 [**CocoaPods**](https://cocoapods.org/) 或 Flutter；代码地图操作会体检实际依赖链，缺失组件时等待回车确认，再按需经 Homebrew 补齐 Node/npm 并安装 CodeGraph；空白 Commit 操作需要 Git 可用、当前分支可推送且暂存区为空；`JobsGitRemoteOpener` 和 `JobsGitRemoteCopier` 需要读取目标仓库的 `.git/config`；`JobsPathCopier` 和 `JobsGitRemoteCopier` 主要依赖系统剪贴板。 |
+| Android 模拟器创建 | [**Android SDK Command-line Tools**](https://developer.android.com/tools)、可运行的 Java / JBR、`sdkmanager`、`avdmanager`、`emulator` 与匹配主机架构的系统映像 | 仅使用本机选定 SDK；缺少 SDK / 命令行工具时提示修复，能补齐的组件展示来源与目标后等待输入；回车跳过安装，不自动接受许可证。`--check` 只读，不下载或创建设备。 |
+| Android 模拟器检测修复 | 可用的 `adb`；调整容量并冷启动另需 `emulator` 与目标 AVD 配置 | 只处理已启动的本机模拟器；`--check` 只读。应用卸载与容量变更要求精确 `YES`，不自动 Wipe Data；容量写入后须启动复测，不能保证已有用户分区随配置增大。 |
+| Harmony 模拟器创建 | Apple Silicon 原生 Terminal、官方 DevEco Emulator 6.1.0 Beta1+ 及已下载 Release 镜像 | `-help` 核验创建与镜像查询能力；没有本地镜像时读取官方清单并下载所选项，复检后继续。Windows 平行实现支持 x86_64（x64），本目录只实现 Mac ARM；macOS 27 尚未实际 DevEco SDK 验收。 |
+
+常用自检命令：
+
+```shell
+xcode-select -p
+xcodebuild -version
+pluginkit -m -p com.apple.FinderSync -A -v
+osascript -e 'return "AppKit UI 可用"'
+```
+
+在本仓根目录运行安装器集成回归，核对当前选择器与现行安装工程的映射，以及工程缺失时的停止提示；测试只使用隔离目录，不构建或注册扩展：
+
+```shell
+ruby Tests/FlutterInstallerIntegrationTests.rb/FlutterInstallerIntegrationTests.rb
+ruby Tests/AndroidSimulatorInstallerIntegrationTests.rb/AndroidSimulatorInstallerIntegrationTests.rb
+ruby Tests/HarmonySimulatorInstallerIntegrationTests.rb/HarmonySimulatorInstallerIntegrationTests.rb
+ruby Tests/IOSToolsInstallerIntegrationTests.rb/IOSToolsInstallerIntegrationTests.rb
+ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrationTests.rb
+```
+
+## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、工程索引 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+> IDE 和 Git 九项功能由 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 统一管理。IDE 先排除空目录：Android Studio 仅 Android / Flutter 官方或鸿蒙项目，VSCode 仅非 iOS 的非空普通目录，Xcode 仅明确的 iOS 工程；六项 Git 进入固定顺序的“Git操作”子菜单，仅有效 Git 工作树普通目录及其内部空白处显示。旧独立入口转交统一包。
+
+> Flutter 菜单由 [JobsFlutterTools](<../【MacOS】Flutter 工具/README.md>)：固定顺序的“Flutter开发相关辅助工具”，内含一键配置，以及“拉取Flutter项目工程相关依赖”“提取Flutter项目工程依赖”“导入Flutter项目工程依赖”“安装/切换Flutter运行环境”“Flutter 资源与构建依赖”五个直属分组、“Flutter项目修复”和 iOS / Android / OpenHarmony打包子菜单，以及原生/Harmony 双层体检与清理维护。“准备原生库与构建依赖（组合操作）”位于“Flutter 资源与构建依赖”组内，与 Gradle 下载、Flutter 平台资源下载并列。修复组包含“修复 Dart 相对 import 为 package 引用”，只在 Flutter 项目根文件夹或其内部空白处显示。旧 Flutter 单项安装入口转到统一包；普通构建、依赖和 SDK 维护使用项目 FVM；一键配置用 fzf 选择 FVM / 系统 Flutter 与 jEnv / 系统 Java，再准备项目固定 Gradle 和依赖。白名单产物清理与相对 import 修复无需 SDK。详细菜单、显示条件与执行边界见功能说明。
+
+分层依赖按当前宿主与目标处理；Apple 仅 macOS，Windows / Linux 桌面须对应宿主。SDK / precache、平台包源解析和真实原生构建分别验证，成功仅覆盖所选版本、target、flavor、模式和架构，不保证任意配置全部离线。Pub 源码继续使用原快照；平台缓存由“提取Flutter项目工程依赖”和“导入Flutter项目工程依赖”中的十四个配对动作承接，按宿主、工具版本、组件、工程锁指纹与完整 hash 预检，冲突不覆盖，不执行归档脚本。逐类范围与敏感缓存边界见[能力矩阵](<../【MacOS】Flutter 工具/README.md#dependency-archives>)。
+
+“Flutter项目体检”内包含“查看当前Flutter项目工程的SDK版本”。平台资源具体内容和组合操作重叠范围见 [Flutter FAQ](<../【MacOS】Flutter 工具/README.md#dependency-faq>)。
+
+> 桌面六项由 [JobsDesktopTools](../【MacOS】桌面模拟器与文件显示工具/README.md) 统一生成：新建 iOS → Android → Harmony 连续排列，再接 Android 修复 → Harmony 修复 → 动态显示／隐藏文件；六叶仍逐项安装。普通文件夹背景保留文件显示开关。旧六个独立入口转交同一聚合包。
+
+<span id="sidebar-folder-menu">**侧边栏文件夹菜单：**</span> 支持对 Finder 侧边栏收藏的真实本地文件夹右键，显示与选中文件夹相同的适用菜单，包括终端、复制路径及符合条件的 IDE、Git、Flutter、iOS 工具。通过 [Apple 侧边栏菜单接口](https://developer.apple.com/documentation/findersync/fimenukind/contextualmenuforsidebar)读取实际右键目标，主区域选中其它项目不影响操作对象。功能开关与工程类型过滤继续生效；目标不可用、失效收藏及最近使用、标签、隔空投送等虚拟位置隐藏路径菜单。新建文件、文件显示开关和桌面模拟器工具保留原背景入口；文件专用动作不出现在文件夹菜单。更新安装后生效，隔离菜单测试与真实 Finder 交互分别验收。
 
 “📃 新建文件…”由独立的 [JobsFileCreator](../【MacOS】新建文件/README.md) 提供，仅在桌面和普通文件夹空白处显示。在总管理面板“文件与通用工具”中勾选“新建文件”，或打开[独立管理入口](../【MacOS】新建文件/【MacOS】管理新建文件Finder扩展.command)安装 / 卸载。点击菜单后在原生输入框输入文件名，默认 `未命名.txt`，可自定扩展名；确认后创建零字节文件并在 Finder 中选中，取消不创建。无效文件名明确提示，同名文件、目录及符号链接均拒绝覆盖。Windows 使用系统自带“新建”，不增加对应扩展。真实 Finder 菜单和创建交互须在安装后验收，构建与隔离测试不替代实机验收。
 
@@ -168,7 +211,7 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 
 隐藏文件菜单根据当前状态只显示一个下一步动作：“👁️ 显示文件”或“🙈 隐藏文件”；异常状态置灰。菜单范围限定为空白处，切换状态则对当前用户的整个 Finder 生效。它只改变显示偏好，不更改文件名、权限或隐藏属性；安装、宿主初始化及卸载都不会切换该状态，卸载后保留最后一次选择。独立安装与验证见 [JobsHiddenFilesToggler](<../【MacOS】显示 ／ 隐藏文件/README.md>)。
 
-桌面范围隔离回归直接编译菜单源码，验证桌面专用功能的显示范围；Git 仓库门禁与子菜单顺序另由 `【MacOS】IDE 项目工具 ／ Git操作/Tests/MenuTests.py` 覆盖：
+桌面范围隔离回归直接编译菜单源码，验证桌面专用功能的显示范围。
 
 ```shell
 ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
@@ -179,69 +222,6 @@ ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
 34 个 Finder 扩展工程均为本仓中的普通源码目录，源码、文档和版本由 `MacOS@Extension` 统一管理。各功能工程使用普通目录，不使用工程内 `.gitmodules`、gitlink 或 `.git` 关联；克隆或更新本仓即可一并取得全部工程源码，无需递归下载子模块。
 
 安装面板按叶功能独立选择，并按十三个现行安装单元去重构建。桌面、IDE／Git、Flutter、iOS 分别由聚合包维持菜单顺序；旧工程保留兼容源码，每个功能目录只保留一个管理入口，六个桌面功能入口只启停各自叶子。Terminal 当前三项、iOS 辅助十一项均可逐项选择。文档目录转换统一使用工程外的工具，见 [单仓管理与外置目录工具](#single-repository-management)。
-
-
-**面板与状态：** 主标题为“自定义Finder右键菜单”（繁体：自定義Finder右鍵菜單；英文：Customize Finder Context Menu）。安装 / 更新与卸载之间切换保留当前全部功能勾选；状态图标与活动指示器居中共用固定列，状态文字保持同一左边界。 功能分组支持按住标题拖动排序及跨列移动，布局保存在当前用户偏好中；默认右列仅放 Flutter，其余分组在左列。拖动和切换主题、语言或操作模式保留功能勾选、执行状态和日志；窄窗按布局顺序显示为单列。
-
-**整行选择：** 点击功能复选框、标题、图标、普通状态区或行内空白都可切换该项，单次完整点击只切换一次；失败日志入口仍只读日志。拖动、滚动、移出、失焦或执行中不会误改选择，键盘与原生无障碍操作保留。完整需求、现有平台差异及验证见[面板需求资产盘点](../项目相关报告/安装卸载管理面板需求资产盘点.md)。
-
-**主题与语言：** 面板右上角可选择“黑夜 / 白天 / 跟随系统”和“简体中文 / 繁体中文 / 藏文 / 英文 / 日文 / 法文 / 西班牙文 / 德文 / 俄罗斯文 / 韩文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。系统主题变化随原生外观更新，跟随系统语言在系统区域通知或窗口重新激活时重新读取。
-
-**日志配色与滚动：** 日志有白天浅底深字、黑夜深底浅字两套配色，并区分成功、警告、错误、提示和阶段标题；切换主题时已有日志同步换色，保持文字选区和浏览位置。触摸板、滚轮、滚动条及导航键均可浏览；手动滚动暂停“自动滚动”，重新勾选后恢复追尾。完整磁盘日志及复制内容保持纯文本，见[日志说明](./Scripts/README.md#logs-and-troubleshooting)及[资产盘点](../项目相关报告/管理面板日志资产盘点.md)。
-
-**关闭与后台驻留：** 没有任务进行时，关闭窗口、底部“关闭”或 `⌘Q` 会询问退到系统状态栏还是完全退出，默认后台，取消则保留窗口。安装／卸载／构建清理未结束时不询问，直接隐藏到状态栏，保留任务、日志与计时；完成后继续驻留。状态项可恢复原窗口，忙碌时禁用完全退出，空闲可退出并移除状态项。选择不持久化，也不新增开机启动；内部只返回计划的兼容选择器保持原关闭约定。行为与验证见[后台驻留资产盘点](../项目相关报告/管理面板后台驻留资产盘点.md)。
-
-**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
-
-**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
-
-**联合 App 内置管理：** 打开 `Jobs自定义右键菜单.app` 可管理并卸载已安装功能，不要求保留原源码目录。安装 / 更新仍使用源码仓中的管理入口；App 内的管理会话独立于 App 本体，卸载最后一个模块时也能完成剩余步骤并保留结果日志。
-
-卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
-
-
-**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。独立清理按钮在构建目录和应用程序路线均显示；仅应用程序路线可在安装 / 卸载页签单独清理当前勾选功能，不要求重新安装，没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
-
-安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
-
-**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
-
-## 一、<span id="environment-prerequisites">环境先决条件</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
-
-| 检查项 | 最低要求 | 说明 |
-| --- | --- | --- |
-| 系统版本 | macOS `12.0` 及以上 | 31 个源码工程的 `MACOSX_DEPLOYMENT_TARGET` 均为 `12.0`（2026-10-29 按工程配置核对），并依赖 macOS 的 Finder Sync Extension 机制。 |
-| 开发工具 | [**Xcode**](https://developer.apple.com/xcode) 可正常打开 `.xcodeproj` | 手动运行需要 Xcode；批量安装脚本还需要 `xcodebuild`。首次换机器构建时，按 Xcode 提示完成本机签名配置。 |
-| 命令行工具 | `xcodebuild`、`pluginkit`、`pkill`、`killall` 可用 | `xcodebuild` 负责构建 App，`pluginkit` 负责注册和启用 Finder Sync Extension，`pkill pkd` 和 `killall Finder` 用来刷新扩展发现索引与 Finder 菜单缓存。 |
-| 总面板选择 | 系统 `osascript` 与 AppKit 可用 | 根目录统一管理脚本打开原生复选框窗口，同时支持安装 / 更新和卸载。 |
-| 管理面板 | AppKit 与 Swift 编译工具 | 总入口与单功能入口统一 GUI；首次或源码更新后后台编译，缓存复用；管理操作无需 fzf 或终端输入。 |
-| 扩展工程 | 本仓现行安装工程源码完整 | 源码随本仓一起取得。安装脚本会列出缺失的 `.xcodeproj` 路径并停止；恢复完整源码后重试。 |
-| Finder 扩展权限 | 系统设置中允许对应 Finder 扩展 | 构建或安装后，如果右键菜单未出现，先到系统设置的扩展管理里确认对应 Finder 扩展已启用，再重新打开 Finder 窗口。 |
-| 功能权限 | 按扩展 README 单独确认 | `JobsTerminalOpener` 需要允许控制 `Terminal.app`，iOS / Flutter 依赖操作还要求终端环境已安装 [**CocoaPods**](https://cocoapods.org/) 或 Flutter；代码地图操作会体检实际依赖链，缺失组件时等待回车确认，再按需经 Homebrew 补齐 Node/npm 并安装 CodeGraph；空白 Commit 操作需要 Git 可用、当前分支可推送且暂存区为空；`JobsGitRemoteOpener` 和 `JobsGitRemoteCopier` 需要读取目标仓库的 `.git/config`；`JobsPathCopier` 和 `JobsGitRemoteCopier` 主要依赖系统剪贴板。 |
-| Android 模拟器创建 | [**Android SDK Command-line Tools**](https://developer.android.com/tools)、可运行的 Java / JBR、`sdkmanager`、`avdmanager`、`emulator` 与匹配主机架构的系统映像 | 仅使用本机选定 SDK；缺少 SDK / 命令行工具时提示修复，能补齐的组件展示来源与目标后等待输入；回车跳过安装，不自动接受许可证。`--check` 只读，不下载或创建设备。 |
-| Android 模拟器检测修复 | 可用的 `adb`；调整容量并冷启动另需 `emulator` 与目标 AVD 配置 | 只处理已启动的本机模拟器；`--check` 只读。应用卸载与容量变更要求精确 `YES`，不自动 Wipe Data；容量写入后须启动复测，不能保证已有用户分区随配置增大。 |
-| Harmony 模拟器创建 | Apple Silicon 原生 Terminal、官方 DevEco Emulator 6.1.0 Beta1+ 及已下载 Release 镜像 | `-help` 核验创建与镜像查询能力；没有本地镜像时读取官方清单并下载所选项，复检后继续。Windows 平行实现支持 x86_64（x64），本目录只实现 Mac ARM；macOS 27 尚未实际 DevEco SDK 验收。 |
-
-常用自检命令：
-
-```shell
-xcode-select -p
-xcodebuild -version
-pluginkit -m -p com.apple.FinderSync -A -v
-osascript -e 'return "AppKit UI 可用"'
-```
-
-在本仓根目录运行安装器集成回归，核对当前选择器与现行安装工程的映射，以及工程缺失时的停止提示；测试只使用隔离目录，不构建或注册扩展：
-
-```shell
-ruby Tests/FlutterInstallerIntegrationTests.rb/FlutterInstallerIntegrationTests.rb
-ruby Tests/AndroidSimulatorInstallerIntegrationTests.rb/AndroidSimulatorInstallerIntegrationTests.rb
-ruby Tests/HarmonySimulatorInstallerIntegrationTests.rb/HarmonySimulatorInstallerIntegrationTests.rb
-ruby Tests/IOSToolsInstallerIntegrationTests.rb/IOSToolsInstallerIntegrationTests.rb
-ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrationTests.rb
-```
-
-## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、工程索引 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 工程 | 入口文案 | 核心用途 | 打开方式 |
 | --- | --- | --- | --- |
@@ -287,6 +267,31 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 ### <span id="jobs-toc-heading-5" data-jobs-toc="v2">3.1、原生面板管理安装与卸载 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+**面板与状态：** 主标题为“自定义Finder右键菜单”（繁体：自定義Finder右鍵菜單；英文：Customize Finder Context Menu）。安装 / 更新与卸载之间切换保留当前全部功能勾选；状态图标与活动指示器居中共用固定列，状态文字保持同一左边界。 功能分组支持按住标题拖动排序及跨列移动，布局保存在当前用户偏好中；默认右列仅放 Flutter，其余分组在左列。拖动和切换主题、语言或操作模式保留功能勾选、执行状态和日志；窄窗按布局顺序显示为单列。
+
+**整行选择：** 点击功能复选框、标题、图标、普通状态区或行内空白都可切换该项，单次完整点击只切换一次；失败日志入口仍只读日志。拖动、滚动、移出、失焦或执行中不会误改选择，键盘与原生无障碍操作保留。完整需求、现有平台差异及验证见[面板需求资产盘点](../../.项目相关报告/安装卸载管理面板需求资产盘点.md)。
+
+**主题与语言：** 面板右上角可选择“黑夜 / 白天 / 跟随系统”和“简体中文 / 繁体中文 / 藏文 / 英文 / 日文 / 法文 / 西班牙文 / 德文 / 俄罗斯文 / 韩文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。系统主题变化随原生外观更新，跟随系统语言在系统区域通知或窗口重新激活时重新读取。
+
+**日志配色与滚动：** 日志有白天浅底深字、黑夜深底浅字两套配色，并区分成功、警告、错误、提示和阶段标题；切换主题时已有日志同步换色，保持文字选区和浏览位置。触摸板、滚轮、滚动条及导航键均可浏览；手动滚动暂停“自动滚动”，重新勾选后恢复追尾。完整磁盘日志及复制内容保持纯文本，见[日志说明](./Scripts/README.md#logs-and-troubleshooting)及[资产盘点](../../.项目相关报告/管理面板日志资产盘点.md)。
+
+**关闭与后台驻留：** 没有任务进行时，关闭窗口、底部“关闭”或 `⌘Q` 会询问退到系统状态栏还是完全退出，默认后台，取消则保留窗口。安装／卸载／构建清理未结束时不询问，直接隐藏到状态栏，保留任务、日志与计时；完成后继续驻留。状态项可恢复原窗口，忙碌时禁用完全退出，空闲可退出并移除状态项。选择不持久化，也不新增开机启动；内部只返回计划的兼容选择器保持原关闭约定。行为与验证见[后台驻留资产盘点](../../.项目相关报告/管理面板后台驻留资产盘点.md)。
+
+**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
+
+**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
+
+**联合 App 内置管理：** 打开 `Jobs自定义右键菜单.app` 可管理并卸载已安装功能，不要求保留原源码目录。安装 / 更新仍使用源码仓中的管理入口；App 内的管理会话独立于 App 本体，卸载最后一个模块时也能完成剩余步骤并保留结果日志。
+
+卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
+
+
+**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。独立清理按钮在构建目录和应用程序路线均显示；仅应用程序路线可在安装 / 卸载页签单独清理当前勾选功能，不要求重新安装，没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
+
+安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
+
+**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
 
 跨电脑复制时保留完整功能目录：同名 `.app`、`.command`、`Scripts/` 及对应工程源码一起传输。入口按自身位置定位，不依赖开发机路径或终端当前目录。`.command` 会把当前包目录传给 App；直接双击 App 若找不到内部管理器，会提示选择同时含同名 App 和 `Scripts` 的原始文件夹，取消不执行操作。macOS 的 [App 路径隔离](https://developer.apple.com/documentation/fileprovider/nsfileprovidererror/code/providertranslocated)可能让 App 在临时位置运行，即使原目录中存在 `Scripts`，也会影响向外查找。路径检查方法见 [Scripts 排查说明](./Scripts/README.md#logs-and-troubleshooting)。
 
@@ -635,7 +640,7 @@ xcodebuild \
 | --- | --- |
 | dev / test / prod | 未设置服务器环境；Debug / Release 在各 `project.pbxproj`。Terminal 功能配置由安装选择与 `FinderMenuFeatureConfiguration.swift` 管理；测试使用临时项目，避免写真实仓库。 |
 | 启动 | 用 Xcode 运行同名宿主 Scheme，或按第三章根管理入口部署；FVM、拉取、提取、模拟器创建宿主只做后台转发，不应期待独立管理窗口。 |
-| 测试 | 本仓运行 `ruby Tests/FlutterInstallerIntegrationTests.rb/FlutterInstallerIntegrationTests.rb`；工程 `Tests/` 按各自 README 运行；文档只读检查见 [外置目录工具](#external-markdown-toc) 的 `verify` 命令。 |
+| 测试 | 本仓运行 `ruby Tests/FlutterInstallerIntegrationTests.rb/FlutterInstallerIntegrationTests.rb`；文档只读检查见 [外置目录工具](#external-markdown-toc) 的 `verify` 命令。 |
 | 菜单缺失 | 检查 Finder 扩展启用、签名与同 Bundle ID 旧注册；按既有维护章节处理，不能仅以构建成功认定真实菜单可用。 |
 | 找不到子工程 / 工具 | 工程缺失时恢复本仓完整源码；缺 Xcode Command Line Tools 或对应 SDK 时先修环境。目标路径、Pod 同层 `Podfile` / `*.xcodeproj` 或 Flutter 根声明不合法时修目标，不绕过门禁。 |
 | 网络 / 离线 | 本仓没有 API 假数据模式；FVM 官方列表失败仅可选就绪缓存，其余联网工具依原实现停止并展示来源与错误。 |

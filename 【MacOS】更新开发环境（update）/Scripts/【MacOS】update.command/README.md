@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：41（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 本目录携带原 `【MacOS】update.command` 的完整业务源码；由[桌面菜单宿主](../../README.md)在私有快照中启动。运行不转调原仓库。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
@@ -79,7 +81,7 @@ npm、pip、nvm LTS 和 RubyGems 的公开源在安装前按出口和有效响�
 
 FVM／全局 Flutter 更新前，如果检测到 Dart，前台终端询问是否修复 Pub 缓存。直接回车保留缓存并继续更新，输入任意字符后回车先运行 `dart pub cache repair`，再继续更新。非交互、输入结束或未检测到 Dart 时跳过修复。修复可能重新下载并解压包，终端原位显示用时，日志每 20 秒记录一次，Dart 输出同步显示并写入日志。修复完成、失败或取消后停止进度提示，结果沿用原生命令及现有退出状态判断。
 
-播放器使用 [**IINA**](https://iina.io/)。已由 Homebrew 管理时使用 `brew upgrade --cask iina`。手动安装在 `/Applications/IINA.app` 时，只读核对本地版本、独立构建号与 cask 元数据。无法确认完全一致时，脚本将该项记为待处理的跳过并保留现有 App。[播放器验证记录](../../../../项目相关报告/右键菜单顺序资产盘点.md#environment-update-iina)
+播放器使用 [**IINA**](https://iina.io/)。已由 Homebrew 管理时使用 `brew upgrade --cask iina`。手动安装在 `/Applications/IINA.app` 时，只读核对本地版本、独立构建号与 cask 元数据。无法确认完全一致时，脚本将该项记为待处理的跳过并保留现有 App。[播放器验证记录](../../../../.项目相关报告/右键菜单顺序资产盘点.md#environment-update-iina)
 
 确认未装或停用的 cask，以及确认未安装的 OpenCLI，计入跳过统计。命令失败及阻断更新的跳过仍保留真实退出状态。
 
@@ -97,6 +99,6 @@ Python 预检先复用满足 3.11 下限且通过运行检查的 Homebrew 解释
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-默认入口、帮助／参数错误、管理员授权及首屏按键的隔离验收状态见[资产盘点](../../../../项目相关报告/右键菜单顺序资产盘点.md#environment-update)；快照及引号验证见[测试说明](../../Tests/README.md)。未执行真实更新或联网下载。
+默认入口、帮助／参数错误、管理员授权及首屏按键的隔离验收状态见[资产盘点](../../../../.项目相关报告/右键菜单顺序资产盘点.md#environment-update)。未执行真实更新或联网下载。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

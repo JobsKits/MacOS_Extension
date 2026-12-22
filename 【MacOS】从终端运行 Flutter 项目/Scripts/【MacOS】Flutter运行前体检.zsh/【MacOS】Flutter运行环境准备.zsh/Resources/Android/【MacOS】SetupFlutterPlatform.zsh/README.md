@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：13（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [SetupFlutterPlatform.zsh](./【MacOS】SetupFlutterPlatform.zsh) 是 [**Flutter**](https://flutter.dev/) 运行器随包携带的内部函数模块，仅由[运行环境准备器](../../../README.md)加载，不作为独立安装或启动入口。
 
 ## 一、<span id="responsibility">来源与职责</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

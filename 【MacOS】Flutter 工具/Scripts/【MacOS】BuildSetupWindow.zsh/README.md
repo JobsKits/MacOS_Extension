@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 本功能随包原生 Shell 工具。按原有参数与调用协议执行，资源以自身来源位置定位；被 source 的库只提供原有定义或显式初始化，不接管调用者的交互和终端。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
@@ -26,7 +28,7 @@
 
 工程的 `Build Setup Window` 阶段及其输入文件清单共同指向 `Scripts/【MacOS】BuildSetupWindow.zsh/【MacOS】BuildSetupWindow.zsh`。该阶段在资源复制之后、扩展登记之前运行，从 `SRCROOT/Scripts/Tools/SetupProjectWindow.swift` 编译配置窗口，将各目标架构合并、签名后写入构建 App 的 `Contents/Resources/Tools/JobsFlutterSetup`；不运行窗口或注册扩展。
 
-RN 宿主也调用此脚本，在临时目录生成窗口，再以 `Support/JobsRNSetup` 随包分发。公共窗口、构建脚本、`SetupVersion.json` 和终端资源均以本工程为准。修改后运行[共享窗口测试](../../Tests/SetupWindowTests.rb/README.md)，再按[独立包同步说明](../../../【MacOS】前端开发相关辅助工具/Scripts/【MacOS】BuildRNSetupWindow.zsh/README.md#sync)执行 `--sync` 和 `--check`。
+RN 宿主也调用此脚本，在临时目录生成窗口，再以 `Support/JobsRNSetup` 随包分发。公共窗口、构建脚本、`SetupVersion.json` 和终端资源均以本工程为准。修改后按[独立包同步说明](../../../【MacOS】前端开发相关辅助工具/Scripts/【MacOS】BuildRNSetupWindow.zsh/README.md#sync)执行 `--sync` 和 `--check`。
 
 解释器为系统 `/bin/zsh`。独立交互入口保留原自述、确认和日志；后台 worker、转发器和 source 库遵守其原调用协议。需要 SDK、Xcode、Dart 或其它工具的能力继续按原入口检查，目录包装不新增 Python / Node / Ruby 业务依赖。
 

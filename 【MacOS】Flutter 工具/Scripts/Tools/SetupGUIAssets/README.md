@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：10（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [terminal.html](./terminal.html) 仅供原生 WebKit 窗口加载，承接 PTY 的 ANSI 输出、fzf、按键与窗口尺寸变化。页面禁止网络连接及远程导航。显示滚动缓冲区为 50,000 行，完整输出另由原生窗口写入本机私有 `terminal.raw.log`，不以滚动缓冲区代替完整日志。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、来源与许可证</span><!-- jobs-toc:heading-end -->
@@ -30,6 +32,6 @@
 
 终端四周的留白设在 `#terminal` 外层。拖动分隔条或调整窗口尺寸时，Fit 按内侧可用空间计算完整行列，再将新尺寸发给 PTY。滚到底部时，最后一行文字和光标都在可见范围内。输出以 Base64 字节传入，避免把终端内容作为 JavaScript 源码解释。
 
-配置终端以蓝色下划线显示 URL。Gradle 版本详情的字段整行标绿，`flutter --version --machine` 输出的版本 JSON 也显示为绿色。这些内容中的 URL 仍为蓝色并带下划线，地址结束后恢复绿色。配色只影响终端显示，`terminal.raw.log` 保留原始 PTY 输出。业务入口和状态协议见[上级脚本说明](../../README.md)。
+终端保留脚本的绿色自述和红色粗体确认提示。普通输出按行首标记区分绿色成功、黄色警告、红色错误和紫色说明。Gradle 与 Flutter 的版本详情和 `flutter --version --machine` 的版本 JSON 标绿。URL 优先显示为蓝色下划线，地址结束后恢复本行颜色。浅色与深色主题切换后，已有内容随之重绘。配色只影响终端显示，`terminal.raw.log` 保留原始 PTY 输出。业务入口和状态协议见[上级脚本说明](../../README.md)。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

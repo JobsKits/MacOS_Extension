@@ -307,7 +307,7 @@ class SingleFeatureManagerTests < Minitest::Test
   end
 
   def test_every_feature_has_one_parseable_manager_and_no_paired_entry
-    assert_equal 40, MANAGERS.length
+    assert_equal 45, MANAGERS.length
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】*', '【MacOS】安装*Finder扩展.command'))
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】*', '【MacOS】卸载*Finder扩展.command'))
     MANAGERS.each do |path|
@@ -328,6 +328,14 @@ class SingleFeatureManagerTests < Minitest::Test
     manager = MANAGERS.find { |path| path.include?('/【MacOS】磁盘空间总览（附：磁盘清理）/') }
     refute_nil manager
     output, result = run_stubbed(manager, '--action', 'install', '--non-interactive', '--features', 'file-hash')
+    assert_equal 2, result.exitstatus, output
+    refute_match(/BUSINESS=/, output)
+  end
+
+  def test_git_push_manager_rejects_other_feature_scopes_before_dispatch
+    manager = MANAGERS.find { |path| path.include?('/【MacOS】仅push/') }
+    refute_nil manager
+    output, result = run_stubbed(manager, '--action', 'install', '--non-interactive', '--features', 'git-pull')
     assert_equal 2, result.exitstatus, output
     refute_match(/BUSINESS=/, output)
   end

@@ -1,8 +1,8 @@
 #!/bin/zsh
 # 脚本自述：
 # - 脚本名称：【MacOS@SourceTree】🐦Flutter项目体检.command
-# - 核心用途：默认检查 Flutter 开发环境；pub-get 按需引导绑定 SDK，再拉取依赖。
-# - 影响范围：doctor 只请求诊断；pub-get 可经确认准备 SDK、项目 FVM / IDE 配置并写入依赖；clean-get 还会清理缓存。
+# - 核心用途：默认检查 Flutter 开发环境；pub-get 为整个工程升级并拉取兼容依赖。
+# - 影响范围：交互式 pub-get 先询问是否直接删除工程根目录的 pubspec.lock，再按需确认 SDK 和 FVM / IDE 配置，更新主包、独立子包和示例的锁文件及生成配置。clean-get 另需确认清理根工程。
 # - 运行提示：终端回车确认；Sourcetree 连续执行；--help / --check 只读且无等待。
 # shell: zsh
 
@@ -540,6 +540,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -710,7 +712,8 @@ jobs_url_stream() {
 }
 jobs_prompt_color_ready() {
   env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)' && return 1
-  [ -z "${NO_COLOR+x}" ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
+  { [ -z "${NO_COLOR+x}" ] || [ "${jobs_menu_ansi:-0}" = 1 ]; } &&
+    [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
     [ "${PLAIN_OUTPUT:-0}" != 1 ] && [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]
 }
 # 使用原生 awk 按实际输出类型显示提示与普通文本。
@@ -1012,8 +1015,15 @@ jfs_route_note() {
         [[ -z "$1" ]] || print -r -- "$output" >> "$1"
         return 0
     fi
-    local visible="$output" tone=31
-    if [[ "$output" == *://* && -t 2 && -n "${TERM:-}" && "$TERM" != dumb && ${+NO_COLOR} == 0 &&
+    local visible="$output" tone=31 step_tone=""
+    case "$output" in
+        '✓ '*) step_tone='1;32' ;;
+        '▶ '*) step_tone='1;33' ;;
+        '✖ '*) step_tone='1;31' ;;
+    esac
+    if [[ -n "$step_tone" && -t 2 ]] && jobs_prompt_color_ready; then
+        visible="$(printf '\033[%sm%s\033[0m' "$step_tone" "$output" | jobs_prompt_format 1)"
+    elif [[ "$output" == *://* && -t 2 && -n "${TERM:-}" && "$TERM" != dumb && ${+NO_COLOR} == 0 &&
           "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] &&
        ! /usr/bin/env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         visible="$(print -r -- "$output" | /usr/bin/perl -CSDA -Mutf8 -pe '
@@ -1028,10 +1038,10 @@ jfs_route_note() {
                 "\e[32;4m$u\e[0m$tail"
             }ige')"
     fi
-    if [[ -t 2 && -n "${TERM:-}" && "$TERM" != dumb && ${+NO_COLOR} == 0 && "${PLAIN_OUTPUT:-0}" != 1 &&
-          "${IS_SOURCETREE_RUNTIME:-0}" != 1 && "${3:-}" == <-> ]]; then
+    if [[ -t 2 && "${3:-}" == <-> ]] && jobs_prompt_color_ready; then
         [[ "$3" != 0 ]] || tone=32
         local colored=$'\e['"${tone}m$3"$'\e[0m'
+        [[ -z "$step_tone" ]] || colored+=$'\e['"${step_tone}m"
         visible="${visible/（$3）/（$colored）}"
     fi
     print -u2 -r -- "$visible"
@@ -2091,7 +2101,7 @@ SCRIPT_BASENAME=""
 LOG_FILE=""
 LOG_READY=0
 IS_SOURCETREE_RUNTIME=0
-PLAIN_OUTPUT=0
+PLAIN_OUTPUT="${PLAIN_OUTPUT:-0}"
 READ_ONLY_MODE=""
 PARSE_ERROR=""
 FLUTTER_ROOT=""
@@ -2126,7 +2136,7 @@ resolve_script_path() {
 }
 # 第一屏自述前设置纯文本上下文，外部命令也复用同一过滤器。
 prepare_plain_output_context() {
-  if [[ "$IS_SOURCETREE_RUNTIME" == 1 || ! -t 1 || -z "${TERM:-}" || "${TERM:-}" == dumb || -n "${NO_COLOR+x}" || "${JOBS_PLAIN_OUTPUT:-0}" == 1 ]]; then
+  if [[ ! -t 1 || "${JOBS_PLAIN_OUTPUT:-0}" == 1 ]] || ! jobs_prompt_color_ready; then
     PLAIN_OUTPUT=1
     export NO_COLOR=1 FORCE_COLOR=0 CLICOLOR=0 ANSI_COLORS_DISABLED=1 npm_config_color=false
   fi
@@ -2147,22 +2157,29 @@ strip_ansi_text() {
     print $pending;
   '
 }
-# 按字面文字同步输出终端和确认后的日志。
+# 标签保留原色。先清理外部输入，再由 jobs_prompt_tee 分离终端样式与纯文本日志。
 log() {
+  local message="" label="${2:-}" tone="${3:-}"
+  message="$(printf '%s' "$1" | strip_ansi_text)" || return $?
+  if [[ -n "$tone" && -t 1 ]] && jobs_prompt_color_ready; then
+    message=$'\e['"${tone}m$message"$'\e[0m'
+  fi
   if [[ "$LOG_READY" == 1 ]]; then
-    printf '%s\n' "$1" | strip_ansi_text | jobs_prompt_tee "$LOG_FILE"
+    printf '%s%s\n' "$label" "$message" | jobs_prompt_tee "$LOG_FILE"
   else
-    printf '%s\n' "$1" | strip_ansi_text
+    printf '%s%s\n' "$label" "$message"
   fi
 }
 # 输出当前步骤或环境信息。
 info_echo() { log "ℹ $1"; }
+# 仅标记正在执行的步骤，计划与路径保留各自样式。
+running_echo() { log "ℹ $1" '' '1;33'; }
 # 输出已验证完成的步骤。
-success_echo() { log "✔ $1"; }
+success_echo() { log "✔ $1" '' '1;32'; }
 # 输出需要用户注意的条件。
 warn_echo() { log "⚠ $1"; }
 # 输出失败原因。
-error_echo() { log "✖ $1"; }
+error_echo() { log "✖ $1" '' '1;31'; }
 # 输出路径和计划等次要信息。
 gray_echo() { log "$1"; }
 # 自述标题和正文统一用绿色，受限输出降级纯文本。
@@ -2207,7 +2224,7 @@ show_script_intro_and_wait() {
   unset JOBS_CONTEXT_MENU_TITLE
   intro_line title "$context_title"
   intro_line body "1、用途：默认检查 Flutter 开发环境，也可显式选择 pub-get 或 clean-get。"
-  intro_line body "2、影响：doctor 只请求诊断（SDK 自身可能准备缓存）；pub-get 在项目 SDK 缺失 / 损坏时先进入安装/切换流程，经确认准备工具、SDK 和项目 FVM / IDE 配置，再拉取依赖；clean-get 还会清理缓存。"
+  intro_line body "2、影响：doctor 只请求诊断。交互式 pub-get 先询问是否直接删除根目录 pubspec.lock，再按需确认 SDK 和 FVM / IDE 配置。主包、独立子包和示例逐个升级到约束内最新兼容版本并拉取，更新锁文件和生成配置。clean-get 额外清理根工程。"
   intro_line body "3、策略：Sourcetree 连续执行；独立终端回车确认；Ctrl+C 取消。"
   intro_line body "4、只读：--help 查看参数；--check 检查路径、SDK 和计划，不调用 SDK、不写日志。"
   intro_line body "日志位置：$LOG_FILE"
@@ -2325,7 +2342,9 @@ for my $line (split /\n/, $text) {
   next if $line =~ /^\s*(?:#.*)?$/;
   exit 2 if $line =~ /^\s*(?:---|\.\.\.)\s*$/ || $line =~ /^ *\t/;
   my ($spaces) = $line =~ /^( *)/;
-  my ($key, $value) = pair(substr($line, length($spaces)));
+  my $content = substr($line, length($spaces));
+  # fonts 等列表允许各项重复使用 family；列表项及其下属键不参与映射查询。
+  my ($key, $value) = $content =~ /^-(?:\s|$)/ ? () : pair($content);
   push @entries, [length($spaces), $key, $value];
 }
 sub block {
@@ -2400,7 +2419,7 @@ resolve_flutter_project() {
     fi
     current="${current:h}"
   done
-  found_specs="$(find "$base" \( -type d \( -name .git -o -name node_modules -o -name Pods -o -name PodsManual -o -name 'ManualBy*Pods*' -o -name .dart_tool -o -name .fvm -o -name build -o -name DerivedData -o -name .import_backup -o -name vendor -o -name third_party -o -name ThirdParty \) -prune \) -o \( -type f -name pubspec.yaml -print0 \))" || { error_echo "扫描工程失败：$base"; return 1; }
+  found_specs="$(find "$base" \( -type d \( -name .git -o -name .codex -o -name .pub-cache -o -name pub-cache -o -name node_modules -o -name Pods -o -name PodsManual -o -name 'ManualBy*Pods*' -o -name .dart_tool -o -name .fvm -o -name build -o -name DerivedData -o -name .import_backup -o -name vendor -o -name third_party -o -name ThirdParty \) -prune \) -o \( -type f -name pubspec.yaml -print0 \))" || { error_echo "扫描工程失败：$base"; return 1; }
   for candidate in "${(@0)found_specs}"; do
     [[ -n "$candidate" ]] || continue
     is_flutter_project "${candidate:h}" && candidates+=("${candidate:h}")
@@ -2432,8 +2451,8 @@ choose_project_flutter() {
   fi
   FLUTTER_CMD=("$flutter_executable")
   DART_CMD=("${flutter_executable:h}/dart")
-  info_echo "工程目录：$FLUTTER_ROOT"
-  info_echo "Flutter 命令：${(q)FLUTTER_CMD[1]}"
+  log "$FLUTTER_ROOT" 'ℹ 工程目录：' '1;34'
+  log "${(q)FLUTTER_CMD[1]}" 'ℹ Flutter 命令：' '1;34'
 }
 # 优先使用本机一键配置的明确选择；独立复制此脚本时仍只需系统工具。
 read_pub_get_environment() {
@@ -2460,11 +2479,71 @@ pub_get_sdk_files_ready() {
   [[ ( -f "$FLUTTER_ROOT/.fvmrc" || -f "$FLUTTER_ROOT/.fvm/fvm_config.json" ) &&
      -x "$FLUTTER_ROOT/.fvm/flutter_sdk/bin/flutter" ]]
 }
+# 只收集版本对象。启动和下载输出实时透传，原始日志供 SDK 重试判断。
+probe_flutter_version() {
+  local version_file="$1"
+  shift
+  running_echo '开始：检查项目 Flutter SDK'
+  "$@" 2>&1 | strip_ansi_text | /usr/bin/tee -a "$LOG_FILE" | /usr/bin/perl -e '
+    $| = 1;
+    open my $json, ">", $ARGV[0] or die $!;
+    my ($capture, $line_start) = (0, 1);
+    while (sysread(STDIN, my $chunk, 65536)) {
+      my $start = $line_start ? qr/(?:^|[\r\n])[ \t]*\{/ : qr/[\r\n][ \t]*\{/;
+      if (!$capture && $chunk =~ $start) {
+        print substr($chunk, 0, $+[0] - 1, "");
+        $capture = 1;
+      }
+      if ($capture) { print $json $chunk } else { print $chunk }
+      $line_start = $chunk =~ /[\r\n]\z/;
+    }
+  ' "$version_file"
+  local -a codes=("${pipestatus[@]}")
+  local code
+  for code in "${codes[@]}"; do
+    (( code == 0 )) || return "$code"
+  done
+}
+# 只在 SDK 调用和 JSON 解析都成功后着色，URL 保留绿色下划线。
+check_flutter_version() {
+  local version_file="" formatted="" result=0
+  jfs_route_cache_init || return 1
+  version_file="$(/usr/bin/mktemp "$JFS_ROUTE_CACHE_DIR/version.XXXXXX")" || return 1
+  {
+    jobs_flutter_sdk_retry 'Flutter / Dart首次补齐' "$LOG_FILE" "" "" probe_flutter_version "$version_file" "${FLUTTER_CMD[@]}" --version --machine || result=$?
+    if (( result != 0 )); then
+      /bin/cat "$version_file"
+      error_echo "检查项目 Flutter SDK 失败，退出码：$result；后续步骤已停止。"
+      return "$result"
+    fi
+    formatted="$(/usr/bin/ruby -rjson -e '
+      begin
+        data = JSON.parse(File.read(ARGV[0]))
+        exit 1 unless data.is_a?(Hash)
+        puts JSON.pretty_generate(data)
+      rescue JSON::ParserError
+        exit 1
+      end
+    ' "$version_file")" || {
+      /bin/cat "$version_file"
+      error_echo '无法解析 Flutter SDK 版本 JSON。'
+      return 1
+    }
+    if [[ -t 1 ]] && jobs_prompt_color_ready; then
+      printf '\033[32m%s\033[0m\n' "${(@f)formatted}" | jobs_prompt_stream || return $?
+    else
+      /bin/cat "$version_file" || return $?
+    fi
+    success_echo '完成：检查项目 Flutter SDK'
+  } always {
+    /bin/rm -f -- "$version_file"
+  }
+}
 # 文件存在仍可能是损坏或架构不兼容的安装，真实运行通过后才允许拉取。
 check_pub_get_sdk_health() {
   pub_get_sdk_files_ready || return 1
   choose_project_flutter || return $?
-  jobs_flutter_sdk_retry 'Flutter / Dart首次补齐' "$LOG_FILE" "" "" run_flutter_step '检查项目 Flutter SDK' "${FLUTTER_CMD[@]}" --version --machine || return $?
+  check_flutter_version || return $?
   local sdk_root="${FLUTTER_CMD[1]:A:h:h}"
   DART_CMD=("$sdk_root/bin/cache/dart-sdk/bin/dart")
   run_flutter_step '检查项目 Dart runtime' "${DART_CMD[@]}" --version
@@ -2505,25 +2584,198 @@ prepare_pub_get_sdk() {
     return "$result"
   fi
 }
+# 仅处理 Pub 的终端副本，保留包名、版本清单和其它原始输出。
+display_pub_output() {
+  /usr/bin/perl -pe '
+    BEGIN { $| = 1 }
+    if (/^\s*(?:Resolving dependencies\b|Downloading packages\b|Building package executables\b)/) {
+      s/^([^\r\n]+)/\e[1;33m$1\e[0m/;
+    } elsif (/^\s*(?:Got dependencies|Changed \d+ dependenc(?:y|ies))!\s*$/) {
+      s/^([^\r\n]+)/\e[1;32m$1\e[0m/;
+    } elsif (/^\s*(?:Error:|Failed to |Unhandled exception:)|\bversion solving failed\.\s*$/i) {
+      s/^([^\r\n]+)/\e[1;31m$1\e[0m/;
+    }
+  '
+}
 # 在原始命令和日志管道之间保留退出码；命令失败优先返回其原码。
 run_flutter_step() {
-  local title="$1" result=0 code=0
+  local title="$1" result=0 code=0 dart_output="" line=""
   local -a step_codes=()
   shift
-  info_echo "开始：$title"
-  "$@" 2>&1 | strip_ansi_text | tee -a "$LOG_FILE"
-  step_codes=("${pipestatus[@]}")
+  running_echo "开始：$title"
+  if [[ -t 1 && "$1" == "${DART_CMD[1]:-}" && "$2" == --version ]] && jobs_prompt_color_ready; then
+    # Dart 也可能把版本写到 stderr。只暂存这次短查询，等真实退出码再着色。
+    "$@" 2>&1 | strip_ansi_text | /usr/bin/tee -a "$LOG_FILE" | { dart_output="$(/bin/cat)"; }
+    step_codes=("${pipestatus[@]}")
+  elif [[ -t 1 && "$2" == pub ]] && jobs_prompt_color_ready; then
+    "$@" 2>&1 | strip_ansi_text | /usr/bin/tee -a "$LOG_FILE" | display_pub_output
+    step_codes=("${pipestatus[@]}")
+  else
+    "$@" 2>&1 | strip_ansi_text | /usr/bin/tee -a "$LOG_FILE"
+    step_codes=("${pipestatus[@]}")
+  fi
   for code in "${step_codes[@]}"; do
     if (( code != 0 )); then
       result="$code"
       break
     fi
   done
+  for line in ${(f)dart_output}; do
+    if (( result != 0 )); then
+      printf '\033[1;31m%s\033[0m\n' "$line"
+    elif [[ "$line" == 'Dart SDK version:'* ]]; then
+      printf '\033[1;32m%s\033[0m\n' "$line"
+    else
+      print -r -- "$line"
+    fi
+  done
   if (( result != 0 )); then
-    error_echo "$title 失败，退出码：$result；后续步骤已停止。"
+    error_echo "$title 失败，退出码：$result。"
     return "$result"
   fi
   success_echo "完成：$title"
+}
+# 固定在已经核验的项目根目录，复核时拒绝链接、文件替换和确认期间新增的目标。
+pub_lock_snapshot() {
+  local lock="$FLUTTER_ROOT/pubspec.lock" identity=""
+  [[ "${FLUTTER_ROOT:A}" == "$FLUTTER_ROOT" && -d "$FLUTTER_ROOT" && ! -L "$lock" ]] || return 1
+  if [[ ! -e "$lock" ]]; then
+    print -r -- absent
+    return 0
+  fi
+  [[ -f "$lock" ]] || return 1
+  identity="$(/usr/bin/stat -f '%l:%d:%i:%Fm:%Fc:%z' "$lock")" || return 1
+  [[ "$identity" == 1:* ]] || return 1
+  print -r -- "$identity"
+}
+
+# 只在交互式 pub-get 询问根锁，子包和示例交给 Pub 自身处理。
+confirm_pub_lock() (
+  cd -P -- "$FLUTTER_ROOT" || return 1
+  local lock="$FLUTTER_ROOT/pubspec.lock" before="" after="" answer=""
+  log "$lock" '工程锁文件：' '34;4'
+  before="$(pub_lock_snapshot)" || { error_echo '锁文件必须是普通文件且不能是链接。'; return 1; }
+  [[ "$before" != absent ]] || info_echo '当前没有 pubspec.lock。'
+  IFS= read -r "answer?$(jobs_prompt_render '是否直接删除根目录 pubspec.lock？回车保留，输入任意字符（含空格）再回车删除，Ctrl+C 取消：')" || return 130
+  [[ "$answer" != *$'\e'* ]] || return 130
+  after="$(pub_lock_snapshot)" && [[ . -ef "$FLUTTER_ROOT" && "$after" == "$before" ]] ||
+    { error_echo '锁文件在确认期间发生变化，未拉取依赖。'; return 1; }
+  if [[ "$before" == absent ]]; then
+    info_echo '没有锁文件需要删除。'
+  elif [[ -z "$answer" ]]; then
+    info_echo '保留根目录 pubspec.lock，后续 Pub 解析仍可能更新它。'
+  else
+    /bin/unlink ./pubspec.lock && [[ ! -e ./pubspec.lock && ! -L ./pubspec.lock ]] ||
+      { error_echo '删除 pubspec.lock 失败，未拉取依赖。'; return 1; }
+    success_echo '已删除根目录 pubspec.lock。'
+  fi
+)
+# 只遍历选中工程的真实目录。Pub workspace 成员的依赖由其根统一解析。
+plan_project_pub() {
+  local entries="" unit=""
+  entries="$(/usr/bin/ruby -ryaml - "$FLUTTER_ROOT" "${1:-all}" <<'RUBY'
+EXCLUDED = %w[build deriveddata pods podsmanual node_modules oh_modules vendor vendors third_party
+              thirdparty third-party pub-cache sdk flutter_sdk dart-sdk ephemeral generated
+              plugin_symlinks android_sdk harmonyos_sdk].freeze
+
+# 读取覆盖文件时仅合并 Pub 的顶层设置，不加载自定义 YAML 对象。
+def settings(dir)
+  result = {}
+  %w[pubspec.yaml pubspec_overrides.yaml].each do |file|
+    target = File.join(dir, file)
+    abort "依赖声明为链接，已停止：#{target}" if File.symlink?(target)
+    next unless File.exist?(target)
+    abort "依赖声明不是普通文件：#{target}" unless File.file?(target)
+    data = YAML.safe_load(File.read(target), aliases: true, filename: target) || {}
+    abort "依赖声明格式错误：#{target}" unless data.is_a?(Hash)
+    result.merge!(data)
+  end
+  result
+end
+
+# 先输出父目录，再按名称递归，使用 NUL 分隔以保留路径中的空格与换行。
+def visit(dir, workspace = nil)
+  return if dir != "." && (File.exist?(File.join(dir, ".git")) ||
+                           File.file?(File.join(dir, "bin/internal/engine.version")))
+  spec = File.join(dir, "pubspec.yaml")
+  if File.file?(spec) && !File.symlink?(spec)
+    config = settings(dir)
+    %w[pubspec.lock .dart_tool .dart_tool/package_config.json .dart_tool/package_graph.json].each do |entry|
+      abort "依赖输出为链接，已停止：#{dir}/#{entry}" if File.symlink?(File.join(dir, entry))
+    end
+    if config["resolution"] == "workspace"
+      abort "请从包含该成员的工作区根目录执行：#{dir}" unless workspace
+    else
+      STDOUT.write(dir, "\0")
+      workspace = config["workspace"].is_a?(Array) ? dir : nil
+    end
+  elsif dir == "."
+    abort "工程根目录缺少普通文件 pubspec.yaml"
+  end
+  return if ARGV[1] == "root-only"
+  Dir.children(dir).sort.each do |name|
+    next if name.start_with?(".") || EXCLUDED.include?(name.downcase) || name =~ /\AManualBy.*Pods/i
+    child = File.join(dir, name)
+    next if child == "./Scripts/Tools/HarmonyHost/compat" || File.symlink?(child) || !File.directory?(child)
+    visit(child, workspace)
+  end
+end
+
+begin
+  Dir.chdir(ARGV.fetch(0)) { visit(".") }
+rescue SystemCallError, Psych::Exception => error
+  abort "扫描工程依赖失败：#{error.message}"
+end
+RUBY
+  )" || return 1
+  PUB_UNITS=()
+  for unit in "${(@0)entries}"; do
+    [[ -n "$unit" ]] && PUB_UNITS+=("$unit")
+  done
+  (( ${#PUB_UNITS} )) || { error_echo '未找到可拉取的依赖目录。'; return 1; }
+  [[ "${1:-}" != root-only ]] || return 0
+  gray_echo "计划：全工程 ${#PUB_UNITS} 个目录，逐个 flutter pub upgrade --no-example → flutter pub get --no-example（保留版本约束）"
+  if [[ "$READ_ONLY_MODE" == check ]]; then
+    for unit in "${PUB_UNITS[@]}"; do gray_echo "目录：$unit"; done
+  fi
+}
+# 在子进程切换目录，固定使用根工程 SDK，避免示例随上级命令重复拉取。
+run_pub_unit() (
+  local directory="$FLUTTER_ROOT/$1"
+  [[ "${directory:A}" == "${directory:a}" && -f "$directory/pubspec.yaml" && ! -L "$directory/pubspec.yaml" ]] ||
+    { error_echo "依赖目录已变化：$1"; return 1; }
+  cd -- "$directory" || return 1
+  local verb=""
+  for verb in upgrade get; do
+    [[ ! -L pubspec.lock && ( ! -e pubspec.lock || -f pubspec.lock ) ]] ||
+      { error_echo "锁文件不是普通文件：$directory/pubspec.lock"; return 1; }
+    run_flutter_step "flutter pub $verb" "${FLUTTER_CMD[@]}" pub "$verb" --no-example || return $?
+  done
+)
+# 独立包失败不阻断其它包，取消则立即停止；最终保留第一个失败码。
+run_project_pub() {
+  local unit="" result=0 code=0 index=0
+  local -a failures=()
+  for unit in "${PUB_UNITS[@]}"; do
+    (( ++index ))
+    running_echo "[$index/${#PUB_UNITS}] $unit"
+    if run_pub_unit "$unit"; then
+      continue
+    else
+      code=$?
+    fi
+    case "$code" in 129|130|131|137|143) return "$code" ;; esac
+    (( result )) || result="$code"
+    failures+=("$unit")
+  done
+  local summary="全工程依赖：成功 $(( index - ${#failures} ))，失败 ${#failures}，共 $index 个目录。"
+  if (( result == 0 )); then
+    success_echo "$summary"
+  else
+    error_echo "$summary"
+  fi
+  for unit in "${failures[@]}"; do error_echo "失败目录：$unit"; done
+  return "$result"
 }
 # 高风险选项只在真实终端承接，并要求精确 YES；无交互入口不能绕过。
 confirm_risky_options() {
@@ -2540,13 +2792,19 @@ confirm_risky_options() {
 show_usage() {
   print -r -- '用法：脚本 [--check|--help] [Flutter 工程路径] [doctor|pub-get|clean-get]'
   print -r -- '默认 doctor：flutter doctor -v，诊断有警告或错误时返回非零。'
-  print -r -- 'pub-get：项目 SDK 未就绪时先交互安装/切换并复检，再拉取依赖；取消或失败即停止。'
-  print -r -- 'clean-get：终端精确 YES 后清理并拉取依赖。'
+  print -r -- 'pub-get：终端先询问根目录 pubspec.lock，空回车保留，任意字符（含空格）加回车直接删除。再按需准备并复检 SDK。主包、独立子包和示例逐个 pub upgrade 后 pub get，保留版本约束，工作区统一解析。'
+  print -r -- 'clean-get：终端精确 YES 后只清理根工程，再升级并拉取全工程依赖。'
   print -r -- '--check：只显示工程、SDK 和命令计划；--help：显示参数。'
 }
 # Flutter doctor 可能在发现环境问题时返回 0，需同时检查诊断结论。
 run_flutter_doctor() {
-  run_flutter_step 'flutter doctor -v' "${FLUTTER_CMD[@]}" doctor -v || return $?
+  # doctor 还会从 PATH 查找 Flutter 和 Dart，只调整诊断子进程。
+  local sdk_bin="${FLUTTER_CMD[1]:A:h}" doctor_path="$PATH"
+  if [[ "$sdk_bin" != *:* ]]; then
+    doctor_path="$sdk_bin:$PATH"
+    info_echo "本次体检优先使用 SDK 目录：$sdk_bin"
+  fi
+  run_flutter_step 'flutter doctor -v' /usr/bin/env "PATH=$doctor_path" "${FLUTTER_CMD[@]}" doctor -v || return $?
   if grep -Eq '^[[:space:]]*\[(!|✗|✘|x|X)\]|Doctor found issues in|Doctor summary.*issues' "$LOG_FILE"; then
     warn_echo 'Flutter doctor 报告环境警告或错误；诊断未通过，请按上方输出处理。'
     return 1
@@ -2555,6 +2813,7 @@ run_flutter_doctor() {
 }
 # 定位工程并顺序执行显式选择的业务。
 run_original_logic() {
+  local -a PUB_UNITS=()
   (( $# <= 2 )) || { show_usage; return 2; }
   ACTION="${2:-doctor}"
   case "$ACTION" in
@@ -2563,14 +2822,21 @@ run_original_logic() {
   esac
   resolve_flutter_project "${1:-}" || return $?
   if [[ "$ACTION" == pub-get ]]; then
+    if [[ -z "$READ_ONLY_MODE" && "$IS_SOURCETREE_RUNTIME" != 1 ]]; then
+      # 先验证所选根不是工作区成员，锁文件处理完成后才扫描子包或准备 SDK。
+      plan_project_pub root-only || return $?
+      confirm_pub_lock || return $?
+    fi
     prepare_pub_get_sdk || return $?
   else
     choose_project_flutter || return $?
   fi
   case "$ACTION" in
     doctor) gray_echo '计划：flutter doctor -v' ;;
-    pub-get) gray_echo '计划：flutter pub get' ;;
-    clean-get) gray_echo '计划：flutter clean → flutter pub get（终端 YES 确认）' ;;
+    pub-get|clean-get)
+      [[ "$ACTION" == clean-get ]] && gray_echo '计划：仅根工程 flutter clean（终端 YES 确认）'
+      plan_project_pub || return $?
+      ;;
   esac
   [[ "$READ_ONLY_MODE" == check ]] && return 0
   if [[ "$ACTION" != pub-get ]]; then
@@ -2578,11 +2844,12 @@ run_original_logic() {
   fi
   case "$ACTION" in
     doctor) run_flutter_doctor || return $? ;;
-    pub-get) run_flutter_step 'flutter pub get' "${FLUTTER_CMD[@]}" pub get || return $? ;;
-    clean-get)
-      confirm_risky_options 'flutter clean 会清理当前工程构建和工具生成目录。' || return $?
-      run_flutter_step 'flutter clean' "${FLUTTER_CMD[@]}" clean || return $?
-      run_flutter_step 'flutter pub get' "${FLUTTER_CMD[@]}" pub get || return $?
+    pub-get|clean-get)
+      if [[ "$ACTION" == clean-get ]]; then
+        confirm_risky_options 'flutter clean 会清理根工程构建和工具生成目录。' || return $?
+        run_flutter_step 'flutter clean' "${FLUTTER_CMD[@]}" clean || return $?
+      fi
+      run_project_pub || return $?
       ;;
   esac
 }
@@ -2609,6 +2876,13 @@ run_checked_business() {
 }
 # 按自述、初始化、业务顺序编排入口。
 main() {
+  # 仅兼容旧登录 Shell 遗留的整组禁色变量，保留单独禁色和 SDK 的原环境。
+  local jobs_menu_ansi=0
+  if [[ -n "${JOBS_CONTEXT_MENU_TITLE:-}" && "${TERM_PROGRAM:-}" == Apple_Terminal &&
+        -t 0 && -t 1 && -t 2 && "${NO_COLOR:-}" == 1 && "${FORCE_COLOR:-}" == 0 &&
+        "${CLICOLOR:-}" == 0 && "${ANSI_COLORS_DISABLED:-}" == 1 && "${npm_config_color:-}" == false ]]; then
+    jobs_menu_ansi=1
+  fi
   show_script_intro_and_wait "$@" # 第一屏自述及终端防误触确认。
   initialize_script_runtime # 初始化当前进程和确认后日志。
   run_checked_business # 统一分派只读检查和真实业务。

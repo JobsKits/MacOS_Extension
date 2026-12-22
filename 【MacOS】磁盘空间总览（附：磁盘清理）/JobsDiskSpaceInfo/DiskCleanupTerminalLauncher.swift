@@ -63,7 +63,15 @@ enum DiskCleanupTerminalLauncher {
             trap 'exit 129' HUP
             /bin/zsh \(shellQuote(snapshot.path))
             jobs_disk_cleanup_result=$?
-            print -r -- "清理进程退出码：$jobs_disk_cleanup_result"
+            if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+                  "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] &&
+                ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE '^(SOURCETREE|SOURCE_TREE)' >/dev/null; then
+                jobs_exit_color=31
+                (( jobs_disk_cleanup_result != 0 )) || jobs_exit_color=32
+                printf '清理进程退出码：\\033[1;%sm%s\\033[0m\\n' "$jobs_exit_color" "$jobs_disk_cleanup_result"
+            else
+                print -r -- "清理进程退出码：$jobs_disk_cleanup_result"
+            fi
             exit "$jobs_disk_cleanup_result"
             """ + "\n"
             try text.write(to: carrier, atomically: true, encoding: .utf8)

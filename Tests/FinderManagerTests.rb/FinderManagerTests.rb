@@ -288,6 +288,30 @@ class FinderManagerTests < Minitest::Test
     end
   end
 
+  # 只在双仓工作区读真实清单，独立 Finder 包不依赖 PowerShell 或 Windows 源码。
+  def test_cross_platform_catalog_matches_reviewed_menu_ids
+    explorer = File.expand_path('../WindowsOS@Extension', ROOT)
+    skip '独立 Finder 工作区' unless File.directory?(explorer)
+    report = File.expand_path('../.项目相关报告/双端右键菜单回归巡检.md', ROOT)
+    rows = File.readlines(report).grep(/^\| \d+ \|/).map { |row| row.scan(/`([a-z0-9_-]+)`/).flatten }
+    output, errors, status = run_definitions('print -l -r -- "${SELECTABLE_FUNCTION_IDS[@]}"')
+    assert status.success?, errors
+    assert_equal rows.map(&:first), output.lines.map(&:chomp), 'macOS 可选 ID 或默认顺序与对照表不一致'
+    skip '跨端清单检查需要 pwsh' unless ENV.fetch('PATH', '').split(':').any? { |dir| File.executable?(File.join(dir, 'pwsh')) }
+    query = <<~'POWERSHELL'
+      $ErrorActionPreference = 'Stop'
+      Import-Module ./管理面板/Scripts/Catalog.psm1 -DisableNameChecking
+      Get-JobsSelectableFeatures -Packages (Get-JobsFeaturePackages -Root $PWD.Path) | ForEach-Object Id
+    POWERSHELL
+    output, errors, status = Open3.capture3('pwsh', '-NoProfile', '-NonInteractive', '-Command', query, chdir: explorer)
+    assert status.success?, errors
+    expected = rows.map { |row| row[1] }.compact.uniq + %w[open-visual-studio flutter-package frontend-rn-project-setup]
+    actual = output.lines.map(&:chomp)
+    assert_equal actual.uniq, actual, 'Windows 可选 ID 重复'
+    assert_empty expected - actual, 'Windows 缺少已核对的功能'
+    assert_empty actual - expected, 'Windows 出现未核对的功能'
+  end
+
   def test_environment_update_scope_deduplicates_and_maps_the_independent_project
     %w[install uninstall].each do |operation|
       output, errors, status = run_definitions(<<~'ZSH', operation)
@@ -298,7 +322,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n20|164\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n25|221\n", output
     end
   end
 
@@ -312,7 +336,75 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n20|164\n", output
+      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n25|221\n", output
+    end
+  end
+
+  def test_git_init_has_an_independent_project_and_remains_separate_from_git_pull
+    %w[install uninstall].each do |operation|
+      output, errors, status = run_definitions(<<~'ZSH', operation, ROOT)
+        WORKSPACE_DIR="$2"
+        parse_management_options --action "$1" --scope git-init --features git-init,git-init --non-interactive || exit $?
+        select_management_features || exit $?
+        feature_projects_ready || exit 1
+        print -r -- "$MANAGEMENT_ACTION|${(j:,:)SELECTED_KEYS}|${(j:,:)SELECTED_FUNCTION_IDS}"
+        print -r -- "${FEATURE_SCHEME[git-init]}|${FEATURE_APP_ID[git-init]}|${FEATURE_EXTENSION_ID[git-init]}"
+        project_file_for_key git-init
+        validate_feature_scope git-pull 2>/dev/null && exit 97
+        exit 0
+      ZSH
+      assert status.success?, output + errors
+      assert_equal ["#{operation}|git-init|git-init",
+                    'JobsGitInitializer|com.jobs.gitinitializer|com.jobs.gitinitializer.findersync',
+                    File.join(ROOT, '【MacOS】新建Git本地仓并同步/JobsGitInitializer.xcodeproj')], output.lines.map(&:chomp)
+    end
+  end
+
+  def test_github_creation_and_git_filter_features_have_separate_projects
+    {
+      'github-create' => ['JobsGitHubCreator', '【MacOS】仅创建GitHub远程仓库'],
+      'github-init-push' => ['JobsGitHubSync', '【MacOS】创建GitHub仓库并同步'],
+      'git-filter' => ['JobsGitFilter', '【MacOS】配置 Git 过滤器']
+    }.each do |id, (app, directory)|
+      %w[install uninstall].each do |operation|
+        output, errors, status = run_definitions(<<~'ZSH', operation, ROOT, id)
+          WORKSPACE_DIR="$2"
+          parse_management_options --action "$1" --scope "$3" --features "$3,$3" --non-interactive || exit $?
+          select_management_features || exit $?
+          feature_projects_ready || exit 1
+          print -r -- "$MANAGEMENT_ACTION|${(j:,:)SELECTED_KEYS}|${(j:,:)SELECTED_FUNCTION_IDS}"
+          print -r -- "${FEATURE_SCHEME[$3]}|${FEATURE_APP_ID[$3]}|${FEATURE_EXTENSION_ID[$3]}"
+          project_file_for_key "$3"
+          validate_feature_scope git-init 2>/dev/null && exit 96
+          validate_feature_scope git-push 2>/dev/null && exit 97
+          exit 0
+        ZSH
+        assert status.success?, output + errors
+        identifier = "com.jobs.#{app.delete_prefix('Jobs').downcase}"
+        assert_equal ["#{operation}|#{id}|#{id}", "#{app}|#{identifier}|#{identifier}.findersync",
+                      File.join(ROOT, directory, "#{app}.xcodeproj")], output.lines.map(&:chomp)
+      end
+    end
+  end
+
+  def test_git_push_shares_the_project_tools_host_but_not_the_pull_switch
+    %w[install uninstall].each do |operation|
+      output, errors, status = run_definitions(<<~'ZSH', operation, ROOT)
+        WORKSPACE_DIR="$2"
+        parse_management_options --action "$1" --scope git-push --features git-push,git-push --non-interactive || exit $?
+        select_management_features || exit $?
+        feature_projects_ready || exit 1
+        print -r -- "$MANAGEMENT_ACTION|${(j:,:)SELECTED_KEYS}|${(j:,:)SELECTED_FUNCTION_IDS}"
+        print -r -- "${FEATURE_SCHEME[project-tools]}|${FEATURE_EXTENSION_ID[project-tools]}"
+        project_file_for_key project-tools
+        validate_feature_scope git-init 2>/dev/null && exit 96
+        validate_feature_scope git-pull 2>/dev/null && exit 97
+        exit 0
+      ZSH
+      assert status.success?, output + errors
+      assert_equal ["#{operation}|project-tools|git-push",
+                    'JobsProjectTools|com.jobs.JobsProjectTools.FinderSyncExtension',
+                    File.join(ROOT, '【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools.xcodeproj')], output.lines.map(&:chomp)
     end
   end
 
@@ -331,6 +423,40 @@ class FinderManagerTests < Minitest::Test
       assert_equal ["#{operation}|open-readme|open-readme",
                     'JobsReadmeOpener|com.jobs.readmeopener|com.jobs.readmeopener.findersync',
                     File.join(ROOT, '【MacOS】打开 README.md/JobsReadmeOpener.xcodeproj')], output.lines.map(&:chomp)
+    end
+  end
+
+  def test_language_menu_plan_and_configuration_remain_isolated
+    Dir.mktmpdir('jobs-language-controls-') do |directory|
+      config = File.join(directory, 'language-tools-features.conf')
+      File.write(config, 'language-rust-doctor,language-go-vet')
+      output, errors, status = run_definitions(<<~'ZSH', config)
+        LANGUAGE_FEATURE_CONFIG_PATH="$1"
+        parse_management_options --action install --scope language-rust --features language-rust-run --non-interactive || exit 90
+        validate_feature_scope language-java-run 2>/dev/null && exit 91
+        validate_feature_scope language-rust-clean || exit 92
+        validate_group_configuration language-tools language-rust-doctor,language-rust-doctor && exit 93
+        validate_group_configuration language-tools language-go-clippy && exit 94
+        validate_group_configuration language-tools frontend-web-run && exit 95
+        [[ "${SELECTABLE_FUNCTION_TITLE[language-cpp-build]}" == 'C++ · 调试构建' ]] || exit 96
+        [[ "${SELECTABLE_FUNCTION_TITLE[language-python-build]}" == 'Python · 构建分发包' ]] || exit 97
+        [[ "${#LANGUAGE_FUNCTION_IDS}" == 52 ]] || exit 98
+        parse_feature_selection language-rust-run,language-rust-run || exit 99
+        [[ "${(j:,:)SELECTED_KEYS}" == language-tools && "$LANGUAGE_TOOLS_ENABLED_FEATURES" == language-rust-run ]] || exit 100
+        build_feature() { return 0; }
+        deploy_feature_to_applications() { ROOT_DEPLOYMENT_ACTIVE=0; return 0; }
+        register_and_enable_feature() { return 0; }
+        with_frontend_configuration_lock install_feature language-tools || exit 101
+        [[ "$(<"$1")" == language-rust-doctor,language-go-vet,language-rust-run ]] || exit 102
+        run_independent_uninstall() { print -r -- removing-last-feature; return 0; }
+        parse_feature_selection language-rust-doctor,language-rust-run || exit 103
+        with_frontend_configuration_lock uninstall_feature language-tools || exit 104
+        [[ "$(<"$1")" == language-go-vet ]] || exit 105
+        parse_feature_selection language-go-vet || exit 106
+        with_frontend_configuration_lock uninstall_feature language-tools
+      ZSH
+      assert status.success?, "exit=#{status.exitstatus} #{output} #{errors}"
+      assert_equal 1, output.scan(/removing-last-feature/).length
     end
   end
 
@@ -487,7 +613,7 @@ class FinderManagerTests < Minitest::Test
   def with_ordered_menu_fixture
     Dir.mktmpdir('jobs-ordered-finder-worker-') do |path|
       root = File.realpath(path)
-      package = File.join(root, 'Scripts/OrderedFinderMenu/PackageOrderedFinderMenu.zsh')
+      package = File.join(root, 'Scripts/OrderedFinderMenu/【MacOS】PackageOrderedFinderMenu.zsh/【MacOS】PackageOrderedFinderMenu.zsh')
       FileUtils.mkdir_p(File.dirname(package))
       File.write(package, <<~'ZSH')
         /bin/mkdir "$1/JobsOrderedFinderMenu.app" || exit $?

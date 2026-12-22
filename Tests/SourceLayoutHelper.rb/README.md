@@ -17,6 +17,10 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：8（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+`each_panel_resource` 枚举总面板快照和随包引导库用于校验，只有显式调用[同步命令](../../Scripts/【MacOS】联合App管理.zsh/README.md)才写入。`stamp_panel` 给临时替身程序生成与源码匹配的缓存凭据。
+
 [SourceLayoutHelper.rb](./SourceLayoutHelper.rb) 是测试专用 Ruby 模块：将源码旧路径解析到同名包装，分别取得逻辑资源目录，并在旧平铺发布夹具中保留原文件名。Shell 子夹具内联同一原生解析函数；生产脚本不引用此模块。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、使用与验证 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

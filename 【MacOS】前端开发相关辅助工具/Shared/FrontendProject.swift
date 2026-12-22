@@ -86,16 +86,40 @@ enum FrontendProject: String, CaseIterable {
         })
     }
 
+    /// 仅识别注释之外的插件 ID 或构建依赖，跳过普通字符串中的网址和标点。
+    private static let gradleTokens = try? NSRegularExpression(pattern: #"(?s)//[^\r\n]*|/\*.*?(?:\*/|\z)|(["'])(com\.android\.(?:application|library|test|dynamic-feature|tools\.build:gradle:[^"'\r\n]+))\1|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#)
+
+    /// 逐个读取正式脚本。空配置仍允许通过当前项目内的清单识别。
     private static func isAndroidProject(_ directory: URL) -> Bool {
-        let scripts = ["settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts"]
-            .compactMap { readText(directory, $0) }
-        guard !scripts.isEmpty else {
+        var hasGradleScript = false
+        for name in ["settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts"] {
+            guard containsFile(directory,
+                               name) else {
+                continue
+            }
+            hasGradleScript = true
+            guard let script = readText(directory,
+                                        name) else {
+                continue
+            }
+            var found = false
+            gradleTokens?.enumerateMatches(in: script,
+                                           range: NSRange(location: 0,
+                                                          length: script.utf16.count)) { match, _, stop in
+                if let match, match.range(at: 2).location != NSNotFound {
+                    found = true
+                    stop.pointee = true
+                }
+            }
+            if found {
+                return true
+            }
+        }
+        guard hasGradleScript else {
             return false
         }
-        if scripts.contains(where: { script in
-            script.range(of: #"\bcom\.android\.(application|library|test|dynamic-feature|tools\.build:gradle)\b"#,
-                         options: .regularExpression) != nil
-        }) || containsFile(directory, "src/main/AndroidManifest.xml") {
+        if containsFile(directory,
+                        "src/main/AndroidManifest.xml") {
             return true
         }
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
@@ -105,6 +129,9 @@ enum FrontendProject: String, CaseIterable {
             return false
         }
         return modules.contains { module in
+            guard !["node_modules", "oh_modules", "build", "dist", "Pods", "DerivedData"].contains(module.lastPathComponent) else {
+                return false
+            }
             guard let values = try? module.resourceValues(forKeys: keys),
                   values.isDirectory == true, values.isSymbolicLink != true else {
                 return false
@@ -113,12 +140,26 @@ enum FrontendProject: String, CaseIterable {
         }
     }
 
-    private static func containsFile(_ directory: URL, _ relativePath: String) -> Bool {
-        let url = directory.appendingPathComponent(relativePath)
-        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else {
-            return false
+    /// 逐层核对本项目内的标记，避免通过 src 或 main 链接借用其它工程的清单。
+    private static func containsFile(
+        _ directory: URL,
+        _ relativePath: String
+    ) -> Bool {
+        var url = directory
+        var info = stat()
+        for component in relativePath.split(separator: "/").dropLast() {
+            url.appendPathComponent(String(component),
+                                    isDirectory: true)
+            guard lstat(url.path,
+                        &info) == 0,
+                  info.st_mode & S_IFMT == S_IFDIR else {
+                return false
+            }
         }
-        return values.isRegularFile == true && values.isSymbolicLink != true
+        let marker = directory.appendingPathComponent(relativePath,
+                                                      isDirectory: false)
+        return lstat(marker.path,
+                     &info) == 0 && info.st_mode & S_IFMT == S_IFREG
     }
 
     private static func readText(_ directory: URL, _ relativePath: String) -> String? {
@@ -228,6 +269,19 @@ struct FrontendRequest {
             return nil
         }
         self.init(project: project, action: action, directory: URL(fileURLWithPath: path).standardizedFileURL)
+    }
+
+    /// Xcode 原样复制 Support，旧版安装包则直接存放工作脚本。
+    static func worker(in support: URL) -> URL? {
+        let name = "【MacOS】JobsFrontendTools.sh"
+        let candidates = [support.appendingPathComponent(name).appendingPathComponent(name),
+                          support.appendingPathComponent("JobsFrontendTools.sh")]
+        return candidates.first { url in
+            guard let file = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else {
+                return false
+            }
+            return file.isRegularFile == true && file.isSymbolicLink != true
+        }
     }
 
     func setupArguments(tools: URL) -> [String] {

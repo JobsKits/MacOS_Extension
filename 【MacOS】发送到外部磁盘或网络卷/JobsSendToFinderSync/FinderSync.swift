@@ -8,6 +8,18 @@
 import AppKit
 import FinderSync
 
+private extension NSMenuItem {
+
+    @discardableResult
+    func byFinderSubmenu(_ children: NSMenu) -> Self {
+        // 只有 Finder 组名需要移除 submenuAction:，保留宿主 App 的原生菜单行为。
+        bySubmenu(children)
+        action = nil
+        target = nil
+        return self
+    }
+}
+
 // Each Finder extension carries the resolver so it can still build independently.
 private extension FinderSync {
 
@@ -183,7 +195,7 @@ final class FinderSync: FIFinderSync {
                 .byTag(tag))
         }
         return NSMenu.make()
-            .byAddItem(NSMenuItem.make(title: SendToLocalization.text("menu")).bySubmenu(submenu))
+            .byAddItem(NSMenuItem.make(title: SendToLocalization.text("menu")).byFinderSubmenu(submenu))
     }
 
     // Menu callbacks stay on the principal object; only immutable tagged snapshots cross the boundary.

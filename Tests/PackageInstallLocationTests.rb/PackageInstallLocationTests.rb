@@ -658,6 +658,7 @@ class PackageInstallLocationTests < Minitest::Test
       File.write(binary, "#!/bin/zsh\n/usr/bin/printf '%s\\0' \"$@\"\n")
       File.chmod(0o755, binary)
       helper = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh')))
+      JobsSourceLayout.stamp_panel(File.join(scripts, 'ManagementPanel.swift'), binary)
       host = File.join(cache, 'FixtureHost.app')
       FileUtils.mkdir_p(File.join(host, 'Contents/MacOS'))
       JobsSourceLayout.copy(binary, File.join(host, 'Contents/MacOS/JobsFinderManager'))

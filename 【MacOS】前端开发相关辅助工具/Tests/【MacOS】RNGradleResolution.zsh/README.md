@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：9（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 用临时工程模拟 Gradle 本地缓存、网络和代理。仅需要 macOS 自带的 zsh 及命令行工具，不联网，不安装 SDK。
 
 ## 一、<span id="usage">使用与验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

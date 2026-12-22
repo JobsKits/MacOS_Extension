@@ -250,7 +250,7 @@ class CombinedManagerResourcesTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   LIBRARY = '【MacOS】联合App管理.zsh'
   DEPLOYMENT = '【MacOS】AppDeployment.zsh'
-  PACKAGES = %w[JobsProjectTools JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsMermaidExporter JobsReadmeOpener JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsTerminalOpener JobsIOSTools].freeze
+  PACKAGES = %w[JobsProjectTools JobsGitInitializer JobsGitHubCreator JobsGitHubSync JobsGitFilter JobsPathCopier JobsCommandShortcutCreator JobsFileCreator JobsFileHasher JobsMermaidExporter JobsReadmeOpener JobsFileVisibility JobsPermanentDeleter JobsSendTo JobsDiskSpaceInfo JobsEnvironmentUpdater JobsRunAuthorizer JobsRunAuthorizationRevoker JobsIPAResigner JobsDesktopTools JobsFlutterTools JobsFrontendTools JobsLanguageTools JobsTerminalOpener JobsIOSTools].freeze
 
   def fixture
     Dir.mktmpdir('jobs-combined-manager-') do |directory|
@@ -290,6 +290,7 @@ class CombinedManagerResourcesTests < Minitest::Test
   end
 
   def manager_name(package)
+    return 'ManageLanguageTools.zsh' if package == 'JobsLanguageTools'
     package == 'JobsFrontendTools' ? 'ManageFrontendTools.zsh' : 'ManageExtension.zsh'
   end
 
@@ -351,12 +352,13 @@ class CombinedManagerResourcesTests < Minitest::Test
         print -r -- "LOCALE=$LC_ALL" >> "$CAPTURE"
         printf 'ENTRY:%s\n' "$@" >> "$CAPTURE"
         source "${0:A:h}/FinderManagerGUI.zsh"
+        jobs_manager_open_gui_app() { local app="$1"; shift 2; "$app/Contents/MacOS/JobsFinderManager" "$@"; }
         jobs_launch_finder_manager_gui "${0:A}" '' uninstall 1
       ZSH
       binary = File.join(cache, 'SelectFinderExtensionFeatures')
       File.write(binary, "#!/bin/zsh\nprintf 'GUI:%s\\n' \"$@\" >> \"$CAPTURE\"\n")
       File.chmod(0o755, binary)
-      File.utime(Time.now + 60, Time.now + 60, binary)
+      JobsSourceLayout.stamp_panel(File.join(File.dirname(worker), 'SelectFinderExtensionFeatures.swift'), binary)
       FileUtils.mv(source, source + '.unavailable')
       environment = { 'HOME' => home, 'CAPTURE' => capture, 'LC_ALL' => 'C', 'LANG' => 'C', 'JOBS_FINDER_BUILT_APP_PATH' => '/developer/source/build/Old.app', 'JOBS_FINDER_CLEANUP_BUILD_PRODUCTS' => '1' }
       output, errors, status = Open3.capture3(environment, '/bin/zsh', File.join(resources, 'ManageInstalledExtensions.zsh'))
@@ -401,7 +403,7 @@ class CombinedManagerResourcesTests < Minitest::Test
           /bin/sleep 0.02
         done
         manager="${0:A:h:h}"
-        entries=("$manager"/Jobs*/Scripts/(ManageExtension|ManageFrontendTools).zsh(N))
+        entries=("$manager"/Jobs*/Scripts/(ManageExtension|ManageFrontendTools|ManageLanguageTools).zsh(N))
         (( ${#entries} )) || exit 91
         for entry in "${entries[@]}"; do
           [[ -f "$entry" && -r "$entry" ]] || {
@@ -444,11 +446,17 @@ class CombinedManagerResourcesTests < Minitest::Test
       assert status.success?, errors
       independent = File.join(directory, '【MacOS】新建文件')
       prepare_package(independent, 'updated independent copy')
-      FileUtils.cp_r(JobsSourceLayout.file(File.join(ROOT, 'Scripts', LIBRARY)), File.join(independent, 'Scripts'))
+      FileUtils.cp_r(File.join(ROOT, File.basename(independent), 'Scripts', LIBRARY), File.join(independent, 'Scripts'))
       output, errors, status = prepare(independent, app)
       assert status.success?, output + errors
       manager = File.join(app, 'Contents/Resources/ManagerRoot')
       assert_equal PACKAGES.sort, Dir.children(manager).grep(/^Jobs/).sort
+      # 真实单包增量部署也不能把总管理器降回不认识新菜单的旧版本。
+      %w[ManageFinderExtensions.zsh SelectFinderExtensionFeatures.swift FinderManagerGUI.zsh].each do |file|
+        assert FileUtils.compare_file(File.join(manager, 'Scripts', file), File.join(source, 'Scripts', LIBRARY, 'Resources', {
+          'ManageFinderExtensions.zsh' => 'RootWorker.txt', 'SelectFinderExtensionFeatures.swift' => 'PanelSource.txt', 'FinderManagerGUI.zsh' => 'GuiBootstrap.txt'
+        }.fetch(file))), file
+      end
       assert_equal "# updated independent copy\n", File.read(File.join(manager, 'JobsFileCreator/Scripts/ManageExtension.zsh'))
       assert_equal "# JobsPathCopier\n", File.read(File.join(manager, 'JobsPathCopier/Scripts/ManageExtension.zsh'))
       assert File.file?(File.join(manager, 'Scripts', DEPLOYMENT, DEPLOYMENT))

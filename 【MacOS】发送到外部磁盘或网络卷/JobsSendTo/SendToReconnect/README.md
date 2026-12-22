@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：22（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 协调器只续接当前窗口已授权的原任务；不创建另一复制任务，不读取用户连接脚本，不保存用户名、密码或共享凭据。界面接入由上级 `SendToWindowController` 负责，复制和持久状态仍由 `SendToCore.resume` 校验。
 
 ## 一、<span id="behavior">后台重连与错误边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
@@ -45,6 +47,6 @@
 
 ## 三、<span id="verification">隔离验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-[重连回归](../../Tests/SendToReconnectTests.swift/README.md)注入时钟、挂载探针、无 UI 挂载和交付队列，不断开／挂载真实 NAS，不复制用户数据。生产 NetFS 适配器实际编译；其请求句柄取消与幂等完成使用注入函数验证，真实服务器认证与重新挂载另验。
+重连回归注入时钟、挂载探针、无 UI 挂载和交付队列，不断开／挂载真实 NAS，不复制用户数据。生产 NetFS 适配器实际编译；其请求句柄取消与幂等完成使用注入函数验证，真实服务器认证与重新挂载另验。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

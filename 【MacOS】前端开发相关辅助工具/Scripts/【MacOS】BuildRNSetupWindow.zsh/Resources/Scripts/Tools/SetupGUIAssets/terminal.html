@@ -2,8 +2,14 @@
 html,body,#terminal{width:100%;height:100%;margin:0;overflow:hidden;background:#15171c}
 /* FitAddon 按 #terminal 的宽高换算整行、整列，留白放在外层。 */
 body{padding:8px;box-sizing:border-box}
-#terminal{--link:#78baff;--version:#65d991}
-#terminal.light{--link:#0759b6;--version:#156b3d}
+#terminal{--link:#78baff;--version:#65d991;--warning:#f8ce70;--error:#ff818b;--note:#cfabff}
+#terminal.light{--link:#0759b6;--version:#156b3d;--warning:#805700;--error:#a42c35;--note:#764095}
+/* 无自带前景色的任务行继承状态色，保留工具自己的 ANSI 片段和光标。 */
+#terminal [data-status="success"]{color:var(--version)}
+#terminal [data-status="warning"]{color:var(--warning)}
+#terminal [data-status="error"]{color:var(--error)}
+#terminal [data-status="note"]{color:var(--note)}
+#terminal :is([data-status="success"],[data-status="error"]) > span:not(.xterm-cursor){font-weight:bold}
 #terminal .setup-version,
 #terminal .setup-version > span:not(.xterm-cursor):not(.setup-url){color:var(--version)!important}
 #terminal .setup-url{color:var(--link)!important;text-decoration:underline!important}
@@ -71,13 +77,25 @@ function terminalLines(buffer){
   return lines;
 }
 
-const gradleField=/^\s*(?:Build time|Revision|Kotlin|Groovy|Ant|(?:Launcher |Daemon )?JVM|OS)\s*:/;
+const gradleField=/^\s*(?:Gradle\s+\d[\w.-]*\s*$|(?:Build time|Revision|Kotlin|Groovy|Ant|(?:Launcher |Daemon )?JVM|OS)\s*:)/;
+const flutterVersion=/^\s*(?:Flutter \d[\w.-]*|Framework|Engine|Tools)\s+•/;
 const flutterField=/"(?:frameworkVersion|frameworkRevision|flutterVersion|flutterRoot)"\s*:/;
+// 只按明确的行首标记识别状态，避免把说明中的「失败」等字样当作执行结果。
+function statusForLine(text){
+  if(/^\s*[✔✓]/.test(text))return 'success';
+  if(/^\s*⚠/.test(text))return 'warning';
+  if(/^\s*[✖✗]/.test(text))return 'error';
+  if(/^\s*[➤▶]/.test(text))return 'note';
+  return '';
+}
 const address=/\b[a-z][a-z0-9+.-]*:\/\/(?:\[[0-9a-f:.%]+\]|\([^()\s]*\)|[^\s<>"'\\{}\[\](),;，。；：！？、（）【】《》“”‘’…])+/gi;
 function decorateTerminal(){
   const buffer=term.buffer.active;
   if(buffer.type!=='normal'){
-    for(const row of viewport.children)row.classList.remove('setup-version');
+    for(const row of viewport.children){
+      row.classList.remove('setup-version');
+      delete row.dataset.status;
+    }
     return;
   }
   const lines=terminalLines(buffer);
@@ -90,7 +108,8 @@ function decorateTerminal(){
       if(lines.slice(i,end+1).some(line=>flutterField.test(line.text)))versionEnd=end;
     }
     if(!rows.length)continue;
-    const version=i<=versionEnd||gradleField.test(text);
+    const version=i<=versionEnd||gradleField.test(text)||flutterVersion.test(text);
+    const status=statusForLine(text);
     const links=[];
     for(const match of text.matchAll(address)){
       const value=match[0].replace(/[.!?:]+$/,'');
@@ -98,6 +117,8 @@ function decorateTerminal(){
     }
     for(const {row,offset} of rows){
       row.classList.toggle('setup-version',version);
+      if(status)row.dataset.status=status;
+      else delete row.dataset.status;
       paintLinks(row,links.map(([a,b])=>[a-offset,b-offset]));
     }
   }
@@ -108,7 +129,8 @@ const renderer=new MutationObserver(decorateTerminal);
 renderer.observe(viewport,{childList:true,subtree:true});
 window.useDarkTerminal=dark=>{
   const colors=dark
-    ? {background:'#15171c',foreground:'#edf0f5',cursor:'#8be9fd',selectionBackground:'#3c5674'}
+    ? {background:'#15171c',foreground:'#edf0f5',cursor:'#8be9fd',selectionBackground:'#3c5674',
+       green:'#65d991',brightGreen:'#81e9a5',red:'#ff818b',brightRed:'#ff949d',yellow:'#f8ce70',blue:'#78baff'}
     : {background:'#fafbfd',foreground:'#19212b',cursor:'#135897',selectionBackground:'#bdd7f5',
        black:'#26303a',brightBlack:'#505e6a',red:'#a42c35',brightRed:'#b42a35',green:'#206534',brightGreen:'#237139',
        yellow:'#805700',brightYellow:'#85610b',blue:'#165aa7',brightBlue:'#205cac',magenta:'#853c89',brightMagenta:'#8b4496',cyan:'#00646d',brightCyan:'#12656d',white:'#344152',brightWhite:'#28333d'};

@@ -508,6 +508,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -587,10 +589,13 @@ show_script_intro_and_wait() {
 report() {
     local displayed="$1"
     if [[ -t 2 && -z ${NO_COLOR+x} && ${TERM:-dumb} != dumb && ${PLAIN_OUTPUT:-0} != 1 &&
-          ${IS_SOURCETREE_RUNTIME:-0} != 1 && $displayed =~ '退出码  (-?[0-9]+)' ]]; then
+          ${IS_SOURCETREE_RUNTIME:-0} != 1 ]] &&
+          ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE '^(SOURCETREE|SOURCE_TREE)' >/dev/null &&
+          [[ $displayed =~ '退出码  (-?[0-9]+)' ]]; then
       local number="$match[1]" shade=$'\033[1;31m'
       [[ "$number" != 0 ]] || shade=$'\033[1;32m'
-      displayed="${displayed/退出码  $number/退出码  $shade$number$'\033[0m'}"
+      local restore_style=$'\033[0m'
+      displayed="${displayed/退出码  $number/退出码  $shade$number$restore_style}"
     fi
     print -ru2 -- "$displayed${2:+ ${link}$2${reset}}"
     if [[ -n $LOG_FILE ]]; then

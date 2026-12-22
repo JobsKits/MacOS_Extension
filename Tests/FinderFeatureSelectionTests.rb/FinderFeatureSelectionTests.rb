@@ -248,7 +248,7 @@ class FinderFeatureSelectionTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
 
   def test_real_group_buttons_global_controls_and_short_screen_layout
-    source = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    source = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     source = source.sub(%r{// MARK: - Entry point.*?// MARK: - Feature catalog}m, '')
     harness = <<~'SWIFT'
       func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
@@ -354,6 +354,7 @@ class FinderFeatureSelectionTests < Minitest::Test
           }
 
           func verifySelection() {
+              featureOrder.url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
               buildWindow(screenSize: NSSize(width: 1440, height: 900))
               let all = FeatureOption.all.map { $0.identifier }
               let grouped = FeatureGroup.all.flatMap { $0.identifiers }
@@ -366,22 +367,25 @@ class FinderFeatureSelectionTests < Minitest::Test
               let frontendIDs = ["frontend-rn", "frontend-android", "frontend-harmony", "frontend-web", "frontend-uniapp"]
               let frontendActions = ["configure", "run", "build", "pull", "export", "import", "upgrade", "automation", "doctor", "clean"]
               let frontendGroups = groupControls.filter { frontendIDs.contains($0.group.identifier) }
-              expect(FeatureGroup.all.count == 11 && !FeatureGroup.all.contains { $0.identifier == "frontend" }, "the frontend tools belong to five separate top-level groups")
+              expect(FeatureGroup.all.count == 18 && !FeatureGroup.all.contains { $0.identifier == "frontend" }, "the frontend tools belong to five separate top-level groups")
               expect(frontendGroups.map { $0.group.identifier } == frontendIDs, "frontend groups appear in the expected order")
               for frontend in frontendGroups {
                   var expected = frontendActions.map { "\(frontend.group.identifier)-\($0)" }
                   if frontend.group.identifier == "frontend-harmony" {
-                      expected.append("frontend-harmony-open-deveco")
+                      expected.insert("frontend-harmony-open-deveco", at: 0)
                   }
                   expect(frontend.group.identifiers == expected, "the IDE action belongs only to HarmonyOS")
                   expect(frontend.summary.stringValue == "已选 0 / \(expected.count)", "each framework reports its own selection count")
               }
+              let languageGroups = groupControls.filter { $0.group.identifier.hasPrefix("language-") }
+              expect(languageGroups.count == 7 && languageGroups.flatMap { $0.group.identifiers }.count == 52, "seven independent language groups with 52 actions")
+              let languageLabels = languageGroups.map { $0.group.title } + languageGroups.flatMap { $0.group.options.map { $0.title } }
               let frontendLabels = frontendGroups.map { $0.group.title } + frontendGroups[2].group.options.map { $0.title }
               for language in ["bo", "de", "es", "fr", "ja", "ko", "ru"] {
-                  for label in frontendLabels {
+                  for label in frontendLabels + languageLabels {
                       let english = preferences.text(label, language: "en")
                       let localized = preferences.text(label, language: language)
-                      expect(english != label && localized != english, "every frontend title and action has a translation in \(language)")
+                      expect(english != label && localized != english, "every frontend and language title and action has a translation in \(language)")
                   }
               }
               let layout = ManagerPanelPreferences.normalizedFeatureGroupColumns([
@@ -389,8 +393,8 @@ class FinderFeatureSelectionTests < Minitest::Test
                   ["flutter", "general", "ios", "simulators", "frontend-android"]
               ])
               expect(layout == [
-                  ["git", "frontend-rn", "frontend-harmony", "frontend-web", "frontend-uniapp", "ide"],
-                  ["flutter", "general", "ios", "simulators", "frontend-android"]
+                  ["git", "frontend-rn", "frontend-harmony", "frontend-web", "frontend-uniapp", "ide", "language-rust", "language-go", "language-python"],
+                  ["flutter", "general", "ios", "simulators", "frontend-android", "language-java", "language-cpp", "language-c", "language-ruby"]
               ], "old group expands in place without moving explicitly positioned cards")
               expect(!all.contains("flutter-tools") && all.contains("flutter-package-ios") && all.contains("flutter-package-ohos"), "parent menus are not counted as actions")
               expect(all.count >= 29 && FeatureOption.ios.count >= 9, "existing functions plus requested iOS scripts")
@@ -447,8 +451,24 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(FeatureOption.flutter.first { $0.identifier == "flutter-native-dependencies" }?.title == "准备原生库与构建依赖（组合操作）", "native preparation is labeled as a combined operation")
               expect(FeatureOption.flutter.first { $0.identifier == "flutter-gradle-download" }?.title == "下载Gradled分发与构建插件", "resource label keeps the requested spelling")
               expect(FeatureOption.flutter.first { $0.identifier == "flutter-sdk-version" }?.title == "查看当前Flutter项目工程的SDK版本", "SDK inspection label matches its menu")
+              let initializer = FeatureOption.independent.first { $0.identifier == "git-init" }
+              expect(initializer?.title == "新建Git本地仓并同步" && initializer?.icon == "🌱", "Git initialization is a separate row")
+              expect(preferences.text("新建Git本地仓并同步", language: "en") == "Create and sync a Git repository", "Git creation follows the panel language")
+              let creator = FeatureOption.independent.first { $0.identifier == "github-create" }
+              expect(creator?.title == "仅创建GitHub远程仓库" && creator?.icon == "🐙", "GitHub repository creation has its own row")
+              expect(preferences.text("仅创建GitHub远程仓库", language: "en") == "Create a remote GitHub repository only", "GitHub creation follows the panel language")
+              let sync = FeatureOption.independent.first { $0.identifier == "github-init-push" }
+              expect(sync?.title == "创建GitHub仓库并同步" && sync?.icon == "🚀", "GitHub creation and sync has its own row")
+              expect(preferences.text("创建GitHub仓库并同步", language: "en") == "Create and sync a GitHub repository", "GitHub sync follows the panel language")
+              let filter = FeatureOption.independent.first { $0.identifier == "git-filter" }
+              expect(filter?.title == "配置 Git 过滤器" && filter?.icon == "🧰", "Git filters have a dedicated row")
+              expect(preferences.text("配置 Git 过滤器", language: "en") == "Configure Git filters", "Git filters follow the panel language")
+              expect(preferences.text("配置 Git 过滤器", language: "zh-Hant") == "設定 Git 篩選器", "Git filters use the traditional Chinese title")
+              let pusher = FeatureOption.independent.first { $0.identifier == "git-push" }
+              expect(pusher?.title == "仅push" && pusher?.icon == "⏫", "Git push is a separate row")
+              expect(preferences.text("仅push", language: "en") == "Push only", "Git push follows the panel language")
               let git = groupControls.first { $0.group.identifier == "git" }!
-              expect(git.group.identifiers == ["git-pull", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"], "all six Git actions remain individually selectable")
+              expect(git.group.identifiers == ["git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"], "all eleven Git actions remain individually selectable")
               ios.checkbox.performClick(nil)
               expect(checkedIdentifiers() == all.filter { ios.group.identifiers.contains($0) }, "select one group from global empty")
               expect(checkedIdentifiers().count == ios.group.identifiers.count && installButton?.isEnabled == true, "iOS group includes pod install, IPA signing and ten scripts")
@@ -636,6 +656,11 @@ class FinderFeatureSelectionTests < Minitest::Test
       try FeatureSelectionController.parseArguments(["--scope", "git-pull,run-authorize"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "file-create", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "mermaid-export", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "git-init", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "github-create", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "github-init-push", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "git-filter", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "git-push", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "open-readme", "--action", "uninstall"]).verifyScope()
       for arguments in [["--action", "delete"], ["--scope", ""], ["--scope", "git-pull,"], ["--scope", "unknown"], ["--action"], ["--unknown", "x"]] {
           do {
@@ -662,7 +687,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       assert status.success?, output
       assert_includes output, 'group controls and function identifiers passed'
       assert_includes output, 'management actions and cancellation passed'
-      assert_equal 6, output.scan(/^scope .* passed$/).count, output
+      assert_equal 11, output.scan(/^scope .* passed$/).count, output
       assert_equal 12, output.scan(/^layout .* passed$/).count, output
     end
   end

@@ -21,11 +21,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-公开 `SendToCore.copy` 现使用持久任务引擎，支持进程被强制结束及机器重新启动后，经用户明确选择继续。它不是只保留窗口内的暂停状态。系统同步和硬件／服务器的真实持久化能力有边界，不能承诺死机前最后一个字节绝不重传。
+> 当前总行数：37（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-只使用 MacOS 系统 Foundation、Disk Arbitration、CryptoKit 和公开 Darwin API；不扫描局域网、不发现未挂载设备、不自动挂载或处理凭据，不依赖其它仓库、Python、Node 或 Ruby。
+公开 `SendToCore.copy` 现使用持久任务引擎，支持进程被强制结束及机器重新启动后，经用户明确选择继续。
 
 ## 一、<span id="api">公开后台接口</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+它不是只保留窗口内的暂停状态。系统同步和硬件／服务器的真实持久化能力有边界，不能承诺死机前最后一个字节绝不重传。
+
+只使用 MacOS 系统 Foundation、Disk Arbitration、CryptoKit 和公开 Darwin API；不扫描局域网、不发现未挂载设备、不自动挂载或处理凭据，不依赖其它仓库、Python、Node 或 Ruby。
 
 | API | 行为 |
 | --- | --- |
@@ -73,7 +77,7 @@
 
 当前生产实现为 `SendToPersistentEngine`、`SendToPersistentPlanner`、`SendToPersistentIO` 和持久模型；`SendToCore` 为公开门面。`SendToCopySession` 保留历史兼容组件测试及命名辅助，不是公开 copy 的执行路径。
 
-当前生产路径、历史组件及独立真实子进程强杀测试的命令和边界见 [核心测试](../../Tests/SendToCoreTests.swift/README.md)与[崩溃恢复测试](../../Tests/SendToResumeCrashTests.swift/README.md)。所有任务存储和传输数据测试显式使用本轮独占系统临时目录，不写用户真实 Application Support，不重启真实机器，不写外接盘或 NAS。真实挂载枚举只有只读采样。
+所有任务存储和传输数据测试显式使用本轮独占系统临时目录，不写用户真实 Application Support，不重启真实机器，不写外接盘或 NAS。真实挂载枚举只有只读采样。
 
 没有用真实磁盘填满或真实网络断连造故障。exFAT／FAT、SMB／AFP 的数据同步、元数据和排他 rename 仍须对应目标另验；不支持的系统能力如实失败并保留断点，不降级为可能覆盖或缺元数据的成功。
 

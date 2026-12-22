@@ -64,6 +64,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 launchInBackground {
                     try GitPullTerminalLauncher().launch(projectURL: request.fileURL, menuTitle: request.action.title)
                 }
+            case .gitPush:
+                guard let target = request.pushTarget else {
+                    throw CocoaError(.fileReadUnknown)
+                }
+                try launchPush(target)
             case .gitRollback:
                 launchInBackground {
                     try GitRollbackTerminalLauncher().launch(projectURL: request.fileURL, menuTitle: request.action.title)
@@ -92,6 +97,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             Self.showFailure(error.localizedDescription)
             finish()
+        }
+    }
+
+    private func launchPush(_ target: GitPushTarget) throws {
+        guard let resource = Bundle.main.url(forResource: "PushGitRepository",
+                                             withExtension: "zsh"),
+              let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
+            throw NSError(domain: "JobsProjectTools",
+                          code: 5,
+                          userInfo: [NSLocalizedDescriptionKey: "未找到终端或随包推送脚本，请检查安装。"])
+        }
+        let request = try GitPushTerminal(target: target,
+                                          resource: resource)
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.addsToRecentItems = false
+        configuration.allowsRunningApplicationSubstitution = false
+        NSWorkspace.shared.open([request.launcher],
+                                withApplicationAt: terminal,
+                                configuration: configuration) { _, error in
+            DispatchQueue.main.async {
+                if let error {
+                    request.cleanup()
+                    Self.showFailure(error.localizedDescription)
+                }
+                self.finish()
+            }
         }
     }
 

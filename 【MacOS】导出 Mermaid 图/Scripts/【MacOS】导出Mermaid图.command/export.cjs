@@ -16,8 +16,12 @@ const cache = process.env.JOBS_MERMAID_CACHE || path.join(
         : path.join(os.homedir(), 'Library', 'Caches'), 'JobsMermaidExporter'
 );
 const exclude = new Set(['.git', 'node_modules', 'pods', '.dart_tool', 'build', 'deriveddata']);
-const color = process.stdout.isTTY && !('NO_COLOR' in process.env) && process.env.TERM !== 'dumb';
-const styled = (code, value) => color ? '\x1b[1;' + code + 'm' + value + '\x1b[0m' : value;
+// 输入提示走 stdout，诊断走 stderr。分别判断，避免颜色码进入重定向文件。
+const terminal = process.stdin.isTTY && (windows || process.env.TERM) && process.env.TERM !== 'dumb' &&
+    !('NO_COLOR' in process.env) && process.env.PLAIN_OUTPUT !== '1' && process.env.JOBS_PLAIN_OUTPUT !== '1' &&
+    process.env.IS_SOURCETREE_RUNTIME !== '1' && !Object.keys(process.env).some(key => /^SOURCE_?TREE/i.test(key));
+const color = terminal && process.stdout.isTTY;
+const styled = (code, value, stream = process.stdout) => terminal && stream.isTTY ? '\x1b[1;' + code + 'm' + value + '\x1b[0m' : value;
 const clean = value => String(value).replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
 const cancel = Symbol('取消');
 
@@ -241,22 +245,22 @@ async function readBatch({ sources, yes }) {
             try {
                 sources = dropped(raw);
             } catch (error) {
-                console.error(clean(error.message));
+                console.error(styled(31, clean(error.message), process.stderr));
                 continue;
             }
             if (!sources.length) {
-                console.error('来源路径不能为空，请重新输入。');
+                console.error(styled(31, '来源路径不能为空，请重新输入。', process.stderr));
                 continue;
             }
         }
         const batch = collect(sources);
-        for (const error of batch.errors) console.error('⚠ ' + clean(error));
+        for (const error of batch.errors) console.error(styled(33, '⚠ ' + clean(error), process.stderr));
         // 手动指定的路径必须全部有效。目录内的个别坏图仍单独报告。
         if (batch.charts.length && (yes || !batch.invalidSource)) return batch;
         const reason = batch.invalidSource ? '来源路径无效'
             : '在 ' + batch.files + ' 个 Markdown 文件中没有找到可导出的 Mermaid 图';
         if (yes) throw Error(reason);
-        console.error(reason + '，请重新输入。');
+        console.error(styled(31, reason + '，请重新输入。', process.stderr));
         sources = [];
     }
 }
@@ -276,7 +280,7 @@ async function askOutput(defaultDir) {
                 return folder;
             }
         } catch (error) {
-            console.error('输出目录不可用，请重新输入。' + clean(error.message));
+            console.error(styled(31, '输出目录不可用，请重新输入。' + clean(error.message), process.stderr));
         }
     }
 }
@@ -304,7 +308,7 @@ async function chooseSettings(options, defaultDir) {
 
 async function configure(options) {
     const batch = await readBatch(options);
-    console.log('已扫描 ' + batch.files + ' 个 Markdown 文件，共 ' + batch.charts.length + ' 张 Mermaid 图。');
+    console.log(styled(34, '已扫描 ' + batch.files + ' 个 Markdown 文件，共 ' + batch.charts.length + ' 张 Mermaid 图。'));
     const defaultDir = options.output || desktop;
     if (options.yes) options.output = path.resolve(defaultDir);
     else await chooseSettings(options, defaultDir);
@@ -320,7 +324,7 @@ async function configure(options) {
             return batch;
         } catch (error) {
             if (options.yes) throw error;
-            console.error('无法准备输出目录，请重新输入。' + clean(error.message));
+            console.error(styled(31, '无法准备输出目录，请重新输入。' + clean(error.message), process.stderr));
             options.output = await askOutput(defaultDir);
         }
     }
@@ -360,7 +364,7 @@ function mainlandExit() {
 async function download(urls, mirror, destination, expected) {
     if (mainlandExit()) urls = [mirror, ...urls];
     for (let attempt = 0; ; attempt++) {
-        console.error('下载源 · ' + new URL(urls[attempt % urls.length]).hostname);
+        console.error(styled(34, '下载源 · ' + new URL(urls[attempt % urls.length]).hostname, process.stderr));
         const result = spawnSync(systemTool('curl'), [
             '--disable', '--fail', '--silent', '--show-error', '--location', '--proto', '=https',
             '--proto-redir', '=https', '--connect-timeout', '15',
@@ -381,7 +385,7 @@ async function download(urls, mirror, destination, expected) {
             throw Error('下载组件失败 · ' + (result.error?.message || result.stderr));
         }
         const seconds = Math.min(30, 2 ** attempt);
-        console.error('网络中断，' + seconds + ' 秒后重试，Ctrl+C 停止。');
+        console.error(styled(33, '网络中断，' + seconds + ' 秒后重试，Ctrl+C 停止。', process.stderr));
         await delay(seconds * 1000);
     }
 }
@@ -392,7 +396,7 @@ async function component(name) {
     const dir = path.join(cache, id);
     const file = path.join(dir, entry);
     if (fs.existsSync(file)) return file;
-    console.log('正在准备 ' + id + ' …');
+    console.log(styled(34, '正在准备 ' + id + ' …'));
     fs.mkdirSync(cache, { recursive: true, mode: 0o700 });
     const staging = fs.mkdtempSync(path.join(cache, '.install-'));
     const root = path.join(staging, 'package');
@@ -442,7 +446,7 @@ async function engine() {
     const { chromium } = require(driver);
     const executablePath = browserPath();
     if (!executablePath) {
-        console.log('正在检查本地 Chromium …');
+        console.log(styled(34, '正在检查本地 Chromium …'));
         const cli = path.join(path.dirname(driver), 'cli.js');
         const install = spawnSync(process.execPath, [cli, 'install', '--only-shell', 'chromium'], { stdio: 'inherit' });
         if (install.status !== 0) throw Error('准备 Chromium 失败，请检查网络或安装 Chrome / Edge 后重试');
@@ -612,13 +616,13 @@ async function run(options) {
                         const data = await outputData(page, diagram, format, options);
                         files.write(chart.stem, format, data);
                     } catch (error) {
-                        console.error(clean(chart.location + ' · ' + format + ' · ' + error.message));
+                        console.error(styled(31, clean(chart.location + ' · ' + format + ' · ' + error.message), process.stderr));
                         errors++;
                     }
                 }
             } catch (error) {
                 const reason = page.isClosed() ? '渲染超时或浏览器意外关闭' : error.message.slice(0, 320);
-                console.error(clean(chart.location + ' · 渲染失败 · ' + reason));
+                console.error(styled(31, clean(chart.location + ' · 渲染失败 · ' + reason), process.stderr));
                 errors++;
             } finally {
                 clearTimeout(timeout);
@@ -642,10 +646,10 @@ module.exports = { diagrams, dropped, outputFolder, collect, parse, save };
 if (require.main === module) {
     Promise.resolve().then(() => run(parse(process.argv.slice(2)))).catch(error => {
         if (error === cancel) {
-            console.log('已取消导出。');
+            console.log(styled(33, '已取消导出。'));
             return;
         }
-        console.error('导出失败 · ' + clean(error.message));
+        console.error(styled(31, '导出失败 · ' + clean(error.message), process.stderr));
         process.exitCode = 1;
     });
 }

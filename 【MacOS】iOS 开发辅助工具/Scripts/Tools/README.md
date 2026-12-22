@@ -19,9 +19,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-这里保存 JobsCommand@iOS 中用户明确指定的业务脚本副本、完整构建产物清理核心、原生 iOS 工程运行与打包工具，以及 `./【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh`。`SourceManifest.json` 逐项列出脚本功能 ID、规范源相对路径、原始 SHA-256 与副本 SHA-256；原脚本未被迁移或删除。具体功能与副作用见[功能总览](../../README.md#前言)与[菜单范围](../../README.md#project-scope)。
+> 当前总行数：22（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+这里保存 JobsCommand@iOS 中用户明确指定的业务脚本副本、完整构建产物清理核心、原生 iOS 工程运行与打包工具，以及 `./【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh`。
 
 ## 一、<span id="dispatch">分发与适用目录</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+`SourceManifest.json` 逐项列出脚本功能 ID、规范源相对路径、原始 SHA-256 与副本 SHA-256；原脚本未被迁移或删除。具体功能与副作用见[功能总览](../../README.md#前言)与[菜单范围](../../README.md#project-scope)。
 
 `./【MacOS】DispatchIOSTools.zsh/【MacOS】DispatchIOSTools.zsh` 只接受一个固定动作和一个绝对路径目录，重新检查同层 iOS 工程标记；本地 Pod 编译检查额外要求同层 `*.podspec`，构建清理、PIF 解锁、新建模拟器、终端运行与打包另要求识别为原生 iOS 工程。`--plan` 只显示动作、目标与脚本映射，不运行业务，不写项目或用户配置。实际运行必须拥有交互终端，直接调用原业务副本，不用管道自动输入确认。
 

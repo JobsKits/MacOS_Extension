@@ -189,6 +189,177 @@ final class OrderedFinderMenu: FIFinderSync {
         return volumes
     }
 
+
+    // 菜单只读取排序偏好。功能开关、上下文验证和点击派发继续由提供者负责。
+    var orderURL = accountHomeDirectory()?.appendingPathComponent(
+        "Library/Application Support/JobsFinderExtensions/feature-order.conf"
+    )
+
+    private static let moduleIDs = [
+        "JobsFileCreator": "file-create", "JobsGitInitializer": "git-init",
+        "JobsGitHubCreator": "github-create", "JobsGitHubSync": "github-init-push",
+        "JobsGitFilter": "git-filter",
+        "JobsEnvironmentUpdater": "environment-update", "JobsSendTo": "send-to",
+        "JobsFileVisibility": "file-visibility", "JobsFileHasher": "file-hash",
+        "JobsMermaidExporter": "mermaid-export", "JobsReadmeOpener": "open-readme",
+        "JobsPathCopier": "path_copier", "JobsRunAuthorizer": "run-authorize",
+        "JobsRunAuthorizationRevoker": "run-revoke", "JobsCommandShortcutCreator": "command-shortcut-create",
+        "JobsIPAResigner": "ipa-resign", "JobsDiskSpaceInfo": "disk-space-info",
+        "JobsPermanentDeleter": "permanent-delete"
+    ]
+
+    // 默认按用途排列。每个面板组独占一组位置，允许组内动作跨越原有的用途分界。
+    private static let layout: [(group: String, ids: [String])] = [
+        ("general", ["file-create", "command-shortcut-create"]),
+        ("git", ["git-init", "github-create", "github-init-push", "git-filter"]),
+        ("simulators", ["ios-simulator-create", "android-simulator-create", "harmony-simulator-create"]),
+        ("general", ["open-readme", "terminal_open"]),
+        ("ide", ["android_studio_opener", "vscode_opener", "xcode_opener"]),
+        ("frontend-harmony", ["frontend-harmony-open-deveco"]),
+        ("simulators", ["android-simulator-repair", "harmony-simulator-repair"]),
+        ("general", ["send-to", "file-visibility", "file-hash", "mermaid-export", "path_copier",
+                     "run-authorize", "run-revoke", "hidden-files-toggle", "file_content", "file_merge",
+                     "file_split", "environment-update", "codegraph_bootstrap"]),
+        ("git", ["JobsProjectTools"]),
+        ("ios", ["JobsIOSTools", "ipa-resign"]),
+        ("flutter", ["JobsFlutterTools"]),
+        ("frontend-harmony", ["frontend-harmony"]),
+        ("frontend", ["JobsFrontendTools"]),
+        ("languages", ["JobsLanguageTools"]),
+        ("general", ["disk-space-info", "clean_build_artifacts", "permanent-delete"])
+    ]
+
+    private static let groupSlots: [[(id: String, index: Int)]] = {
+        var slots: [String: [(id: String, index: Int)]] = [:]
+        var index = 0
+        for (group, ids) in layout {
+            for id in ids {
+                slots[group, default: []].append((id, index))
+                index += 1
+            }
+        }
+        return Array(slots.values)
+    }()
+
+    // 同一组中同时有一级动作和子菜单时，子菜单取全部成员中最靠前的位置。
+    private static let submenuMembers = [
+        "JobsProjectTools": ["git-pull", "git-push", "git-rollback", "git_remote",
+                             "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"],
+        "JobsIOSTools": ["pod_install", "ios-pod-update", "ios-disable-sandbox", "ios-install-cocoapods",
+                         "ios-pods-source-github", "ios-extract-pods", "ios-xcode-dependencies",
+                         "ios-pod-repo-update", "ios-pod-build-check", "ios-code-snippets",
+                         "ios-clean-build-artifacts", "ios-create-simulator", "ios-run-project",
+                         "ios-package-project", "ios-pif-unlock"],
+        "frontend-harmony": ["configure", "run", "build", "pull", "export", "import", "upgrade",
+                             "automation", "doctor", "clean"].map { "frontend-harmony-" + $0 }
+    ]
+
+    private static let defaultIDs = layout.flatMap { section in
+        return section.ids.flatMap { submenuMembers[$0] ?? [$0] }
+    } + [
+        "flutter-project-setup", "flutter-run",
+        "flutter-pub-get", "flutter-android-dependencies", "flutter-pods-dependencies",
+        "flutter-spm-dependencies", "flutter-ohos-dependencies", "flutter-native-dependencies",
+        "flutter-flutter-precache", "flutter-web-dependencies", "flutter-upgrade-dependencies",
+        "flutter-upgrade-pub", "flutter-upgrade-android", "flutter-upgrade-ios",
+        "flutter-upgrade-macos", "flutter-upgrade-harmony", "flutter-upgrade-web",
+        "flutter-upgrade-linux", "flutter-upgrade-windows", "flutter-upgrade-native",
+        "flutter-export-all-dependencies", "flutter-extract", "flutter-export-private-dependencies",
+        "flutter-import-all-dependencies", "flutter-import-dependencies", "flutter-import-private-dependencies",
+        "flutter-export-gradle-dependencies", "flutter-import-gradle-dependencies", "flutter-export-pods-dependencies",
+        "flutter-import-pods-dependencies", "flutter-export-spm-dependencies", "flutter-import-spm-dependencies",
+        "flutter-export-ohos-dependencies", "flutter-import-ohos-dependencies", "flutter-export-native-dependencies",
+        "flutter-import-native-dependencies", "flutter-export-precache-dependencies", "flutter-import-precache-dependencies",
+        "flutter-export-web-dependencies", "flutter-import-web-dependencies", "flutter-sdk-version",
+        "flutter-sdk-manage", "flutter-ohos-sdk-manage", "flutter-java-manage",
+        "flutter-gradle-download", "flutter-codegen", "flutter-package-ios",
+        "flutter-package-android", "flutter-package-ohos", "flutter-native-doctor",
+        "flutter-harmony-doctor", "flutter-android-doctor", "flutter-ios-doctor",
+        "flutter-web-doctor", "flutter-macos-doctor", "flutter-windows-doctor",
+        "flutter-linux-doctor", "flutter-repair-android", "flutter-repair-imports",
+        "flutter-repair-namespace", "flutter-repair-package-imports", "flutter-clean-build-artifacts",
+        "flutter-maintenance"
+    ]
+
+    static func featurePositions(
+        at url: URL?
+    ) -> [String: Int] {
+        var positions: [String: Int] = [:]
+        if let url {
+            let descriptor = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW)
+            if descriptor >= 0 {
+                defer {
+                    close(descriptor)
+                }
+                var info = stat()
+                if fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+                   info.st_uid == getuid(), info.st_size > 0, info.st_size <= 65_536 {
+                    var bytes = [UInt8](repeating: 0, count: Int(info.st_size))
+                    let count = bytes.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
+                    if count == bytes.count, let text = String(bytes: bytes, encoding: .utf8) {
+                        var keys = text.split(whereSeparator: { $0.isNewline }).map(String.init)
+                        if Set(keys).count == keys.count {
+                            // 与管理面板一致，旧版排序只补入缺少的过滤器入口。
+                            if !keys.contains("git-filter"),
+                               let anchor = keys.firstIndex(of: "github-init-push") {
+                                keys.insert("git-filter",
+                                            at: anchor + 1)
+                            }
+                            for key in keys {
+                                positions[key] = positions.count
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for key in defaultIDs where positions[key] == nil {
+            positions[key] = positions.count
+        }
+        return positions
+    }
+
+    // 先为全部动作分配位置，最后才显示当前可见的条目，防止开关、选区变化引发跳位。
+    private static func rootPositions(using positions: [String: Int]) -> [String: Int] {
+        var result: [String: Int] = [:]
+        for slots in groupSlots {
+            let ordered = slots.map { slot in
+                let rank = submenuMembers[slot.id]?.compactMap { positions[$0] }.min() ?? positions[slot.id]
+                return (id: slot.id, rank: rank ?? Int.max)
+            }.sorted { $0.rank < $1.rank }
+            for (slot, item) in zip(slots, ordered) {
+                result[item.id] = slot.index
+            }
+        }
+        return result
+    }
+
+    // 只移动现有条目，完整保留 tag、selector、可用状态及原有子菜单。
+    static func applyOrder(
+        to menu: NSMenu,
+        positions: [String: Int],
+        topLevel: Bool = true
+    ) {
+        let items = menu.items
+        guard items.count > 1 else {
+            return
+        }
+        let ranks = topLevel ? rootPositions(using: positions) : positions
+        let keys: [(Int, Int)] = items.enumerated().map { offset, item in
+            let id = item.identifier?.rawValue ?? ""
+            let rank = id.split(separator: ",").compactMap { ranks[String($0)] }.min() ?? Int.max
+            return (rank, offset)
+        }
+        let indices = items.indices.sorted { keys[$0] < keys[$1] }
+        guard indices != Array(items.indices) else {
+            return
+        }
+        menu.removeAllItems()
+        for index in indices {
+            menu.addItem(items[index])
+        }
+    }
+
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         switch menuKind {
         case .contextualMenuForItems, .contextualMenuForContainer, .contextualMenuForSidebar:
@@ -199,6 +370,7 @@ final class OrderedFinderMenu: FIFinderSync {
         let context = context(for: menuKind)
         let permissionProvider = context.executePermissionProvider
         let menu = NSMenu.orderedFinderMenu()
+        let positions = Self.featurePositions(at: orderURL)
         for provider in Self.providers {
             guard !provider.managesExecutionPermission || provider.application == permissionProvider else {
                 continue
@@ -211,11 +383,38 @@ final class OrderedFinderMenu: FIFinderSync {
             delegates[provider.application] = delegate
             provider.withTargets(context.resolvedTarget, context.resolvedSelection) {
                 if let contribution = delegate.menu(for: menuKind) {
-                    append(contribution, to: menu, provider: provider, delegate: delegate, context: context)
+                    append(contribution, to: menu, provider: provider, delegate: delegate,
+                           context: context, positions: positions, topLevel: true)
                 }
             }
         }
+        Self.applyOrder(to: menu, positions: positions)
+        if menu.items.contains(where: { $0.isEnabled && $0.hasSubmenu }) {
+            Self.prepareGroupClicks()
+        }
         return menu.items.isEmpty ? nil : menu
+    }
+
+    // 只唤醒本扩展所在的菜单宿主。请求不包含工程路径、文件名或命令。
+    private static func prepareGroupClicks() {
+        let plugin = Bundle.main
+        let host = plugin.bundleURL.deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        guard plugin.bundleIdentifier == "com.jobs.finderextensions.orderedmenu.findersync",
+              Bundle(url: host)?.bundleIdentifier == "com.jobs.finderextensions.orderedmenu",
+              NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder",
+              let request = URL(string: "jobs-ordered-menu://groups") else {
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        configuration.promptsUserIfNeeded = false
+        configuration.allowsRunningApplicationSubstitution = false
+        NSWorkspace.shared.open([request],
+                                withApplicationAt: host,
+                                configuration: configuration)
     }
 
     private func context(for kind: FIMenuKind) -> Context {
@@ -275,16 +474,39 @@ final class OrderedFinderMenu: FIFinderSync {
         return nil
     }
 
-    private func append(_ source: NSMenu, to destination: NSMenu, provider: Provider,
-                        delegate: FIFinderSync, context: Context) {
+    private func append(
+        _ source: NSMenu,
+        to destination: NSMenu,
+        provider: Provider,
+        delegate: FIFinderSync,
+        context: Context,
+        positions: [String: Int],
+        topLevel: Bool
+    ) {
         for original in source.items {
             guard let item = original.copy() as? NSMenuItem else {
                 continue
             }
+            item.identifier = original.identifier
+            if topLevel {
+                let module = provider.application
+                // 未显式赋值时 AppKit 也可能返回 selector 名，单一功能按模块标识确定。
+                if let id = Self.moduleIDs[module] {
+                    item.identifier = NSUserInterfaceItemIdentifier(id)
+                } else if module == "JobsFrontendTools",
+                          original.submenu?.items.first?.identifier?.rawValue.hasPrefix("frontend-harmony-") == true {
+                    // DevEco 仅影响鸿蒙项目，不改变 RN、Android、Web 和 uni-app 所在位置。
+                    item.identifier = NSUserInterfaceItemIdentifier("frontend-harmony")
+                } else if original.hasSubmenu || module == "JobsFlutterTools" {
+                    item.identifier = NSUserInterfaceItemIdentifier(module)
+                }
+            }
             if let submenu = original.submenu {
                 let children = NSMenu.orderedFinderMenu(title: submenu.title)
-                append(submenu, to: children, provider: provider, delegate: delegate, context: context)
-                item.submenu = children
+                append(submenu, to: children, provider: provider, delegate: delegate,
+                       context: context, positions: positions, topLevel: false)
+                Self.applyOrder(to: children, positions: positions, topLevel: false)
+                item.byFinderSubmenu(children)
             } else if original.action != nil, original.isEnabled {
                 nextTag += 1
                 actions[nextTag] = Action(provider: provider, delegate: delegate, original: original, context: context)
@@ -314,6 +536,18 @@ final class OrderedFinderMenu: FIFinderSync {
         action.provider.withTargets(currentContext.resolvedTarget, currentContext.resolvedSelection) {
             _ = target.perform(selector, with: action.original)
         }
+    }
+}
+
+private extension NSMenuItem {
+
+    @discardableResult
+    func byFinderSubmenu(_ children: NSMenu) -> Self {
+        // 复制或重新挂载子菜单都会恢复 submenuAction:，在最后一次挂载后清除。
+        submenu = children
+        action = nil
+        target = nil
+        return self
     }
 }
 

@@ -18,7 +18,11 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：18（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供调用方加载的平台工具链、依赖和运行函数。各入口只调用自己需要的步骤。
+
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 配置入口可以选择已有的 `windows/` 工程，供上层预检 WindowsOS。桌面编译工具链由 Windows 主机配置。
 
@@ -29,8 +33,6 @@
 缺少 HAP 时红字提示，按绿色提示回车查询正式版。Flutter 和 Dart 要求分别来自 `pubspec.yaml` 的 `environment.flutter`、`environment.sdk`。无匹配版本时可独立安装并复检。只有收到 SDK 核验回执且复检确定版本不符，才显示工程待适配并跳过鸿蒙构建。
 
 核对官方 stable 版本上限时，仅大陆出口优先大陆镜像，境外和地区未知时只查询官方清单。指定 SDK 源或显式空值时保留原配置。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】SetupFlutterRun.zsh](./【MacOS】SetupFlutterRun.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 

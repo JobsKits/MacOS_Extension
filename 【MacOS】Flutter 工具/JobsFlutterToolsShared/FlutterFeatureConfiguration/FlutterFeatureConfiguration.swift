@@ -11,7 +11,7 @@ import Darwin
 /// 宿主与沙盒扩展共用当前用户的动作清单；每次展示及执行前重新读取。
 enum FlutterFeatureConfiguration {
     static var leafActions: Set<FlutterToolsAction> {
-        Set(FlutterToolsAction.allCases.filter { $0 != .package })
+        Set(FlutterToolsAction.allCases.filter { $0 != .package && $0.installationFeature == $0 })
     }
 
     static func enabledFeatures(configurationURL: URL? = defaultConfigurationURL) -> Set<FlutterToolsAction> {
@@ -38,6 +38,7 @@ enum FlutterFeatureConfiguration {
         var enabled: Set<FlutterToolsAction> = []
         for rawValue in values {
             guard let action = FlutterToolsAction(rawValue: rawValue), action != .package,
+                  action.installationFeature == action,
                   enabled.insert(action).inserted else {
                 return []
             }
@@ -50,7 +51,7 @@ enum FlutterFeatureConfiguration {
             // 旧聚合 URL 仍可弹平台选择，只有全部平台启用时才允许进入。
             return Set(FlutterToolsAction.packaging).isSubset(of: enabled)
         }
-        return enabled.contains(action)
+        return enabled.contains(action.installationFeature)
     }
 
     private static var defaultConfigurationURL: URL? {

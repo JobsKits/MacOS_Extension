@@ -158,8 +158,10 @@ launch_management_app() {
   [[ -n "$package_root" ]] || package_root="${application_root:h}"
   entry="$(jobs_layout_file "$package_root/Scripts/${entry:t}")"
   if (( diagnose_paths )); then
+    local panel_source="$package_root/管理面板/SelectFinderExtensionFeatures.swift"
+    [[ -f "$panel_source" ]] || panel_source="$package_root/Scripts/SelectFinderExtensionFeatures.swift"
     print -l -r -- "App运行路径：$application_root" "包目录：$package_root" "内部管理器：$entry" \
-      "面板源码：$package_root/Scripts/SelectFinderExtensionFeatures.swift"
+      "面板源码：$panel_source"
     if validate_management_package "$package_root" "${application_root:t}" "${entry:t}"; then
       print -r -- '路径校验：通过'
       return 0

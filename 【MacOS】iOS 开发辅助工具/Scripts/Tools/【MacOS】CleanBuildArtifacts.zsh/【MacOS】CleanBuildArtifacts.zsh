@@ -538,6 +538,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -1027,14 +1029,29 @@ jobs_clean_add_harmony() {
   done
 }
 
+# 示例和注释中的插件名不能作为清理依据。按 Gradle 的 id 或 apply plugin 声明识别。
+jobs_clean_android_plugin() {
+  jobs_clean_file "$1" || return 1
+  /usr/bin/perl -0777 -e '
+    my $text = <STDIN> // "";
+    my $plugin = qr/(?:\bid\s*\(?\s*|\bapply\s*\(?\s*plugin\s*[:=]\s*)["\x27]com\.android\.(?:application|library|test|dynamic-feature|asset-pack)["\x27]/;
+    while ($text =~ m{($plugin)|(?s:/\*.*?(?:\*/|\z))|//[^\n]*|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])*\x27}g) {
+      exit 0 if defined $1;
+    }
+    exit 1;' < "$1"
+}
+
 # 只扫描当前 Gradle 构建内部；链接、缓存、依赖和嵌套的独立工程不进入。
 jobs_clean_scan_gradle() {
   local directory="$1" child script
   if jobs_clean_gradle "$directory"; then
     gradle_dirs+=("$directory")
-    if jobs_clean_file "$directory/src/main/AndroidManifest.xml"; then android_found=1; fi
+    if jobs_clean_dir "$directory/src" && jobs_clean_dir "$directory/src/main" &&
+       jobs_clean_file "$directory/src/main/AndroidManifest.xml"; then
+      android_found=1
+    fi
     for script in "$directory/build.gradle" "$directory/build.gradle.kts"; do
-      if jobs_clean_file "$script" && /usr/bin/perl -0777 -pe 's{/\*.*?\*/}{}gs; s{//[^\n]*}{}g' "$script" | /usr/bin/grep -Eq 'com\.android\.(application|library|test|dynamic-feature|asset-pack)' ; then
+      if (( ! android_found )) && jobs_clean_android_plugin "$script"; then
         android_found=1
       fi
     done

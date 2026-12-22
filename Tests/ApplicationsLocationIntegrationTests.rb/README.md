@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：11（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 验证总管理器的构建目录 / 应用程序目录选择、参数校验、登记路径、部署提交与失败恢复，以及卸载不存在或不活跃副本时保留正在使用的功能配置。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与范围 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->

@@ -258,7 +258,7 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
   ACTION_IDS = (IDS.take(4) + ['ios-pod-install'] + IDS.drop(4)).freeze
 
   def test_ios_options_are_unique_and_map_to_one_project
-    selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    selector = File.read(JobsSourceLayout.file(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     ios = selector[/static let ios:.*?\n    \]/m]
     refute_nil ios
     assert_equal IDS, ios.scan(/FeatureOption\(identifier: "([^"]+)"/).flatten
@@ -274,9 +274,9 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     lines = output.lines.map(&:strip)
     assert_equal [IDS.join(','), 'ios-tools', IDS.join(','), 'terminal:'], lines.first(4)
     option_count, project_count = lines.last.split(':').map(&:to_i)
-    assert_equal 164, option_count
+    assert_equal 221, option_count
     assert_operator option_count, :>=, 29
-    assert_equal 20, project_count
+    assert_equal 25, project_count
   end
 
   def test_codesnippets_can_be_installed_alone_without_disabling_existing_ios_tools
@@ -304,8 +304,8 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     assert_equal ['ios-tools', 'ios-pod-install,ios-clean-build-artifacts', 'terminal:'], output.lines.map(&:strip)
   end
 
-  def test_all_seven_git_actions_share_one_project_without_terminal_dependencies
-    ids = %w[git-sourcetree git-pull git-rollback git_remote git_remote_copier git-proxy-configure git_empty_commit_push]
+  def test_git_actions_including_legacy_sourcetree_share_one_project_without_terminal_dependencies
+    ids = %w[git-sourcetree git-pull git-push git-rollback git_remote git_remote_copier git-proxy-configure git_empty_commit_push]
     output = run_definitions(INSTALLER, <<~'ZSH', ids.join(','))
       parse_feature_selection "$1" || exit 1
       print -r -- "${(j:,:)SELECTED_KEYS}"

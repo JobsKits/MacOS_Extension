@@ -19,6 +19,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：46（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 > [【MacOS】AppDeployment.zsh](./【MacOS】AppDeployment.zsh)供已完成操作确认的管理器加载。它使用 [**macOS**](https://www.apple.com/macos/) 自带工具，把完整宿主 App、内嵌 Finder 扩展和资源部署到“Jobs自定义右键菜单”联合 App，并提供失败回滚、精确卸载与可选构建清理；加载文件本身不安装、不登记、不弹窗。
 
 ## 一、<span id="capabilities">模式与能力</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

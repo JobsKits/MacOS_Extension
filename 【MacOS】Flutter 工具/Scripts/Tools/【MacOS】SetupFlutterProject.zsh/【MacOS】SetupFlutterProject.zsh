@@ -1587,9 +1587,9 @@ sf_describe_platform() {
             local name=iOS
             [[ "$1" != macos ]] || name=MacOS
             jobs_intro_text "$name · 检查 Xcode、命令行工具和 $name SDK，准备 $name 平台资源，解析 Swift Package 依赖。有 Podfile 时安装 CocoaPods 依赖。" ;;
-        windows) print -r -- 'WindowsOS · 检查 Windows 工程并解析 Pub 依赖。请到 Windows 主机完成 Visual Studio 和 C++ 工具链配置。' ;;
-        web) print -r -- 'Web · 准备 Flutter Web 资源，按工程锁文件解析 JavaScript 依赖。' ;;
-        ohos) print -r -- 'HarmonyOS · 独立核验适配 SDK、DevEco 工具链及 OHPM/Hvigor 依赖，按需补建 ohos 目录。无兼容正式版时可独立安装并复检，保留工程版本要求和主线绑定。' ;;
+        windows) jobs_intro_text 'WindowsOS · 检查 Windows 工程并解析 Pub 依赖。请到 Windows 主机完成 Visual Studio 和 C++ 工具链配置。' ;;
+        web) jobs_intro_text 'Web · 准备 Flutter Web 资源，按工程锁文件解析 JavaScript 依赖。' ;;
+        ohos) jobs_intro_text 'HarmonyOS · 独立核验适配 SDK、DevEco 工具链及 OHPM/Hvigor 依赖，按需补建 ohos 目录。无兼容正式版时可独立安装并复检，保留工程版本要求和主线绑定。' ;;
     esac
 }
 # 仅显示本轮目标和通用影响，空选不隐含任何平台。
@@ -1604,7 +1604,7 @@ sf_describe_selection() {
     for target in "${(@s:,:)selection}"; do
         sf_describe_platform "$target"
     done
-    [[ -z "$selection" ]] || print -r -- '所选平台按工程锁文件执行 Flutter pub get，不执行 pub upgrade。'
+    [[ -z "$selection" ]] || jobs_intro_text '所选平台按工程锁文件执行 Flutter pub get，不执行 pub upgrade。'
     jobs_intro_text '仅配置 SDK、工具链和依赖，不构建、安装或启动应用。缺失工具和许可由本人确认。不改全局 PATH 或系统代理，取消不自动撤销已完成的安装和配置。'
     jobs_intro_text '日志和原配置快照保存在系统临时目录 JobsFlutterEnvironment.*，分享前请检查敏感信息。--check 仅读取。'
     jobs_intro_text '回车选择，← 返回上一层，Esc / Ctrl+C 取消。等待输入时暂停计时。'

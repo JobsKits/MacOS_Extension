@@ -8,6 +8,23 @@
 import AppKit
 import FinderSync
 
+private extension NSMenu {
+
+    @discardableResult
+    func byAddFinderGroup(_ children: NSMenu) -> Self {
+        autoenablesItems = false
+        let group = NSMenuItem(title: children.title,
+                               action: nil,
+                               keyEquivalent: "")
+        // AppKit 关联子菜单时会自动填入 submenuAction:，Finder 组名只负责展开。
+        group.submenu = children
+        group.action = nil
+        group.target = nil
+        addItem(group)
+        return self
+    }
+}
+
 final class FinderSync: FIFinderSync {
     private var requests: [Int: FrontendRequest] = [:]
     private var nextTag = 0
@@ -38,6 +55,9 @@ final class FinderSync: FIFinderSync {
             requests[nextTag] = FrontendRequest(project: project, action: action, directory: directory)
             requests.removeValue(forKey: nextTag - 128)
             let item = NSMenuItem(title: action.title, action: #selector(performFrontendAction(_:)), keyEquivalent: "")
+            #if JOBS_ORDERED_FINDER_MENU
+            item.identifier = NSUserInterfaceItemIdentifier((action == .setup ? FrontendAction.configure : action).identifier(for: project))
+            #endif
             item.tag = nextTag
             item.target = self
             if action == .openDevEco {
@@ -47,9 +67,7 @@ final class FinderSync: FIFinderSync {
             }
         }
         if !submenu.items.isEmpty {
-            let header = NSMenuItem(title: project.groupTitle, action: nil, keyEquivalent: "")
-            header.submenu = submenu
-            menu.addItem(header)
+            menu.byAddFinderGroup(submenu)
         }
         return menu
     }

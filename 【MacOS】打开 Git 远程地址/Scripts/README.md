@@ -11,6 +11,7 @@
 - [一、真实入口与结果](#jobs-toc-heading-2)
 - [二、环境与副作用](#jobs-toc-heading-3)
 - [三、日志与验证](#jobs-toc-heading-4)
+- [四、安装位置、清理与权限](#%E5%AE%89%E8%A3%85%E4%BD%8D%E7%BD%AE%E3%80%81%E6%B8%85%E7%90%86%E4%B8%8E%E6%9D%83%E9%99%90)
 
 </details>
 <!-- jobs-toc:end -->
@@ -19,10 +20,27 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-[ManageExtension.zsh](./【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh) 是本功能的内部管理器，由上级 `.command` 启动器唤起的独立 App 调用；启动器结束后，安装 / 卸载确认、逐项状态和实时日志都在 GUI 内处理。正常使用从上级管理入口进入，后台非交互参数仅由面板提交已确认的计划。
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本目录只负责 Xcode 构建后启用当前工程的 Finder 扩展，用户安装 / 卸载入口及业务行为见 [功能说明](../README.md)。
 
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、真实入口与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+[ManageExtension.zsh](./【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh) 是本功能的内部管理器，由上级 `.command` 启动器唤起的独立 App 调用；启动器结束后，安装 / 卸载确认、逐项状态和实时日志都在 GUI 内处理。正常使用从上级管理入口进入，后台非交互参数仅由面板提交已确认的计划。
+
+[EnableFinderExtension.zsh](./【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh) 由 Xcode Build Phase 调用，使用 TARGET_BUILD_DIR / WRAPPER_NAME 定位当前 App 的内嵌 appex；对应扩展 ID 为 `com.jobs.JobsGitRemoteOpener.FinderSyncExtension`。依次处理旧宿主、注册与启用当前产物、状态检查及 Finder 刷新。
+
+## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、环境与副作用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+需要完整 macOS / Xcode 构建上下文、系统 zsh、PlugInKit、open 等工具。`JOBS_SKIP_FINDER_EXTENSION_BUILD_PHASE=1` 由外层安装器或隔离构建设置时跳过此阶段注册；不等于禁止 Xcode 自身的其它系统登记。手动无上下文时只允许检查提示，不应伪造路径运行。
+
+脚本可停止本功能宿主并重启 Finder，真实安装使用上级入口；不安装 Android/Flutter 工具，不操作目标工程源码。
+
+## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、日志与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+日志为系统临时目录中的 `JobsGitRemoteOpenerBuildPhase.log`；启用失败时按脚本的刷新标记与用户系统设置排查。静态说明不等于扩展已成功签名、加载或菜单已在 Finder 验收；本文未运行注册或 Finder 重启。
+
+## 四、<span id="安装位置、清理与权限">安装位置、清理与权限</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 **安装位置参数：** 总 worker 与单功能 worker 接受 `--install-location build|applications`，非交互调用默认 `build`。GUI 首次打开默认使用应用程序中的联合 App，并勾选安装成功后清理；显式参数或环境设置优先，用户可在面板手动取消。GUI 将“使用「应用程序」文件夹安装 / 卸载”的勾选状态作为明确参数传入，执行期间锁定该选择。不勾选时登记本地构建目录，勾选后通过[部署库](./【MacOS】AppDeployment.zsh/README.md)将完整签名功能模块收进 `/Applications/Jobs自定义右键菜单.app` 再登记；构建器始终写原来的构建目录。缺少目录写权限、同名 App 身份不符、复制或签名校验失败均报告失败，不隐式切回另一位置。
 
@@ -36,19 +54,5 @@
 安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
 
 **App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、真实入口与结果 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
-
-[EnableFinderExtension.zsh](./【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh) 由 Xcode Build Phase 调用，使用 TARGET_BUILD_DIR / WRAPPER_NAME 定位当前 App 的内嵌 appex；对应扩展 ID 为 `com.jobs.JobsGitRemoteOpener.FinderSyncExtension`。依次处理旧宿主、注册与启用当前产物、状态检查及 Finder 刷新。
-
-## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、环境与副作用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
-
-需要完整 macOS / Xcode 构建上下文、系统 zsh、PlugInKit、open 等工具。`JOBS_SKIP_FINDER_EXTENSION_BUILD_PHASE=1` 由外层安装器或隔离构建设置时跳过此阶段注册；不等于禁止 Xcode 自身的其它系统登记。手动无上下文时只允许检查提示，不应伪造路径运行。
-
-脚本可停止本功能宿主并重启 Finder，真实安装使用上级入口；不安装 Android/Flutter 工具，不操作目标工程源码。
-
-## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、日志与验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
-
-日志为系统临时目录中的 `JobsGitRemoteOpenerBuildPhase.log`；启用失败时按脚本的刷新标记与用户系统设置排查。静态说明不等于扩展已成功签名、加载或菜单已在 Finder 验收；本文未运行注册或 Finder 重启。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

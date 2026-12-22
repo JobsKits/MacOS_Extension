@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：15（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 只供 source：组合现有 AndroidSdkSupport 内核，补齐当前项目需要的 Android SDK、组件和本机路径。
 
 影响范围：所选 SDK 缓存与 android/local.properties；许可证保持真实终端交互，不自动同意。

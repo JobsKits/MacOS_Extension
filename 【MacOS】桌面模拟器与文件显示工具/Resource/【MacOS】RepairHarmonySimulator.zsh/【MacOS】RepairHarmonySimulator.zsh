@@ -519,6 +519,7 @@ JOBS_STYLE_ORIGINAL
 }
 # 仅监督直接执行的入口；被 source 时不切换配色、不重新执行业务。
 jobs_terminal_style_bootstrap() {
+    jobs_style_menu_color=0
     jobs_style_bootstrap_script=$1
     shift
     if [ -n "${ZSH_VERSION:-}" ]; then
@@ -533,12 +534,20 @@ jobs_terminal_style_bootstrap() {
         return 0
     fi
     if [ ! -t 0 ] || [ ! -t 1 ] || [ -z "${TERM:-}" ] ||
-       [ "${TERM:-}" = dumb ] || [ "${NO_COLOR+x}" = x ] ||
+       [ "${TERM:-}" = dumb ] || [ "${JOBS_PLAIN_OUTPUT:-0}" = 1 ] ||
        [ "${PLAIN_OUTPUT:-0}" = 1 ] || [ "${IS_SOURCETREE_RUNTIME:-0}" = 1 ] ||
        [ -n "${TMUX:-}${STY:-}" ] ||
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Terminal.app 无需改调色板。Finder 继承的 NO_COLOR=1 只对本次菜单文字放宽，保留子命令环境。
+    if [ "${TERM_PROGRAM:-}" = Apple_Terminal ]; then
+        if [ -n "${JOBS_CONTEXT_MENU_TITLE:-}" ] && [ -t 2 ] && [ "${NO_COLOR:-}" = 1 ]; then
+            jobs_style_menu_color=1
+        fi
+        return 0
+    fi
+    [ "${NO_COLOR+x}" = x ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -695,8 +704,10 @@ jobs_url_stream() {
 }
 jobs_prompt_color_ready() {
   env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)' && return 1
-  [ -z "${NO_COLOR+x}" ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
-    [ "${PLAIN_OUTPUT:-0}" != 1 ] && [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]
+  { [ -z "${NO_COLOR+x}" ] || [ "${jobs_style_menu_color:-0}" = 1 ]; } &&
+    [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
+    [ "${PLAIN_OUTPUT:-0}" != 1 ] && [ "${JOBS_PLAIN_OUTPUT:-0}" != 1 ] &&
+    [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]
 }
 # 使用原生 awk 按实际输出类型显示提示与普通文本。
 jobs_prompt_format() {
@@ -907,8 +918,7 @@ typeset -a HR_ROWS=()
 # 自述标题和正文在真实终端分层显示，非终端保持纯文本。
 hr_intro_line() {
   local role="$1" message="$2"
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
-        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
     if [[ "$role" == title ]]; then
       printf '\033[1;32m%s\033[0m\n' "$message"
     else
@@ -1373,7 +1383,7 @@ hr_interactive() {
   hr_log '1、启动选中实例'
   hr_log '2、保留数据冷启动修复选中实例（YES）'
   hr_log '3、完整备份并修复失效 SDK 路径（YES，要求全部模拟器已关闭）'
-  jobs_prompt_output hr_log '回车 / q：结束本次诊断。'
+  jobs_prompt_output --question hr_log '回车 / q：结束本次诊断。'
   IFS= read -r "answer?$(jobs_prompt_render '选择：')" || return 130
   case "$answer" in
     1) hr_lifecycle start ;;

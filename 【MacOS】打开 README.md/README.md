@@ -21,6 +21,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：21（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 在 [**Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 中右键单个文件夹，选择「📖 打开 README.md」。系统用默认应用打开该文件夹直属的 `README.md`。也可以在文件夹内的空白处或侧边栏收藏的文件夹上右键。
 
 ## 一、<span id="scope">哪些目录会显示菜单</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>
@@ -47,14 +49,6 @@
 
 ## 三、<span id="tests">隔离回归</span> <a href="#前言">🔼</a> <a href="#🔚">🔽</a>
 
-在本目录运行[测试](./Tests/ReadmeOpenerTests.swift)，分别验证独立菜单和联合菜单。测试使用临时目录，核对目标应用、请求参数与文档身份，不安装扩展，也不启动编辑器。验证受保护目录的访问权限时，需在 Finder 中右键「文稿」下的实际文件夹，并核对编辑器打开的完整路径。
-
-```shell
-out="$(mktemp -d)" &&
-xcrun swiftc Shared/*/*.swift JobsReadmeOpenerFinderSync/FinderSync.swift Tests/ReadmeOpenerTests.swift -o "$out/standalone" &&
-"$out/standalone" &&
-xcrun swiftc -D JOBS_ORDERED_FINDER_MENU Shared/*/*.swift JobsReadmeOpenerFinderSync/FinderSync.swift Tests/ReadmeOpenerTests.swift -o "$out/ordered" &&
-"$out/ordered"
-```
+验证受保护目录的访问权限时，需在 Finder 中右键「文稿」下的实际文件夹，并核对编辑器打开的完整路径。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

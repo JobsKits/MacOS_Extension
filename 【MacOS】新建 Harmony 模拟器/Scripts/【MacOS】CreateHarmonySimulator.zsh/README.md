@@ -18,15 +18,17 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：21（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 脚本名称：CreateHarmonySimulator.zsh
 
 核心用途：通过华为官方 Emulator CLI，补齐工具和选中的 Release 镜像，新建并按需启动 Harmony 模拟器。
 
-影响范围：写入 DevEco 默认模拟器实例目录；保留已有设备、镜像、代理和系统配置。
-
-运行提示：回车授权缺工具时从 SDL 镜像安装 CLT；缺镜像走官方下载，--check 只读，许可展示后本人回车同意。
-
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+先选机型，再选系统。输入模拟器名或直接回车采用默认名，核对清单后再按回车确认创建。清单用绿色显示机型、系统和模拟器名，用黄色显示工具来源、存储位置及日志等提示。确认页可按 ← 返回改名，命名页可按 ← 重选系统。
+
+[**fzf**](https://formulae.brew.sh/formula/fzf) 首行是「← 返回上一层」时，未筛选默认选中下一行。用 ↑ / ↓ 或 Tab 移动，回车确认。按 ← 逐层返回，退到绿色自述后须再次回车。Esc 在菜单中取消，Ctrl+C 可中止流程。
 
 实际源码：[./【MacOS】CreateHarmonySimulator.zsh](./【MacOS】CreateHarmonySimulator.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 
@@ -39,6 +41,10 @@
 ```
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、路径、风险和验证 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+影响范围：写入 DevEco 默认模拟器实例目录；保留已有设备、镜像、代理和系统配置。
+
+运行提示：回车授权缺工具时从 SDL 镜像安装 CLT；缺镜像走官方下载，--check 只读，许可展示后本人回车同意。
 
 键盘选择使用 ↑/↓ 或 Tab 导航、回车确认；按 Esc 或 Ctrl+C 取消。子层按 ← 返回真实上一层，仍有效的查询会保留；候选变化后清空失效查询。返回、取消和选择器失败均不启动所选业务。
 

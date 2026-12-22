@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 安装或更新[前端开发辅助工具](../../README.md#rn-setup)时，[**Xcode**](https://developer.apple.com/xcode) 的 `Build RN Setup Window` 阶段会调用[构建脚本](./【MacOS】BuildRNSetupWindow.zsh)。这个阶段只编译和打包窗口，无需选择 RN 工程或安装 Flutter 工具。
 
 ## 一、<span id="sync">同步独立包</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
@@ -33,8 +35,8 @@
 
 ## 二、<span id="package">产物与验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-宿主的 `Contents/Resources/Support` 中应有签名后的 `JobsRNSetup`、`SetupVersion.json`、`SetupGUIAssets` 和原 `JobsFrontendTools.sh`。窗口以 `--project <工程路径> --tools <Support 路径> --rn` 启动，点击开始后在内嵌终端运行 `rn setup`。
+宿主的 `Contents/Resources/Support` 中应有签名后的 `JobsRNSetup`、`SetupVersion.json`、`SetupGUIAssets` 和[前端脚本](../../Support/【MacOS】JobsFrontendTools.sh/README.md) `【MacOS】JobsFrontendTools.sh/【MacOS】JobsFrontendTools.sh`，旧包仍识别平铺的 `JobsFrontendTools.sh`。窗口以 `--project <工程路径> --tools <Support 路径> --rn` 启动，点击开始后在内嵌终端运行 `rn setup`。
 
-[共享窗口测试](<../../../【MacOS】Flutter 工具/Tests/SetupWindowTests.rb/README.md>)检查平台预览、虚实连线和终端交互。[菜单测试](../../Tests/FrontendProjectTests.swift)检查安装开关和参数传递。实际安装后的菜单和真实项目配置另行验证。
+[菜单测试](../../Tests/FrontendProjectTests.swift)检查安装开关和参数传递。实际安装后的菜单和真实项目配置另行验证。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

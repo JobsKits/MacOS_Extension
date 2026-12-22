@@ -151,13 +151,23 @@ stop_confirmed_service() {
   return 1
 }
 
+# read 的提示写到 stderr，读取前复位，重定向时只保留原文。
+jobs_prompt_render() {
+  if [[ -t 0 && -t 2 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
+        "${PLAIN_OUTPUT:-0}" != 1 && "${JOBS_PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] &&
+     ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE '^(SOURCETREE|SOURCE_TREE)' >/dev/null; then
+    printf '\033[1;31m%s\033[0m' "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
 main() {
   emulate -L zsh
   show_script_intro
   [[ -t 0 ]] || return 130
   local jobs_intro_answer=""
   while true; do
-    IFS= read -r 'jobs_intro_answer?按回车继续，Ctrl+C 取消：' || return 130
+    IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
     [[ -z "$jobs_intro_answer" ]] && break
   done
   local project="" xcode_app="" gui_executable="" pid="" parent="" pif_log=""

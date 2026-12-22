@@ -11,6 +11,9 @@
 
 - [🔥 前言](#%E5%89%8D%E8%A8%80)
 - [一、固定菜单结构](#menu-structure)
+  - [1.1、模拟器与独立示例](#%E6%A8%A1%E6%8B%9F%E5%99%A8%E4%B8%8E%E7%8B%AC%E7%AB%8B%E7%A4%BA%E4%BE%8B)
+  - [1.2、工程版本与鸿蒙设备](#%E5%B7%A5%E7%A8%8B%E7%89%88%E6%9C%AC%E4%B8%8E%E9%B8%BF%E8%92%99%E8%AE%BE%E5%A4%87)
+  - [1.3、运行设备选择](#%E8%BF%90%E8%A1%8C%E8%AE%BE%E5%A4%87%E9%80%89%E6%8B%A9)
 - [二、分层依赖拉取](#dependency-layers)
 - [三、资源与组合操作常见问题](#dependency-faq)
 - [四、平台依赖与缓存快照](#dependency-archives)
@@ -18,16 +21,20 @@
 - [六、私库便捷迁移](#private-dependency-migration)
   - [6.1、跨电脑底稿需要保存什么](#migration-baseline)
   - [6.2、一键提取与一键导入](#one-click-migration)
-  - [6.3、Pub 私库源码快照](#jobs-toc-heading-10)
+  - [6.3、Pub 私库源码快照](#jobs-toc-heading-13)
 - [七、一键配置与 Gradle 分发 / 构建插件下载](#project-setup)
 - [八、项目 SDK 与 Java 版本管理](#sdk-version-management)
 - [九、打包平台与产物](#packaging)
 - [十、FVM 与体检](#project-doctor)
+  - [10.1、环境检查与组件下载](#%E7%8E%AF%E5%A2%83%E6%A3%80%E6%9F%A5%E4%B8%8E%E7%BB%84%E4%BB%B6%E4%B8%8B%E8%BD%BD)
+  - [10.2、设备枚举与运行前检查](#%E8%AE%BE%E5%A4%87%E6%9E%9A%E4%B8%BE%E4%B8%8E%E8%BF%90%E8%A1%8C%E5%89%8D%E6%A3%80%E6%9F%A5)
+  - [10.3、终端输出与日志](#%E7%BB%88%E7%AB%AF%E8%BE%93%E5%87%BA%E4%B8%8E%E6%97%A5%E5%BF%97)
 - [十一、修复范围与备份](#repair-and-backup)
 - [十二、清理维护](#maintenance)
 - [十三、迁移](#menu-migration)
 - [十四、macOS 安装与验证](#installation-validation)
-  - [SDK获取前网络检测](#jobs-toc-heading-19)
+  - [14.1、面板、安装位置与清理](#%E9%9D%A2%E6%9D%BF%E3%80%81%E5%AE%89%E8%A3%85%E4%BD%8D%E7%BD%AE%E4%B8%8E%E6%B8%85%E7%90%86)
+  - [SDK获取前网络检测](#jobs-toc-heading-26)
 
 </details>
 <!-- jobs-toc:end -->
@@ -36,65 +43,9 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-**体检与维护**　终端先用绿色列出本次操作和影响，空回车继续，非空输入重等，输入结束或中断时停止。缺少 Dart 时先说明要准备的运行环境，转入体检后不重复等待。只读预览保留原调用方式。升级、修复和删除继续使用各自的确认步骤。
+> 当前总行数：344（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-**独立 Dart Demo：** 在 Finder 中右键 Flutter 工程内单个真实 `.dart` 文件，直接选择当前右键层的“▶️ 从终端运行 Flutter Demo”，不再进入只有这一项的工具分组。菜单组递归检查后仅有一个可执行叶子时沿用原菜单项直接展示，保留图标与原动作目标；多动作目录菜单仍使用原分组。文件菜单只开放已启用的运行功能；最近的 `pubspec.yaml` 必须声明 Flutter SDK，不越过嵌套的其它包。Terminal 确认后沿用现有 FVM、环境体检和设备选择，将选中文件作为 `flutter run -t` 的真实目标；运行前拒绝无可识别 `main()` 的辅助文件。不同项目、设备和入口各自保存后台会话，重新打开同一入口才重连该入口日志。主题由 Finder 跟随系统；新增 Demo 标题支持管理面板的十种语言选择。当前安装与真实运行状态见[Demo 资产盘点](../../项目相关报告/Flutter-Demo独立运行资产盘点.md#validation)，源码或隔离通过不能代替 Finder 菜单与设备验收。
-
-**普通版与鸿蒙专版**　右键运行 `jobs_flutter_base_config` 项目或其中的 Dart Demo 时，请先确认工程可信。根目录同时有 `pubspec.ohos.yaml` 和 `Scripts/Tools/flutter.rb/flutter.rb` 时，确认后由工程脚本使用官方最新稳定版完成设备发现和首次体检。选中鸿蒙真机、已有或新建的鸿蒙模拟器后，切到工程脚本准备的独立副本，使用鸿蒙推荐的最新适配版复检并运行原设备。其他目标继续在原工程使用官方稳定版。Demo 按相对路径映射到副本中的普通文件，原工程的 FVM 绑定保留。修改原工程后请重新启动鸿蒙运行以同步副本。版本解析、设备核验或插件检查失败就停止。未启用此约定的工程沿用原运行流程。
-
-同一工程下的 `JobsByPubs/JobsRefreshByPub/example` 与 `JobsByPubs/JobsRunnersByPub/example` 也支持上述流程。普通版沿用主工程 FVM，鸿蒙版使用对应示例副本的独立绑定。右键选中的单文件仍是该示例的入口。
-
-**鸿蒙连接可见性：** “目前已有的真实移动端设备”同时读取当前 SDK 的可运行设备、HDC 连接及系统 USB 调试设备。HDC 未安装或当前 SDK／工程尚未适配时，明确列出“鸿蒙 USB 设备 — 已连接，环境未就绪”，选择后在同一运行流程准备缺失的鸿蒙 SDK、配套工具、平台和依赖，复检通过后只等待原设备并继续运行；诊断标识始终不直接作为 Flutter 设备 ID。准备失败、取消、插件不支持或原设备身份变化均停止本轮，不自动改选其它设备。已显示的同一可运行设备按精确身份去重；普通华为外设不冒充鸿蒙设备。
-
-**运行前环境体检：** 项目 SDK 与公共缓存准备完成后，先展示 iOS、Android、OpenHarmony 三端状态，再选择设备；仅本次运行平台必须全部通过，其它平台缺项不阻断。检查 SDK 构建能力、当前依赖索引和平台工具链；鸿蒙额外检查 DevEco／HDC／OHPM／Hvigor／Java、`ohos/` 工程结构及原生插件声明。可自动补齐的目标缺项在当前流程准备并复检；检查超时、结果无法解析、体检资源缺失或准备后仍未通过时停止，不进入目标预缓存或后台运行。体检本身不安装工具、不切换 SDK、不生成平台源码；选中鸿蒙连接项或环境未就绪的真实鸿蒙设备后，当前流程会备份配置并直接承接准备，不要求另找入口。准备只执行一次，之后有界重查原设备，不重复获取 SDK 或构建。原始检查输出保存在操作日志旁的 `.preflight.*` 文件。检查通过仍需以实际构建和设备启动结果验收。
-
-公共依赖索引在首次体检前先与本轮选定 SDK 核对；缺失或指向其它 SDK 时，在当前工程使用同一 Flutter 执行 `pub get` 后复检。公共只读探针超时或因信号退出时直接停止并保留退出码，不再执行 `pub get`。索引仍无效就停止，不进入无关 Android 工具或许可证准备；索引有效后才按仍缺失的目标平台组件继续。Android 许可必须是本轮命令退出成功且末尾明确报告全部接受，兼容成功句末有无句点及终端 CR／ANSI 差异，不自动代为接受许可。
-
-**侧边栏：** 收藏的真实本地 Flutter 根文件夹支持同一工具组，沿用 Flutter 清单、平台与功能开关过滤。生成菜单和点击动作都以右键点中的侧边栏文件夹为准，不借用主区域选中项；无有效目录时隐藏。
-
-**下载版本与组件：** 运行器在 SDK 安装 / 首次补齐及选定平台预缓存之前，先展示项目声明 Flutter、实际解析的 SDK 根路径、本地 Git 精确 tag / 提交或本地版本记录、下载宿主架构、目标平台和 Engine 提交；不靠执行 Flutter / Dart 探测版本。Git 查询只读、禁止隐式联网且单次最多 5 秒，无法确认就明确未解析。Darwin 下载架构按物理 ARM 能力识别，兼容 Rosetta。Dart 目标版本只采信 SDK 明确声明，或与目标 Engine 一致的版本 JSON / 当前缓存 stamp；`.old` 和不匹配的缓存不当作本次目标。尚无可信记录时显示“版本尚未解析，待目标 SDK 下载完成后确认”，目标版本展示不代表已经安装验收。
-
-**最新正式版与下载源。** 运行器把项目锁定版本和当前 stable 分开显示。官方存储或 Google API 可达时显示官方发布记录；只能读取 CFUG 镜像时显示镜像来源及查询时间。首次补齐 Dart 和引擎组件时，自动模式对同一版本、架构和对象实测官方、CFUG、上海交大三个来源。显式下载源继续按原设置生效。
-
-一键配置的 Homebrew 安装器、包索引和 bottle 分别准备了备用来源。通过 RubyGems 或 Bundler 获取 CocoaPods 时，公共源下载失败可切换到清华 RubyGems 镜像。用户自定义源按原配置使用。
-
-工程指定的正式 SDK 缺失时，默认 FVM 源不可达可从清华 Git 镜像获取同一发布提交。终端运行期间遇到公共 CocoaPods CDN 传输错误时，按错误中列出的索引或 podspec 尝试备用来源，已锁定的 podspec 校验摘要后复用。
-
-已打开的终端使用启动时的脚本快照，源码改动不替换当前下载进程；安装 / 更新菜单后重新发起才加载新的上下文展示。版本上下文与重试提示进入本次操作日志，原生机器输出文件及退出码保持原路径。
-
-**SDK 获取策略：** 必需 SDK 的下载、安装中的网络获取及 Flutter 首次启动补齐 Dart / 引擎组件，默认失败自动持续重试，直到成功或用户按 Ctrl+C / 结束进程；不再询问是否重试，也不设次数或总时长上限。退避默认为 2、4、8、16、30 秒；`JOBS_SDK_RETRY_DELAY` / `JOBS_SDK_RETRY_MAX_DELAY` 可配置。保留工具原生进度与已有缓存，每次获取输出追加保存到原日志旁的 `.attempts.log`；版本选择、真正的许可证 / 权限操作及原始入口确认保留。确定的权限、磁盘、架构、参数或不存在版本错误直接说明原因并停止；项目构建与代码生成失败不整体重放。`--check` / `--help` 继续只读。
-
-设备枚举前先检查所选 SDK 的公共缓存；完整本地 stamp、组件目录及工具依赖均就绪时直接复用，不新增联网前提。否则先执行 `flutter precache --universal`，沿用本次网络选路、真实进度和持续重试，单次窗口为 1800 秒，直到就绪或 `Ctrl+C` 结束；这一步不下载所有目标平台。输出保存到 `<操作日志>.discovery-sdk`；每次尝试结束后，将输出和退出码追加到 `<操作日志>.discovery-sdk.attempts.log`，中断时保留当次日志。公共组件完成后才运行短时 `flutter devices --machine`，避免机器模式下的隐式下载被设备查询超时反复中止。
-
-运行和打包在实际 `run` / `build` 前，先为已选设备 / 打包平台执行对应 `flutter precache --ios|--android|--web|--macos|--ohos`，平台资源获取失败持续重试；不会因此反复构建 App。鸿蒙先检查适配 SDK 是否支持 `--ohos`，不支持时在构建前明确说明。
-
-`JobsFlutterTools` 是 Flutter 工程右键菜单的统一入口。只有同层 `pubspec.yaml` 声明 Flutter SDK 的工程文件夹才展示菜单；支持选中文件夹或工程内空白处。菜单由单个扩展创建，子菜单顺序固定，不再由多个独立扩展竞争排列。其他软件提供的菜单相对于本组的位置由操作系统决定。
-
-
-**从终端运行的设备分组：** 设备选择分为“目前已有的真实移动端设备”“移动端虚拟设备”和“其他运行目标（桌面 / Web）”，另有重新加载入口。设备选择器只显示一列可读名称，不把内部设备 ID、TSV 字段或选择器行标识显示成第二列，也不显示冗余的取消操作行；Esc／Ctrl+C 取消，子层左方向键返回；确认后仍按所选行精确绑定原设备，同名设备不会按名称误连。真实设备组只展示当前已连接的手机及鸿蒙连接诊断，不混入模拟器；桌面、浏览器和自定义平台保留在其他目标中。虚拟设备组按 iOS、Android、Harmony 分别进入子菜单，每组先列已有实例，最后一项为“新建 iOS / Android / Harmony 虚拟设备”（按所在系统显示实际名称）；无已有实例时仍可选择新建，不隐式执行创建。
-
-选定虚拟设备系统后，先在当前流程完成宿主环境体检、兼容正式更新、缺失组件准备与复检，再展示已有实例及新建入口。启动环境不先改工程 SDK、生成 `ohos/` 或检查第三方插件；已有实例、数据及镜像保持原样，运行中的实例直接复用，失败不改选其它设备。新建 iOS、Android 或鸿蒙模拟器时，选好机型和系统镜像后输入名称，直接回车采用提示中的默认名。名称有效即创建并启动，无需再确认。名称无效或已占用时重新输入，已有实例保持原名。命名时按 `←` 返回系统选择，按 `Ctrl+C` 取消。系统及工具链许可按需处理，不要求其它创建扩展已安装，也不要求当前工程已有对应平台目录。创建并启动成功后，通过本轮私有回执承接精确标识：Android 按 AVD 名等待开机后匹配 serial，iOS 按 UDID、Harmony 按实例端口及 HDC 核验同一 Flutter ID；就绪后自动继续原工程预缓存与 `flutter run`，无需二次选择。取消、无有效回执或等待失败均不运行其它设备；工程缺对应平台目录时保留新设备并返回分组。
-
-设备、机型和系统菜单按 `Esc` / `Ctrl+C` 取消，按 `←` 或选择通用的“← 返回上一层”逐层返回；纯文本诊断模式可用 `←` 或 `b` 返回。Android 组件确认也可按 `←` 回到当前设备列表。平台实例列表最后始终为新建项，返回通过按键完成；返回保留本轮已准备并复检的工具。`↑/↓` 移动、回车确认、输入可筛选。SDK 下载上下文的说明为绿色，URL 为蓝色下划线。环境准备与 Flutter 构建运行等阶段标题仍用红色粗体。纯文本环境和落盘日志不含颜色控制码。
-
-终端自述开头醒目显示实际项目目录名。独立 Dart Demo 同时显示入口文件名，操作日志与新建后台会话日志以项目名称开头。
-
-**体检、准备与日志：** 每个平台的缺项逐行显示，合格为绿色勾、失败为红色叉。所选 iOS / Android 环境缺失时直接补齐并复检；所选 Harmony 沿原设备身份准备 SDK、工具、平台和依赖。选用已有目标时，可按“回车后台补齐；任意字符加回车不补”选择是否准备其它未就绪平台；新建目标就绪后直接继续原项目运行，运行日志可输入 `e` 停止经身份复核的本工程后台任务；后台只写隔离缓存和工程草稿，不修改当前运行工程、FVM 或依赖索引；实际选用时再应用项目集成并复检，插件适配、许可和授权不冒充自动完成。SDK 下载上下文对照官网当前最新稳定 SDK、本机环境和工程 FVM 声明／解析结果，官网查询失败明确未知，不自动升级工程绑定。其余 URL 用绿色下划线，错误正文红色，结构日志保留原标签并加 emoji；纯文本及原始日志不含 ANSI。iOS Pod 下载遇到明确网络断流会保留锁及原设备，在本任务内切换 Git HTTP/1.1 并持续重试依赖获取，成功后继续原设备；认证、校验、版本冲突与编译错误不误重试。
-
-**主题与语言：** 面板右上角可选择“跟随系统 / 黑夜 / 白天 / 液态玻璃”和“简体中文 / 繁体中文 / 英文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。系统主题变化随原生外观更新，跟随系统语言在系统区域通知或窗口重新激活时重新读取。
-
-**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
-
-**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
-
-卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
-
-
-**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
-
-安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
-
-**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
+`JobsFlutterTools` 是 Flutter 工程右键菜单的统一入口。
 
 ## 一、<span id="menu-structure">固定菜单结构</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -170,30 +121,66 @@
 │  ├─ 🈶 修复 Flutter 项目中文路径
 │  ├─ 🏷️ 修复 Flutter 插件 namespace
 │  └─ 🔤 修复 Dart 相对 import 为 package 引用
-└─ 🧹 Flutter清理维护工具
-   ├─ 🗑️ 清理当前 Flutter 项目构建产物
-   └─ ♻️ 依赖与缓存维护
+└─ 🧹 Flutter清理维护
+   ├─ 🗑️ 清空全局缓存（flutter pub cache clean）
+   ├─ 🧹 清理构建产物（flutter clean）
+   ├─ 🍏 清理 iOS 构建产物
+   ├─ 🤖 清理 Android 构建产物
+   ├─ 🕊️ 清理鸿蒙构建产物
+   ├─ 🌐 清理 Web 构建产物
+   ├─ 💻 清理 macOS 构建产物
+   ├─ 🪟 清理 Windows 构建产物
+   ├─ 🐧 清理 Linux 构建产物
+   ├─ ♻️ 清理构建产物后拉取依赖（flutter clean → flutter pub get）
+   ├─ 📥 刷新依赖（flutter pub get）
+   ├─ ⬆️ 升级项目依赖（pub upgrade --major-versions）
+   ├─ 🛠️ 修复全局缓存（flutter pub cache repair）
+   ├─ 📦 清理 Pub 共享下载缓存（多个项目共用的下载包）
+   ├─ 🧱 清理 Gradle 共享缓存（多个项目共用的构建依赖）
+   └─ 🧰 清理 FVM SDK 共享缓存（同版本项目共用，含 Dart SDK）
 ```
 
 <span id="dependency-upgrade"></span>
 
 在 Flutter 工程根目录右键，展开「⬆️ 升级 Flutter 项目依赖」，选择全部或单组。终端先列出清单和执行范围，整行红色加粗提示输入区分大小写的 `YES`。每个成功步骤的 `[完成]` 行和末尾汇总中的已完成数量用绿色加粗显示，工具原始输出实时显示。禁色或重定向时输出纯文本。单组失败后，全部升级会继续处理其它组，并最终返回非零退出码。
 
-Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec.lock`。Android 使用项目 Gradle Wrapper，解析 Gradle 锁文件并检查可安全识别的直接 Maven 声明。OpenHarmony 使用 OHPM 更新工程和模块。Web 根据 `packageManager` 或锁文件选择 npm、pnpm、Yarn 或 Bun。原生清单按项目实际检测 Bundler、Cargo、vcpkg 和 Conan 2。iOS／macOS 使用 CocoaPods 和 SwiftPM，Xcode 工作区选定共享 Scheme 后暂存原 `Package.resolved` 并重新解算，失败时恢复。固定工具链版本、不能自动解析的声明和验收范围见[双端资产盘点](../../项目相关报告/Flutter依赖升级资产盘点.md)。
+Pub 使用工程当前 Flutter SDK，在 `pubspec.yaml` 约束内更新 `pubspec.lock`。Android 使用项目 Gradle Wrapper，解析 Gradle 锁文件并检查可安全识别的直接 Maven 声明。OpenHarmony 使用 OHPM 更新工程和模块。Web 根据 `packageManager` 或锁文件选择 npm、pnpm、Yarn 或 Bun。原生清单按项目实际检测 Bundler、Cargo、vcpkg 和 Conan 2。iOS／macOS 使用 CocoaPods 和 SwiftPM，Xcode 工作区选定共享 Scheme 后暂存原 `Package.resolved` 并重新解算，失败时恢复。固定工具链版本、不能自动解析的声明和验收范围见[双端资产盘点](../../.项目相关报告/Flutter依赖升级资产盘点.md)。
 
-上级[总管理器](../【MacOS】🧩管理Finder扩展.command)会把上述 **57 个可执行子功能** 分别列为复选框（2026-11-24，按 `FlutterToolsAction` 排除仅分组的 `package` 计数），管理面板按开发、打包、体检、修复、清理维护展开，支持组内及全局全选 / 全不选。各类依赖可分别安装 / 卸载；打包可分别选择 iOS、Android、鸿蒙；只安装需要的体检或修复也可保留对应父菜单，全部子项关闭的父菜单自动隐藏。安装 / 更新只增加所选动作，保留其它已启用项；卸载只减去所选动作。总管理器中完全不勾选 Flutter 则不改已装配置。
+上级[总管理器](../【MacOS】🧩管理Finder扩展.command)会把**63 个安装选项** 分别列为复选框（清理维护的 16 个入口共用原有两个安装选项），管理面板按开发、打包、体检、修复、清理维护展开，支持组内及全局全选 / 全不选。各类依赖可分别安装 / 卸载；打包可分别选择 iOS、Android、鸿蒙；只安装需要的体检或修复也可保留对应父菜单，全部子项关闭的父菜单自动隐藏。安装 / 更新只增加所选动作，保留其它已启用项；卸载只减去所选动作。总管理器中完全不勾选 Flutter 则不改已装配置。
 
-选择保存在当前用户应用支持目录 `JobsFinderExtensions/flutter-tools-features.conf`。Finder 展示、菜单点击及宿主执行前都会检查该配置；直接打开旧 URL 不能绕过关闭的动作。旧安装没有配置时保持全部动作，空配置关闭全部，损坏配置停止显示。本目录唯一管理入口省略范围时管理全部 57 项，指定 `--features` 时仅处理对应动作；最后一项卸载后才注销共享扩展并清理配置。两种模式均不执行 SDK 安装、打包、清理或项目修复。
+选择保存在当前用户应用支持目录 `JobsFinderExtensions/flutter-tools-features.conf`。Finder 展示、菜单点击及宿主执行前都会检查该配置；直接打开旧 URL 不能绕过关闭的动作。旧安装没有配置时保持全部动作，空配置关闭全部，损坏配置停止显示。本目录唯一管理入口省略范围时管理全部 63 项，指定 `--features` 时仅处理对应动作；最后一项卸载后才注销共享扩展并清理配置。两种模式均不执行 SDK 安装、打包、清理或项目修复。
 
 后续 Flutter 动作应增加到本包的固定动作表和对应分组，不再新增独立的顶层扩展。修复组位于开发辅助组内，排在体检之后、清理维护之前；Finder 顶层只显示一个开发辅助入口。
 
+### 1.1、<span id="模拟器与独立示例">模拟器与独立示例</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**项目模拟器菜单**　单选 Flutter 项目根文件夹后右键，可在「🦋 Flutter开发相关辅助工具」同级新建 iOS、Android 或鸿蒙模拟器，也可检测与修复 Android 或鸿蒙模拟器。到总管理面板的「模拟器工具」中启用[对应操作](../【MacOS】桌面模拟器与文件显示工具/README.md#project-simulators)。右键单个 Dart 文件、侧边栏或文件夹空白处时不显示这些快捷操作。
+
+**独立 Dart Demo：** 在 Finder 中右键 Flutter 工程内单个真实 `.dart` 文件，直接选择当前右键层的“▶️ 从终端运行 Flutter Demo”，不再进入只有这一项的工具分组。菜单组递归检查后仅有一个可执行叶子时沿用原菜单项直接展示，保留图标与原动作目标；多动作目录菜单仍使用原分组。文件菜单只开放已启用的运行功能；最近的 `pubspec.yaml` 必须声明 Flutter SDK，不越过嵌套的其它包。Terminal 确认后沿用现有 FVM、环境体检和设备选择，将选中文件作为 `flutter run -t` 的真实目标；运行前拒绝无可识别 `main()` 的辅助文件。不同项目、设备和入口各自保存后台会话，重新打开同一入口才重连该入口日志。主题由 Finder 跟随系统；新增 Demo 标题支持管理面板的十种语言选择。当前安装与真实运行状态见[Demo 资产盘点](../../.项目相关报告/Flutter-Demo独立运行资产盘点.md#validation)，源码或隔离通过不能代替 Finder 菜单与设备验收。
+
+### 1.2、<span id="工程版本与鸿蒙设备">工程版本与鸿蒙设备</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**普通版与鸿蒙专版**　右键运行 `jobs_flutter_base_config` 项目或其中的 Dart Demo 时，请先确认工程可信。根目录同时有 `pubspec.ohos.yaml` 和 `Scripts/Tools/flutter.rb/flutter.rb` 时，确认后由工程脚本使用官方最新稳定版完成设备发现和首次体检。选中鸿蒙真机、已有或新建的鸿蒙模拟器后，切到工程脚本准备的独立副本，使用鸿蒙推荐的最新适配版复检并运行原设备。其他目标继续在原工程使用官方稳定版。Demo 按相对路径映射到副本中的普通文件，原工程的 FVM 绑定保留。修改原工程后请重新启动鸿蒙运行以同步副本。版本解析、设备核验或插件检查失败就停止。未启用此约定的工程沿用原运行流程。
+
+同一工程下的 `JobsByPubs/JobsRefreshByPub/example` 与 `JobsByPubs/JobsRunnersByPub/example` 也支持上述流程。普通版沿用主工程 FVM，鸿蒙版使用对应示例副本的独立绑定。右键选中的单文件仍是该示例的入口。
+
+**鸿蒙连接可见性：** “目前已有的真实移动端设备”同时读取当前 SDK 的可运行设备、HDC 连接及系统 USB 调试设备。HDC 未安装或当前 SDK／工程尚未适配时，明确列出“鸿蒙 USB 设备 — 已连接，环境未就绪”，选择后在同一运行流程准备缺失的鸿蒙 SDK、配套工具、平台和依赖，复检通过后只等待原设备并继续运行；诊断标识始终不直接作为 Flutter 设备 ID。准备失败、取消、插件不支持或原设备身份变化均停止本轮，不自动改选其它设备。已显示的同一可运行设备按精确身份去重；普通华为外设不冒充鸿蒙设备。
+
+### 1.3、<span id="运行设备选择">运行设备选择</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**从终端运行的设备分组：** 设备选择分为“目前已有的真实移动端设备”“移动端虚拟设备”和“其他运行目标（桌面 / Web）”，另有重新加载入口。设备选择器只显示一列可读名称，不把内部设备 ID、TSV 字段或选择器行标识显示成第二列，也不显示冗余的取消操作行；Esc／Ctrl+C 取消，子层左方向键返回；确认后仍按所选行精确绑定原设备，同名设备不会按名称误连。真实设备组只展示当前已连接的手机及鸿蒙连接诊断，不混入模拟器；桌面、浏览器和自定义平台保留在其他目标中。虚拟设备组按 iOS、Android、Harmony 分别进入子菜单，每组先列已有实例，最后一项为“新建 iOS / Android / Harmony 虚拟设备”（按所在系统显示实际名称）；无已有实例时仍可选择新建，不隐式执行创建。
+
+选定虚拟设备系统后，先在当前流程完成宿主环境体检、兼容正式更新、缺失组件准备与复检，再展示已有实例及新建入口。启动环境不先改工程 SDK、生成 `ohos/` 或检查第三方插件；已有实例、数据及镜像保持原样，运行中的实例直接复用，失败不改选其它设备。新建 iOS、Android 或鸿蒙模拟器时，选好机型和系统镜像后输入名称，直接回车采用提示中的默认名。核对绿色清单中的机型、系统和模拟器名，阅读黄色提示后按回车确认创建并启动。名称无效或已占用时重新输入，已有实例保持原名。命名时按 `←` 返回系统选择，按 `Ctrl+C` 取消。系统及工具链许可按需处理，不要求其它创建扩展已安装，也不要求当前工程已有对应平台目录。创建并启动成功后，通过本轮私有回执承接精确标识：Android 按 AVD 名等待开机后匹配 serial，iOS 按 UDID、Harmony 按实例端口及 HDC 核验同一 Flutter ID；就绪后自动继续原工程预缓存与 `flutter run`，无需二次选择。取消、无有效回执或等待失败均不运行其它设备；工程缺对应平台目录时保留新设备并返回分组。
+
+设备、机型和系统菜单按 `Esc` / `Ctrl+C` 取消，按 `←` 或选择通用的“← 返回上一层”逐层返回；纯文本诊断模式可用 `←` 或 `b` 返回。Android 组件确认也可按 `←` 回到当前设备列表。平台实例列表最后始终为新建项，返回通过按键完成；返回保留本轮已准备并复检的工具。`↑/↓` 移动、回车确认、输入可筛选。SDK 下载上下文的说明为绿色，URL 为蓝色下划线。环境准备与 Flutter 构建运行等阶段标题仍用红色粗体。纯文本环境和落盘日志不含颜色控制码。
+
 ## 二、<span id="dependency-layers">分层依赖拉取</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-“拉取Flutter项目工程相关依赖”内的六类包源各有单独右键项；“Flutter 资源与构建依赖”依次提供 Gradle 下载、Flutter 平台资源下载和原生构建组合操作。所有动作使用已有工程和锁定版本，不通过升级依赖填补缺项。单项入口先显示用途并回车确认，仅为所选类别准备必要的 SDK / Pub / Java / 平台工具；失败或取消停止后续步骤，已完成下载和正常缓存保留。
+“拉取Flutter项目工程相关依赖”内的六类包源各有单独右键项；“Flutter 资源与构建依赖”依次提供 Gradle 下载、Flutter 平台资源下载和原生构建组合操作。其中 Pub 入口会在已有工程的版本约束内升级依赖，其它类别沿用锁定版本。单项入口先显示用途并回车确认，仅为所选类别准备必要的 SDK / Pub / Java / 平台工具；失败或取消停止后续步骤，已完成下载和正常缓存保留。
 
 | 右键项 / 动作 | 当前能力与完成边界 |
 | --- | --- |
-| 📥 拉取 Flutter Pub 依赖 / `pub-get` | 优先使用一键配置记录的本机 SDK；无记录时使用项目 FVM SDK，未锚定或损坏时进入绑定流程。明确记录失效则停止，不改用另一套 SDK；只完成 Pub 解析，不代表平台二进制已就绪。 |
+| 📥 拉取 Flutter Pub 依赖 / `pub-get` | 先询问是否删除工程根目录的 `pubspec.lock`，再使用根工程绑定的 SDK，给主包、独立子包和示例升级并拉取最新兼容依赖。保留声明的约束，更新各自的锁文件和包映射。平台二进制依赖另行准备。 |
 | 📚 下载Gradled分发与构建插件 / `gradle-download` | 下载工程固定 Wrapper 分发并校验、验证真实 Wrapper 缓存复用，再通过 `Gradle help` 解析 AGP / Kotlin 等配置阶段插件；不编译 App，不包含全部 Maven 编译依赖。 |
 | 🤖 拉取 Android 原生依赖 / `android-dependencies` | 准备 Android 工具链与固定 Wrapper，解析各子项目非测试变体的编译、运行类路径和构建脚本所需的外部 Maven AAR / JAR。跳过测试变体，保留真实解析错误。included builds、自定义任务和延迟下载仍以目标构建结果为准。 |
 | 🥥 拉取 CocoaPods 依赖 / `pods-dependencies` | 对已有 iOS / macOS 目标执行 `pod install`，沿用 Podfile、锁文件和项目 Gemfile / Bundler；没有 Podfile 明确跳过，不执行 `pod update`。 |
@@ -302,7 +289,7 @@ Pods 的 `Manifest.lock` 等功能锁会随内容保留。插件头文件链接�
 - 普通 Pub 提取也默认私库并询问 ZIP；专用平台缓存提取先询问范围，回车转入统一私库提取，非空才继续完整提取所选类别。
 - 安装 / 更新统一 Flutter 扩展并勾选两个新动作后，从 Finder 重新发起请求。旧驻留终端使用旧资源副本；源码测试通过不代表真实 Finder 菜单与跨机构建已经验收。
 
-### <span id="jobs-toc-heading-10" data-jobs-toc="v2">6.3、Pub 私库源码快照</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-13" data-jobs-toc="v2">6.3、Pub 私库源码快照</span><!-- jobs-toc:heading-end -->
 
 源工程右键 → **🧩 提取Flutter项目工程依赖 → 🔐 提取Flutter项目工程私库依赖**（`export-private-dependencies`）。选择输出父目录，生成 `FlutterPrivateDependencies-<项目名>-<时间>-<随机值>/`；把整个目录随工程带到另一台机器。
 
@@ -327,6 +314,8 @@ Pods 的 `Manifest.lock` 等功能锁会随内容保留。插件头文件链接�
 这些数量反映上述源与目标的当前差异，不等于私库数量或完整离线构建验收。迁移引擎的隔离 Git 测试另验证了原仓移走后，导入的原始 Git 缓存仍可 `pub get --offline`；SPM 源码 / 制品保全不等于已重建 Xcode 的全部包解析状态，仍可能需要原仓权限。
 
 ## 七、<span id="project-setup">一键配置与 Gradle 分发 / 构建插件下载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+一键配置的 Homebrew 安装器、包索引和 bottle 分别准备了备用来源。通过 RubyGems 或 Bundler 获取 CocoaPods 时，公共源下载失败可切换到清华 RubyGems 镜像。用户自定义源按原配置使用。
 
 右键 Flutter 工程文件夹，在“Flutter 开发相关辅助工具”中选择“🚀 一键配置 Flutter 项目”。这个入口只配置工具链、平台资源和工程依赖。它不探测或选择设备，不选择启动项，也不会编译、签名、安装或启动应用。要验证应用，请另选「从终端运行 Flutter 项目」。
 
@@ -388,7 +377,7 @@ Pods 的 `Manifest.lock` 等功能锁会随内容保留。插件头文件链接�
 
 终端聚焦后按 `⌘A` 全选，按 `⌘C` 复制选区，按 `Ctrl+C` 中断当前任务。上方的阶段进度和下方的完整命令输出可同时查看。
 
-配置终端将 URL 显示为蓝色并加下划线。Gradle 版本详情中每个字段整行标绿，`flutter --version --machine` 输出的版本 JSON 也标绿，其中的 URL 仍显示为蓝色并加下划线。原始日志保留工具输出的内容与格式。
+Finder 和 Sourcetree 共用这个窗口。下方终端用绿色显示配置说明和成功信息，红色粗体提示回车确认，警告为黄色，错误为红色。Gradle 和 Flutter 版本详情及 `flutter --version --machine` 的版本 JSON 标绿，URL 优先显示为蓝色下划线。原始日志保留工具输出的内容与格式。
 
 任务运行或暂停时关闭窗口，会弹出带图标的确认框。上方蓝底白字的「最小化到任务栏并后台任务」让任务在后台继续，若已手动暂停则先恢复。下方红底白字的「完全关闭界面并结束任务」会结束本次任务并关闭窗口。中断无响应时，仅对本次 PTY 进程组分步发送 `TERM` 和 `KILL`。已完成的安装和配置会保留，返回上一层也不会撤销安装。
 
@@ -438,6 +427,12 @@ GUI 会话目录为系统临时目录 `JobsFlutterSetup-*`：`terminal.raw.log` 
 
 ## 八、<span id="sdk-version-management">项目 SDK 与 Java 版本管理</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
+工程指定的正式 SDK 缺失时，默认 FVM 源不可达可从清华 Git 镜像获取同一发布提交。终端运行期间遇到公共 CocoaPods CDN 传输错误时，按错误中列出的索引或 podspec 尝试备用来源，已锁定的 podspec 校验摘要后复用。
+
+已打开的终端使用启动时的脚本快照，源码改动不替换当前下载进程；安装 / 更新菜单后重新发起才加载新的上下文展示。版本上下文与重试提示进入本次操作日志，原生机器输出文件及退出码保持原路径。
+
+**SDK 获取策略：** 必需 SDK 的下载、安装中的网络获取及 Flutter 首次启动补齐 Dart / 引擎组件，默认失败自动持续重试，直到成功或用户按 Ctrl+C / 结束进程；不再询问是否重试，也不设次数或总时长上限。退避默认为 2、4、8、16、30 秒；`JOBS_SDK_RETRY_DELAY` / `JOBS_SDK_RETRY_MAX_DELAY` 可配置。保留工具原生进度与已有缓存，每次获取输出追加保存到原日志旁的 `.attempts.log`；版本选择、真正的许可证 / 权限操作及原始入口确认保留。确定的权限、磁盘、架构、参数或不存在版本错误直接说明原因并停止；项目构建与代码生成失败不整体重放。`--check` / `--help` 继续只读。
+
 “安装/切换Flutter@OpenHarmony SDK”使用 [CPF-Flutter 适配仓库](https://gitcode.com/CPF-Flutter/flutter_flutter) 的实际发布标签，先选择版本，再确认下载及项目绑定；不使用原生 Flutter 发布清单。SDK 按远端标签对应的 commit 放入独立 FVM 缓存，并通过当前项目 `.fvmrc` / `.fvm/flutter_sdk` 使用。切换失败恢复原项目绑定，不执行 `pub get`、不设置 `fvm global`。同名入口同时提供在 [Windows 包](../../WindowsOS@Extension/【WindowsOS】Flutter开发相关辅助工具/README.md) 中。
 
 原生 SDK 和 OpenHarmony SDK 是两个明确的选择入口；一个项目同一时刻使用一套 FVM 绑定。切换入口会更改当前项目所选 SDK，不能把两个入口理解为同时绑定两套。需要并行开发时可使用不同工作目录。OpenHarmony 原生构建还需要配套 DevEco / OHOS SDK 和插件适配；此入口只安装及切换 Flutter SDK。iOS / Android 建议使用上游 Flutter，鸿蒙使用对应适配版本，见[适配方升级说明](<https://gitcode.com/CPF-Flutter/flutter_samples/blob/master/ohos/docs/10_appendix/Flutter-OH版本升级指导.md>)。
@@ -470,19 +465,51 @@ iOS 直接构建 IPA，无需 fzf；Android 仍用 fzf 选择 APK / AAB / 两者
 
 ## 十、<span id="project-doctor">FVM 与体检</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-“📥 拉取 Flutter Pub 依赖”先显示用途并等待回车，优先读取当前项目 `.jobs/flutter-environment.json` 中明确选择的本机 SDK，并检查同套 Flutter / Dart。记录失效、损坏、来自其它系统或存在异常链接时停止并要求重新配置，不静默切换 SDK。没有记录时才检查项目 `.fvmrc`（或旧 `.fvm/fvm_config.json`）与 `.fvm/flutter_sdk`；未绑定或损坏时，在同一终端进入既有安装 / 切换流程，复检通过后继续 `flutter pub get`。
+**体检与维护**　终端先用绿色列出本次操作和影响，空回车继续，非空输入重等，输入结束或中断时停止。缺少 Dart 时先说明要准备的运行环境，转入体检后不重复等待。只读预览保留原调用方式。升级、修复和删除继续使用各自的确认步骤。
+
+在[拉取 Flutter Pub 依赖的终端](./Scripts/Tools/【MacOS】InspectFlutterProject.zsh/README.md)中，蓝色标出当前工程路径和实际使用的 Flutter 命令路径。Flutter 版本 JSON、Dart SDK 版本行和成功步骤显示为绿色。执行中的步骤和当前处理的目录显示为黄色。失败的步骤、对应目录和包含失败项的汇总显示为红色。日志不含颜色控制码。
+
+选择“📥 拉取 Flutter Pub 依赖”并确认自述后，终端用蓝色下划线显示工程根目录的 `pubspec.lock` 路径。**直接回车保留，输入任意字符（含空格）再回车直接删除。** 文件不存在时也会询问，随后提示无需删除。只处理根锁，子包和示例的锁文件交给 Pub 解析。遇到链接、确认期间文件状态变化、删除失败、输入结束或 `Ctrl+C` 就停止。后续 Pub 解析仍可能更新或重新生成锁文件。处理根锁后才检查 SDK，优先读取当前项目 `.jobs/flutter-environment.json` 中明确选择的本机 SDK，并检查同套 Flutter / Dart。记录失效、损坏、来自其它系统或存在异常链接时停止并要求重新配置，不静默切换 SDK。没有记录时才检查项目 `.fvmrc`（或旧 `.fvm/fvm_config.json`）与 `.fvm/flutter_sdk`。未绑定或损坏时，在同一终端进入既有安装 / 切换流程，复检通过后继续。
+
+选中工程内的主包、独立子包及示例各执行一次 `flutter pub upgrade --no-example` 和 `flutter pub get --no-example`。示例单独排队，Pub 工作区由其根统一解析。跳过隐藏目录、链接、嵌套仓库、第三方目录、SDK、构建产物和鸿蒙兼容模板。保留 `pubspec.yaml` 约束、路径依赖和覆盖设置，各包按自己的约束取最新兼容版本。Flutter 可能自动迁移分析配置。单包出错后继续处理其它独立包，最后列出失败目录并返回非零。按 Ctrl+C 停止后续操作，保留已完成的结果。
 
 SDK 选择取消、准备失败或准备后复检失败都会停止本次依赖拉取；不会回退全局 Flutter。SDK 准备沿用版本管理器的配置快照、依赖安装确认和项目级修改范围，独立的“安装/切换Flutter SDK”入口仍只准备 SDK。这里检查的是依赖解析所需的 SDK 运行条件，不要求先具备所有平台的打包环境。
 
 依赖拉取日志为系统临时目录中的 `InspectFlutterProject.log`；按需进入的 SDK 管理流程另保留 `JobsFlutterVersionMgr.*/ManageFlutterVersion.log` 与原配置快照，实际位置均在终端显示。`InspectFlutterProject.zsh --check <项目> pub-get` 只检查文件并显示计划，不调用 SDK、不写日志，也不启动安装 / 切换；SDK 尚未就绪时返回失败并说明实际运行时的准备流程。
 
-“清理当前 Flutter 项目构建产物”和“修复 Dart 相对 import 为 package 引用”是无需 SDK 的静态操作；原生 / OpenHarmony SDK 安装切换与 Java 管理使用各自引导流程。Pub 拉取及各类[分层依赖入口](#dependency-layers)按需准备其前置条件；新单项入口可复用一键配置已保存且仍健康的本机 SDK。其余 SDK 执行入口仍要求项目 `.fvmrc`（或旧 `.fvm/fvm_config.json`）及 `.fvm/flutter_sdk`，缺失时提示先安装/切换项目版本。普通入口不执行 `fvm global`、不把 Flutter 写入全局 PATH 或 Shell 配置；一键配置可显式选择本次使用系统 Flutter，详见[配置说明](#project-setup)。其余体检、修复及依赖缓存维护引擎使用项目 SDK 内的 Dart 3+，无需额外安装 Dart 包。
+兼容动作 `clean-build-artifacts` 和“修复 Dart 相对 import 为 package 引用”是无需 SDK 的静态操作；原生 / OpenHarmony SDK 安装切换与 Java 管理使用各自引导流程。Pub 拉取及各类[分层依赖入口](#dependency-layers)按需准备其前置条件；新单项入口可复用一键配置已保存且仍健康的本机 SDK。其余 SDK 执行入口仍要求项目 `.fvmrc`（或旧 `.fvm/fvm_config.json`）及 `.fvm/flutter_sdk`，缺失时提示先安装/切换项目版本。普通入口不执行 `fvm global`、不把 Flutter 写入全局 PATH 或 Shell 配置；一键配置可显式选择本次使用系统 Flutter，详见[配置说明](#project-setup)。其余体检、修复及依赖缓存维护引擎使用项目 SDK 内的 Dart 3+，无需额外安装 Dart 包。
 
 原生体检检查 FVM、Flutter 版本声明与实际版本、同源 Dart 及 `flutter doctor -v`。基础 doctor 的警告、错误或无法判定的输出都不能算健康。
 
 Harmony 体检先检查同一套 **FVM 管理的 Harmony Flutter SDK 的基础环境**，再检查 `hap` 构建能力、DevEco/CLT、Node、OHPM、Hvigor、HDC、Java、SDK 编译组件、项目 `ohos/` 结构及已解析原生插件的 `ohos` 声明。只有全部通过才报告健康；不会仅凭模拟器已启动就报告项目可运行。静态插件声明检查不能代替实际构建，联邦插件的替代实现需按失败列表核对。
 
 Harmony Flutter 是适配分支，普通 Flutter 安装并不会自动带来 Harmony 构建能力。可按 [FVM 官方自定义 fork 用法](https://github.com/leoafarias/fvm/blob/main/docs/pages/documentation/guides/quick-reference.md) 先注册所需的适配仓库，再在项目中执行 `fvm use <fork>/<版本或分支> --skip-pub-get`；菜单始终读取该项目绑定。版本选择器的官方发布清单用于原生 Flutter，不把原生版本冒充 Harmony 适配版。多套 DevEco/CLT 并存时，补齐流程可选择本次使用的工具，也可提前用 `TOOL_HOME` 或 `DEVECO_STUDIO_HOME` 指定，体检不改全局环境。
+
+### 10.1、<span id="环境检查与组件下载">环境检查与组件下载</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**运行前环境体检：** 项目 SDK 与公共缓存准备完成后，先展示 iOS、Android、OpenHarmony 三端状态，再选择设备；仅本次运行平台必须全部通过，其它平台缺项不阻断。检查 SDK 构建能力、当前依赖索引和平台工具链；鸿蒙额外检查 DevEco／HDC／OHPM／Hvigor／Java、`ohos/` 工程结构及原生插件声明。可自动补齐的目标缺项在当前流程准备并复检；检查超时、结果无法解析、体检资源缺失或准备后仍未通过时停止，不进入目标预缓存或后台运行。体检本身不安装工具、不切换 SDK、不生成平台源码；选中鸿蒙连接项或环境未就绪的真实鸿蒙设备后，当前流程会备份配置并直接承接准备，不要求另找入口。准备只执行一次，之后有界重查原设备，不重复获取 SDK 或构建。原始检查输出保存在操作日志旁的 `.preflight.*` 文件。检查通过仍需以实际构建和设备启动结果验收。
+
+公共依赖索引在首次体检前先与本轮选定 SDK 核对；缺失或指向其它 SDK 时，在当前工程使用同一 Flutter 执行 `pub get` 后复检。公共只读探针超时或因信号退出时直接停止并保留退出码，不再执行 `pub get`。索引仍无效就停止，不进入无关 Android 工具或许可证准备；索引有效后才按仍缺失的目标平台组件继续。Android 许可必须是本轮命令退出成功且末尾明确报告全部接受，兼容成功句末有无句点及终端 CR／ANSI 差异，不自动代为接受许可。
+
+**侧边栏：** 收藏的真实本地 Flutter 根文件夹支持同一工具组，沿用 Flutter 清单、平台与功能开关过滤。生成菜单和点击动作都以右键点中的侧边栏文件夹为准，不借用主区域选中项；无有效目录时隐藏。
+
+**下载版本与组件：** 运行器在 SDK 安装 / 首次补齐及选定平台预缓存之前，先展示项目声明 Flutter、实际解析的 SDK 根路径、本地 Git 精确 tag / 提交或本地版本记录、下载宿主架构、目标平台和 Engine 提交；不靠执行 Flutter / Dart 探测版本。Git 查询只读、禁止隐式联网且单次最多 5 秒，无法确认就明确未解析。Darwin 下载架构按物理 ARM 能力识别，兼容 Rosetta。Dart 目标版本只采信 SDK 明确声明，或与目标 Engine 一致的版本 JSON / 当前缓存 stamp；`.old` 和不匹配的缓存不当作本次目标。尚无可信记录时显示“版本尚未解析，待目标 SDK 下载完成后确认”，目标版本展示不代表已经安装验收。
+
+**最新正式版与下载源。** 运行器把项目锁定版本和当前 stable 分开显示。官方存储或 Google API 可达时显示官方发布记录；只能读取 CFUG 镜像时显示镜像来源及查询时间。首次补齐 Dart 和引擎组件时，自动模式对同一版本、架构和对象实测官方、CFUG、上海交大三个来源。显式下载源继续按原设置生效。
+
+### 10.2、<span id="设备枚举与运行前检查">设备枚举与运行前检查</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+设备枚举前先检查所选 SDK 的公共缓存；完整本地 stamp、组件目录及工具依赖均就绪时直接复用，不新增联网前提。否则先执行 `flutter precache --universal`，沿用本次网络选路、真实进度和持续重试，单次窗口为 1800 秒，直到就绪或 `Ctrl+C` 结束；这一步不下载所有目标平台。输出保存到 `<操作日志>.discovery-sdk`；每次尝试结束后，将输出和退出码追加到 `<操作日志>.discovery-sdk.attempts.log`，中断时保留当次日志。公共组件完成后才运行短时 `flutter devices --machine`，避免机器模式下的隐式下载被设备查询超时反复中止。
+
+运行和打包在实际 `run` / `build` 前，先为已选设备 / 打包平台执行对应 `flutter precache --ios|--android|--web|--macos|--ohos`，平台资源获取失败持续重试；不会因此反复构建 App。鸿蒙先检查适配 SDK 是否支持 `--ohos`，不支持时在构建前明确说明。
+
+只有同层 `pubspec.yaml` 声明 Flutter SDK 的工程文件夹才展示菜单；支持选中文件夹或工程内空白处。菜单由单个扩展创建，子菜单顺序固定，不再由多个独立扩展竞争排列。其他软件提供的菜单相对于本组的位置由操作系统决定。
+
+### 10.3、<span id="终端输出与日志">终端输出与日志</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+终端自述开头醒目显示实际项目目录名。独立 Dart Demo 同时显示入口文件名，操作日志与新建后台会话日志以项目名称开头。从 Finder 运行项目时，标题和项目名用绿色粗体，说明用绿色，确认提示用红色粗体。手工指定禁色、使用纯文本模式或重定向时保留原文。
+
+**体检、准备与日志：** 每个平台的缺项逐行显示，合格为绿色勾、失败为红色叉。所选 iOS / Android 环境缺失时直接补齐并复检；所选 Harmony 沿原设备身份准备 SDK、工具、平台和依赖。选用已有目标时，可按“回车后台补齐；任意字符加回车不补”选择是否准备其它未就绪平台；新建目标就绪后直接继续原项目运行，运行日志可输入 `e` 停止经身份复核的本工程后台任务；后台只写隔离缓存和工程草稿，不修改当前运行工程、FVM 或依赖索引；实际选用时再应用项目集成并复检，插件适配、许可和授权不冒充自动完成。SDK 下载上下文对照官网当前最新稳定 SDK、本机环境和工程 FVM 声明／解析结果，官网查询失败明确未知，不自动升级工程绑定。其余 URL 用绿色下划线，错误正文红色，结构日志保留原标签并加 emoji；纯文本及原始日志不含 ANSI。iOS Pod 下载遇到明确网络断流会保留锁及原设备，在本任务内切换 Git HTTP/1.1 并持续重试依赖获取，成功后继续原设备；认证、校验、版本冲突与编译错误不误重试。
 
 ## 十一、<span id="repair-and-backup">修复范围与备份</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -499,20 +526,28 @@ Harmony Flutter 是适配分支，普通 Flutter 安装并不会自动带来 Har
 
 ## 十二、<span id="maintenance">清理维护</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-`Flutter开发相关辅助工具 → Flutter清理维护工具` 位于本组末尾，分为两个操作：
+在 Flutter 项目根目录展开「Flutter开发相关辅助工具 → Flutter清理维护」。全部启用时可直接选择 16 项操作。终端以蓝色下划线显示项目和 FVM SDK 路径，禁色时改用纯文本。先按回车查看本次范围，再在 fzf 中按空格执行，回车或 Esc 取消。
 
-| 操作 | 执行内容 | SDK 与确认 |
-| --- | --- | --- |
-| 清理当前 Flutter 项目构建产物 | 直接删除当前 Flutter 项目的已识别产物，不运行工程脚本或构建命令。 | 无需 Flutter / FVM；先列出实际路径，输入 `CLEAN` 才清理，回车取消。 |
-| 依赖与缓存维护 | 保留原维护编号菜单：依赖刷新、`clean + pub get`、主动升级、Pub 缓存修复及所选缓存清理。 | 使用项目 FVM；编号回车取消，命令二次确认，缓存删除要求 `CLEAN`。旧 `maintenance` URL 动作保持兼容。 |
+| 操作 | 范围与注意事项 |
+| --- | --- |
+| 清空全局缓存 | 执行 `flutter pub cache clean`，清空当前 Pub 缓存，包括全局激活的工具。核对并确认后才传入 `--force`。多个项目可能需要重新下载依赖。 |
+| 清理构建产物 | 只执行项目 SDK 的 `flutter clean`。要继续拉取，选择「清理构建产物后拉取依赖」，仅在清理成功后执行 `flutter pub get`，不主动删除锁文件。 |
+| 按平台清理 | iOS、Android、鸿蒙、Web、macOS、Windows、Linux 各有独立入口。只删除列出的当前平台生成目录，保留其他平台产物、根 `.dart_tool`、源码、签名、锁文件和 `oh_modules`。 |
+| 刷新或升级依赖 | 刷新执行 `flutter pub get`。升级执行 `flutter pub upgrade --major-versions`，可能改写约束。 |
+| 修复全局缓存 | `flutter pub cache repair` 按项目 SDK 的默认范围重新安装缓存包，可能覆盖手工修改。本机 SDK 的 `--help` 显示默认按当前 `pubspec.lock` 修复，菜单不追加 `--all`。 |
+| 共享缓存（多个项目共用的下载包或工具文件） | 定向清理 Pub 只删除 `hosted`、`hosted-hashes`、`git`，保留 `bin`。Gradle 只清 `caches`，保留配置与凭据。FVM SDK 清理当前版本的 `bin/cache`，包含 Dart SDK，之后需通过 FVM 恢复。 |
 
-项目产物清理沿用原 `JobsTerminalOpener` 白名单：根目录 `build/`、`.dart_tool/`，以及已识别 `android/`、`ios/`、`ohos/` 的构建和中间产物、桌面 Flutter ephemeral；Xcode 默认 DerivedData 只删除 `info.plist` 的 `WorkspacePath` 精确归属当前 `ios/` 工程的 `Build/`。保留源码、锁文件、Pods、`oh_modules`、`node_modules`、签名、FVM SDK、共享缓存和无关项目产物，不推断自定义输出。整份计划先校验，目标或其父路径是符号链接时停止。入口仅接受 Flutter 根目录，不向父目录寻找工程。
+**锁文件**　清空全局缓存、刷新依赖，以及「拉取Flutter项目工程相关依赖 → 拉取 Flutter Pub 依赖」均单独询问项目根部的 `pubspec.lock`。直接回车保留，输入任意字符（含空格）后回车删除。先处理锁文件，再执行对应命令。没有锁文件时继续，遇到链接或文件变化就停止。保留表示不主动删除，后续依赖解析仍可能更新它。
 
-依赖与缓存维护只执行选中的操作，失败立即停止。共享 Pub、Gradle 或当前 FVM SDK 缓存清理会显示路径并要求 `CLEAN`；不会删除 Pub 可执行文件、Gradle 配置/凭据或项目锁文件。共享缓存会影响共用它的项目，重建可能重新下载。请先关闭相关构建进程；Windows 正在使用的 SDK 文件可能被系统锁定，失败会如实报告，保留尚未删除的文件。macOS 另提供当前项目 iOS 生成缓存清理，不删除 `ios/Flutter` 源文件或全局 DerivedData。
+**平台范围**　iOS 清理 `build/ios`、`ios/build`、`ios/Pods`、`ios/.symlinks` 和 `ios/Flutter/ephemeral`。Android 清理 `build/app`、`build/android` 和 `android` 下指定的构建、Gradle、Kotlin 与原生中间目录。鸿蒙清理 `build/ohos` 和 `ohos`、`ohos/entry` 下的 `build`、`.hvigor`、`.cxx`。Web 仅清 `build/web`。桌面端清理各自的 `build/<平台>` 和 Flutter 临时目录，macOS 还清理 `macos/build` 和 `macos/Pods`。请先关闭构建进程。目录直接删除，遇到路径链接或非目录停止。
+
+**终端选择**　旧 `maintenance` 调用使用 fzf 搜索，↑↓ 选择，回车查看，← 返回。新菜单直接进入所选操作的复核。启动前检查终端、fzf 实际路径、版本、菜单参数和管道输入输出。检查失败会停止并提示修复。不会回退到手输编号。
+
+管理器的 `flutter-clean-build-artifacts` 控制单独执行 `flutter clean` 的入口，`flutter-maintenance` 控制其余 15 项。旧 `clean-build-artifacts` URL 仍可调用[静态清理脚本](./Scripts/README.md)，无需 SDK，预览后输入 `CLEAN` 确认。它不占用新的右键菜单位置。
 
 ## 十三、<span id="menu-migration">迁移</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-安装本包后停用旧 Flutter 独立菜单，包括 Terminal 的旧 pub-get 项。本包的“清理当前 Flutter 项目构建产物”负责 Flutter 全平台产物；Terminal 的“清理 Android / OpenHarmony 构建产物”同时适用于 Flutter 根目录和两类原生工程，只清对应平台产物。iOS/Xcode 清理位于 iOS 辅助菜单。各 Flutter 单功能管理入口转到本包，只增减对应动作；旧源代码和运行数据保留供实现参考和排查。卸载统一组不会重新启用已停用的旧菜单。
+安装本包后停用旧 Flutter 独立菜单，包括 Terminal 的旧 pub-get 项。本包的“清理构建产物（flutter clean）”负责 Flutter 全平台产物；Terminal 的“清理 Android / OpenHarmony 构建产物”同时适用于 Flutter 根目录和两类原生工程，只清对应平台产物。iOS/Xcode 清理位于 iOS 辅助菜单。各 Flutter 单功能管理入口转到本包，只增减对应动作；旧源代码和运行数据保留供实现参考和排查。卸载统一组不会重新启用已停用的旧菜单。
 
 现有运行、依赖提取、SDK 查询/管理、打包和代码生成流程复用本仓库对应工具；这些入口及附带 worker 都约束到项目 FVM。静态产物清理在 FVM 检查前分发，包内 `Tools/CleanBuildArtifacts.zsh` 与 `【MacOS】用终端打开/Scripts/【MacOS】CleanBuildArtifacts.zsh/【MacOS】CleanBuildArtifacts.zsh` 保持逐字节一致，安装后不依赖 Terminal 包或源码仓库。更新这些工具时应同步本包资源并运行回归测试。Mac / Windows 共用的 `FlutterProjectTools.dart` 必须保持逐字节一致。
 
@@ -546,28 +581,37 @@ Harmony Flutter 是适配分支，普通 Flutter 安装并不会自动带来 Har
 
 安装日志是系统临时目录的 `JobsFlutterToolsInstall.log`，卸载为管理入口同名 `.log`，具体路径见终端。取消或空选不改变功能配置。
 
-依赖拉取验证：`ruby Tests/PubGetSdkPreparationTests.rb/PubGetSdkPreparationTests.rb` 在真实伪终端中，用临时项目和假 SDK 覆盖健康复用、未绑定 / 断链 / 损坏准备、取消 / 失败停止、准备后复检、拉取退出码与只读检查；同时验证真实管理器四处取消在串接时阻断后续拉取。`JOBS_TEST_TOOLS_DIR` 可指定已安装 App 的 `Contents/Resources/Tools` 复验资源，不安装真实 SDK、不联网或修改用户工程。
+已使用临时项目、假 SDK 和伪终端检查依赖拉取、修复失效绑定、取消与失败传播，未安装真实 SDK 或改动用户工程。
 
-分层依赖验证：`ruby Tests/ProjectDependencyTests.rb/ProjectDependencyTests.rb` 使用临时工程、假 Gradle / Xcode / OHPM / JS / Flutter 工具和真实伪终端，核对实际解析命令、锁文件策略、目标目录、原生构建参数、取消 / 失败停止、同一内核复用及 `--check` 零工具执行。`python3 Tests/MenuTransportTests.py/MenuTransportTests.py` 和仓库 `Tests/FlutterInstallerIntegrationTests.rb` 同时覆盖各依赖项的菜单传输、单独选择、共享包映射与禁用拦截。隔离结果不替代真实包源、私库认证、原生构建和设备运行验收。
+仓库中的 `Tests/FlutterInstallerIntegrationTests.rb` 覆盖安装选择、共享包映射与禁用拦截。真实包源、私库认证、原生构建和设备运行仍须另验。
 
-依赖导入验证：`ruby Tests/DependencyImportShellTests.rb/DependencyImportShellTests.rb` 覆盖拖入路径、目录识别、取消、确认与失败码；`dart Tests/DependencyImportTests.dart` 使用临时项目核对真实导出 / 导入、只读预检、冲突、备份和异常目录拦截。`ruby Tests/DependencyImportEndToEndTests.rb/DependencyImportEndToEndTests.rb` 完整执行分发器、原样交互脚本和原生 Dart，覆盖没有 `lib/` 的合法 Flutter 项目、真实导出快照、拖入路径、确认及取消零写入；`JOBS_TEST_TOOLS_DIR` 可指定已安装 App 的 `Contents/Resources/Tools` 复验打包资源。测试不操作用户项目、不运行 Flutter / pub get 或安装扩展。
+完整发布时还应核对 Xcode 构建及签名结果。
 
-隔离验证：`python3 Tests/BuildArtifactDispatchTests.py/BuildArtifactDispatchTests.py` 不需要 Dart，使用临时工程和独立资源副本验证无 FVM 分发、取消、原生平台产物、DerivedData 归属、依赖保留、链接保护及旧维护的 FVM 门禁。`python3 Tests/MenuTransportTests.py/MenuTransportTests.py` 编译真实 Swift 菜单与传输代码，核对清理二级菜单、新动作与旧维护 URL，并截获打开请求，不运行用户工程。
+配置窗口源码、构建入口与成品对应为 `Scripts/Tools/SetupProjectWindow.swift` → [BuildSetupWindow.zsh](./Scripts/【MacOS】BuildSetupWindow.zsh/README.md) → App 内 `Contents/Resources/Tools/JobsFlutterSetup`。工程的构建阶段命令及输入清单共同使用脚本同名包装路径；源码整理后也须保持这三者一致。
 
-`python3 Tests/PackageImportDispatchTests.py/PackageImportDispatchTests.py` 通过临时工程与真实伪终端核对相对路径和条件 import 转换、注释 / 字符串保护、第三方 / 生成 / 链接跳过、取消、精确备份、CRLF、只读零写入、Flutter 声明和无 SDK 分发；同时校验独立脚本与包内资源逐字节一致。
+Flutter 和 RN 使用同一份窗口源码，各自打包。修改共享文件后，按 [RN 独立包说明](../【MacOS】前端开发相关辅助工具/Scripts/【MacOS】BuildRNSetupWindow.zsh/README.md#sync)同步并校验镜像。
 
-`ruby Tests/ProjectJavaManagerTests.rb/ProjectJavaManagerTests.rb` 使用假 jEnv / Homebrew / JDK 验证 Java 安装分支、项目声明、取消、中断恢复和 Gradle 参数；`ruby Tests/HarmonyFlutterVersionTests.rb/HarmonyFlutterVersionTests.rb` 使用假 Git / FVM 验证鸿蒙标签、精确 commit、缓存、影子绑定及安全发布；`ruby Tests/NativeFlutterReturnTests.rb/NativeFlutterReturnTests.rb` 验证受管鸿蒙 SDK 切回官方 SDK、失败恢复与未知 fork 保护；`ruby Tests/VersionManagerDispatchTests.rb/VersionManagerDispatchTests.rb` 验证新入口无需现有 FVM、Java 绑定传递及错误退出。测试不安装真实 SDK、不修改用户工程。
+### 14.1、<span id="面板、安装位置与清理">面板、安装位置与清理</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-维护引擎回归可先设置 `JOBS_TEST_DART` 为某个已安装 FVM SDK 内的原生 Dart，再运行 `python3 Tests/ToolsTests.py/ToolsTests.py`，使用假的 SDK/插件/缓存；可用 `JOBS_TEST_DART=/项目FVM路径/bin/cache/dart-sdk/bin/dart` 指定测试 Dart。`ruby Tests/PackagingMenuTests.rb/PackagingMenuTests.rb` 复用旧打包夹具，并额外验证三平台直达、项目 FVM、包型选择、取消、非法参数与分发退出码；不执行真实构建。完整发布验证另运行仓库 `Tests/FlutterInstallerIntegrationTests.rb` 和 Xcode build / codesign 校验。
+**主题与语言：** 面板右上角可选择“跟随系统 / 黑夜 / 白天 / 液态玻璃”和“简体中文 / 繁体中文 / 英文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。系统主题变化随原生外观更新，跟随系统语言在系统区域通知或窗口重新激活时重新读取。
 
-配置窗口源码、构建入口与成品对应为 `Scripts/Tools/SetupProjectWindow.swift` → [BuildSetupWindow.zsh](./Scripts/【MacOS】BuildSetupWindow.zsh/README.md) → App 内 `Contents/Resources/Tools/JobsFlutterSetup`。工程的构建阶段命令及输入清单共同使用脚本同名包装路径，`SetupWindowLauncherTests` 直接执行该真实阶段并检查双架构产物；源码整理后也须保持这三者一致。
+**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
 
-Flutter 和 RN 使用同一份窗口源码，各自打包。修改共享文件后，运行[窗口回归测试](./Tests/SetupWindowTests.rb/README.md)，再按 [RN 独立包说明](../【MacOS】前端开发相关辅助工具/Scripts/【MacOS】BuildRNSetupWindow.zsh/README.md#sync)同步并校验镜像。
+**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
+
+卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
+
+
+**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
+
+安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
+
+**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
 
 
-### <span id="jobs-toc-heading-19" data-jobs-toc="v2">SDK获取前网络检测</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-26" data-jobs-toc="v2">SDK获取前网络检测</span><!-- jobs-toc:heading-end -->
 
 Flutter SDK源码、Dart首次补齐及平台制品获取前，先以目标版本/engine/架构的小Range正文核对来源与现有网络路线；显式源和代理（包含空值）保留。AUTO只在获准的官方/CFUG等价公开对象及当前已配置网络中选择，配置仅传当前SDK子进程，不持久修改Shell、Git或系统代理。健康本地Dart缓存可直接复用；获取失败自动使路线缓存失效并持续退避重测，Ctrl+C结束。构建、运行及项目依赖业务不因SDK网络错误被整段重放。
 

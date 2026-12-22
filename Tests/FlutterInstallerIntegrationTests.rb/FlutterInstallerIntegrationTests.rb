@@ -254,6 +254,256 @@ class FlutterInstallerIntegrationTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
   INSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
   UNINSTALLER = JobsSourceLayout.file(File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
+
+  # 用发布目录布局走完登录 Shell、菜单分发和首屏。只发送 EOF，不启动 SDK。
+  def test_flutter_run_finder_terminal_colors
+    legacy = { 'NO_COLOR' => '1', 'FORCE_COLOR' => '0', 'CLICOLOR' => '0',
+               'ANSI_COLORS_DISABLED' => '1', 'npm_config_color' => 'false' }
+    Dir.mktmpdir('JobsFlutterTools-') do |dir|
+      tools = File.join(dir, 'Tools')
+      project = File.join(dir, 'Flutter 示例')
+      Dir.mkdir(tools)
+      Dir.mkdir(project)
+      Dir.mkdir(File.join(project, 'lib'))
+      File.write(File.join(project, 'pubspec.yaml'), "name: demo\ndependencies:\n  flutter:\n    sdk: flutter\n")
+      File.write(File.join(project, '.fvmrc'), '{}')
+      %w[DispatchFlutterTools.zsh RunFlutterProject.zsh FlutterRunner.jxa].each do |name|
+        source = JobsSourceLayout.file(File.join(ROOT, '【MacOS】Flutter 工具/Scripts/Tools', name))
+        FileUtils.cp(source, File.join(tools, name))
+      end
+      launcher = File.join(dir, 'launch.zsh')
+      File.write(launcher, <<~'ZSH')
+        JOBS_CONTEXT_MENU_TITLE='从终端运行 Flutter 项目' /bin/zsh "${0:A:h}/Tools/DispatchFlutterTools.zsh" run "$1"
+      ZSH
+      [{}, legacy, { 'NO_COLOR' => '' }, { 'NO_COLOR' => '1' }, legacy.merge('PLAIN_OUTPUT' => '1'),
+       legacy.merge('IS_SOURCETREE_RUNTIME' => '1'), legacy.merge('TERM' => 'dumb')].each do |mode|
+        env = { 'HOME' => dir, 'ZDOTDIR' => dir, 'PATH' => '/usr/bin:/bin:/usr/sbin:/sbin',
+                'LANG' => 'en_US.UTF-8', 'TERM_PROGRAM' => 'Apple_Terminal', 'TERM' => 'xterm-256color' }
+        output = ''.b
+        prompt = '按回车继续，Ctrl+C 取消：'.b
+        PTY.spawn(env.merge(mode), '/bin/zsh', '-l', launcher, project, unsetenv_others: true) do |reader, writer, pid|
+          begin
+            Timeout.timeout(8) do
+              output << reader.readpartial(4096).b until output.include?(prompt)
+              writer.write("\x04")
+              loop { output << reader.readpartial(4096).b }
+            end
+          rescue EOFError, Errno::EIO
+            assert_equal 130, Process.wait2(pid).last.exitstatus, output
+          rescue Timeout::Error
+            Process.kill('TERM', -pid) rescue nil
+            Process.wait(pid) rescue nil
+            flunk "未等到确认或取消 #{mode.inspect} #{output.inspect}"
+          end
+        end
+        assert_includes output, prompt
+        refute_includes output, "\e]"
+        if mode.empty? || mode == legacy
+          assert_includes output, "\e[1;32m从终端运行 Flutter 项目\e[0m".b
+          assert_includes output, "\e[0;32m".b
+          assert_includes output, "\e[1;31m#{prompt}\e[0m".b
+        else
+          refute_includes output, "\e["
+        end
+      end
+      refute File.exist?(File.join(dir, 'Library/Application Support/JobsFlutterRunner/sessions'))
+    end
+  end
+
+  # 以 SDK 入口的首次调用记录锁文件状态，确保取消或文件变化不会启动准备。
+  def test_flutter_pub_get_root_lock_before_sdk
+    Dir.mktmpdir('JobsPubLock-') do |tmp|
+      dir = File.realpath(tmp)
+      project = File.join(dir, 'Flutter 工程 [A]')
+      tools = File.join(dir, 'Tools')
+      FileUtils.mkdir_p([tools, "#{project}/lib", "#{project}/example"])
+      %w[DispatchFlutterTools.zsh InspectFlutterProject.zsh].each do |name|
+        FileUtils.cp(JobsSourceLayout.file(File.join(ROOT, '【MacOS】Flutter 工具/Scripts/Tools', name)), File.join(tools, name))
+      end
+      File.write("#{project}/pubspec.yaml", "dependencies: {flutter: {sdk: flutter}}\n")
+      lock = "#{project}/pubspec.lock"
+      child = "#{project}/example/pubspec.lock"
+      File.write(child, 'child')
+      trace = "#{dir}/started"
+      File.write("#{tools}/ManageFlutterVersion.zsh", <<~'ZSH')
+        if [[ -f "$2/pubspec.lock" ]]; then print kept; else print absent; fi > "$TRACE"
+        exit 9
+      ZSH
+      env = { 'HOME' => dir, 'TMPDIR' => dir + '/', 'PATH' => '/usr/bin:/bin:/usr/sbin:/sbin',
+              'LANG' => 'en_US.UTF-8', 'TERM' => 'xterm-256color', 'TRACE' => trace,
+              'TERM_PROGRAM' => 'Apple_Terminal', 'JOBS_CONTEXT_MENU_TITLE' => '📥 拉取 Flutter Pub 依赖' }
+      prompt = '是否直接删除根目录 pubspec.lock？'.b
+      { keep: "\n", space: " \n", text: "删\n", missing: "x\n", eof: "\x04", cancel: "\x03",
+        added: "x\n", changed: "x\n", link: nil, directory: nil }.each do |mode, answer|
+        File.unlink(trace) if File.exist?(trace)
+        File.unlink(lock) if File.file?(lock) || File.symlink?(lock)
+        case mode
+        when :link then File.symlink(child, lock)
+        when :directory then Dir.mkdir(lock)
+        when :missing, :added then nil
+        else File.write(lock, 'root')
+        end
+        output = ''.b
+        PTY.spawn(env, '/bin/zsh', '-f', "#{tools}/DispatchFlutterTools.zsh", 'pub-get', project,
+                  unsetenv_others: true) do |reader, writer, pid|
+          begin
+            Timeout.timeout(8) do
+              writer.write("\n")
+              if answer
+                output << reader.readpartial(4096).b until output.include?(prompt)
+                refute File.exist?(trace), output
+                assert_includes output, "\e[34;4m#{lock}\e[0m".b
+                File.write(lock, 'concurrent') if [:added, :changed].include?(mode)
+                writer.write(answer)
+              end
+              loop { output << reader.readpartial(4096).b }
+            end
+          rescue EOFError, Errno::EIO
+            status = Process.wait2(pid).last
+            refute status.success?, output
+          rescue Timeout::Error
+            Process.kill('TERM', -pid) rescue nil
+            Process.wait(pid) rescue nil
+            flunk "锁文件确认超时 #{mode} #{output.inspect}"
+          end
+        end
+        assert_equal 'child', File.read(child)
+        if [:keep, :space, :text, :missing].include?(mode)
+          assert File.file?(trace), output
+          assert_equal(mode == :keep ? 'kept' : 'absent', File.read(trace).strip, output)
+        else
+          refute File.exist?(trace), output
+          assert_equal 'concurrent', File.read(lock) if [:added, :changed].include?(mode)
+          assert_equal 'root', File.read(lock) if [:eof, :cancel].include?(mode)
+          assert File.symlink?(lock) if mode == :link
+          assert File.directory?(lock) if mode == :directory
+        end
+      end
+    end
+  end
+
+  # 用同一对替身命令验证发布包分发、终端着色和纯文本日志，不访问用户 SDK。
+  def test_flutter_pub_get_terminal_colors
+    Dir.mktmpdir('JobsFlutterTools-') do |tmp|
+      dir = File.realpath(tmp)
+      project = File.join(dir, 'Flutter 工程 100%')
+      bin = File.join(dir, 'sdk/bin')
+      tools = File.join(dir, 'Tools')
+      FileUtils.mkdir_p([tools, "#{project}/lib", "#{project}/.jobs", "#{bin}/internal", "#{bin}/cache/dart-sdk/bin"])
+      %w[DispatchFlutterTools.zsh InspectFlutterProject.zsh].each do |name|
+        source = JobsSourceLayout.file(File.join(ROOT, '【MacOS】Flutter 工具/Scripts/Tools', name))
+        FileUtils.cp(source, File.join(tools, name))
+      end
+      File.write("#{project}/pubspec.yaml", "dependencies: {flutter: {sdk: flutter}}\n")
+      File.write("#{project}/.jobs/flutter-environment.json", %({"Platform":"MacOS","FlutterPath":"#{bin}/flutter"}))
+      %w[internal/engine.version cache/engine-dart-sdk.stamp].each { |file| File.write("#{bin}/#{file}", 'a' * 40) }
+      File.write("#{bin}/flutter", <<~'ZSH')
+        #!/bin/zsh
+        case "$*" in
+          '--version --machine')
+            print 'Preparing tools...'
+            print -r -- "$VERSION_JSON"
+            exit "$SDK_RESULT" ;;
+          'pub upgrade --no-example') exit 0 ;;
+          'pub get'|'pub get --no-example')
+            printf '\033[31mResolving dependencies...\033[0m\n'
+            print 'Downloading packages...'
+            print '  example 1.0.0'
+            if [[ "$PUB_RESULT" == 0 ]]; then
+              print 'Got dependencies!'
+            else
+              print -u2 'Failed to update packages.'
+            fi
+            exit "$PUB_RESULT" ;;
+          *) exit 126 ;;
+        esac
+      ZSH
+      dart = "#{bin}/cache/dart-sdk/bin/dart"
+      File.write(dart, <<~'ZSH')
+        #!/bin/zsh
+        print -u2 'Dart SDK version: fixture (stable) on "macos_arm64"'
+        exit "$DART_RESULT"
+      ZSH
+      dart_line = 'Dart SDK version: fixture (stable) on "macos_arm64"'
+      FileUtils.chmod(0o700, ["#{bin}/flutter", dart])
+      json = '{"frameworkVersion":"1.2.3","repositoryUrl":"https://example.org/sdk.git","flutterRoot":"/sdk"}'
+      env = { 'HOME' => dir, 'TMPDIR' => dir + '/', 'PATH' => '/usr/bin:/bin:/usr/sbin:/sbin',
+              'LANG' => 'en_US.UTF-8', 'TERM_PROGRAM' => 'Apple_Terminal', 'TERM' => 'xterm-256color',
+              'JOBS_FLUTTER_ROUTE_CURL' => '/usr/bin/false', 'FLUTTER_STORAGE_BASE_URL' => '',
+              'JOBS_CONTEXT_MENU_TITLE' => '📥 拉取 Flutter Pub 依赖', 'JOBS_FLUTTER_ROUTE_ONCE' => '1',
+              'VERSION_JSON' => json, 'SDK_RESULT' => '0', 'DART_RESULT' => '0', 'PUB_RESULT' => '0' }
+      legacy = { 'NO_COLOR' => '1', 'FORCE_COLOR' => '0', 'CLICOLOR' => '0',
+                 'ANSI_COLORS_DISABLED' => '1', 'npm_config_color' => 'false' }
+      [{}, legacy, { 'NO_COLOR' => '' }, { 'NO_COLOR' => '1' }, { 'PLAIN_OUTPUT' => '1' }, { 'TERM' => 'dumb' },
+       { 'PUB_RESULT' => '42' }, { 'SDK_RESULT' => '7' }, { 'DART_RESULT' => '23' },
+       { 'VERSION_JSON' => '{"broken":' }].each do |mode|
+        output = +''
+        PTY.spawn(env.merge(mode), '/bin/zsh', '-f', "#{tools}/DispatchFlutterTools.zsh", 'pub-get', project,
+                  unsetenv_others: true) do |reader, writer, pid|
+          begin
+            Timeout.timeout(15) do
+              writer.write("\n\n")
+              loop { output << reader.readpartial(4096) }
+            end
+          rescue EOFError, Errno::EIO
+            expected = mode['PUB_RESULT'] || mode['SDK_RESULT'] || mode['DART_RESULT'] || (mode.key?('VERSION_JSON') ? 1 : 0)
+            assert_equal expected.to_i, Process.wait2(pid).last.exitstatus, output
+          rescue Timeout::Error
+            Process.kill('TERM', -pid) rescue nil
+            Process.wait(pid) rescue nil
+            flunk "Pub 检查超时 #{mode.inspect} #{output.inspect}"
+          end
+        end
+        output.force_encoding('UTF-8')
+        log = File.read("#{dir}/InspectFlutterProject.log")
+        refute_includes log, "\e"
+        assert_includes log, mode.fetch('VERSION_JSON', json)
+        if mode.key?('SDK_RESULT') || mode.key?('VERSION_JSON')
+          assert_includes output, "\e[1;31m✖ 脚本执行失败"
+          refute_includes output, '✔ 完成：检查项目 Flutter SDK'
+          refute_includes output, '开始：flutter pub get'
+          refute_includes output, "\e[32m{"
+        elsif mode.key?('DART_RESULT')
+          assert_includes output, "\e[1;31m#{dart_line}\e[0m"
+          assert_includes output, "\e[1;31m✖ 检查项目 Dart runtime 失败"
+          refute_includes output, '✔ 完成：检查项目 Dart runtime'
+          refute_includes output, '开始：flutter pub get'
+        elsif mode.key?('PUB_RESULT')
+          refute_includes output, '✔ 完成：flutter pub get'
+          refute_includes output, '✔ 全工程依赖'
+          assert_includes output, "\e[1;31m42\e[0m"
+          assert_includes output, "\e[1;31mFailed to update packages.\e[0m"
+          ['flutter pub get 失败', '全工程依赖：成功 0，失败 1', '失败目录：.', '脚本执行失败'].each do |message|
+            assert_includes output, "\e[1;31m✖ #{message}"
+          end
+        elsif mode.empty? || mode == legacy
+          assert_includes output, "ℹ 工程目录：\e[1;34m#{project}\e[0m"
+          assert_includes output, "ℹ Flutter 命令：\e[1;34m#{bin}/flutter\e[0m"
+          assert_includes output, "\e[1;32m✓ 本地SDK"
+          assert_includes output, "\e[32;4mhttps://example.org/sdk.git\e[0m"
+          assert_equal 5, output.lines.count { |line| line.start_with?("\e[32m") && line.chomp.end_with?("\e[0m") }
+          assert_includes output, "\e[1;32m#{dart_line}\e[0m"
+          assert_includes log, dart_line
+          assert_includes output, "\e[1;33m▶ Flutter / Dart首次补齐"
+          assert_includes output, "\e[1;33mℹ [1/1] .\e[0m"
+          ['检查项目 Flutter SDK', '检查项目 Dart runtime', 'flutter pub upgrade', 'flutter pub get'].each do |step|
+            assert_includes output, "\e[1;33mℹ 开始：#{step}\e[0m"
+            assert_includes output, "\e[1;32m✔ 完成：#{step}\e[0m"
+          end
+          assert_includes output, "\e[1;32m✔ 脚本执行结束。"
+          assert_includes output, "\e[1;32m✔ 全工程依赖：成功 1，失败 0"
+          assert_includes output, "\e[1;33mResolving dependencies...\e[0m\r\n\e[1;33mDownloading packages...\e[0m\r\n  example 1.0.0\r\n"
+          assert_includes output, "\e[1;32mGot dependencies!\e[0m"
+        else
+          refute_includes output, "\e["
+          assert_includes output, json
+          assert_includes output, dart_line
+          assert_includes output, "\nResolving dependencies...\r\nDownloading packages...\r\n"
+        end
+      end
+    end
+  end
+
   def test_every_registered_project_has_one_public_management_entry
     mapped_projects = run_definitions(INSTALLER, <<~'ZSH').lines.map(&:strip)
       for key in "${FEATURE_KEYS[@]}"; do
@@ -264,13 +514,16 @@ class FlutterInstallerIntegrationTests < Minitest::Test
     assert_equal mapped_projects.uniq, mapped_projects
     mapped_projects.each do |project|
       folder = File.join(ROOT, JobsSourceLayout.package_directory(project))
-      manager = project == 'JobsFrontendTools' ? 'ManageFrontendTools' : 'ManageExtension'
+      manager = { 'JobsFrontendTools' => 'ManageFrontendTools', 'JobsLanguageTools' => 'ManageLanguageTools' }.fetch(project, 'ManageExtension')
       entries = Dir.glob(File.join(folder, 'Scripts', "【MacOS】#{manager}.zsh", "【MacOS】#{manager}.zsh"))
       assert_equal 1, entries.length, project
       source = File.read(entries.first)
       if project == 'JobsFrontendTools'
         assert_includes source, 'install_frontend()'
         assert_includes source, 'uninstall_frontend()'
+      elsif project == 'JobsLanguageTools'
+        assert_includes source, 'install_language()'
+        assert_includes source, 'uninstall_language()'
       elsif source.include?('install_extension()')
         assert_includes source, 'install_extension()'
         assert_includes source, 'uninstall_extension()'
@@ -284,7 +537,7 @@ class FlutterInstallerIntegrationTests < Minitest::Test
   end
 
   def test_selector_all_and_checkbox_identifiers_stay_in_the_same_order
-    selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    selector = File.read(JobsSourceLayout.file(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     catalog = selector[/^struct FeatureOption \{.*?(?=^struct FeatureGroup \{)/m]
     refute_nil catalog
     lists = Dir.mktmpdir do |cache|
@@ -313,12 +566,12 @@ class FlutterInstallerIntegrationTests < Minitest::Test
     lines = output.lines.map(&:strip)
     assert_equal all.join(','), lines[0]
     assert_equal all.join(','), lines[1]
-    grouped = %w[android_studio_opener vscode_opener xcode_opener git-sourcetree git-pull git-rollback git_remote git_remote_copier git-proxy-configure]
+    grouped = %w[android_studio_opener vscode_opener xcode_opener git-sourcetree git-pull git-push git-rollback git_remote git_remote_copier git-proxy-configure]
     desktop = %w[ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair hidden-files-toggle]
     projects = independent.map do |key|
       grouped.include?(key) ? 'project-tools' : (desktop.include?(key) ? 'desktop-tools' : key)
     end.uniq
-    assert_equal projects + ['terminal_opener', 'ios-tools', 'flutter-tools', 'frontend-tools'], lines[2].split(',')
+    assert_equal projects + ['terminal_opener', 'ios-tools', 'flutter-tools', 'frontend-tools', 'language-tools'], lines[2].split(',')
   end
 
   def test_private_dependency_export_and_import_remain_independent_leaf_routes
@@ -378,7 +631,7 @@ class FlutterInstallerIntegrationTests < Minitest::Test
 
   def test_each_management_resource_registers_independent_platform_doctors
     platforms = %w[Android iOS Web macOS Windows Linux]
-    selectors = [File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')] +
+    selectors = [File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')] +
                 Dir.glob(File.join(ROOT, '*/Scripts/{ManagementPanel.swift,*联合App管理.zsh/Resources/PanelSource.txt}'))
     workers = [INSTALLER] + Dir.glob(File.join(ROOT, '*/Scripts/*联合App管理.zsh/Resources/RootWorker.txt'))
     selectors.each do |panel|
@@ -427,7 +680,7 @@ class FlutterInstallerIntegrationTests < Minitest::Test
   end
 
   def test_bundled_management_panels_and_independent_scope_include_all_flutter_leaves
-    selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    selector = File.read(JobsSourceLayout.file(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     expected_rows = selector[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title(?:WithIcon)?: "([^"]+)"/)
     expected = expected_rows.map(&:first)
     Dir.glob(JobsSourceLayout.file(File.join(ROOT, '*/Scripts/ManagementPanel.swift'))).each do |panel|
@@ -458,7 +711,7 @@ class FlutterInstallerIntegrationTests < Minitest::Test
       done
     ZSH
     assert_equal expected.flat_map { |identifier, label| [label, identifier.delete_prefix('flutter-')] }, output.lines.map(&:strip)
-    selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    selector = File.read(JobsSourceLayout.file(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     rows = selector[/static let flutter:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)", title(?:WithIcon)?: "([^"]+)"/).to_h
     expected.each { |identifier, label| assert_equal label, rows.fetch(identifier), identifier }
   end
@@ -753,7 +1006,7 @@ end
   end
 
   def test_git_proxy_selection_uses_project_tools_and_retains_legacy_identity_for_cleanup
-    selector = File.read(JobsSourceLayout.file(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    selector = File.read(JobsSourceLayout.file(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     independent = selector[/static let independent:.*?\n    \]/m].scan(/FeatureOption\(identifier: "([^"]+)"/).flatten
     assert_equal 1, independent.count('git-proxy-configure')
     output = run_definitions(INSTALLER, <<~'ZSH')

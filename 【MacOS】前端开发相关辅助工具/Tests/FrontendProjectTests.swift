@@ -49,8 +49,48 @@ struct FrontendProjectTests {
         precondition(FrontendProject.detect(at: backend) == nil)
         let plainGradle = try fixture("Plain Gradle", ["build.gradle": "plugins { id 'java-library' }"])
         precondition(FrontendProject.detect(at: plainGradle) == nil)
+        let backup = try fixture("Gradle backup",
+                                 ["settings.gradle": "include ':core'",
+                                  "build.gradle.bak": "plugins { id 'com.android.library' }",
+                                  "build.gradle": "plugins { id 'com.android.applicationExtra' }"])
+        precondition(FrontendProject.detect(at: backup) == nil)
+        let comments = try fixture("Gradle comments",
+                                   ["settings.gradle.kts": "// id(\"com.android.application\")\n/* id(\"com.android.library\") */",
+                                    "node_modules/src/main/AndroidManifest.xml": ""])
+        precondition(FrontendProject.detect(at: comments) == nil)
+        let emptySettings = try fixture("Empty Gradle settings",
+                                       ["settings.gradle": "",
+                                        "app/src/main/AndroidManifest.xml": ""])
+        precondition(FrontendProject.detect(at: emptySettings) == .android)
+        let linkedSource = try fixture("Linked src",
+                                       [:])
+        try files.createSymbolicLink(at: linkedSource.appendingPathComponent("src"),
+                                     withDestinationURL: uniapp.appendingPathComponent("src"))
+        precondition(FrontendProject.detect(at: linkedSource) == nil)
+        let linkedMain = try fixture("Linked main",
+                                     ["build.gradle": "plugins {}",
+                                      "app/src/local": ""])
+        try files.createSymbolicLink(at: linkedMain.appendingPathComponent("app/src/main"),
+                                     withDestinationURL: android.appendingPathComponent("mobile/src/main"))
+        precondition(FrontendProject.detect(at: linkedMain) == nil)
+        let mixed = try fixture("Mixed dependencies",
+                                ["package.json": #"{"dependencies":{"vue":"3"},"devDependencies":{"expo":"1"},"optionalDependencies":{"@dcloudio/uni-app":"2"}}"#])
+        precondition(FrontendProject.detect(at: mixed) == .uniapp)
+        let inlineFlutter = try fixture("Inline Flutter",
+                                        ["pubspec.yaml": "flutter: {}",
+                                         "index.html": ""])
+        precondition(FrontendProject.detect(at: inlineFlutter) == nil)
 
         let request = FrontendRequest(project: .rn, action: .run, directory: rn)
+        let support = try fixture("App/Contents/Resources/Support",
+                                  ["JobsFrontendTools.sh": "old"])
+        let oldWorker = support.appendingPathComponent("JobsFrontendTools.sh")
+        precondition(FrontendRequest.worker(in: support) == oldWorker)
+        let wrapped = "【MacOS】JobsFrontendTools.sh"
+        let nested = try fixture("App/Contents/Resources/Support/" + wrapped,
+                                 [wrapped: "current"])
+        precondition(FrontendRequest.worker(in: support) == nested.appendingPathComponent(wrapped))
+        precondition(FrontendRequest.worker(in: rn) == nil)
         let decoded = request.url.flatMap(FrontendRequest.init(url:))
         precondition(decoded?.directory.path == rn.path && decoded?.action == .run && decoded?.project == .rn)
         let setup = FrontendRequest(project: .rn,

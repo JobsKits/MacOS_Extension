@@ -812,10 +812,19 @@ function logColorEnabled() {
     try {
         var env = ObjC.deepUnwrap($.NSProcessInfo.processInfo.environment);
         if (env.NO_COLOR !== undefined || env.PLAIN_OUTPUT === '1' || env.IS_SOURCETREE_RUNTIME === '1'
-            || !env.TERM || env.TERM === 'dumb') return false;
+            || !env.TERM || env.TERM === 'dumb'
+            || Object.keys(env).some(function (key) { return /^SOURCE_?TREE/i.test(key); })) return false;
         ObjC.bindFunction('isatty', ['int', ['int']]);
         return Number($.isatty(1)) === 1;
     } catch (_) { return false; }
+}
+// 只为展示文本中的退出码着色，保留原始日志和错误行样式。
+function styleLogExitCode(line, color, restore) {
+    if (!color) return line;
+    return line.replace(/((?:^|[\s，。；（])(?:退出码|操作返回码)[ \t：:=]*)(-?[0-9]+)(?![0-9a-zA-Z_.])/g,
+        function (_, label, code) {
+            return label + (Number(code) === 0 ? '\x1b[1;32m' : '\x1b[1;31m') + code + '\x1b[0m' + restore;
+        });
 }
 // 丢弃外部控制序列，保留可检索正文，避免样式进入日志或破坏终端。
 function plainLogText(text) {
@@ -844,7 +853,7 @@ function logDisplayLine(level, text, color) {
         '渲染': '🎨', '应用': '📱', '日志': '📝', '协议': '📡', '事件': '📣' };
     var line = (icons[level] || '📝') + ' [' + level + '] ' + plainLogText(text);
     var base = color && level === '错误' ? '\x1b[0;31m' : '';
-    return base + logURLStyle(line, color, base) + (base ? '\x1b[0m' : '');
+    return base + styleLogExitCode(logURLStyle(line, color, base), color, base) + (base ? '\x1b[0m' : '');
 }
 
 // 将 machine 协议转为人读日志；只折叠已知噪声，未知消息与错误保留。
@@ -1000,7 +1009,7 @@ function watchLog(path, exitPath) {
                 if (Number(data.length)) { pending.appendData(data); decode(false); continue; }
                 decode(true); if (text) format(text);
                 var code = readText(exitPath, 64).trim();
-                write(logDisplayLine(code === '0' ? '结束' : '错误', code === '0' ? 'Flutter 正常退出。'
+                write(logDisplayLine(code === '0' ? '结束' : '错误', code === '0' ? 'Flutter 正常退出，退出码：0。'
                     : 'Flutter 退出，退出码：' + code + '。请检查上方错误与完整原始日志。', color));
                 break;
             }

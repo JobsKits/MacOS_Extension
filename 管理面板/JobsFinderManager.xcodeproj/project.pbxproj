@@ -1,0 +1,563 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		22538119AE7CE241E2A6E57A /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C23F6321671F41A9082334A /* Cocoa.framework */; };
+		3124B666D95923AC556DD0D1 /* FinderManagerProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53F1571D37BAE492769194B /* FinderManagerProject.swift */; };
+		4BA2F02B457E7ABF78343A3E /* JobsFinderManager.icns in Resources */ = {isa = PBXBuildFile; fileRef = 3006933511ACB303EF5BC60B /* JobsFinderManager.icns */; };
+		548948C64169DA37355DC0AD /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C23F6321671F41A9082334A /* Cocoa.framework */; };
+		B3270DC4FA6B998ABA4A51DB /* JobsFinderManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F905929AECF5295F5B66D2 /* JobsFinderManagerTests.swift */; };
+		B770447EF983D32DA0DFF762 /* SelectFinderExtensionFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1311915B1238567578F00458 /* SelectFinderExtensionFeatures.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D4D76807C1F555D4838E3A0B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4F06F2621BA45C114CB53326 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0D61785515BBE7E52F487602;
+			remoteInfo = JobsFinderManager;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		1311915B1238567578F00458 /* SelectFinderExtensionFeatures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SelectFinderExtensionFeatures.swift; sourceTree = "<group>"; };
+		25F905929AECF5295F5B66D2 /* JobsFinderManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = JobsFinderManagerTests.swift; sourceTree = "<group>"; };
+		294D46C70B78E6195466D74A /* 【MacOS】FinderManagerGUI.zsh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; name = "【MacOS】FinderManagerGUI.zsh"; path = "【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh"; sourceTree = "<group>"; };
+		3006933511ACB303EF5BC60B /* JobsFinderManager.icns */ = {isa = PBXFileReference; includeInIndex = 1; name = JobsFinderManager.icns; path = "【MacOS】AppDeployment.zsh/Resources/JobsFinderManager.icns"; sourceTree = "<group>"; };
+		42CB3CCB976176CB1C8873E1 /* JobsFinderManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = JobsFinderManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A198777BFED6DBFBBC1C7A1 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = Info.plist; path = Resource/Info.plist; sourceTree = "<group>"; };
+		6D52CD5E829F779EA8F2508C /* 【MacOS】ManageFinderExtensions.zsh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; name = "【MacOS】ManageFinderExtensions.zsh"; path = "【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh"; sourceTree = "<group>"; };
+		7C23F6321671F41A9082334A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		96FC1870CF3484BB37E12683 /* ManagerPanelTranslations.json */ = {isa = PBXFileReference; includeInIndex = 1; path = ManagerPanelTranslations.json; sourceTree = "<group>"; };
+		B0B55EC269F86905A79C00D2 /* JobsFinderManagerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = JobsFinderManagerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD28399EB7DA6535FF915F84 /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; path = README.md; sourceTree = "<group>"; };
+		DFED419FC4D8802A026D3D50 /* 【MacOS】AppDeployment.zsh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; name = "【MacOS】AppDeployment.zsh"; path = "【MacOS】AppDeployment.zsh/【MacOS】AppDeployment.zsh"; sourceTree = "<group>"; };
+		E53F1571D37BAE492769194B /* FinderManagerProject.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FinderManagerProject.swift; path = FinderManagerProject/FinderManagerProject.swift; sourceTree = "<group>"; };
+		E76BF7C85659FD384D85F9E2 /* 【MacOS】联合App管理.zsh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; name = "【MacOS】联合App管理.zsh"; path = "【MacOS】联合App管理.zsh/【MacOS】联合App管理.zsh"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		DFD8A6DE527FD50EB853ED47 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				548948C64169DA37355DC0AD /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FE57D72350670F23CA14FDA3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				22538119AE7CE241E2A6E57A /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0F264CB5B0DF4489C6D11FC0 = {
+			isa = PBXGroup;
+			children = (
+				E3069BA2C88DBF456586CC2D /* Products */,
+				737EA60B530C90D32B484DF5 /* Frameworks */,
+				D8C84FB5EC045D54B508B56A /* 管理面板 */,
+				A33C85B4A8CEC5CDB0E0EEAB /* 共享后台与启动入口 */,
+				ED4FBA2C2AE799C510A09DA0 /* JobsFinderManagerTests */,
+			);
+			sourceTree = "<group>";
+		};
+		737EA60B530C90D32B484DF5 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8EA637424A4689ED49446EA8 /* OS X */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		8EA637424A4689ED49446EA8 /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				7C23F6321671F41A9082334A /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
+		A33C85B4A8CEC5CDB0E0EEAB /* 共享后台与启动入口 */ = {
+			isa = PBXGroup;
+			children = (
+				6D52CD5E829F779EA8F2508C /* 【MacOS】ManageFinderExtensions.zsh */,
+				294D46C70B78E6195466D74A /* 【MacOS】FinderManagerGUI.zsh */,
+				E76BF7C85659FD384D85F9E2 /* 【MacOS】联合App管理.zsh */,
+				DFED419FC4D8802A026D3D50 /* 【MacOS】AppDeployment.zsh */,
+				3006933511ACB303EF5BC60B /* JobsFinderManager.icns */,
+			);
+			name = "共享后台与启动入口";
+			path = ../Scripts;
+			sourceTree = "<group>";
+		};
+		D8C84FB5EC045D54B508B56A /* 管理面板 */ = {
+			isa = PBXGroup;
+			children = (
+				1311915B1238567578F00458 /* SelectFinderExtensionFeatures.swift */,
+				96FC1870CF3484BB37E12683 /* ManagerPanelTranslations.json */,
+				CD28399EB7DA6535FF915F84 /* README.md */,
+				E53F1571D37BAE492769194B /* FinderManagerProject.swift */,
+				5A198777BFED6DBFBBC1C7A1 /* Info.plist */,
+			);
+			name = "管理面板";
+			sourceTree = "<group>";
+		};
+		E3069BA2C88DBF456586CC2D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				42CB3CCB976176CB1C8873E1 /* JobsFinderManager.app */,
+				B0B55EC269F86905A79C00D2 /* JobsFinderManagerTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		ED4FBA2C2AE799C510A09DA0 /* JobsFinderManagerTests */ = {
+			isa = PBXGroup;
+			children = (
+				25F905929AECF5295F5B66D2 /* JobsFinderManagerTests.swift */,
+			);
+			name = JobsFinderManagerTests;
+			path = Tests/JobsFinderManagerTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0D61785515BBE7E52F487602 /* JobsFinderManager */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 40C7C8280F5AB3C7F2639F82 /* Build configuration list for PBXNativeTarget "JobsFinderManager" */;
+			buildPhases = (
+				E976E9C96A9B08F016994BA7 /* Sources */,
+				DFD8A6DE527FD50EB853ED47 /* Frameworks */,
+				7178A82DA77A16147D5B5A11 /* Resources */,
+				0E7766D8FD5F25DC595D1B78 /* 记录面板源码版本 */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = JobsFinderManager;
+			productName = JobsFinderManager;
+			productReference = 42CB3CCB976176CB1C8873E1 /* JobsFinderManager.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D6FA27DB630051383D827892 /* JobsFinderManagerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1CA46EB46D3973BA810B6E17 /* Build configuration list for PBXNativeTarget "JobsFinderManagerTests" */;
+			buildPhases = (
+				0D1248786606328071861D84 /* Sources */,
+				FE57D72350670F23CA14FDA3 /* Frameworks */,
+				BFDBD60EE763A6DB9B4CAD29 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D8500349E102354796F5C54C /* PBXTargetDependency */,
+			);
+			name = JobsFinderManagerTests;
+			productName = JobsFinderManagerTests;
+			productReference = B0B55EC269F86905A79C00D2 /* JobsFinderManagerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4F06F2621BA45C114CB53326 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 2650;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					0D61785515BBE7E52F487602 = {
+						CreatedOnToolsVersion = 26.5;
+						ProvisioningStyle = Manual;
+					};
+					D6FA27DB630051383D827892 = {
+						CreatedOnToolsVersion = 26.5;
+						ProvisioningStyle = Manual;
+						TestTargetID = 0D61785515BBE7E52F487602;
+					};
+				};
+			};
+			buildConfigurationList = 0272B153E876F81AAC1DAAB0 /* Build configuration list for PBXProject "JobsFinderManager" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = 0F264CB5B0DF4489C6D11FC0;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = E3069BA2C88DBF456586CC2D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0D61785515BBE7E52F487602 /* JobsFinderManager */,
+				D6FA27DB630051383D827892 /* JobsFinderManagerTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7178A82DA77A16147D5B5A11 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4BA2F02B457E7ABF78343A3E /* JobsFinderManager.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BFDBD60EE763A6DB9B4CAD29 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		0E7766D8FD5F25DC595D1B78 /* 记录面板源码版本 */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/SelectFinderExtensionFeatures.swift",
+				"$(SRCROOT)/FinderManagerProject/FinderManagerProject.swift",
+			);
+			name = "记录面板源码版本";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/PanelSource.sha256",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n/usr/bin/shasum -a 256 < \"$SCRIPT_INPUT_FILE_0\" > \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/shasum -a 256 < \"$SCRIPT_INPUT_FILE_1\" >> \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0D1248786606328071861D84 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B3270DC4FA6B998ABA4A51DB /* JobsFinderManagerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E976E9C96A9B08F016994BA7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B770447EF983D32DA0DFF762 /* SelectFinderExtensionFeatures.swift in Sources */,
+				3124B666D95923AC556DD0D1 /* FinderManagerProject.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D8500349E102354796F5C54C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = JobsFinderManager;
+			target = 0D61785515BBE7E52F487602 /* JobsFinderManager */;
+			targetProxy = D4D76807C1F555D4838E3A0B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1CB0D7E7E7470AD6DA87566E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jobs.finderextensions.managementpanel.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/JobsFinderManager.app/Contents/MacOS/JobsFinderManager";
+			};
+			name = Release;
+		};
+		59E8E7E9AB6E5A73BDF4FBE2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		933DEFBE864F6908D2B5E62F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_DEBUG_DYLIB = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Resource/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Jobs Finder 扩展管理";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "用于按用户操作在终端查看扩展管理日志。";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jobs.finderextensions.managementpanel;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) JOBS_FINDER_XCODE";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		9BBA8EE9E1B9ED41CCD8E4E3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		EBD4ED915D95313300DD80C0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jobs.finderextensions.managementpanel.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/JobsFinderManager.app/Contents/MacOS/JobsFinderManager";
+			};
+			name = Debug;
+		};
+		ED9F68B9D0675C844AC0DC2C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_DEBUG_DYLIB = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Resource/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Jobs Finder 扩展管理";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "用于按用户操作在终端查看扩展管理日志。";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jobs.finderextensions.managementpanel;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) JOBS_FINDER_XCODE";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0272B153E876F81AAC1DAAB0 /* Build configuration list for PBXProject "JobsFinderManager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				59E8E7E9AB6E5A73BDF4FBE2 /* Debug */,
+				9BBA8EE9E1B9ED41CCD8E4E3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1CA46EB46D3973BA810B6E17 /* Build configuration list for PBXNativeTarget "JobsFinderManagerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1CB0D7E7E7470AD6DA87566E /* Release */,
+				EBD4ED915D95313300DD80C0 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		40C7C8280F5AB3C7F2639F82 /* Build configuration list for PBXNativeTarget "JobsFinderManager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				933DEFBE864F6908D2B5E62F /* Release */,
+				ED9F68B9D0675C844AC0DC2C /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4F06F2621BA45C114CB53326 /* Project object */;
+}

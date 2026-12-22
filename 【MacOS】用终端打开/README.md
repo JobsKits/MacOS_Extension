@@ -23,12 +23,13 @@
 - [五、排查说明](#jobs-toc-heading-12)
 - [六、安装与卸载](#install-uninstall)
   - [【MacOS】管理用终端打开Finder扩展.command](#jobs-toc-heading-14)
+  - [6.2、安装位置、卸载与清理](#%E5%AE%89%E8%A3%85%E4%BD%8D%E7%BD%AE%E3%80%81%E5%8D%B8%E8%BD%BD%E4%B8%8E%E6%B8%85%E7%90%86)
 - [七、本仓目录与脚本入口](#repository-layout-and-entrypoints)
-  - [EnableFinderExtension.zsh](#jobs-toc-heading-16)
-  - [清理构建产物](#jobs-toc-heading-17)
-    - [菜单标题与工程识别](#jobs-toc-heading-18)
-    - [清理范围](#jobs-toc-heading-19)
-    - [为未来工程类型保留的扩展接口](#jobs-toc-heading-20)
+  - [EnableFinderExtension.zsh](#jobs-toc-heading-17)
+  - [清理构建产物](#jobs-toc-heading-18)
+    - [菜单标题与工程识别](#jobs-toc-heading-19)
+    - [清理范围](#jobs-toc-heading-20)
+    - [为未来工程类型保留的扩展接口](#jobs-toc-heading-21)
 
 </details>
 <!-- jobs-toc:end -->
@@ -37,33 +38,17 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+> 当前总行数：253（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+`JobsTerminalOpener` 是一个 [**Swift**](https://www.swift.org/) macOS App + Finder Sync Extension 工程。六个现行菜单共用一个扩展，首次安装时可以逐项勾选；App 保留九项配置供原动作兼容，修改本包当前功能后不需要重新编译。
+
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、适用场景 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
 **侧边栏：** 收藏的真实本地文件夹也可使用“用终端打开”；工程符合条件时提供构建清理及代码地图。菜单与点击都只读取右键目标，不使用主区域选中项。文件内容、拆分与合并仍按普通文件选择提供。
 
 > **本工程提供 6 个 Finder 菜单功能：`用终端打开`｜`用终端查看文件内容`｜`合并分卷`｜`拆分文件`｜`清理 Android / OpenHarmony 构建产物`｜`更新代码地图（.codegraph）`。** `Pod Install` 和 iOS 构建清理进入 [JobsIOSTools](<../【MacOS】iOS 开发辅助工具/README.md>) 子菜单，空白 Commit 并 Push 进入 [JobsProjectTools](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>) 的“Git操作”；Flutter 完整工程清理由 [JobsFlutterTools](<../【MacOS】Flutter 工具/README.md>) 提供。宿主提供九项配置，含原六项动作兼容。
 
 ![image-20260628203344107](./assets/image-20260628203344107.png)
-
-`JobsTerminalOpener` 是一个 [**Swift**](https://www.swift.org/) macOS App + Finder Sync Extension 工程。六个现行菜单共用一个扩展，首次安装时可以逐项勾选；App 保留九项配置供原动作兼容，修改本包当前功能后不需要重新编译。
-
-本工程源码、文档与版本由 [MacOS@Extension](../README.md) 统一管理，工程目录随总仓一起取得，保留独立构建、安装与卸载能力。
-
-
-**主题与语言：** 面板右上角可选择“跟随系统 / 黑夜 / 白天 / 液态玻璃”和“简体中文 / 繁体中文 / 英文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。系统主题变化随原生外观更新，跟随系统语言在系统区域通知或窗口重新激活时重新读取。
-
-**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
-
-**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
-
-卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
-
-
-**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
-
-安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
-
-**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、适用场景 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - 在 Finder 中右键任意一个本地文件或文件夹。
 - 点击一级右键菜单里的 `用终端打开`。
@@ -104,7 +89,7 @@
   "/实际路径/镜像.iso@2of2"
 ```
 
-`split <文件路径> --limit-bytes <正整数字节>` 可直接指定上限，仍保留首屏回车确认，用于命令行和隔离回归。无交互终端拒绝运行；不会安装或升级依赖，也不会修改 Shell 配置。部署前可运行 `ruby Tests/FileVolumesTests.rb/FileVolumesTests.rb`：只使用临时夹具检查真实流式往返、完整组资格、源件保留、独占发布冲突及 Swift 私有载体。当前已完成源码类型检查与隔离回归，真实 Finder 菜单须重新管理安装后验收。
+`split <文件路径> --limit-bytes <正整数字节>` 可直接指定上限，仍保留首屏回车确认，用于命令行和隔离回归。无交互终端拒绝运行；不会安装或升级依赖，也不会修改 Shell 配置。当前已完成源码类型检查与隔离回归，真实 Finder 菜单须重新管理安装后验收。
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">二、环境先决条件 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -171,6 +156,11 @@ git --version
 
 ## <span id="jobs-toc-heading-9" data-jobs-toc="v2">四、实现边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+本工程源码、文档与版本由 [MacOS@Extension](../README.md) 统一管理，工程目录随总仓一起取得，保留独立构建、安装与卸载能力。
+
+
+**主题与语言：** 面板右上角可选择“跟随系统 / 黑夜 / 白天 / 液态玻璃”和“简体中文 / 繁体中文 / 英文 / 跟随系统”，默认均为“跟随系统”。主题和语言下拉入口紧凑显示，当前文字居中；窄窗无法与标题同排时，工具组移至标题下一行并保持右对齐。选择后即时更新并保存，下次打开自动恢复；总面板、随包面板及联合 App 内置面板共用当前用户设置。切换保留勾选、安装 / 卸载任务、进度与日志；界面功能名称、状态和对话框按所选语言显示，后台工具原始日志保留原文。系统主题变化随原生外观更新，跟随系统语言在系统区域通知或窗口重新激活时重新读取。
+
 - Finder Sync Extension 可以进入 Finder 右键一级菜单区域，但最终位置由 macOS 决定，不能保证排在系统菜单项前面。
 - 本包当前六项共用一个宿主 App 和一个 Finder Sync Extension；宿主界面保留九项记录兼容，根安装 UI 按现行归属分别选择 Terminal、iOS 和 Git 功能。
 - 文件内容动作 `file-content` 在 Finder、宿主和终端重复检查目标；终端用系统 [**Perl**](https://www.perl.org/) 安全打开同一个只读文件句柄。大小门禁前不采样正文；确认后最多采样 `8 KiB`。ASCII / UTF-8 文本分块显示，保留中文并将终端控制字符转义；二进制、其它编码或无法确认为文本时另行询问，确认后显示十六进制，不执行文件。每次最多读取打开时的文件长度，后续追加内容留给下次查看，原文件不写入，不复制正文到日志。
@@ -212,21 +202,7 @@ cd -- '/path/to/iOS project' && pod install
 
 入口只负责发送命令，后续选源、输入提示、安装结果和错误均由 `pod` / `Podfile` 原生处理，使用 Terminal 现有环境；已有 Gem 环境也由终端本身处理。需要中止时按 `Ctrl+C`。
 
-传输回归编译真实 Swift 实现，使用注入调度器和交互 zsh 伪终端，验证 Pod 直接发送单行命令、特殊路径与原生交互；代码地图及空白 Commit 继续验证私有载体权限、调度失败与受控中断清理。不会打开真实 Terminal 或执行真实 Pod 操作：
-
-```shell
-ruby Tests/TerminalRequestTransportTests.rb/TerminalRequestTransportTests.rb
-```
-
-`./Tests/DependencyProjectValidatorTests.swift` 与共享验证器一起编译，可独立核对 `Podfile` 普通文件与 `*.xcodeproj` 目录包两个条件的存在组合、大小写、类型和同层限制，以及不要求已有 workspace：
-
-```shell
-swiftc \
-  ./JobsTerminalShared/DependencyProjectValidator.swift \
-  ./Tests/DependencyProjectValidatorTests.swift \
-  -o "${TMPDIR:-/tmp/}JobsTerminalProjectValidatorTests"
-"${TMPDIR:-/tmp/}JobsTerminalProjectValidatorTests"
-```
+传输回归编译真实 Swift 实现，使用注入调度器和交互 zsh 伪终端，验证 Pod 直接发送单行命令、特殊路径与原生交互；代码地图及空白 Commit 继续验证私有载体权限、调度失败与受控中断清理。不会打开真实 Terminal 或执行真实 Pod 操作。
 
 ### <span id="jobs-toc-heading-11" data-jobs-toc="v2">4.2、代码地图更新与缺失组件安装 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -254,11 +230,7 @@ swiftc \
 - 本入口调用地图相关的 `init` / `index` / `sync` / `status`，关闭遥测和 shim 自动下载，并避开会自动安装 Git hooks 的禁监听分支。重建和同步从空输入读取，避免更新时临时写入项目根目录配置。
 - 日志位于系统临时目录中的 `JobsTerminalOpener-CodeGraph.*`。上游仓库地址同时显示在终端并写入纯文本日志。更新前的项目身份和更新后的最终状态各有独立的原始 JSON 日志标记。最终索引必须为完整状态且没有待处理变更；个别文件解析失败会提示数量和 `codegraph files --json` 查询方法。安装、地图命令和日志写入失败均返回非零状态。
 
-隔离回归从 Swift 中提取真实命令，用伪终端和临时假工具检查确认、安装链、特殊路径、失败停止及地图状态；不会执行真实安装或给用户项目建图：
-
-```shell
-ruby Tests/CodeGraphDependencyCommandTests.rb/CodeGraphDependencyCommandTests.rb
-```
+隔离回归从 Swift 中提取真实命令，用伪终端和临时假工具检查确认、安装链、特殊路径、失败停止及地图状态；不会执行真实安装或给用户项目建图。
 
 ## <span id="jobs-toc-heading-12" data-jobs-toc="v2">五、排查说明 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -364,6 +336,21 @@ ruby Tests/CodeGraphDependencyCommandTests.rb/CodeGraphDependencyCommandTests.rb
 - 清理对应构建 APP、运行标记、旧日志及 Automator 服务残留；源码目录保留，结束时重启 Finder。
 - 日志为系统临时目录中的 管理入口同名 `.log`（以面板底部日志为准）。
 
+### 6.2、<span id="安装位置、卸载与清理">安装位置、卸载与清理</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+**安装 / 卸载位置：** 面板提供“使用「应用程序」中的联合 App 安装 / 卸载”复选框，首次打开默认勾选，可手动取消。不勾选时沿用本地 `work` 内的构建产物；勾选时将所选功能统一安装到 `/Applications/Jobs自定义右键菜单.app`，面板同时显示这个联合 App 的名字。完整宿主及其扩展收在联合 App 内，不再为本轮所选功能生成其它顶层 App。安装到应用程序后，清理仓库构建输出或移走源码不影响已安装功能；构建目录模式仍须保留正在使用的 App。两种方式都保留各功能自身的工具链依赖。
+
+**安装后清理：** 仅在“安装 / 更新”且勾选应用程序路线时，显示“安装成功后清除此轮构建产物”；首次打开默认勾选，可手动取消。保持勾选时，只有当前模块部署、登记和提交全部成功才清理本轮对应的 DerivedData；卸载模式隐藏但保留当前选择，返回安装时恢复；构建目录路线隐藏并清空该选项。失败安装保留构建产物，清理失败会提示并保留已安装功能；不会整目录清理所有 `work`、其它模块或源码。
+
+卸载按同一复选框选定的位置执行，所选位置没有 App 时保留另一位置及其功能配置；共享宿主仍有未卸载菜单时保留 App，最后一项移除后注销并删除该功能模块；联合 App 的最后一个模块移除后才删除外层 `Jobs自定义右键菜单.app`。切换位置安装会把登记切到新位置，构建目录中的另一份产物保留；所选功能的旧版顶层自有 App 在成功提交后收拢至联合 App，未知 App 不覆盖或删除。完整说明见[App 部署支持库](./Scripts/【MacOS】AppDeployment.zsh/README.md)。
+
+
+**独立清理与停止：** 安装位置与安装后自动清理两个复选框紧邻排列，窄窗按需换行；红色“🧹 清除构建产物”按钮位于底部主操作按钮右侧，安装 / 更新和卸载两种模式保持一致。应用程序路线显示红底白字的“🧹 清除构建产物”按钮，安装 / 卸载页签均可单独清理当前勾选功能，不要求重新安装；没有勾选或正在执行任务时禁用。“安装成功后清除此轮构建产物”复选框仅在应用程序安装模式出现，首次打开默认勾选，可手动取消。构建目录路线隐藏并清空自动清理复选框，独立清理按钮保持显示但禁用，避免清除正在使用的产物。清理须核验已安装联合 App、精确扩展登记与来源占用，失败保留运行功能，不清理源码或其它模块。
+
+安装中原操作按钮改为“停止安装”。点击只请求完成当前共享 App 安装单元后停止，不终止其编译、签名、登记或回滚；后续单元标记“未执行”，不计失败或已完成百分比。同一共享 App 的叶功能一起提交。清理使用独立计时，不覆盖安装或卸载耗时。
+
+**App 管理授权：** 新版 GUI 从名称固定的 `Jobs右键菜单管理面板.app` 运行。若 macOS 拒绝修改联合 App，面板显示授权入口并停止后续安装；在“系统设置 → 隐私与安全性 → App 管理”中添加 / 启用实际负责的管理面板后重试。此权限用于允许 App 更新或删除其它 App，参见 [Apple 官方说明](https://support.apple.com/en-au/guide/mac-help/mchl211c911f/mac)。普通目录可写不能替代此授权，不使用提权运行整个安装器或修改 TCC 数据库。
+
 ## 七、<span id="repository-layout-and-entrypoints">本仓目录与脚本入口</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 以下为本工程源码与维护入口；依赖环境、Git 元数据、构建缓存和生成产物略去。
@@ -389,13 +376,6 @@ ruby Tests/CodeGraphDependencyCommandTests.rb/CodeGraphDependencyCommandTests.rb
 │   ├── DependencyProjectValidator.swift
 │   └── FinderMenuFeatureConfiguration.swift
 ├── README.md
-├── Tests/
-│   ├── DependencyProjectValidatorTests.swift
-│   ├── CodeGraphDependencyCommandTests.rb
-│   ├── TerminalRequestTransportFixture.swift
-│   ├── FileVolumesTests.rb
-│   ├── FileContentViewerTests.rb
-│   └── TerminalRequestTransportTests.rb
 └── Scripts/
     ├── CleanBuildArtifacts.zsh
     ├── FileVolumes.zsh
@@ -407,7 +387,7 @@ ruby Tests/CodeGraphDependencyCommandTests.rb/CodeGraphDependencyCommandTests.rb
 * `JobsTerminalShared/` 保存九项功能选择与依赖项目识别的共享实现。
 * `Scripts/` 保存构建后自动注册入口；工程根只保留一个裸露管理脚本，统一提供独立安装 / 更新与卸载。
 
-### <span id="jobs-toc-heading-16" data-jobs-toc="v2">[EnableFinderExtension.zsh](./Scripts/【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-17" data-jobs-toc="v2">[EnableFinderExtension.zsh](./Scripts/【MacOS@Xcode】EnableFinderExtension.zsh/【MacOS@Xcode】EnableFinderExtension.zsh)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 在 Xcode 构建后注册、启用 JobsTerminalOpener 扩展并刷新 Finder。
 
@@ -421,11 +401,11 @@ ruby Tests/CodeGraphDependencyCommandTests.rb/CodeGraphDependencyCommandTests.rb
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>
 
 <a id="build-artifacts"></a>
-### <span id="jobs-toc-heading-17" data-jobs-toc="v2">清理构建产物</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-18" data-jobs-toc="v2">清理构建产物</span><!-- jobs-toc:heading-end -->
 
-总管理器中勾选“清理 Android / OpenHarmony 构建产物”，沿用 `clean_build_artifacts` 安装标识与 `clean-build-artifacts` 功能 / URL 动作。选中一个已识别的 Flutter、Android 或 OpenHarmony 工程文件夹，或在对应工程根目录内部空白处右键时，显示同名入口。空白菜单只提供此清理功能，点击时重新读取当前目录，忽略残留选中项。未知目录、文件、目录包、多选及普通桌面空白隐藏；iOS 清理位于 `iOS / CocoaPods 辅助工具 → 清理 iOS/Xcode 构建产物`。Flutter 完整清理使用 `Flutter开发相关辅助工具 → Flutter清理维护工具 → 清理当前Flutter项目构建产物`。安装和菜单识别本身不会清理工程。
+总管理器中勾选“清理 Android / OpenHarmony 构建产物”，沿用 `clean_build_artifacts` 安装标识与 `clean-build-artifacts` 功能 / URL 动作。选中一个已识别的 Flutter、Android 或 OpenHarmony 工程文件夹，或在对应工程根目录内部空白处右键时，显示同名入口。空白菜单只提供此清理功能，点击时重新读取当前目录，忽略残留选中项。未知目录、文件、目录包、多选及普通桌面空白隐藏；iOS 清理位于 `iOS / CocoaPods 辅助工具 → 清理 iOS/Xcode 构建产物`。Flutter 完整清理使用 `Flutter开发相关辅助工具 → Flutter清理维护 → 清理构建产物（flutter clean）`。安装和菜单识别本身不会清理工程。
 
-#### <span id="jobs-toc-heading-18" data-jobs-toc="v2">菜单标题与工程识别</span><!-- jobs-toc:heading-end -->
+#### <span id="jobs-toc-heading-19" data-jobs-toc="v2">菜单标题与工程识别</span><!-- jobs-toc:heading-end -->
 
 Finder 与宿主使用共享的 `buildArtifactProjectKind(at:)` 识别，终端脚本执行时再次检测。只以所选目录为根，不向父目录借用工程标记，也不会把包含多个项目的普通父目录当成批量清理入口。识别优先级为 **Flutter → OpenHarmony → Android → iOS/Xcode**；Flutter 即使混有同层原生工程标记，也继续按 Flutter 根目录的两平台范围处理：
 
@@ -436,7 +416,7 @@ Finder 与宿主使用共享的 `buildArtifactProjectKind(at:)` 识别，终端�
 | `清理 Android / OpenHarmony 构建产物`（Android） | 当前层有 Gradle 构建或 settings 文件，且本构建内有 Android 插件声明或带 Gradle 配置的模块 `src/main/AndroidManifest.xml`。 |
 | iOS 子菜单中的 `清理 iOS/Xcode 构建产物` | 同层 `*.xcodeproj/project.pbxproj` 中有 iOS SDK、iOS 部署目标或 iPhone 平台配置。当前仅支持 iOS Xcode 工程，不代表所有 Xcode 平台；本包外层隐藏该项。 |
 
-#### <span id="jobs-toc-heading-19" data-jobs-toc="v2">清理范围</span><!-- jobs-toc:heading-end -->
+#### <span id="jobs-toc-heading-20" data-jobs-toc="v2">清理范围</span><!-- jobs-toc:heading-end -->
 
 | 工程 | 清理白名单 |
 | --- | --- |
@@ -454,7 +434,7 @@ Finder 与宿主使用共享的 `buildArtifactProjectKind(at:)` 识别，终端�
 
 鸿蒙工程标记参考华为的[工程级 build-profile.json5](https://developer.huawei.com/consumer/cn/doc/doccenter-deveco-studio/ide-hmos-hvigor-build-profile-app)，构建命令与目录边界参考 [Hvigor 命令行](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-hvigor-commandline)。本功能使用保守目录白名单，不调用 Hvigor。
 
-#### <span id="jobs-toc-heading-20" data-jobs-toc="v2">为未来工程类型保留的扩展接口</span><!-- jobs-toc:heading-end -->
+#### <span id="jobs-toc-heading-21" data-jobs-toc="v2">为未来工程类型保留的扩展接口</span><!-- jobs-toc:heading-end -->
 
 当前只支持上面四类；普通 Dart、Java Gradle、纯 macOS Xcode、旧式鸿蒙 Gradle 或无法识别的目录均不显示入口，也不做通用 `build/` 删除。新增工程支持应按以下接口接入，不能只新增一个菜单标题：
 
@@ -462,4 +442,4 @@ Finder 与宿主使用共享的 `buildArtifactProjectKind(at:)` 识别，终端�
 2. 在 `./Scripts/【MacOS】CleanBuildArtifacts.zsh/【MacOS】CleanBuildArtifacts.zsh` 增加对应 `jobs_clean_<类型>` 检测与候选目录收集函数，接入 `jobs_clean_main` 的类型分支和删除前复检。候选路径统一进入 `candidates`，继续使用 `jobs_clean_validate`、预览和 `CLEAN` 确认；禁止未知类型兜底和猜测全局缓存归属。`--detect` 返回值必须与 Swift 类型的 `rawValue` 一致。
 3. 补充菜单标题、检测一致性、清理范围、依赖保留、嵌套工程和符号链接测试，再更新此处识别依据及白名单。若新增 Flutter 平台，还需说明“Flutter 根目录整体清理”和“平台目录单独清理”的区别。
 
-回归：`ruby Tests/BuildArtifactCleanerTests.rb/BuildArtifactCleanerTests.rb`（包含真实 Swift 检测器与脚本的一致性检查）、`ruby Tests/TerminalRequestTransportTests.rb/TerminalRequestTransportTests.rb`，以及仓库根目录的 `ruby Tests/DesktopFinderMenuTests.rb`。测试只操作临时夹具，覆盖三种工程的统一标题、Flutter 两平台与完整清理范围、OpenHarmony 原生 / Flutter 平台、多模块、类型优先级、未知工程隐藏、iOS 保护、取消、特殊路径、链接保护和重复执行。清理脚本支持四类工程，自包含副本打包到统一工具内。
+仓库根目录的 `Tests/DesktopFinderMenuTests.rb` 可核对桌面菜单。清理脚本支持四类工程，自包含副本打包到统一工具内。

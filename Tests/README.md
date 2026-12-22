@@ -11,6 +11,7 @@
 - [一、脚本导航](#jobs-toc-heading-2)
 - [二、联合 App 自定义菜单验证](#jobs-toc-heading-3)
 - [三、独立构建目录背景菜单顺序验证](#jobs-toc-heading-4)
+- [四、工作树根目录的仅推送菜单](#git-push-tests)
 
 </details>
 <!-- jobs-toc:end -->
@@ -19,10 +20,18 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-每项测试保存在完整同名脚本包内；进入对应说明检查依赖和实际影响后运行。
+> 当前总行数：69（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+脚本测试按同名目录组织，<u>[**Swift**](https://www.swift.org/)</u> 菜单测试从源码编译。运行前请确认依赖和实际影响。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、脚本导航 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+- [构建产物识别测试](./BuildArtifactProjectTests.swift)与终端或 iOS 包中的 `DependencyProjectValidator.swift` 一起编译，将一份或多份 `【MacOS】CleanBuildArtifacts.zsh` 的路径作为参数传入。对比 Finder 识别结果和脚本的 `--detect`，只使用临时工程。
+- [管理面板独立工程](../管理面板/README.md)中按 `⌘U` 测试应用宿主、相对路径及按钮行为。[功能行测试](./ManagerFeatureRowTests.rb/README.md)遍历 18 组 220 行，[启动测试](./GUIHostIdentityTests.rb/README.md)校验成品与缓存切换。
+- [编程语言原生菜单测试](../【MacOS】编程语言开发辅助工具/README.md#tests)及[命令测试](../【MacOS】编程语言开发辅助工具/Tests/【MacOS】LanguageCommands.zsh/README.md)覆盖七种语言、52 个开关、混合工程、普通目录隐藏及顺序偏好。
+- [管理器动作映射](./FinderManagerTests.rb/README.md)及[面板逐行编辑](./ManagerFeatureRowTests.rb/README.md)覆盖独立勾选、箭头移动、拖动插入位置和排序文件。
+- [Git 建仓菜单与启动器](./GitInitializerTests.swift)（[编译方式](../【MacOS】新建Git本地仓并同步/README.md#tests)）和[终端业务回归](./GitInitializerScriptTests.rb/README.md)
+- [仅push 菜单与启动器](./GitPusherTests.swift)（[编译方式](#git-push-tests)），共用[推送与 GitHub 业务回归](./GitInitializerScriptTests.rb/README.md)
 - [ManagementGUIBackendTests.rb](./ManagementGUIBackendTests.rb/README.md)
 - [PortableLauncherTests.rb](./PortableLauncherTests.rb/README.md)
 - [HiddenFilesInstallerIntegrationTests.rb](./HiddenFilesInstallerIntegrationTests.rb/README.md)
@@ -33,6 +42,7 @@
 - [IOSToolsCodeSnippetsTests.rb](./IOSToolsCodeSnippetsTests.rb/README.md)
 - [AndroidSimulatorRepairInstallerIntegrationTests.rb](./AndroidSimulatorRepairInstallerIntegrationTests.rb/README.md)
 - [FlutterMaintenanceResourceParityTests.rb](./FlutterMaintenanceResourceParityTests.rb/README.md)
+- [磁盘清理与 Dart 依赖保护](./DiskCleanupPubTests.rb/README.md)
 - [FinderManagerPanelTests.rb](./FinderManagerPanelTests.rb/README.md)
 - [FinderManagerPreflightTests.rb](./FinderManagerPreflightTests.rb/README.md)
 - [AndroidSimulatorInstallerIntegrationTests.rb](./AndroidSimulatorInstallerIntegrationTests.rb/README.md)
@@ -44,22 +54,23 @@
 - [FinderFeatureSelectionTests.rb](./FinderFeatureSelectionTests.rb/README.md)
 - [FlutterInstallerIntegrationTests.rb](./FlutterInstallerIntegrationTests.rb/README.md)
 
-## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、联合 App 自定义菜单验证</span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、联合 App 自定义菜单验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-[OrderedFinderMenuTests.swift](./OrderedFinderMenuTests.swift) 编译生产 Finder 扩展主对象，使用临时安装包和替身功能。覆盖重复打开时的固定排序、仅显示适用的执行权限动作、嵌套菜单和 AppKit 动作分发，点击时复核过期目标、权限或已移除功能。测试只修改临时文件的权限。
+[OrderedFinderMenuTests.swift](./OrderedFinderMenuTests.swift) 编译生产 Finder 扩展主对象，使用临时安装包和替身功能。覆盖重复打开时的固定排序、仅显示适用的执行权限动作、嵌套菜单和 AppKit 动作分发，点击时复核过期目标、权限或已移除功能。测试只修改临时文件的权限。启用 `FINDER_GROUP_TESTS` 后还会核对[组名范围](../Scripts/OrderedFinderMenu/FinderGroupClicks.swift)、普通命令放行和父级限定，无需辅助功能授权。真实点击须在已授权的 Finder 菜单单独验证。
 
 在 `MacOS@Extension` 目录编译并运行：
 
 ```shell
 test_dir="$(mktemp -d "${TMPDIR:-/tmp}/jobs-ordered-finder-menu.XXXXXX")"
-xcrun swiftc -swift-version 5 -parse-as-library \
+xcrun swiftc -swift-version 5 -D FINDER_GROUP_TESTS -parse-as-library \
+  Scripts/OrderedFinderMenu/FinderGroupClicks.swift \
   Tests/OrderedFinderMenuTests.swift \
   Scripts/OrderedFinderMenu/OrderedFinderMenu.swift \
   -o "$test_dir/OrderedFinderMenuTests"
 "$test_dir/OrderedFinderMenuTests"
 ```
 
-## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、独立构建目录背景菜单顺序验证</span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、独立构建目录背景菜单顺序验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 [OrderedDesktopMenuTests.swift](./OrderedDesktopMenuTests.swift) 编译真实 AppKit 菜单协调器与原请求解析器，覆盖全部十五种安装子集、唯一展示者、过滤、叶开关、复制菜单 tag、精确宿主、失效请求、符号链接及损坏清单。菜单复制后清除 `target`／`representedObject`，由 `NSApplication.sendAction` 将 selector 交给测试 principal，再进入协调器；不直接调用协调器模拟点击。仅使用临时目录和业务运输替身，不注册扩展、不打开宿主、不操作模拟器或真实文件。
 
@@ -86,5 +97,23 @@ xcrun swiftc -parse-as-library \
 ```shell
 ruby Tests/OrderedDesktopPrincipalTests.rb/OrderedDesktopPrincipalTests.rb
 ```
+
+## 四、<span id="git-push-tests">工作树根目录的仅推送菜单</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+在当前 `Tests/` 目录运行。测试注入选中项和功能开关，检查实际菜单中只有一个「🌿 Git操作」分组，以及「⏫ 仅push」紧随拉取。临时目录覆盖嵌套仓、子模块、独立工作树与过期请求，替代脚本校验终端参数。测试不会登记扩展或访问远端。
+
+```shell
+output="$(mktemp -d)/GitPusherTests"
+project='../【MacOS】IDE 项目工具 ／ Git操作'
+xcrun swiftc -D JOBS_ORDERED_FINDER_MENU \
+  "$project"/Shared/{ProjectMenuAction,GitRepositoryValidator}.swift \
+  "$project"/JobsProjectToolsFinderSync/FinderSync.swift \
+  '../【MacOS】用 Android Studio 打开项目'/JobsAndroidStudioFinderSync/{XcodeProjectDetector,FlutterProjectValidator}.swift \
+  '../【MacOS】Git 提交回退'/JobsGitRollbackShared/GitRollbackMenuContext/GitRollbackMenuContext.swift \
+  '../【MacOS】仅push'/JobsGitPusher/GitPushTerminal/GitPushTerminal.swift \
+  ./GitPusherTests.swift -o "$output" && "$output"
+```
+
+可在测试程序后追加 `JobsProjectTools.app` 路径，额外检查包内是否有 `PushGitRepository.zsh`。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

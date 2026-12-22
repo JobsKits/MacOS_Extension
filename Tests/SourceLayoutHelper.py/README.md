@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：7（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 [SourceLayoutHelper.py](./SourceLayoutHelper.py) 只供本仓库测试读取源码使用，不参与安装或发布。`source_script()` 优先保留现有平铺文件，再定位同名包装；复制到临时 App 的资源名保持原样。`shell_library()` 只移除已确认位于文件末尾的入口调用，防止配置写入夹具误执行安装器。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、使用与验证 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

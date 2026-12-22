@@ -246,8 +246,112 @@ require 'tmpdir'
 class DeploymentLocationPanelTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
 
+  def assert_gate_order(expected, scenario)
+    worker = File.join(ROOT, 'Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh')
+    definitions = File.read(worker).sub(/^main "\$@"\s*\z/, '')
+    refute_equal File.read(worker), definitions
+    Dir.mktmpdir('JobsFinderManager-') do |directory|
+      gate = File.join(directory, 'cleanup.lock')
+      File.write(gate, '')
+      env = { 'JOBS_FINDER_CLEANUP_GATE' => gate, 'CHECK_DIR' => directory }
+      code = definitions + <<~'ZSH'
+        LOG_FILE=/dev/null
+        MANAGER_NON_INTERACTIVE=1
+        wait_for() {
+          local attempt
+          for attempt in {1..300}; do
+            [[ -f "$CHECK_DIR/$1" ]] && return 0
+            /bin/sleep 0.02
+          done
+          return 1
+        }
+        note_echo() { : > "$CHECK_DIR/waiting"; }
+      ZSH
+      fixture = File.join(directory, 'gate.zsh')
+      File.write(fixture, code + scenario)
+      output, status = Open3.capture2e(env, '/bin/zsh', fixture)
+      assert status.success?, "exit #{status.exitstatus}: #{output}"
+      assert_equal expected, File.readlines(File.join(directory, 'order'), chomp: true)
+    end
+  end
+
+  def test_cleanup_releases_the_container_between_units_for_uninstall
+    assert_gate_order(%w[clean-first uninstall clean-second], <<~'ZSH')
+      SELECTED_KEYS=(first second)
+      emit_project_progress() { return 0; }
+      cleanup_feature_build_products() {
+        print -r -- "clean-$1" >> "$CHECK_DIR/order"
+        if [[ "$1" == first ]]; then
+          : > "$CHECK_DIR/active"
+          wait_for waiting || exit 91
+          [[ ! -e "$CHECK_DIR/removed" ]] || exit 92
+        fi
+      }
+      record_project_install_result() {
+        [[ "$2" == 1 ]] || exit 93
+        if [[ "$1" == first ]]; then
+          wait_for removed || exit 94
+        fi
+      }
+      run_management_worker() {
+        print -r -- uninstall >> "$CHECK_DIR/order"
+        : > "$CHECK_DIR/removed"
+        return 37
+      }
+      cleanup_selected_features &
+      cleaner=$!
+      wait_for active || exit 95
+      MANAGEMENT_ACTION=uninstall
+      dispatch_management_mode
+      [[ "$?" == 37 ]] || exit 96
+      wait "$cleaner" || exit 97
+      JOBS_FINDER_CLEANUP_GATE="$CHECK_DIR/missing.lock"
+      dispatch_management_mode && exit 98
+      exit 0
+    ZSH
+  end
+
+  def test_cleanup_stays_waiting_until_uninstall_releases_the_container
+    assert_gate_order(%w[uninstall released running cleaned], <<~'ZSH')
+      SELECTED_KEYS=(first)
+      run_management_worker() {
+        print -r -- uninstall >> "$CHECK_DIR/order"
+        : > "$CHECK_DIR/active"
+        wait_for waiting || exit 91
+        [[ -f "$CHECK_DIR/fixture" && ! -e "$CHECK_DIR/running" ]] || exit 92
+        print -r -- released >> "$CHECK_DIR/order"
+        return 37
+      }
+      emit_project_progress() {
+        [[ "$1:$2" == first:running ]] || exit 93
+        : > "$CHECK_DIR/running"
+        print -r -- running >> "$CHECK_DIR/order"
+      }
+      # 保留实际清理入口及锁，隔离部署、签名及磁盘操作。
+      load_deployment_support() { return 0; }
+      derived_data_dir_for_key() { print -r -- "$CHECK_DIR"; }
+      built_app_path_for_key() { print -r -- "$CHECK_DIR/fixture"; }
+      app_bundle_id_for_key() { print -r -- fixture; }
+      jobs_deployment_cleanup_existing_build_products() {
+        [[ "$1" == "$CHECK_DIR/fixture" && -f "$CHECK_DIR/running" ]] || exit 94
+        /bin/mv "$CHECK_DIR/fixture" "$CHECK_DIR/cleaned" || exit 95
+        print -r -- cleaned >> "$CHECK_DIR/order"
+      }
+      record_project_install_result() { [[ "$2" == 1 ]] || exit 96; }
+      : > "$CHECK_DIR/fixture"
+      MANAGEMENT_ACTION=uninstall
+      dispatch_management_mode &
+      remover=$!
+      wait_for active || exit 97
+      MANAGEMENT_ACTION=cleanup
+      cleanup_selected_features || exit 98
+      wait "$remover"
+      [[ "$?" == 37 && -f "$CHECK_DIR/cleaned" ]] || exit 99
+    ZSH
+  end
+
   def test_real_checkbox_layout_worker_arguments_and_target_state_isolation
-    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     source = source.sub(%r{// MARK: - Entry point.*?// MARK: - Feature catalog}m, '')
     harness = <<~'SWIFT'
       func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
@@ -404,6 +508,140 @@ class DeploymentLocationPanelTests < Minitest::Test
               installClicked()
               expect(!isRunning && lastExitStatus == nil, "Applications with no selected functions never starts a worker")
           }
+          enum PairedStart: String,
+                            CaseIterable {
+              case uninstallSameSelection
+              case uninstallChangeSelection
+              case cleanup
+          }
+
+          func verifyCleanupAndUninstall(
+              start: PairedStart,
+              finishesFirst: String
+          ) throws {
+              let cleanupID = start == .uninstallSameSelection ? "file-create" : "path_copier"
+              let mode = "overlap-" + start.rawValue + "-" + finishesFirst + "." + cleanupID
+              setenv("JOBS_TEST_WORKER_MODE",
+                     mode,
+                     1)
+              defer {
+                  unsetenv("JOBS_TEST_WORKER_MODE")
+              }
+              let capture = ProcessInfo.processInfo.environment["JOBS_TEST_ARGUMENTS"]!
+              func release(_ action: String) throws {
+                  try Data().write(to: URL(fileURLWithPath: capture + "." + mode + "." + action))
+              }
+              func switchTab(_ index: Int) {
+                  actionControl!.selectedSegment = index
+                  actionChanged()
+              }
+              buildWindow(screenSize: NSSize(width: 1280, height: 720))
+              let cleanTarget = checkboxes.first { $0.option.identifier == cleanupID }!.button
+              let removeTarget = checkboxes.first { $0.option.identifier == "file-create" }!.button
+              installationTiming.elapsed = 12
+              if start != .cleanup {
+                  switchTab(1)
+                  removeTarget.performClick(nil)
+                  installButton!.performClick(nil)
+                  let removal = currentRun
+                  expect(activeWorkerAction == "uninstall" && cleanupNowButton!.isEnabled,
+                         "active uninstall permits independent cleanup on the uninstall tab")
+                  expect(actionControl!.isEnabled && !installButton!.isEnabled && !installLocationButton!.isEnabled,
+                         "active uninstall blocks another uninstall and location changes")
+                  pump { featureStates["file-create"] == "running" }
+                  installClicked()
+                  expect(currentRun === removal && otherRun == nil && !stopRequested,
+                         "a second uninstall cannot replace the running one")
+                  if start == .uninstallChangeSelection {
+                      removeTarget.performClick(nil)
+                      expect(checkedIdentifiers().isEmpty && !cleanupNowButton!.isEnabled,
+                             "empty selection cannot start cleanup while uninstall runs")
+                      cleanupNowClicked()
+                      expect(currentRun === removal && otherRun == nil, "empty cleanup is blocked at submission")
+                      cleanTarget.performClick(nil)
+                      switchTab(0)
+                      expect(!installButton!.isEnabled && cleanupNowButton!.isEnabled && !cleanupBuildProductsButton!.isEnabled,
+                             "only independent cleanup can start after switching to install")
+                      installClicked()
+                      expect(currentRun === removal && otherRun == nil, "switching tabs does not permit installation")
+                  }
+                  expect(checkedIdentifiers() == [cleanupID] && removal.runningIdentifiers == ["file-create"],
+                         "editing cleanup does not retarget uninstall")
+                  cleanupNowButton!.performClick(nil)
+                  expect(actionControl!.selectedSegment == 0 && managementAction == "install" && otherRun === removal,
+                         "cleanup opens its own progress page and retains the running uninstall")
+                  pump { featureStates[cleanupID] == "running" }
+              } else {
+                  cleanTarget.performClick(nil)
+                  cleanupNowButton!.performClick(nil)
+                  pump { featureStates[cleanupID] == "running" }
+                  let cleanup = currentRun
+                  let cleaner = worker
+                  expect(actionControl!.isEnabled && !installButton!.isEnabled && !cleanupNowButton!.isEnabled, "cleanup only permits switching on the install tab")
+                  installClicked()
+                  cleanupNowClicked()
+                  expect(worker === cleaner && otherRun == nil, "neither installation nor a second cleanup can start")
+                  switchTab(1)
+                  expect(installButton!.isEnabled && installButton!.title == "卸载" && !installLocationButton!.isEnabled, "uninstall is available without changing the destination")
+                  cleanTarget.performClick(nil)
+                  expect(!installButton!.isEnabled, "uninstall rejects an empty plan")
+                  removeTarget.performClick(nil)
+                  expect(checkedIdentifiers() == ["file-create"] && cleanup.runningIdentifiers == [cleanupID], "editing uninstall does not retarget cleanup")
+                  switchTab(0)
+                  expect(worker === cleaner && currentRun === cleanup && !installButton!.isEnabled && !removeTarget.isEnabled, "switching tabs keeps the original cleanup")
+                  switchTab(1)
+                  installButton!.performClick(nil)
+                  pump { featureStates["file-create"] == "running" }
+              }
+              switchTab(1)
+              let removal = currentRun
+              let cleanup = otherRun!
+              let cleaner = cleanup.worker
+              let cleanupURL = cleanup.logURL!
+              let removalURL = removal.logURL!
+              expect(removalURL != cleanupURL && removal.gate != nil && removal.gate == cleanup.gate, "only the gate is shared")
+              for action in ["uninstall", "cleanup"] {
+                  let gateCapture = capture + "." + mode + "." + action + ".gate"
+                  let gate = try String(contentsOfFile: gateCapture,
+                                        encoding: .utf8)
+                  expect(gate == removal.gate?.path, "each worker receives the same lock through its environment")
+              }
+              expect(removal.runningIdentifiers == ["file-create"] && cleanup.runningIdentifiers == [cleanupID],
+                     "both workers retain their submitted selections")
+              expect(cleaner!.isRunning && worker!.isRunning && !installButton!.isEnabled && !removeTarget.isEnabled, "both real fixture processes run and lock duplicate actions")
+              expect(!cleanupNowButton!.isEnabled && !installLocationButton!.isEnabled && actionControl!.isEnabled,
+                     "the active pair permits tab changes only")
+              expect(elapsedTitleLabel.stringValue == "卸载用时", "uninstall tab shows its own clock")
+              cleanupNowClicked()
+              installClicked()
+              expect(currentRun === removal && otherRun === cleanup && !stopRequested, "duplicate execution never submits a stop")
+              switchTab(0)
+              expect(elapsedTitleLabel.stringValue == "清理用时", "cleanup tab shows its own clock")
+              expect(logTextView!.string.contains("cleanup-only") && !logTextView!.string.contains("uninstall-only"), "only cleanup output is shown on the install tab")
+              installClicked()
+              expect(worker === cleaner && otherRun === removal && !installButton!.isEnabled, "install stays blocked during parallel work")
+              try release(finishesFirst)
+              let finished = finishesFirst == "cleanup" ? cleanup : removal
+              pump { finished.worker == nil }
+              expect(isRunning && executionTimer?.isValid == true && !installButton!.isEnabled, "first exit never unlocks install or stops the clock of the other worker")
+              switchTab(1)
+              expect(currentRun === removal && logURL == removalURL && !logTextView!.string.contains("cleanup-only"), "uninstall output survives tab switches")
+              try release(finishesFirst == "cleanup" ? "uninstall" : "cleanup")
+              pump { !isRunning }
+              expect(cleanup.lastExitStatus == 9 && removal.lastExitStatus == 0, "independent exit status in both termination orders")
+              expect(statusLabels["file-create"]!.stringValue == "已卸载" && executionLabel!.stringValue.hasPrefix("已完成"), "uninstall success is not replaced by cleanup failure")
+              switchTab(0)
+              expect(logURL == cleanupURL && executionLabel!.stringValue.hasPrefix("任务失败") && featureStates[cleanupID] == "failed", "failed cleanup retains its own status and log")
+              expect(installationTiming.elapsed == 12, "neither operation resets the installation clock")
+              expect(installButton!.isEnabled && cleanupNowButton!.isEnabled && executionTimer == nil && cleanupTiming.elapsed > 0 && uninstallationTiming.elapsed > 0, "both timers freeze and install unlocks after both drains")
+              let cleanupLog = try String(contentsOf: cleanupURL, encoding: .utf8)
+              let removalLog = try String(contentsOf: removalURL, encoding: .utf8)
+              expect(cleanupLog.contains("cleanup-only-tail") && !cleanupLog.contains("uninstall-only"), "cleanup log preserves the unbuffered tail")
+              expect(removalLog.contains("uninstall-only-tail") && !removalLog.contains("cleanup-only"), "uninstall log preserves the unbuffered tail")
+              for url in [cleanupURL, removalURL] {
+                  try FileManager.default.removeItem(at: url.deletingLastPathComponent())
+              }
+          }
           func verifyIndependentCleanupAndCooperativeStop(path: String) throws {
               buildWindow(screenSize: NSSize(width: 1280, height: 720))
               installLocationButton!.performClick(nil)
@@ -506,6 +744,12 @@ class DeploymentLocationPanelTests < Minitest::Test
               checkboxes.first { $0.option.identifier == "path_copier" }!.button.performClick(nil)
               installClicked()
               expect(isRunning && !installLocationButton!.isEnabled, "worker locks the selected destination")
+              if operation == "install" || location == "build" {
+                  let active = worker
+                  expect(!cleanupNowButton!.isEnabled, "install and build-directory operations cannot be paired with cleanup")
+                  cleanupNowClicked()
+                  expect(worker === active && otherRun == nil, "a blocked cleanup cannot replace the active job")
+              }
               expect(!cleanupBuildProductsButton!.isEnabled, "worker locks cleanup selection")
               cleanupBuildProductsButton!.performClick(nil)
               expect(cleanupBuildProducts == expectedCleanup, "disabled cleanup cannot change the current job")
@@ -594,12 +838,41 @@ class DeploymentLocationPanelTests < Minitest::Test
           }
       }
       try FeatureSelectionController.parseArguments(["--manager", fixture, "--scope", "path_copier,file-create", "--install-location", "build"]).verifyIndependentCleanupAndCooperativeStop(path: fixture)
+      let pairedArguments = ["--manager", fixture, "--scope", "path_copier,file-create", "--install-location", "applications"]
+      for start in FeatureSelectionController.PairedStart.allCases {
+          for first in ["cleanup", "uninstall"] {
+              let paired = try FeatureSelectionController.parseArguments(pairedArguments)
+              try paired.verifyCleanupAndUninstall(start: start,
+                                                  finishesFirst: first)
+          }
+      }
       print("Deployment location checkbox, layout and isolated worker routes passed")
     SWIFT
     Dir.mktmpdir('jobs-deployment-panel-') do |directory|
       fixture = File.join(directory, 'worker 中文.zsh')
       capture = File.join(directory, 'arguments')
       File.write(fixture, <<~'ZSH')
+        if [[ "${JOBS_TEST_WORKER_MODE:-}" == overlap-* ]]; then
+          (( $# == 7 )) && [[ "$7" == applications && "$JOBS_FINDER_CLEANUP_BUILD_PRODUCTS" == 0 ]] || exit 90
+          [[ -f "$JOBS_FINDER_CLEANUP_GATE" && -f "${TMPDIR}manager.log" ]] || exit 91
+          cleanup_id="${JOBS_TEST_WORKER_MODE##*.}"
+          [[ "$3:$5" == "cleanup:$cleanup_id" || "$3:$5" == uninstall:file-create ]] || exit 92
+          release="$JOBS_TEST_ARGUMENTS.$JOBS_TEST_WORKER_MODE.$3"
+          print -rn -- "$JOBS_FINDER_CLEANUP_GATE" > "$release.gate"
+          print -r -- "$3-only"
+          printf 'JOBS_MANAGER_EVENT\t%s\trunning\t%s\n' "$5" "$3"
+          for i in {1..400}; do
+            [[ -f "$release" ]] && break
+            /bin/sleep 0.025
+          done
+          [[ -f "$release" ]] || exit 93
+          result=succeeded
+          [[ "$3" == cleanup ]] && result=failed
+          printf 'JOBS_MANAGER_EVENT\t%s\t%s\t%s\n' "$5" "$result" "$3"
+          printf '%s-only-tail' "$3"
+          [[ "$3" == cleanup ]] && exit 9
+          exit 0
+        fi
         printf '%s\0' "$@" > "$JOBS_TEST_ARGUMENTS"
         if [[ "${JOBS_TEST_WORKER_MODE:-}" == cleanup ]]; then
           (( $# == 7 )) && [[ "$3" == cleanup && "$5" == path_copier && "$7" == applications && "$JOBS_FINDER_CLEANUP_BUILD_PRODUCTS" == 0 ]] || exit 87

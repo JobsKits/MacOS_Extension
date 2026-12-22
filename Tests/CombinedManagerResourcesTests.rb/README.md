@@ -7,16 +7,23 @@
 <details>
 <summary>📚 目录（点击展开 / 收起）</summary>
 
-- [一、运行方式](#jobs-toc-heading-1)
+- [🔥 前言](#jobs-toc-heading-1)
+- [一、运行方式](#jobs-toc-heading-2)
 
 </details>
 <!-- jobs-toc:end -->
 
 ---
 
+## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 前言</span><!-- jobs-toc:heading-end -->
+
+> 当前总行数：14（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+装配测试从独立包实际资源合并到临时容器，核对根面板、引导库和后台脚本，防止单包安装覆盖当前管理器。
+
 > [CombinedManagerResourcesTests.rb](./CombinedManagerResourcesTests.rb) 在临时伪 App 中验证管理资源装配与合并，移走源目录后通过假 GUI 缓存核验相对入口和参数。不会启动真实面板、构建、安装、清理或登记任何扩展。
 
-## <span id="jobs-toc-heading-1" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 依赖 [**macOS**](https://www.apple.com/macos/)、[**Ruby**](https://www.ruby-lang.org/) 和系统工具，不安装依赖。在仓库根目录运行：
 

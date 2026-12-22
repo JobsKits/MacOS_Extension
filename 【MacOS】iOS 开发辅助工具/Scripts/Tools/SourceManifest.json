@@ -3,63 +3,63 @@
     "feature": "ios-disable-sandbox",
     "file": "【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command",
     "source": "【MacOS】Cocoapods/【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command/【MacOS】⚙️双击禁用沙盒保证Cocoapods构建流程.command",
-    "sourceSHA256": "16f88303a4da67a7eae0c5fc25a5186911f6fce36f93483d6a8ec1f1ec421618",
-    "bundledSHA256": "20980bc02b0a781bf5e8d86a9e2034158cdccd96398e0ca35fc84972eeb574a1"
+    "sourceSHA256": "cd75755b65a7add0cad4c52b14bf8acf2fbcef43a733e7ca53c9dcbeeff68a94",
+    "bundledSHA256": "3c19bd79dd8e2c56cb0d25bb62c77ac12c24dbf9d1f37377d41b04cc70cb8a3e"
   },
   {
     "feature": "ios-install-cocoapods",
     "file": "【MacOS】⚙️双击安装Cocoapods.command",
     "source": "【MacOS】Cocoapods/【MacOS】⚙️双击安装Cocoapods.command/【MacOS】⚙️双击安装Cocoapods.command",
-    "sourceSHA256": "6ad37f23f26302efaf4addc1edef6bbdfc42bd12c31b6dacd0d0d4930856d208",
-    "bundledSHA256": "29ae0a0c4adede3f452d5c1d039c3fe1648710b84ca35c66e684483fbf01b21f"
+    "sourceSHA256": "1b102f9bad95fc1c87a9b86dded38cc98a09a6b7a754dd4b783886311cf094bc",
+    "bundledSHA256": "566dde74739e770e40d40bc4ba2dc9d0f844aaa4701ebb734f7383f6e119965b"
   },
   {
     "feature": "ios-pods-source-github",
     "file": "【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command",
     "source": "【MacOS】Cocoapods/【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command/【MacOS】⚙️双击更换Cocoapods源[-]CDN[+]Github.command",
-    "sourceSHA256": "9e00c0dab40f93cd7945081fd8fa3d3c96e3e40184db08147fb3ee7bab2e41b6",
-    "bundledSHA256": "41ac45b8f646e12ea61a0bce60e4c37d117b7e8a8965a988594d7800aec015ba"
+    "sourceSHA256": "9885c6e77fe8def43d73742b250708dcb697ed46650a4338ca3a306267bb179a",
+    "bundledSHA256": "d4ca4413389039fbe0dc517ef07118cc747bdcd6ecd2c4a5e36dde7e3b5340c7"
   },
   {
     "feature": "ios-extract-pods",
     "file": "【MacOS】⏳提取项目中所有的pod相关文件.command",
     "source": "【MacOS】Cocoapods/【MacOS】⏳提取项目中所有的pod相关文件.command/【MacOS】⏳提取项目中所有的pod相关文件.command",
-    "sourceSHA256": "f71c0b89282aa0d1528d9add717c3bc315a2ba3d96ea6e0f8b670ca97680e1b0",
-    "bundledSHA256": "8530fd21d16a19725e8a6face007b059bb7493ef597c831db6f77521e3dca0f5"
+    "sourceSHA256": "c5e71281346fa3f55e592d154fdcdd41f655bae591b82d8bdbd9d6c6a57d206b",
+    "bundledSHA256": "d93bfec9e300508d78e2aa811a57242bf1e581e30ff48374da63b7b686456e14"
   },
   {
     "feature": "ios-pod-update",
     "file": "【MacOS】⬆️Pod_Update.command",
     "source": "【MacOS】Cocoapods/【MacOS】⬆️Pod_Update.command/【MacOS】⬆️Pod_Update.command",
-    "sourceSHA256": "2e88add612f65e1f74848cdf8e87aa7b790a19434963ff92254187237aae16d0",
-    "bundledSHA256": "c742b5d91f3db44ca4994fa45f08eb32159cf08685768ae51b3201689ebbd8d3"
+    "sourceSHA256": "93675ef2a4060fb06612eec5ce7c70f369253cf0b315bc9c1ce6715d69506bd0",
+    "bundledSHA256": "599568546d9cd6ea22eca45c9a7a56003ea9cfce781b143d281e8d751b6e46ad"
   },
   {
     "feature": "ios-xcode-dependencies",
     "file": "【MacOS】🔍查询Xcode工程依赖关系.command",
     "source": "【MacOS】其他/【MacOS】🔍查询Xcode工程依赖关系.command/【MacOS】🔍查询Xcode工程依赖关系.command",
-    "sourceSHA256": "ae012e2e6542e4712d3e11a95021b053e47c6d4dc229a99251561e4e917ae91d",
-    "bundledSHA256": "1f0a44c06f59fcfde0e16066b5f3462408236c187ec9ffeb99f7533b7411a8dd"
+    "sourceSHA256": "dcdfb1b36dd65c6f518aa7aafad910a7930a90f20dae1b8f133b47241f66f4b2",
+    "bundledSHA256": "0fda815589bd9f1940189266bd144a04efc36ad23c89962b991077d235d6e818"
   },
   {
     "feature": "ios-pod-repo-update",
     "file": "【MacOS】⬆️双击更新Cocoapods本地仓库.command",
     "source": "【MacOS】Cocoapods/【MacOS】⬆️双击更新Cocoapods本地仓库.command/【MacOS】⬆️双击更新Cocoapods本地仓库.command",
-    "sourceSHA256": "505976e33b57a4e19b1a3e932c3b15d30012d8e2bc31e68a541766551646c6b4",
-    "bundledSHA256": "7a3932e1a44b058393de66722e34e5a0ab160ac7e01245169545eb71d3ead5b2"
+    "sourceSHA256": "61a01f270aa2e480b659cf11021149b1fac7a0bdedde6f489e4c32af90d6bd20",
+    "bundledSHA256": "baf0ee474f7644e22a75e150403fff0584c86ed8c91bc1fa3ccf934ee79fc1d0"
   },
   {
     "feature": "ios-pod-build-check",
     "file": "【MacOS】自检具体的某个本地pod是否能编译通过.command",
     "source": "【MacOS】Cocoapods/【MacOS】自检具体的某个本地pod是否能编译通过.command/【MacOS】自检具体的某个本地pod是否能编译通过.command",
     "sourceSHA256": "e805b3999bb0fccc128e960af9c2b78e9e4e5a57325dae7a5795be7174677a8c",
-    "bundledSHA256": "18dbc829616b86ee2c378a915b6a3ad21f90fa8fd1ec66c4710b7dc535230492"
+    "bundledSHA256": "46dc4099f89dc03d7c22c18dd6a0fe810b2741fcad83b0f65353581b7cb394ca"
   },
   {
     "feature": "ios-code-snippets",
     "file": "【MacOS】⚙️双击安装JobsCodeSnippets.command",
     "source": "【MacOS】配置相关/【MacOS】⚙️双击安装JobsCodeSnippets.command/【MacOS】⚙️双击安装JobsCodeSnippets.command",
-    "sourceSHA256": "15811870a0b0479861b455a77824522764e2fbf969765a54ca15da88dca73acc",
-    "bundledSHA256": "ed88ac71c6394fc963e6134bbe148e8326cf759178fcc7a3578d32561f8e47fe"
+    "sourceSHA256": "1f51d8d65464ee4e0d1c8a01606120c9eaa1ee1178b4585f0c9e62d9b76ebdb1",
+    "bundledSHA256": "bbf4265c60f46cd28e90fdb799a32833a38b0abd39a458bf4e97f726e96590cf"
   }
 ]

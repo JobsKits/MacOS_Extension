@@ -9,6 +9,23 @@ import AppKit
 import Darwin
 import FinderSync
 
+private extension NSMenu {
+
+    @discardableResult
+    func byAddFinderGroup(_ children: NSMenu) -> Self {
+        autoenablesItems = false
+        let group = NSMenuItem(title: children.title,
+                               action: nil,
+                               keyEquivalent: "")
+        // AppKit 关联子菜单时会自动填入 submenuAction:，Finder 组名只负责展开。
+        group.submenu = children
+        group.action = nil
+        group.target = nil
+        addItem(group)
+        return self
+    }
+}
+
 // Each Finder extension carries the resolver so it can still build independently.
 private extension FinderSync {
 
@@ -92,9 +109,7 @@ final class FinderSync: FIFinderSync {
         item.target = self
         let submenu = NSMenu(title: "🌿 Git操作")
         submenu.addItem(item)
-        let group = NSMenuItem(title: "🌿 Git操作", action: nil, keyEquivalent: "")
-        group.submenu = submenu
-        menu.addItem(group)
+        menu.byAddFinderGroup(submenu)
         return menu
     }
 

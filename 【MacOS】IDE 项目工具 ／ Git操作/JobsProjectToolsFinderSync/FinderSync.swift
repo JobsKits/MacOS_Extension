@@ -8,6 +8,23 @@
 import AppKit
 import FinderSync
 
+private extension NSMenu {
+
+    @discardableResult
+    func byAddFinderGroup(_ children: NSMenu) -> Self {
+        autoenablesItems = false
+        let group = NSMenuItem(title: children.title,
+                               action: nil,
+                               keyEquivalent: "")
+        // AppKit 关联子菜单时会自动填入 submenuAction:，Finder 组名只负责展开。
+        group.submenu = children
+        group.action = nil
+        group.target = nil
+        addItem(group)
+        return self
+    }
+}
+
 // Each Finder extension carries the resolver so it can still build independently.
 private extension FinderSync {
 
@@ -62,6 +79,9 @@ private extension FinderSync {
 }
 
 final class FinderSync: FIFinderSync {
+    private var pushTargets: [Int: (kind: FIMenuKind, target: GitPushTarget)] = [:]
+    private var nextPushTag = 1
+
     override init() {
         super.init()
         #if !JOBS_ORDERED_FINDER_MENU
@@ -86,16 +106,43 @@ final class FinderSync: FIFinderSync {
             return nil
         }
         #endif
-        guard let url = candidateURL(for: menuKind) else { return nil }
+        return menu(for: menuKind,
+                    enabled: ProjectMenuConfiguration.enabledFeatures())
+    }
+
+    func menu(
+        for menuKind: FIMenuKind,
+        enabled: Set<ProjectMenuAction>
+    ) -> NSMenu? {
+        guard let url = candidateURL(for: menuKind) else {
+            return nil
+        }
         let menu = NSMenu(title: "")
         let gitMenu = NSMenu(title: "🌿 Git操作")
-        let actions = ProjectMenuAction.visible(at: url, enabled: ProjectMenuConfiguration.enabledFeatures())
+        var enabled = enabled
+        if menuKind == .contextualMenuForContainer {
+            enabled.remove(.gitPush)
+        }
+        let actions = ProjectMenuAction.visible(at: url,
+                                                enabled: enabled)
         NSLog("JobsProjectTools Finder menu target=%@ enabled=%ld visible=%ld",
-              url.path, ProjectMenuConfiguration.enabledFeatures().count, actions.count)
+              url.path, enabled.count, actions.count)
         for action in actions {
             let item = NSMenuItem(title: action.title, action: selector(for: action, kind: menuKind), keyEquivalent: "")
             item.target = self
+            #if JOBS_ORDERED_FINDER_MENU
+            item.identifier = NSUserInterfaceItemIdentifier(action.rawValue)
+            #endif
             item.tag = menuKind == .contextualMenuForSidebar ? 1 : 0
+            if action == .gitPush {
+                guard let target = GitRepositoryValidator().pushTarget(at: url) else {
+                    continue
+                }
+                nextPushTag += 1
+                item.tag = nextPushTag
+                pushTargets[item.tag] = (menuKind, target)
+                pushTargets.removeValue(forKey: item.tag - 32)
+            }
             if action.isGitAction {
                 gitMenu.addItem(item)
             } else {
@@ -103,9 +150,7 @@ final class FinderSync: FIFinderSync {
             }
         }
         if !gitMenu.items.isEmpty {
-            let parent = NSMenuItem(title: "🌿 Git操作", action: nil, keyEquivalent: "")
-            parent.submenu = gitMenu
-            menu.addItem(parent)
+            menu.byAddFinderGroup(gitMenu)
         }
         return menu.items.isEmpty ? nil : menu
     }
@@ -146,6 +191,8 @@ final class FinderSync: FIFinderSync {
         case .gitSourcetree:
             return selected ? #selector(sourcetreeSelected(_:)) : #selector(sourcetreeContainer(_:))
         case .gitPull: return selected ? #selector(pullSelected(_:)) : #selector(pullContainer(_:))
+        case .gitPush:
+            return #selector(push(_:))
         case .gitRollback:
             return selected ? #selector(rollbackSelected(_:)) : #selector(rollbackContainer(_:))
         case .gitRemote: return selected ? #selector(remoteSelected(_:)) : #selector(remoteContainer(_:))
@@ -170,6 +217,15 @@ final class FinderSync: FIFinderSync {
     }
     @objc private func pullSelected(_ sender: NSMenuItem) { perform(.gitPull, .contextualMenuForItems) }
     @objc private func pullContainer(_ sender: NSMenuItem) { perform(.gitPull, targetedMenuKind(for: sender)) }
+    @objc private func push(_ sender: NSMenuItem) {
+        guard let click = pushTargets.removeValue(forKey: sender.tag) else {
+            return
+        }
+        perform(.gitPush,
+                click.kind,
+                expectedTarget: click.target)
+    }
+
     @objc private func rollbackSelected(_ sender: NSMenuItem) {
         perform(.gitRollback, .contextualMenuForItems)
     }
@@ -185,10 +241,22 @@ final class FinderSync: FIFinderSync {
     @objc private func commitSelected(_ sender: NSMenuItem) { perform(.gitEmptyCommitPush, .contextualMenuForItems) }
     @objc private func commitContainer(_ sender: NSMenuItem) { perform(.gitEmptyCommitPush, targetedMenuKind(for: sender)) }
 
-    private func perform(_ action: ProjectMenuAction, _ kind: FIMenuKind) {
+    private func perform(
+        _ action: ProjectMenuAction,
+        _ kind: FIMenuKind,
+        expectedTarget: GitPushTarget? = nil
+    ) {
         guard let url = candidateURL(for: kind),
               ProjectMenuAction.visible(at: url, enabled: ProjectMenuConfiguration.enabledFeatures()).contains(action),
-              let request = ProjectMenuRequest(action: action, fileURL: url).url else { return }
+              kind != .contextualMenuForContainer || action != .gitPush else {
+            return
+        }
+        let selection = ProjectMenuRequest(action: action,
+                                           fileURL: url)
+        guard selection.pushTarget == expectedTarget,
+              let request = selection.url else {
+            return
+        }
         guard NSWorkspace.shared.open(request) else {
             let alert = NSAlert()
             alert.messageText = "无法打开项目工具"

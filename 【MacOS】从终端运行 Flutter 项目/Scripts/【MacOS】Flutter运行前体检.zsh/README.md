@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 内部模块由 [**Flutter**](https://flutter.dev/) 运行器加载；不单独启动，不安装工具、不切换 SDK、不修改工程。只写本轮运行日志。
 
 ## 一、<span id="checks">检查与门禁</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

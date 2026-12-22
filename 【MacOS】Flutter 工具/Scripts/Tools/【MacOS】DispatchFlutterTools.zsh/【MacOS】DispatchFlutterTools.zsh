@@ -330,11 +330,16 @@ dispatch_flutter_tools() {
     repair-android)
       show_context_menu_title
       exec /bin/zsh "$(jobs_layout_file "$TOOLS_DIR/RepairAndroidSdk.zsh")" "$TOOLS_PROJECT" ;;
-    repair-imports|repair-namespace|maintenance)
+    repair-imports|repair-namespace|maintenance|maint-global|maint-clean|maint-ios|maint-android|maint-ohos|maint-web|maint-macos|maint-windows|maint-linux|maint-clean-get|maint-get|maint-upgrade|maint-repair|maint-pub|maint-gradle|maint-sdk)
       case "$TOOLS_ACTION" in
         repair-imports) tools_confirm_action '检查 Dart 导入路径，确认修复后改写源文件。' ;;
         repair-namespace) tools_confirm_action '检查 Flutter 插件的 Android 命名空间，确认修复后改写构建文件。' ;;
-        maintenance) tools_confirm_action '选择依赖维护或缓存清理。清理共享缓存可能影响其他项目，删除前需单独确认。' ;;
+        maint-global) tools_confirm_action '将清空 Pub 全局缓存（多个项目共用的依赖包和全局工具）。执行前单独询问是否删除本项目的 pubspec.lock。' ;;
+        maint-repair) tools_confirm_action '重新安装全局 Pub 缓存中的包。缓存内手动修改可能会被覆盖。' ;;
+        maint-clean|maint-clean-get) tools_confirm_action '使用本项目的 Flutter SDK 清理所有平台的构建产物。仅组合操作会继续拉取依赖。' ;;
+        maint-get|maint-upgrade) tools_confirm_action '使用项目 FVM SDK 获取或升级依赖。升级可能改写版本约束和锁文件。' ;;
+        maint-ios|maint-android|maint-ohos|maint-web|maint-macos|maint-windows|maint-linux) tools_confirm_action '只清理所选平台的构建产物。按空格确认后直接删除列出的目录。' ;;
+        maintenance|maint-pub|maint-gradle|maint-sdk) tools_confirm_action '共享缓存（多个项目共用的下载包或 SDK 文件）清理后可能需要重新下载。执行前请核对范围。' ;;
       esac || return $?
       exec "$TOOLS_DART" "$TOOLS_DIR/FlutterProjectTools.dart" "$TOOLS_ACTION" "$TOOLS_PROJECT" ;;
     *) print -u2 '未知 Flutter 工具动作。'; exit 2 ;;

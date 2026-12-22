@@ -572,7 +572,7 @@ jobs_list_intro_read() {
   if [[ "${JOBS_LIST_PARENT_MENU:-}" != list ]]; then
     local jobs_intro_answer
     while true; do
-      IFS= builtin read -r "jobs_intro_answer?按回车继续，Ctrl+C 取消：" || return 130
+      IFS= builtin read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
       [[ -z "$jobs_intro_answer" ]] && return 0
     done
   fi
@@ -2034,7 +2034,7 @@ jobs_update_show_usage() {
 下载进度原位刷新，旋转符表示仍在运行。下载失败按原因重试，已停用的 cask 保留并跳过。
 系统更新自动安装全部可用项。默认连续 900 秒无原生输出或累计等待 7200 秒后继续其它更新，不强制终止安装。
 Dart pub 缓存：回车保留缓存并继续更新，输入任意字符后回车先修复缓存再更新。
-需要重新尝试时直接再运行 update；Ctrl+C 可取消本轮。
+需要重新尝试时直接再运行 update；Ctrl+C 可停止更新流程。
 
 参数：
   -h, --help  显示本说明。
@@ -2127,7 +2127,7 @@ jobs_update_prompt_run() {
   echo ""
   highlight_echo "$title"
   gray_echo "$detail"
-  note_echo '默认自动执行；按 Ctrl+C 可取消本轮。'
+  note_echo '默认自动执行；按 Ctrl+C 可停止更新流程。'
   return 0
 }
 # 登记最终失败；保留状态，避免上层继续执行时被 || true 吞掉。

@@ -254,7 +254,7 @@ class ManagerLogInteractionTests < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
 
   def test_real_appkit_log_colors_and_user_scrolling
-    source = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    source = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     source_sha256 = Digest::SHA256.hexdigest(source)
     entrypoint = %r{// MARK: - Entry point.*?// MARK: - Feature catalog}m
     assert_match entrypoint, source, 'refuse to compile without removing the interactive production entrypoint'

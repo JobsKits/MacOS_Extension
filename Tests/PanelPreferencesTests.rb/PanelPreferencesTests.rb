@@ -267,8 +267,19 @@ class PanelPreferencesTests < Minitest::Test
     assert_native_panel_harness('Native feature search passed', '--feature-search-only')
   end
 
+  def test_native_manager_screenshots
+    assert_native_panel_harness('Native manager screenshots passed', '--manager-screens-only') do |directory|
+      images = %w[manager edit].map do |name|
+        data = File.binread(File.join(directory, "#{name}.png"))
+        assert data.start_with?("\x89PNG\r\n\x1A\n".b), "Invalid #{name}.png"
+        data
+      end
+      refute images.first == images.last, 'Edit mode must change the panel'
+    end
+  end
+
   private def assert_native_panel_harness(success_message, *arguments)
-    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     source = source.sub(%r{// MARK: - Entry point.*?// MARK: - Feature catalog}m, '')
     harness = <<~'SWIFT'
       func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
@@ -397,6 +408,41 @@ class PanelPreferencesTests < Minitest::Test
               print("Native feature search passed")
           }
 
+          func verifyManagerScreenshots() {
+              managerPath = "/dev/null"
+              featureOrder.url = FileManager.default.temporaryDirectory
+                  .appendingPathComponent(UUID().uuidString + "/feature-order.conf")
+              preferences.language = "zh-Hans"
+              preferences.theme = "light"
+              cleanupBuildProducts = true
+              buildWindow(screenSize: NSSize(width: 1440,
+                                             height: 1126))
+              let selection = ["terminal_open", "git-pull", "open-readme", "flutter-run"]
+              for identifier in selection {
+                  checkboxes.first { $0.option.identifier == identifier }!.button.performClick(nil)
+              }
+              expect(Set(checkedIdentifiers()) == Set(selection),
+                     "The selected rows match the summary")
+              window!.contentView!.layoutSubtreeIfNeeded()
+              writePreview(name: "manager")
+
+              for identifier in ["general", "git"] {
+                  let box = featureBoxes[identifier]!
+                  box.groupHeader!.editButton.performClick(nil)
+                  let column = box.contentView as! ManagerFeatureColumn
+                  expect(column.editingRows, "Edit mode is active in \(identifier)")
+                  for (index, row) in column.rows.enumerated() {
+                      expect(row.up.isEnabled == (index > 0) && row.down.isEnabled == (index + 1 < column.rows.count),
+                             "Only the outer arrows are disabled in \(identifier)")
+                  }
+              }
+              expect(!window!.isVisible && Set(checkedIdentifiers()) == Set(selection),
+                     "Editing preserves selections in the offscreen panel")
+              window!.contentView!.layoutSubtreeIfNeeded()
+              writePreview(name: "edit")
+              print("Native manager screenshots passed")
+          }
+
           func writePreview(name: String, dark: Bool = false) {
               guard let directory = ProcessInfo.processInfo.environment["JOBS_PANEL_PREVIEW_DIR"],
                     let view = window?.contentView,
@@ -481,6 +527,19 @@ class PanelPreferencesTests < Minitest::Test
                       }
                       for controls in groupControls {
                           verifyLocalizedBounds(controls.summary, context: "\(language) group count")
+                          let header = featureBoxes[controls.group.identifier]!.groupHeader!
+                          let edit = header.editButton
+                          let width = edit.frame.width
+                          for editing in [true, false] {
+                              header.showEditing(editing)
+                              header.layoutSubtreeIfNeeded()
+                              let title = preferences.text(editing ? "完成" : "编辑", language: language)
+                              expect(edit.title == title && edit.image != nil, "\(language) localized edit action")
+                              expect(edit.frame.width == width && width >= edit.cell!.cellSize.width,
+                                     "\(language) edit and done fit at one width")
+                              expect(edit.frame.minX > header.summary.frame.maxX,
+                                     "\(language) action clears count in \(controls.group.identifier)")
+                          }
                       }
                       for state in ["idle", "selected", "waiting", "running", "succeeded", "failed", "not-installed", "skipped"] {
                           featureStates = Dictionary(uniqueKeysWithValues: checkboxes.map { ($0.option.identifier, state) })
@@ -749,45 +808,50 @@ class PanelPreferencesTests < Minitest::Test
                   ["git", "general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony"],
                   ["flutter", "ide", "frontend-web", "frontend-uniapp"]
               ]
-              let expectedColumns = [
+              let languages = [["language-rust", "language-go", "language-python"], ["language-java", "language-cpp", "language-c", "language-ruby"]]
+              func withLanguages(_ columns: [[String]]) -> [[String]] {
+                  return [columns[0] + languages[0], columns[1] + languages[1]]
+              }
+              let expectedColumns = withLanguages([
                   ["general", "ios", "simulators", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"],
                   ["git", "flutter", "ide", "frontend-web"]
-              ]
+              ])
               buildWindow(screenSize: wideScreen)
               verifyGroupHeadersAboveCards()
               let defaultColumns = displayedGroupColumns
-              expect(defaultColumns == expectedColumns, "the default displays uni-app as the last group in the left column")
+              expect(defaultColumns == expectedColumns, "the default appends language groups to both columns")
               let groupIdentifiers = defaultColumns.flatMap { $0 }
               expect(defaultColumns.count == 2 && groupIdentifiers.count == featureBoxes.count && Set(groupIdentifiers) == Set(featureBoxes.keys), "each whole group appears in the two-column layout")
-              expect(checkboxes.count == 164, "the complete catalog displays 164 feature rows")
+              expect(checkboxes.count == 221, "the complete catalog displays 221 feature rows")
               let uniappBox = featureBoxes["frontend-uniapp"]!
               let uniappRows = checkboxes.filter { $0.button.superview === uniappBox.contentView }
               expect(uniappRows.count == 10 && uniappRows.allSatisfy { $0.option.identifier.hasPrefix("frontend-uniapp-") }, "all ten uni-app rows remain inside their original group")
               let document = featureDocument!
               expect(uniappBox.frame.minX == groupColumnFrames[0].minX && uniappBox.frame.maxY < featureBoxes["frontend-harmony"]!.frame.minY, "the AppKit frame places uni-app below HarmonyOS in the left column")
               let scroll = featureScrollView!
-              let webBox = featureBoxes["frontend-web"]!
-              let heightDifference = abs(uniappBox.frame.minY - webBox.frame.minY)
+              let leftBottom = featureBoxes["language-python"]!
+              let rightBottom = featureBoxes["language-ruby"]!
+              let heightDifference = abs(leftBottom.frame.minY - rightBottom.frame.minY)
               expect(heightDifference <= 5 * 26, "the default keeps the column bottoms within five rows: \(heightDifference) points")
               scroll.contentView.scroll(to: .zero)
               scroll.reflectScrolledClipView(scroll.contentView)
-              expect(document.visibleRect.contains(uniappBox.frame), "the bottom viewport shows the entire uni-app card")
-              expect(document.visibleRect.intersects(webBox.frame), "the bottom viewport reaches the last group in the right column")
-              writePreview(name: "simplified-light-uni-app-left-bottom")
+              expect(document.visibleRect.contains(leftBottom.frame), "the bottom viewport shows the entire Python card")
+              expect(document.visibleRect.intersects(rightBottom.frame), "the bottom viewport reaches the last group in the right column")
+              writePreview(name: "simplified-light-language-groups-bottom")
               preferences.defaults.set(previousColumns, forKey: previousKey)
               expect(preferences.featureGroupColumns == expectedColumns, "the exact previous v2 default adopts the current placement")
               var reorderedPrevious = previousColumns
               reorderedPrevious[0].swapAt(0, 1)
               preferences.defaults.set(reorderedPrevious, forKey: previousKey)
-              expect(preferences.featureGroupColumns == reorderedPrevious, "v2 preserves user changes to order within the same column")
+              expect(preferences.featureGroupColumns == withLanguages(reorderedPrevious), "v2 preserves user changes to order within the same column")
               var movedPrevious = previousColumns
               let webGroup = movedPrevious[1].remove(at: 2)
               movedPrevious[0].insert(webGroup, at: 1)
               preferences.defaults.set(movedPrevious, forKey: previousKey)
-              expect(preferences.featureGroupColumns == movedPrevious, "v2 preserves user changes to group columns and order")
+              expect(preferences.featureGroupColumns == withLanguages(movedPrevious), "v2 preserves user changes to group columns and order")
               preferences.defaults.set(previousColumns, forKey: previousKey)
               preferences.featureGroupColumns = previousColumns
-              expect(ManagerPanelPreferences(defaults: preferences.defaults).featureGroupColumns == previousColumns, "the user can restore the former layout and retain it after reopening")
+              expect(ManagerPanelPreferences(defaults: preferences.defaults).featureGroupColumns == withLanguages(previousColumns), "the user can restore the former layout and retain it after reopening")
               preferences.defaults.removeObject(forKey: currentKey)
               preferences.defaults.removeObject(forKey: previousKey)
               let legacyLeft = ["ide", "git", "general", "ios", "simulators"]
@@ -799,12 +863,12 @@ class PanelPreferencesTests < Minitest::Test
               let reorderedLeft = ["ide", "git", "general", "simulators", "ios"]
               preferences.defaults.set([reorderedLeft, ["flutter"]], forKey: legacyKey)
               let migratedLeft = ["general", "simulators", "ios", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"]
-              expect(preferences.featureGroupColumns == [migratedLeft, defaultColumns[1]], "same-column ordering survives the default layout migration")
+              expect(preferences.featureGroupColumns == [migratedLeft + languages[0], defaultColumns[1]], "same-column ordering survives the default layout migration")
               let customLegacy = [legacyLeft, ["frontend-web", "flutter", "frontend-rn", "frontend-android", "frontend-harmony", "frontend-uniapp"]]
               preferences.defaults.set(customLegacy, forKey: legacyKey)
-              expect(preferences.featureGroupColumns == customLegacy, "a previously rearranged layout keeps its column and order")
+              expect(preferences.featureGroupColumns == withLanguages(customLegacy), "a previously rearranged layout keeps its column and order")
               preferences.featureGroupColumns = [legacyLeft, legacyRight]
-              expect(preferences.featureGroupColumns == [legacyLeft, legacyRight], "a deliberate drag pattern can still match the former default")
+              expect(preferences.featureGroupColumns == withLanguages([legacyLeft, legacyRight]), "a deliberate drag pattern can still match the former default")
               preferences.defaults.removeObject(forKey: currentKey)
               preferences.defaults.removeObject(forKey: legacyKey)
               let originalBoxes = featureBoxes
@@ -857,7 +921,7 @@ class PanelPreferencesTests < Minitest::Test
               scoped.buildWindow(screenSize: NSSize(width: 1440, height: 900))
               expect(scoped.displayedGroupColumns.count == 1 && preferences.featureGroupColumns == saved, "single-group panels have no empty right column and never reset global placement")
               buildWindow(screenSize: NSSize(width: 800, height: 600))
-              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 164, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
+              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 221, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
               verifyGroupHeadersAboveCards()
               preferences.featureGroupColumns = [["unknown", "general", "general"], ["git", "flutter", "general"]]
               expect(preferences.featureGroupColumns == defaultColumns, "invalid and duplicate saved ids are removed and missing groups restored")
@@ -882,7 +946,7 @@ class PanelPreferencesTests < Minitest::Test
           func verifyFeatureRowIcons() {
               for size in [NSSize(width: 1440, height: 900), NSSize(width: 800, height: 600)] {
                   buildWindow(screenSize: size)
-                  expect(checkboxes.count == 164, "every selectable menu row is covered")
+                  expect(checkboxes.count == 221, "every selectable menu row is covered")
                   let selected = checkboxes.first { $0.option.identifier == "path_copier" }!.button
                   selected.performClick(nil)
                   for language in ManagerPanelPreferences.languages where language != "system" {
@@ -1122,6 +1186,12 @@ class PanelPreferencesTests < Minitest::Test
           defaults.removePersistentDomain(forName: domain)
       }
       let preferences = ManagerPanelPreferences(defaults: defaults, systemLanguages: { ["zh-CN"] })
+      if CommandLine.arguments.contains("--manager-screens-only") {
+          FeatureSelectionController(installLocation: "applications",
+                                     preferences: preferences).verifyManagerScreenshots()
+          defaults.removePersistentDomain(forName: domain)
+          exit(0)
+      }
       if CommandLine.arguments.contains("--feature-search-only") {
           FeatureSelectionController(preferences: preferences).verifyFeatureSearch()
           defaults.removePersistentDomain(forName: domain)
@@ -1192,34 +1262,51 @@ class PanelPreferencesTests < Minitest::Test
       assert status.success?, output
       artifacts = ENV['JOBS_PANEL_PREVIEW_DIR'] || directory
       Dir.mkdir(artifacts) unless Dir.exist?(artifacts)
-      output, status = Open3.capture2e(executable, artifacts, *arguments)
+      environment = block_given? ? { 'JOBS_PANEL_PREVIEW_DIR' => artifacts } : {}
+      output, status = Open3.capture2e(environment, executable, artifacts, *arguments)
       assert status.success?, output
       assert_includes output, success_message
+      yield artifacts if block_given?
     end
   end
 
   def test_all_standalone_panels_and_manager_snapshots_share_the_clock_and_theme
-    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     panels = Dir[File.join(ROOT, '*/Scripts/ManagementPanel.swift')]
     snapshots = Dir[File.join(ROOT, '{,*/}Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt')]
-    assert_equal 19, panels.length
-    assert_equal 41, snapshots.length
-    assert_equal source, File.read(File.join(ROOT, 'Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt'))
-    # 独立包的功能清单和工具栏不同，逐段比对共用的时钟、进度与外观。
+    assert_equal 23, panels.length
+    assert_equal 46, snapshots.length
+    root_snapshot = File.join(ROOT, 'Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt')
+    assert_equal source, File.read(root_snapshot)
+    # 根面板支持独立清理与卸载并行，各版本保留相同的结果统计、进度文案和外观。
     shared = [
       /private final class ManagerGlassBackdrop:.*?\n\}/m,
       /    func makeExecutionRow.*?(?=    func makeLogPanel)/m,
-      /    func finishWorker.*?(?=    func refreshExecutionState)/m,
-      /    func refreshExecutionSummary.*?(?=    @objc func actionChanged)/m,
+      /        let succeeded = runningIdentifiers\.filter.*?        let skippedDescription = .*?\n/m,
+      /            let completed = runningIdentifiers\.filter.*?(?=        \} else if lastExitStatus == nil)/m,
       /    func applyGlassAppearance.*?(?=    func applyLogPalette)/m,
       /    static let themes = .*$/,
       /    液态玻璃\|Liquid Glass.*?清理总用时\|Total cleanup time/m
+    ]
+    # 独立面板保留单任务流程，装入联合 App 的面板必须与总面板一致。
+    standalone = File.read(panels.first)
+    single_worker = [
+      /    func finishWorker.*?(?=    func refreshExecutionState)/m,
+      /    func refreshExecutionSummary.*?(?=    @objc func actionChanged)/m
     ]
     (panels + snapshots).each do |path|
       copy = File.read(path)
       shared.each do |pattern|
         refute_nil source[pattern]
         assert_equal source[pattern], copy[pattern], path
+      end
+      if snapshots.include?(path)
+        assert FileUtils.compare_file(root_snapshot, path), path
+      else
+        single_worker.each do |pattern|
+          refute_nil standalone[pattern]
+          assert_equal standalone[pattern], copy[pattern], path
+        end
       end
       assert_includes copy, 'zip(ManagerPanelPreferences.themes, ["跟随系统", "黑夜", "白天", "液态玻璃"])', path
       assert_equal 7, copy.scan(/"Liquid Glass":/).length, path
@@ -1228,15 +1315,15 @@ class PanelPreferencesTests < Minitest::Test
 
   def test_embedded_catalog_matches_the_portable_shared_catalog
     require 'json'
-    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     embedded = source.match(/private static let additionalTranslationsJSON = #"""\n(.*?)\n    """#/m)
     refute_nil embedded
-    catalog = JSON.parse(File.read(File.join(ROOT, 'Scripts/ManagerPanelTranslations.json')))
+    catalog = JSON.parse(File.read(File.join(ROOT, '管理面板/ManagerPanelTranslations.json')))
     assert_equal %w[bo de es fr ja ko ru], catalog.keys.sort
     assert_equal catalog, JSON.parse(embedded[1])
     tokens = ->(value) { value.scan(/\{\d+\}/).sort }
     catalog.each do |language, entries|
-      assert_equal 409, entries.length, "complete shared catalog: #{language}"
+      assert_equal 444, entries.length, "complete shared catalog: #{language}"
       entries.each do |english, translated|
         refute_empty translated, "nonempty translation: #{language} / #{english}"
         assert_equal tokens.call(english), tokens.call(translated), "preserved tokens: #{language} / #{english}"

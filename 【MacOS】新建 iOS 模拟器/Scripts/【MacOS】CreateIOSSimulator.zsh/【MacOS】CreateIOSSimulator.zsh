@@ -3,7 +3,7 @@
 # - 脚本名称：CreateIOSSimulator.zsh。
 # - 核心用途：先选本机完整 iPhone / iPad 型号，再选已安装的 iOS Runtime，创建并启动新模拟器。
 # - 影响范围：只新增一个模拟器并打开 Simulator，不关闭、删除或重置已有设备，不安装 Xcode 或 Runtime；交互缺少健康 fzf 时按需准备必要依赖。
-# - 运行提示：先阅读自述并回车；选择时可取消，最终回车才创建；--help / --check 为只读入口。
+# - 运行提示：先阅读自述并回车；自定义名称或回车用默认名，核对清单后回车创建；--help / --check 为只读入口。
 
 # JOBS_SOURCE_LAYOUT_V1：源码同名包装与发布旧平铺目录分别解析，不改变运行时资源名。
 # 保留实际文件路径；只有源码同名包装才向上还原原资源目录。
@@ -696,7 +696,11 @@ JOBS_STYLE_APPLIED
     stty "$jobs_style_stty" 2>/dev/null < /dev/tty || { jobs_style_exit_status=1; exit 1; }
     jobs_style_query_active=0
     if [ "$jobs_style_probe_ok" != 1 ]; then
-        printf '%s\n' '终端不支持完整配色保存，或启动时收到其它输入；保留原配色并使用纯文本。' >&2
+        # 读取调色板与显示 ANSI 文字是两种能力。保留原色时仍允许局部着色。
+        if [ "$(/usr/bin/tput colors 2>/dev/null)" -ge 8 ] 2>/dev/null; then
+            "$@"
+            exit $?
+        fi
         jobs_terminal_style_plain "$@"
     fi
     jobs_style_recovery_dir=$(umask 077; mktemp -d "${TMPDIR:-/tmp}/jobs-terminal-style.XXXXXX") || jobs_terminal_style_plain "$@"
@@ -783,6 +787,7 @@ JOBS_STYLE_ORIGINAL
 }
 # 仅监督直接执行的入口；被 source 时不切换配色、不重新执行业务。
 jobs_terminal_style_bootstrap() {
+    jobs_style_menu_color=0
     jobs_style_bootstrap_script=$1
     shift
     if [ -n "${ZSH_VERSION:-}" ]; then
@@ -797,12 +802,20 @@ jobs_terminal_style_bootstrap() {
         return 0
     fi
     if [ ! -t 0 ] || [ ! -t 1 ] || [ -z "${TERM:-}" ] ||
-       [ "${TERM:-}" = dumb ] || [ "${NO_COLOR+x}" = x ] ||
+       [ "${TERM:-}" = dumb ] || [ "${JOBS_PLAIN_OUTPUT:-0}" = 1 ] ||
        [ "${PLAIN_OUTPUT:-0}" = 1 ] || [ "${IS_SOURCETREE_RUNTIME:-0}" = 1 ] ||
        [ -n "${TMUX:-}${STY:-}" ] ||
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Terminal.app 无需改调色板。Finder 继承的 NO_COLOR=1 只对本次菜单文字放宽，保留子命令环境。
+    if [ "${TERM_PROGRAM:-}" = Apple_Terminal ]; then
+        if [ -n "${JOBS_CONTEXT_MENU_TITLE:-}" ] && [ -t 2 ] && [ "${NO_COLOR:-}" = 1 ]; then
+            jobs_style_menu_color=1
+        fi
+        return 0
+    fi
+    [ "${NO_COLOR+x}" = x ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -973,8 +986,10 @@ jobs_url_stream() {
 # 只展示提示选项；不读取答案、不改变默认值、返回码或业务环境。
 jobs_prompt_color_ready() {
   env | LC_ALL=C /usr/bin/grep -qiE '^(SOURCETREE|SOURCE_TREE)' && return 1
-  [ -z "${NO_COLOR+x}" ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
-    [ "${PLAIN_OUTPUT:-0}" != 1 ] && [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]
+  { [ -z "${NO_COLOR+x}" ] || [ "${jobs_style_menu_color:-0}" = 1 ]; } &&
+    [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
+    [ "${PLAIN_OUTPUT:-0}" != 1 ] && [ "${JOBS_PLAIN_OUTPUT:-0}" != 1 ] &&
+    [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]
 }
 # 使用原生 awk 按实际输出类型显示提示与普通文本。
 jobs_prompt_format() {
@@ -1191,6 +1206,7 @@ typeset SIM_RUNTIME_NAME=""
 typeset SIM_DEVICE_ID=""
 typeset SIM_DEVICE_NAME=""
 typeset SIM_NAME=""
+typeset SIM_TOTAL_RUNTIMES=0 SIM_MATCHED_RUNTIMES=0
 typeset SIM_UDID=""
 typeset SIM_LOG_READY=0
 typeset SIM_CANCELLED=0
@@ -1207,8 +1223,8 @@ sim_prepare_context() {
 # 同步显示与日志；磁盘日志始终保持纯文本。
 sim_log() {
     local role="${2:-}"
-    if [[ "$1" == (━━|✖|❌)* ]]; then
-        role=title
+    if [[ "$1" == (✖|❌)* ]]; then
+        role=error
     fi
     if [[ -n "$role" ]]; then
         sim_intro_line "$role" "$1"
@@ -1222,11 +1238,12 @@ sim_log() {
 # 按 Jobs 标准显示自述，非完整终端自动降级为纯文本。
 sim_intro_line() {
     local role="$1" message="$2" style=""
-    if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
-        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+    if [[ -t 1 ]] && jobs_prompt_color_ready; then
         case "$role" in
             title) style='1;32' ;;
             selection) style='1;32' ;;
+            note) style='0;33' ;;
+            error) style='1;31' ;;
             *) style='0;32' ;;
         esac
         printf '\033[%sm%s\033[0m\n' "$style" "$message" | jobs_url_stream
@@ -1246,7 +1263,6 @@ sim_confirm_entry() {
         sim_log '✖ 当前没有可交互终端，请通过 Finder 入口或 Terminal 运行；不会创建模拟器。'
         exit 1
     fi
-    local answer=""
     local jobs_intro_answer=""
     while true; do
         IFS= read -r "jobs_intro_answer?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || exit 130
@@ -1305,9 +1321,7 @@ sim_initialize_runtime() {
         SIM_LOG_READY=1
     fi
     umask "$old_umask"
-    if [[ "$SIM_MODE" == interactive ]]; then
-        sim_log "➤ 创建阶段：只新增模拟器；保留现有设备。日志：${LOG_FILE}"
-    else
+    if [[ "$SIM_MODE" != interactive ]]; then
         sim_log '➤ 操作：只读检查，临时快照退出时清理，不创建日志。'
     fi
 }
@@ -1526,7 +1540,9 @@ sim_check_environment() {
         sim_log "✖ 当前 Xcode 缺少健康的 Simulator / Device Hub：${SIM_DEVELOPER_DIR}"
         return 1
     fi
-    sim_log "✔ 当前 Xcode 工具链：${SIM_DEVELOPER_DIR}"
+    if [[ "$SIM_MODE" == check ]]; then
+        sim_log "✔ 当前 Xcode 工具链：${SIM_DEVELOPER_DIR}"
+    fi
 }
 # 单独复检选择器，独立入口安装依赖后即可刷新而不重复体检 Xcode。
 # JOBS_FZF_REQUIRED_BEGIN
@@ -1936,7 +1952,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up,start:pos(2)' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -1979,7 +1995,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -2007,20 +2023,16 @@ jobs_fzf_pick() {
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
-  [[ "$level" != confirm-root ]] || confirm_root=1
-  if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
+  local force=0 height='60%' bindings='up:up,down:down,tab:down,shift-tab:up'
+  if [[ "$level" == confirm-* ]]; then height=9; force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
   jobs_fzf_ensure >&2 || return $?
   if [[ "$level" == root ]]; then
     header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
-    if (( confirm_root )); then
-      header='先按 ↑/↓ 或 Tab 选择，再按回车确认；← / Esc / Ctrl+C 取消'
-      bindings='start:unbind(enter),up:up+rebind(enter),down:down+rebind(enter),tab:down+rebind(enter),shift-tab:up+rebind(enter)'
-    fi
   else
     menu+=($'B\t← 返回上一层')
+    [[ -n "$JOBS_FZF_QUERY" ]] || bindings+=',start:pos(2)'
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
   fi
   for choice in "${choices[@]}"; do
@@ -2029,7 +2041,7 @@ jobs_fzf_pick() {
     menu+=("D${index}"$'\t'"$choice")
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
-    "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
+    "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height="$height" --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
       --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
@@ -2038,10 +2050,10 @@ jobs_fzf_pick() {
     record="${selected#*$'\n'}"
   fi
   if [[ "$key" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
-    local queued_key=''
+    local queued_key='' remaining=64
     # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
     if [[ -t 0 || -t 2 ]]; then
-      while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+      while (( remaining-- > 0 )) && IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
     fi
     [[ "$level" == root ]] && return 130 || return 20
   fi
@@ -2084,7 +2096,6 @@ jobs_fzf_choose() {
 sim_check_selector() {
     jobs_fzf_ensure || return $?
     SIM_FZF="$JOBS_FZF_BIN"
-    sim_log '➤ 选择方式：健康 fzf（↑/↓ 选择；系统版本 ← 返回型号；Esc / Ctrl+C 取消）。'
 }
 # 获取结构化清单，任一命令失败都停止，不把错误文本当作设备数据。
 sim_load_catalog() {
@@ -2108,6 +2119,7 @@ sim_choose_row() {
     jobs_fzf_menu "$title" "$level" "${SIM_ROWS[@]}" || result=$?
     (( result != 20 )) || return 10
     if (( result == 130 )); then SIM_CANCELLED=1; return 130; fi
+    (( result != 2 )) || { sim_log "✖ fzf 选择失败（退出码 2）。"; return 1; }
     (( result == 0 )) || return "$result"
     SIM_FZF="$JOBS_FZF_BIN"
     SIM_SELECTED_ROW="$JOBS_FZF_SELECTED"
@@ -2116,6 +2128,7 @@ sim_choose_row() {
 sim_select_combination() {
     local devices="" runtimes="" total=0 matched=0 result=0
     local -a all_rows matched_rows
+    local resume_runtime="${1:-0}"
     if ! devices="$(sim_data preferred-devicetypes "$SIM_RUN_DIR/devicetypes.json" "$SIM_RUN_DIR/runtimes.json" "$(/usr/bin/uname -m)" 2>&1)"; then
         sim_log "✖ 无法解析设备型号：${devices}"
         return 1
@@ -2135,9 +2148,12 @@ sim_select_combination() {
     all_rows=("${(@f)runtimes}")
     total=${#all_rows}
     while true; do
-        sim_choose_row '选择 iPhone / iPad 型号' "$devices" || return $?
-        SIM_DEVICE_NAME="${SIM_SELECTED_ROW%%$'\t'*}"
-        SIM_DEVICE_ID="${SIM_SELECTED_ROW#*$'\t'}"
+        if (( ! resume_runtime )); then
+            sim_choose_row '选择 iPhone / iPad 型号' "$devices" 1 || return $?
+            SIM_DEVICE_NAME="${SIM_SELECTED_ROW%%$'\t'*}"
+            SIM_DEVICE_ID="${SIM_SELECTED_ROW#*$'\t'}"
+        fi
+        resume_runtime=0
         if ! runtimes="$(sim_data compatible-runtimes "$SIM_RUN_DIR/runtimes.json" "$(/usr/bin/uname -m)" "$SIM_RUN_DIR/devicetypes.json" "$SIM_DEVICE_ID" 2>&1)"; then
             sim_log "✖ 无法匹配所选型号的系统：${runtimes}"
             return 1
@@ -2149,14 +2165,10 @@ sim_select_combination() {
         fi
         matched_rows=("${(@f)runtimes}")
         matched=${#matched_rows}
-        # 明确列出匹配数量，避免把本机全部系统当成该型号的可选项。
-        sim_log "➤ ${SIM_DEVICE_NAME}：本机已装 ${total} 个 iOS 系统，其中 ${matched} 个匹配该型号。"
-        if (( total > matched )); then
-            sim_log "➤ 已排除 $(( total - matched )) 个不支持该型号的已装系统，未被 Xcode 明确列出的系统标注为“（未确认支持）”。"
-        fi
-        sim_log '➤ 最新且已确认支持的系统优先显示。按 ↑/↓ 选择，回车确认，Esc / Ctrl+C 取消。'
+        SIM_TOTAL_RUNTIMES="$total"
+        SIM_MATCHED_RUNTIMES="$matched"
         result=0
-        sim_choose_row '选择 iOS 系统版本' "$runtimes" 1 || result=$?
+        sim_choose_row '选择 iOS 系统版本（下一步命名）' "$runtimes" 1 || result=$?
         if (( result == 10 )); then
             SIM_RUNTIME_NAME=""
             SIM_RUNTIME_ID=""
@@ -2171,7 +2183,7 @@ sim_select_combination() {
 }
 # 创建前刷新已有名称，避开同秒操作或遗留同名设备。
 sim_prepare_unique_name() {
-    local base="${SIM_DEVICE_NAME}@$(/bin/date '+%Y.%m.%d %H:%M:%S')-${$}" output=""
+    local base="${1:-${SIM_DEVICE_NAME}@$(/bin/date '+%Y.%m.%d %H:%M:%S')-${$}}" output=""
     if ! sim_run_to_file "$SIM_RUN_DIR/devices.json" 30 /usr/bin/xcrun simctl list devices --json; then
         sim_log '✖ 刷新已有设备失败，已停止创建。'
         sim_log "$(<"$SIM_RUN_DIR/devices.json")"
@@ -2183,19 +2195,88 @@ sim_prepare_unique_name() {
     fi
     SIM_NAME="$output"
 }
-# 在最终确认面板前显示实际选中的组合。
-sim_confirm_creation() {
-    local result=0 title='确认创建并启动（默认返回；↓ 选择创建）'
-    sim_log "➤ 新名称：${SIM_NAME}"
-    if [[ "$SIM_RUNTIME_NAME" == *未确认支持* ]]; then
-        sim_log '⚠ 所选系统未被 Xcode 明确列为支持该型号，创建可能失败；失败时可以明确返回重选。'
+# 命名页用独立键位，← 返回系统选择，避免把转义序列写入名称。
+jobs_simulator_back_widget() {
+    simulator_back=1
+    BUFFER=''
+    local pending_key='' remaining=64
+    while (( remaining-- > 0 )) && IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+        :
+    done
+    zle accept-line
+}
+jobs_simulator_cancel_widget() {
+    simulator_back=2
+    BUFFER=''
+    zle accept-line
+}
+jobs_simulator_read_name() {
+    local KEYTIMEOUT=30 sequence='' keymap=jobs-simulator-name
+    local prompt="$1" answer='' simulator_back=0 rc=0
+    if [[ -t 0 ]]; then
+        zle -N jobs_simulator_back_widget || return 1
+        bindkey -N "$keymap" emacs || { zle -D jobs_simulator_back_widget; return 1; }
+        for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+            bindkey -M "$keymap" "$sequence" jobs_simulator_back_widget || { rc=1; break; }
+        done
+        zle -N jobs_simulator_cancel_widget && bindkey -M "$keymap" $'\e' jobs_simulator_cancel_widget || rc=1
+        # vared 按可见列定位光标，颜色码不能占用列宽。
+        prompt="${prompt//\%/%%}"
+        if [[ -t 2 && "${JOBS_PLAIN_OUTPUT:-0}" != 1 ]] && jobs_prompt_color_ready; then
+            prompt=$'%{\033[1;31m%}'"$prompt"$'%{\033[0m%}'
+        fi
+        (( rc != 0 )) || vared -e -M "$keymap" -m "$keymap" -p "$prompt" answer || rc=$?
+        bindkey -D "$keymap"
+        zle -D jobs_simulator_back_widget
+        zle -D jobs_simulator_cancel_widget
+        (( simulator_back == 2 )) && return 130
+        (( simulator_back )) && return 20
+        (( rc == 0 )) || return 130
+    else
+        print -rn -- "$prompt" >&2
+        IFS= read -r answer || return 130
     fi
-    sim_log '➤ 型号与系统分别列出，组合是否受支持由 Xcode 创建命令最终校验；不支持时可以明确选择重新选择。'
-    sim_log "➤ 设备：${SIM_DEVICE_NAME}" selection
-    sim_log "➤ 系统：${SIM_RUNTIME_NAME}" selection
-    jobs_fzf_pick "$title" confirm-child '创建并启动上述明确组合' || result=$?
-    (( result != 20 )) || return 10
-    return "$result"
+    REPLY="$answer"
+}
+# 输入期间可能出现同名实例。自动名可追加序号，自定名须原样可用。
+sim_choose_name() {
+    local proposed="$1" answer=""
+    while true; do
+        jobs_simulator_read_name "模拟器名称（回车使用 ${proposed}，← 返回系统选择，Esc / Ctrl+C 取消）：" || return $?
+        answer="$REPLY"
+        if [[ "$answer" == -* || "$answer" == *[[:cntrl:]]* || ( -n "$answer" && "$answer" != *[![:space:]]* ) ]]; then
+            sim_log '⚠ 名称不能只含空白、包含控制字符或以连字符开头，请重新输入。'
+            continue
+        fi
+        sim_prepare_unique_name "${answer:-$proposed}" || return $?
+        if [[ -n "$answer" && "$SIM_NAME" != "$answer" ]]; then
+            sim_log '⚠ 已有同名模拟器，请重新输入。'
+            continue
+        fi
+        return 0
+    done
+}
+# 名称输入与创建分开，确认页返回时仍可重新选择默认名。
+sim_confirm_creation() {
+    local proposed="$SIM_NAME" result=0
+    while true; do
+        sim_choose_name "$proposed" || return $?
+        sim_log '━━━━━━━━━━ iOS 模拟器创建清单 ━━━━━━━━━━' title
+        sim_log "➤ 机型：${SIM_DEVICE_NAME}" selection
+        sim_log "➤ 系统：${SIM_RUNTIME_NAME%（未确认支持）}" selection
+        sim_log "➤ 模拟器名：${SIM_NAME}" selection
+        sim_log "➤ 本机已装 ${SIM_TOTAL_RUNTIMES} 个 iOS 系统，其中 ${SIM_MATCHED_RUNTIMES} 个匹配该型号，排除 $(( SIM_TOTAL_RUNTIMES - SIM_MATCHED_RUNTIMES )) 个。优先推荐已确认支持的最新系统。" note
+        if [[ "$SIM_RUNTIME_NAME" == *未确认支持* ]]; then
+            sim_log '⚠ 所选系统未被 Xcode 明确列为支持该型号，创建可能失败。' note
+        fi
+        sim_log '➤ 只新增并启动本次设备，保留已有设备。Xcode 创建时最终校验兼容性，组合不支持时可重新选择。' note
+        sim_log "➤ Xcode：${SIM_DEVELOPER_DIR}" note
+        sim_log "➤ 日志：${LOG_FILE}" note
+        sim_log '➤ 回车确认创建，← 返回命名，Esc / Ctrl+C 取消。' note
+        result=0
+        jobs_fzf_pick '确认创建并启动' confirm-child '创建并启动上述模拟器' || result=$?
+        (( result == 20 )) || return "$result"
+    done
 }
 # 仅向父运行器预建的空普通文件交接精确设备标识，不创建路径或跟随符号链接。
 sim_publish_created_device() (
@@ -2265,20 +2346,30 @@ sim_create_and_boot() {
 # 只在确认重选后重新打开型号和系统列表。
 sim_confirm_reselection() {
     local result=0 title='是否重新选择型号和系统'
-    jobs_fzf_pick "$title" confirm-root '重新选择型号和系统' || result=$?
+    jobs_fzf_pick "$title" confirm-child '重新选择型号和系统' || result=$?
+    if (( result == 20 )); then
+        show_script_intro_and_wait
+        return $?
+    fi
     if (( result == 0 )); then return 0; fi
     sim_log '➤ 已停止，未重复选择或再次创建模拟器。'
     return "$result"
 }
 # 交互取消正常返回；成功或普通失败均结束，重选必须再次明确发起。
 sim_interactive_loop() {
-    local result=0
+    local result=0 resume_runtime=0
     while true; do
         result=0
-        sim_select_combination || result=$?
+        sim_select_combination "$resume_runtime" || result=$?
+        resume_runtime=0
         if (( result == 130 )); then
             sim_log '➤ 已取消，未创建模拟器。'
+            [[ "${JOBS_FLUTTER_CREATE_AND_RUN:-0}" != 1 ]] || return 130
             return 0
+        elif (( result == 10 )); then
+            # 回到自述只重开选择，复用已通过的体检及日志，避免重复清场。
+            show_script_intro_and_wait || return $?
+            continue
         elif (( result == 2 )); then
             sim_confirm_reselection || return $?
             continue
@@ -2288,8 +2379,8 @@ sim_interactive_loop() {
         sim_prepare_unique_name || return $?
         result=0
         sim_confirm_creation || result=$?
-        if (( result == 10 )); then
-            sim_log '↩ 已返回型号和系统选择，未创建模拟器。'
+        if (( result == 20 )); then
+            resume_runtime=1
             continue
         elif (( result == 130 )); then
             sim_log '➤ 已取消，未创建模拟器。'
@@ -2313,7 +2404,7 @@ sim_show_help() {
     sim_log '  无参数   在可交互终端中选择并新建一个模拟器。'
     sim_log '  --help   显示帮助；不读取 Xcode 或创建日志。'
     sim_log '  --check  只读体检 Xcode / simctl，并列出完整机型、可搭配系统的机型数量及每个可用 iOS 系统支持的机型数。'
-    sim_log '来源：JobsCommand@iOS/其他/【MacOS】📱双击初始化iOS模拟器.command。'
+    sim_log '来源：JobsCommand@iOS/【MacOS】其他/【MacOS】📱双击初始化iOS模拟器.command。'
 }
 # 体检完整机型和可用系统清单，不把独立列出的两者误报为全部兼容。
 sim_report_catalog() {
@@ -2401,13 +2492,14 @@ sim_run_requested_action() {
 # 首屏只说明行为并确认，确认前不探测 Xcode 或写日志。
 show_script_intro_and_wait() {
     sim_prepare_context
-    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${${(%):-%x}:t}｜新建 iOS 模拟器}"
+    local context_title="${JOBS_CONTEXT_MENU_TITLE:-${SIM_INTRO_TITLE:-${${(%):-%x}:t}｜新建 iOS 模拟器}}"
+    typeset -g SIM_INTRO_TITLE="$context_title"
     unset JOBS_CONTEXT_MENU_TITLE
     sim_intro_line title "$context_title"
     sim_intro_line body '1、完整型号中优先显示有可搭配系统的机型，无可搭配系统的机型带标注；选完型号后只列匹配该型号的系统；↑/↓ 选择与回车确认，子层可返回；最终确认后创建并启动新模拟器。'
     sim_intro_line body '2、保留现有设备与调试会话；不安装 Xcode / Runtime，不更改 Shell 或代理；仅交互缺少健康 fzf 时准备必要依赖。'
-    sim_intro_line body '3、← 返回上一层，Esc / Ctrl+C 取消；核对机型和系统后，在最终菜单选中创建并回车。'
-    sim_intro_line body "日志位置：${LOG_FILE}（确认后创建；只读入口不写日志）"
+    sim_intro_line body '3、输入模拟器名，直接回车使用默认名。核对创建清单后再回车创建。← 逐页返回至自述，Esc / Ctrl+C 取消。'
+    sim_intro_line body "日志位置：${LOG_FILE}（交互确认后记录，--help / --check 只读）"
     sim_confirm_entry "$@"
 }
 # 编排自述确认与本次请求，所有真实动作都在确认或只读路由后执行。

@@ -39,6 +39,53 @@ enum DesktopMenuAction: String, CaseIterable {
         }
     }
 
+    // 项目按平台排列，桌面保留原有名称和顺序。
+    private static let projectTitles: [String: (create: String, repair: String)] = [
+        "zh-Hans": ("新建%@模拟器", "%@模拟器检测与修复"),
+        "zh-Hant": ("新增%@模擬器", "%@模擬器檢測與修復"),
+        "bo": ("%@ ལད་ཟློས་ཆས་གསར་སྐྲུན།", "%@ ལད་ཟློས་ཆས་བརྟག་བཤེར་དང་ཉམས་གསོ།"),
+        "en": ("Create %@ simulator", "Check and repair %@ simulator"),
+        "ja": ("%@シミュレータを作成", "%@シミュレータを診断・修復"),
+        "fr": ("Créer un simulateur %@", "Vérifier et réparer le simulateur %@"),
+        "es": ("Crear simulador de %@", "Comprobar y reparar el simulador de %@"),
+        "de": ("%@-Simulator erstellen", "%@-Simulator prüfen und reparieren"),
+        "ru": ("Создать симулятор %@", "Проверить и исправить симулятор %@"),
+        "ko": ("%@ 시뮬레이터 생성", "%@ 시뮬레이터 진단 및 복구")
+    ]
+
+    static var projectLanguage: String {
+        let defaults = UserDefaults(suiteName: "com.jobs.finderextensions.managementpanel.preferences")
+        if let choice = defaults?.string(forKey: "language"), projectTitles[choice] != nil {
+            return choice
+        }
+        let languages = ["en"] + projectTitles.keys.filter { language in
+            return language != "en"
+        }
+        return Bundle.preferredLocalizations(from: languages,
+                                             forPreferences: Locale.preferredLanguages).first ?? "en"
+    }
+
+    func projectTitle(language: String) -> String? {
+        guard let titles = Self.projectTitles[language] else {
+            return nil
+        }
+        let harmony = language == "zh-Hans" ? "鸿蒙" : (language == "zh-Hant" ? "鴻蒙" : "HarmonyOS")
+        switch self {
+        case .createIOS:
+            return "🍎 " + String(format: titles.create, "iOS")
+        case .createAndroid:
+            return "📱 " + String(format: titles.create, "Android")
+        case .repairAndroid:
+            return "🩺 " + String(format: titles.repair, "Android")
+        case .createHarmony:
+            return "🌈 " + String(format: titles.create, harmony)
+        case .repairHarmony:
+            return "🧰 " + String(format: titles.repair, harmony)
+        case .hiddenFiles:
+            return nil
+        }
+    }
+
     static func visible(enabled: Set<DesktopMenuAction>, isDesktop: Bool, allowsHiddenFiles: Bool) -> [DesktopMenuAction] {
         return allCases.filter { action in
             return enabled.contains(action) && (action == .hiddenFiles ? allowsHiddenFiles : isDesktop)

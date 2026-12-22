@@ -253,7 +253,7 @@ class FileCreatorInstallerIntegrationTests < Minitest::Test
   APP = 'JobsFileCreator'
 
   def test_catalog_maps_one_file_creation_action_to_its_independent_unit
-    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     options = source.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"(?:, icon: "[^"]+")?\)/)
     assert_equal [[KEY, '新建文件']], options.select { |identifier, _| identifier == KEY }
     general = source[/FeatureGroup\(identifier: "general".*?identifiers: \[(.*?)\]/m, 1]

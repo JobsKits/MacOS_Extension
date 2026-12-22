@@ -251,6 +251,8 @@ class DesktopMenuTests < Minitest::Test
         Shared/DesktopMenuRequest/DesktopMenuRequest.swift
         Shared/DesktopMenuConfiguration/DesktopMenuConfiguration.swift
         Shared/DesktopMenuContext/DesktopMenuContext.swift
+        Shared/SimulatorProject/SimulatorProject.swift
+        Shared/FlutterProjectValidator/FlutterProjectValidator.swift
         Shared/HiddenFilesMenuContext/HiddenFilesMenuContext.swift
         Shared/DesktopFactories/DesktopFactories.swift
         Core/FinderHiddenFilesPreferences/FinderHiddenFilesPreferences.swift
@@ -277,8 +279,11 @@ class DesktopMenuTests < Minitest::Test
       // 此套保留独立包无清单路径；联合菜单由 OrderedDesktopMenuTests.swift 编译真实协调器验证。
       final class OrderedDesktopMenuCoordinator {
           init(extensionURL: URL) {}
-          func menu(isContainer: Bool, targetedURL: URL?) -> (handled: Bool, menu: NSMenu?) {
+          func menu(isContainer: Bool, targetedURL: URL?, actionTarget: FIFinderSync) -> (handled: Bool, menu: NSMenu?) {
               return (false, nil)
+          }
+          func performOrderedAction(_ item: NSMenuItem) {
+              fatalError("Unexpected background coordinator action")
           }
       }
 
@@ -312,6 +317,7 @@ class DesktopMenuTests < Minitest::Test
           func addItem(_ item: NSMenuItem) { items.append(item) }
       }
       final class NSMenuItem: NSObject {
+          var tag = 0
           let title: String
           let action: Selector?
           var isEnabled = true
@@ -450,6 +456,103 @@ expect(DesktopMenuConfiguration.configurationURL(realHomePath: "/Users/account")
 let link = root.appendingPathComponent("features-link")
 try FileManager.default.createSymbolicLink(at: link, withDestinationURL: configuration)
 expect(DesktopMenuConfiguration.enabledFeatures(at: link).isEmpty, "linked configuration is rejected")
+
+func projectFolder(_ name: String, _ files: [String: String]) throws -> URL {
+    let directory = root.appendingPathComponent(name, isDirectory: true)
+    for (file, content) in files {
+        let url = directory.appendingPathComponent(file)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(content.utf8).write(to: url)
+    }
+    return directory
+}
+let gradle = "plugins { id 'com.android.application' }"
+let android = try projectFolder("Android 项目", ["build.gradle": gradle])
+let kotlin = try projectFolder("Kotlin", ["settings.gradle.kts": "include(\"app\")", "app/src/main/AndroidManifest.xml": ""])
+let harmony = try projectFolder("鸿蒙", ["build-profile.json5": "{}", "oh-package.json5": "{}"])
+let flutter = try projectFolder("Flutter", ["pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\n",
+                                             "build.gradle": gradle, "lib/main.dart": "void main() {}"])
+let flow = try projectFolder("Flutter Flow", ["pubspec.yaml": "dependencies: {flutter: {sdk: flutter}}"])
+let rn = try projectFolder("RN", ["build.gradle": gradle, "package.json": #"{"dependencies":{"expo":"1"}}"#])
+let uni = try projectFolder("uni", ["build.gradle": gradle, "src/manifest.json": "{}", "src/pages.json": "{}"])
+let dart = try projectFolder("Dart", ["pubspec.yaml": "# sdk: flutter\nname: demo\n"])
+let plain = try projectFolder("Gradle", ["settings.gradle": "include ':core'"])
+let linkedMain = try projectFolder("Linked manifest",
+                                   ["settings.gradle": "include ':app'",
+                                    "app/src/local": ""])
+try FileManager.default.createSymbolicLink(at: linkedMain.appendingPathComponent("app/src/main"),
+                                           withDestinationURL: kotlin.appendingPathComponent("app/src/main"))
+let linkedSource = try projectFolder("Linked source",
+                                     ["build.gradle": gradle])
+try FileManager.default.createSymbolicLink(at: linkedSource.appendingPathComponent("src"),
+                                           withDestinationURL: uni.appendingPathComponent("src"))
+let half = try projectFolder("Half", ["build-profile.json5": "{}"])
+let package = try projectFolder("Example.app", ["build.gradle": gradle])
+let iosItems = ["🍎 新建iOS模拟器"]
+let androidItems = ["📱 新建Android模拟器", "🩺 Android模拟器检测与修复"]
+let harmonyItems = ["🌈 新建鸿蒙模拟器", "🧰 鸿蒙模拟器检测与修复"]
+let platforms: [(URL, [String], [DesktopMenuAction])] = [
+    (android, androidItems, [.createAndroid, .repairAndroid]),
+    (linkedSource, androidItems, [.createAndroid, .repairAndroid]),
+    (kotlin, androidItems, [.createAndroid, .repairAndroid]),
+    (harmony, harmonyItems, [.createHarmony, .repairHarmony]),
+    (flutter, iosItems + [androidItems[0], harmonyItems[0], androidItems[1], harmonyItems[1]], [.createIOS, .createAndroid, .createHarmony, .repairAndroid, .repairHarmony]),
+    (flow, iosItems + [androidItems[0], harmonyItems[0], androidItems[1], harmonyItems[1]], [.createIOS, .createAndroid, .createHarmony, .repairAndroid, .repairHarmony])
+]
+provider.projectLanguage = { "zh-Hans" }
+for (directory, titles, actions) in platforms {
+    finder.selected = [directory]
+    for mask in 0..<64 {
+        enabled = Set(all.enumerated().compactMap { mask & (1 << $0.offset) != 0 ? $0.element : nil })
+        let expectedTitles = zip(titles, actions).compactMap { enabled.contains($1) ? $0 : nil }
+        let items = provider.menu(for: .contextualMenuForItems)?.items ?? []
+        expect(items.map(\.title) == expectedTitles, "project actions filtered in platform order")
+    }
+    let items = provider.menu(for: .contextualMenuForItems)!.items
+    for (item, action) in zip(items, actions) {
+        TestWorkspace.reset()
+        click(item)
+        click(item)
+        expect(TestWorkspace.urls.count == 1, "one-shot project dispatch")
+        let request = DesktopMenuRequest(url: TestWorkspace.urls[0])
+        expect(request?.action == action && request?.menuTitle == item.title, "host receives exact project action and title")
+    }
+    finder.targeted = directory
+    expect(provider.menu(for: .contextualMenuForContainer)?.items.map(\.title) == ["👁️ 显示文件"], "no project shortcuts on folder background")
+    expect(provider.menu(for: .contextualMenuForSidebar) == nil, "no project shortcuts in sidebar")
+}
+for selection in [[], [android, kotlin], [flutter, harmony], [rn], [uni], [dart], [plain], [linkedMain], [half], [package],
+                  [root], [flutter.appendingPathComponent("lib")], [flutter.appendingPathComponent("lib/main.dart")],
+                  [URL(string: "file://example.invalid" + kotlin.path)!]] {
+    finder.selected = selection
+    expect(provider.menu(for: .contextualMenuForItems) == nil, "unrelated selection must not inherit project or desktop actions")
+}
+let alias = root.appendingPathComponent("工程替身")
+try URL.writeBookmarkData(android.bookmarkData(options: .suitableForBookmarkFile), to: alias)
+finder.selected = [alias]
+expect(provider.menu(for: .contextualMenuForItems)?.items.map(\.title) == androidItems, "Finder alias uses actual project")
+TestWorkspace.reset()
+finder.selected = [android]
+let original = provider.menu(for: .contextualMenuForItems)!.items
+finder.selected = [kotlin]
+click(original[0])
+finder.selected = [android]
+enabled = [.createAndroid]
+click(original[1])
+let stale = provider.menu(for: .contextualMenuForItems)!.items[0]
+try Data("plugins {}".utf8).write(to: android.appendingPathComponent("build.gradle"))
+click(stale)
+expect(TestWorkspace.urls.isEmpty, "different selection, disabled leaf or changed project cancels dispatch")
+enabled = Set(all)
+finder.selected = [flutter]
+provider.projectLanguage = { "en" }
+let english = provider.menu(for: .contextualMenuForItems)!.items
+expect(english.first?.title == "🍎 Create iOS simulator", "English project title")
+expect(english.last?.title == "🧰 Check and repair HarmonyOS simulator", "English repair title")
+for raw in ["hidden-files-toggle?project=en", "ios-simulator-create?project=unknown",
+            "android-simulator-repair?project=zh-Hans&cmd=x", "android-simulator-create?project=en#other"] {
+    expect(DesktopMenuRequest(url: URL(string: "jobsdesktoptools://perform/" + raw)!) == nil, "project request whitelist")
+}
 print("PASS: \(checks) desktop menu assertions")
     SWIFT
   end

@@ -247,7 +247,7 @@ class FinderManagerPanelTests < Minitest::Test
   ROOT = File.expand_path('..', File.dirname(__dir__))
 
   def test_failure_links_show_only_the_current_complete_log_in_a_new_terminal_session
-    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     source = source.sub(%r{// MARK: - Entry point.*?// MARK: - Feature catalog}m, '')
     source = source.sub('URL(fileURLWithPath: "/usr/bin/osascript")', 'URL(fileURLWithPath: CommandLine.arguments[2])')
     harness = <<~'SWIFT'
@@ -364,7 +364,7 @@ class FinderManagerPanelTests < Minitest::Test
   end
 
   def test_streaming_worker_status_failures_and_utf8
-    source = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     source = source.sub(%r{// MARK: - Entry point.*?// MARK: - Feature catalog}m, '')
     source = source.sub('process.executableURL = URL(fileURLWithPath: "/bin/zsh")', 'process.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JOBS_TEST_WORKER_SHELL"] ?? "/bin/zsh")')
     harness = <<~'SWIFT'

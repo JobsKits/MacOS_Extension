@@ -294,13 +294,31 @@ private extension DependencyProjectValidator {
         return values.isRegularFile == true && values.isSymbolicLink != true
     }
 
-    func buildArtifactText(_ url: URL, matches pattern: String, stripComments: Bool = false) -> Bool {
-        guard buildArtifactFile(url), var text = try? String(contentsOf: url, encoding: .utf8) else { return false }
-        if stripComments {
-            text = text.replacingOccurrences(of: #"(?s)/\*.*?\*/"#, with: "", options: .regularExpression)
-                .replacingOccurrences(of: #"//[^\n]*"#, with: "", options: .regularExpression)
+    func buildArtifactText(
+        _ url: URL,
+        matches pattern: String
+    ) -> Bool {
+        guard buildArtifactFile(url),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return false
         }
         return text.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    // 与清理脚本一致，跳过注释和普通字符串，只有插件声明可以作为删除依据。
+    static let androidPlugin = try? NSRegularExpression(pattern: #"((?:\bid\s*\(?\s*|\bapply\s*\(?\s*plugin\s*[:=]\s*)["']com\.android\.(?:application|library|test|dynamic-feature|asset-pack)["'])|(?s:/\*.*?(?:\*/|\z))|//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
+
+    func declaresAndroidPlugin(_ url: URL) -> Bool {
+        guard buildArtifactFile(url),
+              let pattern = Self.androidPlugin,
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return false
+        }
+        let range = NSRange(text.startIndex..., in: text)
+        return pattern.matches(in: text,
+                               range: range).contains {
+            $0.range(at: 1).location != NSNotFound
+        }
     }
 
     func buildArtifactChildren(_ url: URL) -> [URL] {
@@ -328,9 +346,14 @@ private extension DependencyProjectValidator {
         var pending = [root]
         while let directory = pending.popLast() {
             if buildArtifactHasAnyFile(directory, gradleFiles) {
-                if buildArtifactFile(directory.appendingPathComponent("src/main/AndroidManifest.xml")) { return true }
-                if gradleFiles.contains(where: { buildArtifactText(directory.appendingPathComponent($0), matches:
-                    #"com\.android\.(application|library|test|dynamic-feature|asset-pack)"#, stripComments: true) }) { return true }
+                if buildArtifactDirectory(directory.appendingPathComponent("src")),
+                   buildArtifactDirectory(directory.appendingPathComponent("src/main")),
+                   buildArtifactFile(directory.appendingPathComponent("src/main/AndroidManifest.xml")) {
+                    return true
+                }
+                if gradleFiles.contains(where: { declaresAndroidPlugin(directory.appendingPathComponent($0)) }) {
+                    return true
+                }
             }
             pending += buildArtifactChildren(directory).filter { child in
                 !excluded.contains(child.lastPathComponent) && !["xcodeproj", "xcworkspace"].contains(child.pathExtension) &&

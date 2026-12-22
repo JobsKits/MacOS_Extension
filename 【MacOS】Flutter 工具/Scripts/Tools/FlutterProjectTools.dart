@@ -899,54 +899,413 @@ void applyEdits(Project p, List<Edit> edits, bool preview, String label) {
   printSuccess('✔ 修复完成。备份与原路径映射：${backup.path}');
 }
 
-void validateCacheTargets(List<String> targets) {
-  // Inspect all targets before deleting any. A linked ancestor can redirect a safe-looking cache path.
-  for (final target in targets) {
-    var current = Directory(target).absolute;
-    while (current.parent.path != current.path) {
-      if (FileSystemEntity.isLinkSync(current.path)) fail('缓存路径包含链接，停止：${current.path}');
-      current = current.parent;
+// 探针和交互共用同一条管道与按键配置，避免 PATH 中的失效 shim 或默认选项改变选择。
+class _MaintenanceMenu {
+  _MaintenanceMenu(this.executable);
+
+  final String executable;
+  static const _backKeys = [
+    'left', 'shift-left', 'alt-left', 'ctrl-left',
+    'alt-shift-left', 'ctrl-shift-left', 'ctrl-alt-left', 'ctrl-alt-shift-left',
+  ];
+  static final _environment = Map.of(Platform.environment)
+    ..removeWhere((name, _) => name.toUpperCase().startsWith('FZF_DEFAULT_'));
+
+  String query = '';
+  int position = 1;
+
+  // 筛选后的序号来自 fzf 自己的匹配结果，避免返回时改选同名命令。
+  Future<void> restorePosition(List<String> rows, String label) async {
+    if (query.isEmpty) return;
+    final matches = await _run(
+      [..._options(), '--filter=$query'],
+      rows,
+      probe: true,
+    );
+    position = matches.lines.skip(1).toList().indexOf(label) + 1;
+    if (position < 1) fail('无法恢复 fzf 的选择位置，未执行。');
+  }
+
+  List<String> _options({bool review = false}) {
+    final instructions = review
+        ? '空格确认执行  ·  回车不执行  ·  ← 返回上一层'
+        : '↑/↓ 选择、回车确认  ·  ← 返回说明';
+    return [
+      '--no-multi', '--sync', '--no-sort', '--layout=reverse',
+      '--height=${review ? 5 : 19}', '--print-query',
+      '--header=$instructions  ·  Esc / Ctrl+C 取消',
+      '--prompt=${review ? '复核' : '维护'} > ',
+      '--expect=${_backKeys.join(',')},enter${review ? ',space' : ''}',
+      '--bind=up:up,down:down,tab:down,shift-tab:up,ctrl-d:abort,'
+          'start:pos(${review ? 1 : position})',
+      if (!terminalColor) '--no-color',
+      if (!review) '--query=$query',
+    ];
+  }
+
+  // 只限制体检耗时，真正的菜单一直等待用户按键。
+  Future<({int code, List<String> lines})> _run(
+    List<String> args,
+    List<String> rows, {
+    bool probe = false,
+  }) async {
+    final process = await Process.start(
+      executable,
+      args,
+      environment: _environment,
+      includeParentEnvironment: false,
+    );
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final done = Future.wait<void>([
+      process.stdout.transform(utf8.decoder).forEach(output.write),
+      if (probe)
+        process.stderr.transform(utf8.decoder).forEach(errors.write)
+      else
+        stderr.addStream(process.stderr),
+      process.exitCode.then<void>((_) {}),
+      () async {
+        if (rows.isNotEmpty) process.stdin.add(utf8.encode('${rows.join('\n')}\n'));
+        await process.stdin.close();
+      }(),
+    ]);
+    try {
+      if (probe) {
+        await done.timeout(const Duration(seconds: 5));
+      } else {
+        await done;
+      }
+    } on TimeoutException {
+      await stopSdkProcessTree(process);
+      rethrow;
     }
+    final code = await process.exitCode;
+    if (probe && code != 0) fail('fzf 体检失败（$code） ${errors.toString().trim()}');
+    return (code: code, lines: const LineSplitter().convert(output.toString()));
+  }
+
+  static Future<_MaintenanceMenu> checked() async {
+    if (!stdin.hasTerminal || !stdout.hasTerminal || !stderr.hasTerminal) {
+      fail('fzf 需要交互终端。只读预览请用 --dry-run。');
+    }
+    final env = Platform.environment;
+    final bin = Platform.isWindows ? 'fzf.exe' : 'fzf';
+    final paths = (env['PATH'] ?? '').split(Platform.isWindows ? ';' : ':');
+    final candidates = <String>{
+      if (env['JOBS_FZF_BIN'] case final String configured when configured.isNotEmpty)
+        configured
+      else ...[
+        for (final path in paths)
+          if (Directory(path).isAbsolute) join(path, bin),
+        if (Platform.isWindows) ...[
+          if (env['LOCALAPPDATA'] case final String local)
+            join(local, 'Microsoft/WinGet/Links/fzf.exe'),
+          join(home, 'scoop/shims/fzf.exe'),
+        ] else ...[
+          '/opt/homebrew/bin/fzf', '/usr/local/bin/fzf', join(home, '.local/bin/fzf'),
+        ],
+      ],
+    };
+    const marker = '__JOBS_FZF_HEALTH__';
+    for (final path in candidates) {
+      if (!File(path).isAbsolute || !file(path)) continue;
+      try {
+        final menu = _MaintenanceMenu(File(path).resolveSymbolicLinksSync());
+        final version = await menu._run(['--version'], [], probe: true);
+        if (!RegExp(r'^\d+\.\d+').hasMatch(version.lines.first)) fail('版本无效');
+        for (final review in [false, true]) {
+          final result = await menu._run(
+            [...menu._options(review: review), '--filter=$marker'],
+            ['排除项', marker],
+            probe: true,
+          );
+          if (result.lines.length != 2 || result.lines.any((line) => line != marker)) {
+            fail('选项或输入输出校验失败');
+          }
+        }
+        return menu;
+      } catch (error) {
+        stderr.writeln('fzf 不可用 ${_pathLabel(path)}（$error）');
+      }
+    }
+    final hint = Platform.isWindows ? 'winget install --id junegunn.fzf' : 'brew install fzf';
+    fail('未找到通过路径、版本和菜单体检的 fzf，请检查 PATH 或通过 $hint 安装。');
+  }
+
+  // 返回键在无匹配时也有效。只有本轮完整候选和指定确认键一起返回才能执行。
+  Future<({bool back, String? choice})> select(
+    List<String> rows, {
+    bool review = false,
+  }) async {
+    final result = await _run(_options(review: review), rows);
+    final lines = result.lines;
+    final key = lines.length >= 2 ? lines[1] : '';
+    if ((result.code == 0 || result.code == 1) && _backKeys.contains(key)) {
+      return (back: true, choice: null);
+    }
+    if (result.code == 1 || result.code == 130 || (review && key == 'enter' && result.code == 0)) {
+      stdout.writeln(result.code == 1 ? '没有匹配项，未执行。' : '已取消，未执行。');
+      return (back: false, choice: null);
+    }
+    if (result.code != 0) fail('fzf 选择失败（${result.code}），未执行。');
+    if (lines.length != 3 || key != (review ? 'space' : 'enter') || !rows.contains(lines.last)) {
+      fail('fzf 按键或结果与本次菜单不符，未执行。');
+    }
+    if (!review) {
+      query = lines.first;
+      position = query.isEmpty ? rows.indexOf(lines.last) + 1 : 1;
+    }
+    return (back: false, choice: lines.last);
   }
 }
 
-Future<void> maintenance(Project p) async {
-  stdout.writeln('Flutter清理维护工具\n项目：${p.root}\nFVM SDK：${p.sdk}');
-  final options = ['刷新依赖（pub get）', '项目清理（clean 后 pub get，保留锁文件）', '升级项目依赖（pub upgrade --major-versions）', '修复 Pub 共享缓存', '清理 Pub 共享下载缓存（保留 FVM 可执行文件）', '清理 Gradle 共享 caches（保留配置与凭据）', '清理当前 FVM SDK 的 bin/cache（影响共用此版本的项目）', if (!Platform.isWindows) '清理本项目 iOS 生成缓存（保留 Podfile.lock / pubspec.lock / ios/Flutter 源文件）'];
-  for (var i = 0; i < options.length; i++) stdout.writeln('${i + 1}、${options[i]}');
-  if (!stdin.hasTerminal) fail('维护需在交互终端选择；没有执行清理。');
-  stdout.write(inputChoicePrompt('输入编号，回车 / q 取消：'));
-  final choice = int.tryParse(stdin.readLineSync() ?? '');
-  if (choice == null) return;
-  if (choice < 1 || choice > options.length) fail('无效编号。');
-  if (choice <= 4) {
-    if (!confirm('将执行：${options[choice - 1]}。回车继续，其它输入取消：')) return;
-    final commands = switch (choice) { 1 => [['pub', 'get']], 2 => [['clean'], ['pub', 'get']], 3 => [['pub', 'upgrade', '--major-versions']], _ => [['pub', 'cache', 'repair']] };
-    for (final args in commands) { final result = await p.flutterRun(args, seconds: 1800); if (result.exitCode != 0) fail('维护失败（${terminalExitCode(result.exitCode, stderr)}），已停止。'); }
+String _pathLabel(String path) {
+  final text = path.replaceAllMapped(
+    RegExp(r'[\x00-\x1f\x7f]'),
+    (m) => '\\x${m[0]!.codeUnitAt(0).toRadixString(16).padLeft(2, '0')}',
+  );
+  return terminalColor ? '\x1b[34;4m$text\x1b[0m' : text;
+}
+
+const _maintenanceCommands = {
+  'maint-get': [['pub', 'get']],
+  'maint-clean': [['clean']],
+  'maint-clean-get': [['clean'], ['pub', 'get']],
+  'maint-upgrade': [['pub', 'upgrade', '--major-versions']],
+  'maint-repair': [['pub', 'cache', 'repair']],
+  // 已由复核页的空格明确授权，关闭 Pub 的第二次 y/n 读取。
+  'maint-global': [['pub', 'cache', 'clean', '--force']],
+};
+
+const _platformNames = {
+  'maint-ios': 'iOS',
+  'maint-android': 'Android',
+  'maint-ohos': '鸿蒙（OpenHarmony）',
+  'maint-web': 'Web',
+  'maint-macos': 'macOS',
+  'maint-windows': 'Windows',
+  'maint-linux': 'Linux',
+};
+
+final _maintenanceLabels = {
+  'maint-get': '刷新依赖（flutter pub get）',
+  'maint-clean': '清理构建产物（flutter clean）',
+  'maint-clean-get': '清理构建产物后拉取依赖（flutter clean → flutter pub get）',
+  'maint-upgrade': '升级项目依赖（pub upgrade --major-versions，会修改依赖约束）',
+  'maint-repair': '修复全局缓存（flutter pub cache repair）',
+  for (final entry in _platformNames.entries)
+    entry.key: '清理 ${entry.value} 构建产物',
+  'maint-pub': '清理 Pub 共享下载缓存（多个项目共用的下载包，保留可执行文件）',
+  'maint-gradle': '清理 Gradle 共享缓存（多个项目共用的构建依赖，保留配置与凭据）',
+  'maint-sdk': Platform.isWindows
+      ? '清理 FVM SDK 共享缓存（同版本项目共用的引擎产物，保留 Dart SDK）'
+      : '清理 FVM SDK 共享缓存（同版本项目共用的 bin/cache，含 Dart SDK）',
+  'maint-global': '清空全局缓存（flutter pub cache clean）',
+};
+
+// 仅选平台专属的生成目录。构建根目录和 .dart_tool 由项目级 clean 处理。
+const _platformCaches = {
+  'iOS': ['build/ios', 'ios/build', 'ios/Pods', 'ios/.symlinks', 'ios/Flutter/ephemeral'],
+  'Android': [
+    'build/app', 'build/android', 'android/build', 'android/.gradle', 'android/.kotlin',
+    'android/.cxx', 'android/app/build', 'android/app/.cxx', 'android/app/.externalNativeBuild',
+  ],
+  '鸿蒙（OpenHarmony）': [
+    'build/ohos', 'ohos/build', 'ohos/.hvigor', 'ohos/.cxx',
+    'ohos/entry/build', 'ohos/entry/.hvigor', 'ohos/entry/.cxx',
+  ],
+  'Web': ['build/web'],
+  'macOS': ['build/macos', 'macos/build', 'macos/Pods', 'macos/Flutter/ephemeral'],
+  'Windows': ['build/windows', 'windows/flutter/ephemeral'],
+  'Linux': ['build/linux', 'linux/flutter/ephemeral'],
+};
+
+List<String> _sharedTargets(Project p, String action) {
+  // Windows 会锁住当前 Dart，不能递归删除正在运行的 SDK。
+  if (action == 'maint-sdk') {
+    return [join(p.sdk, Platform.isWindows ? 'bin/cache/artifacts' : 'bin/cache')];
+  }
+  if (!const {'maint-pub', 'maint-gradle', 'maint-global', 'maint-repair'}.contains(action)) fail('未知的共享缓存。');
+  final env = Platform.environment;
+  final pub = action != 'maint-gradle';
+  if (!Directory(home).isAbsolute || !dir(home)) fail('用户主目录不可用，未清理共享缓存。');
+  final root = pub
+      ? env['PUB_CACHE'] ?? (Platform.isWindows
+          ? join(env['LOCALAPPDATA'] ?? home, 'Pub/Cache')
+          : join(home, '.pub-cache'))
+      : env['GRADLE_USER_HOME'] ?? join(home, '.gradle');
+  final directory = Directory(root);
+  if (!directory.isAbsolute || root.split(RegExp(r'[/\\]')).contains('..') ||
+      (directory.existsSync() && [directory.parent.path, home, p.root, p.sdk].any(
+        (path) => FileSystemEntity.identicalSync(path, root),
+      ))) {
+    fail('共享缓存根目录无效或范围过大：${_pathLabel(root)}');
+  }
+  if (action == 'maint-global' || action == 'maint-repair') {
+    _existingCaches(p, [root]);
+    if (['.git', 'pubspec.yaml', '.fvmrc'].any((name) =>
+        FileSystemEntity.typeSync(join(root, name), followLinks: false) != FileSystemEntityType.notFound)) {
+      fail('Pub 缓存目录包含工程文件，未执行：${_pathLabel(root)}');
+    }
+    return [root];
+  }
+  final names = pub ? ['hosted', 'hosted-hashes', 'git'] : ['caches'];
+  return [for (final name in names) join(root, name)];
+}
+
+// 先校验整批路径，再显示实际存在的目录。复核后只处理用户看到的清单。
+List<String> _existingCaches(Project project, List<String> targets) {
+  final existing = <String>[];
+  for (final path in targets) {
+    var current = Directory(path).absolute;
+    while (current.parent.path != current.path) {
+      final type = FileSystemEntity.typeSync(current.path, followLinks: false);
+      if (type != FileSystemEntityType.notFound && type != FileSystemEntityType.directory) {
+        fail('缓存路径含链接或非目录，已停止：${_pathLabel(current.path)}');
+      }
+      current = current.parent;
+    }
+    if (!dir(path)) continue;
+    // 例如把 PUB_CACHE 误设为工程的父目录时，名为 git 的工程不能成为候选。
+    for (final protected in [project.root, project.sdk, if (dir(home)) home]) {
+      var ancestor = Directory(protected).absolute;
+      while (true) {
+        if (FileSystemEntity.identicalSync(path, ancestor.path)) {
+          fail('缓存范围包含项目、SDK 或用户主目录，已停止：${_pathLabel(path)}');
+        }
+        if (ancestor.parent.path == ancestor.path) break;
+        ancestor = ancestor.parent;
+      }
+    }
+    existing.add(path);
+  }
+  return existing;
+}
+
+// 先做选择，再执行删除。空格也是明确的非空回答，EOF 不得继续。
+bool _handleProjectLock(Project project) {
+  final lock = File(join(project.root, 'pubspec.lock'));
+  final before = FileSystemEntity.typeSync(lock.path, followLinks: false);
+  if (before != FileSystemEntityType.file && before != FileSystemEntityType.notFound) {
+    fail('锁文件不是普通文件，已停止：${_pathLabel(lock.path)}');
+  }
+  final original = lock.statSync();
+  stdout.writeln('项目锁文件：${_pathLabel(lock.path)}');
+  stdout.writeln(inputChoicePrompt('是否删除 pubspec.lock？直接回车保留，输入任意字符（含空格）再回车删除。'));
+  final answer = stdin.readLineSync();
+  if (answer == null || answer.contains('\x1b')) return false;
+  if (Directory(project.root).resolveSymbolicLinksSync() != project.root ||
+      FileSystemEntity.typeSync(lock.path, followLinks: false) != before) {
+    fail('锁文件或项目路径已变化，未执行。');
+  }
+  if (before == FileSystemEntityType.notFound) {
+    stdout.writeln('项目没有 pubspec.lock，无需删除。');
+    return true;
+  }
+  final current = lock.statSync();
+  if (current.changed != original.changed || current.size != original.size ||
+      current.modified != original.modified) {
+    fail('锁文件已变化，未执行。');
+  }
+  if (answer.isEmpty) {
+    stdout.writeln('保留当前项目的 pubspec.lock。');
+    return true;
+  }
+  lock.deleteSync();
+  printSuccess('✔ 已删除当前项目的 pubspec.lock。');
+  return true;
+}
+
+Future<void> maintenance(Project p, {String? requested}) async {
+  if (requested != null && !_maintenanceLabels.containsKey(requested)) fail('未知维护动作。');
+  final menu = await _MaintenanceMenu.checked();
+  final options = _maintenanceLabels.values.toList();
+  while (true) {
+    stdout.writeln('项目：${_pathLabel(p.root)}\nFVM SDK：${_pathLabel(p.sdk)}');
+    var action = requested;
+    if (action == null) {
+      final selected = await menu.select(options);
+      if (selected.back) {
+        printSuccess('Flutter清理维护 · 共享缓存（多个项目共用的下载包或工具文件）会影响其他工程。');
+        if (!confirm('按回车重新进入维护菜单，Ctrl+C 取消。')) return;
+        continue;
+      }
+      if (selected.choice == null) return;
+      action = _maintenanceLabels.keys.elementAt(options.indexOf(selected.choice!));
+    }
+    final label = _maintenanceLabels[action]!;
+    final commands = _maintenanceCommands[action];
+    final targets = <String>[];
+    if (commands == null) {
+      final paths = _platformCaches[_platformNames[action]];
+      targets.addAll(_existingCaches(p, paths == null
+          ? _sharedTargets(p, action)
+          : [for (final path in paths) join(p.root, path)]));
+      if (targets.isEmpty) {
+        stdout.writeln('$label：没有找到可清理的目录。');
+        return;
+      }
+      stdout.writeln('请先关闭相关构建进程。以下目录将直接删除，不经过回收站：');
+      for (final path in targets) {
+        stdout.writeln('  ${_pathLabel(path)}');
+      }
+      if (paths == null) stdout.writeln('共用这些缓存的其他项目可能需要重新下载。');
+      if (action == 'maint-sdk' && !Platform.isWindows) {
+        stdout.writeln('再次进入维护前需要通过 FVM 恢复此版本的 Dart SDK。');
+      }
+    } else {
+      if (action == 'maint-global' || action == 'maint-repair') {
+        final pubRoot = _sharedTargets(p, action).single;
+        stdout.writeln('全局 Pub 缓存（多个项目共用）：${_pathLabel(pubRoot)}');
+        stdout.writeln(action == 'maint-global'
+            ? '将清空该缓存，包括全局激活的工具和下载包。其他项目可能需要重新下载。'
+            : '将重新安装缓存中的依赖，包内手动修改可能被覆盖。');
+      }
+      for (final args in commands) {
+        stdout.writeln('将执行 flutter ${args.join(' ')}');
+      }
+    }
+
+    stdout.writeln(inputChoicePrompt('请核对上述范围，按空格执行，回车取消。'));
+    final review = await menu.select(['确认$label'], review: true);
+    if (review.back) {
+      if (requested != null) {
+        printSuccess('Flutter清理维护 · $label');
+        if (!confirm('按回车重新核对，Ctrl+C 取消。')) return;
+      } else {
+        await menu.restorePosition(options, label);
+      }
+      continue;
+    }
+    if (review.choice == null) return;
+
+    final current = p.reload();
+    if (current.root != p.root || current.sdk != p.sdk || current.pin != p.pin) {
+      fail('项目或 FVM SDK 已更换，请重新选择。');
+    }
+    if (commands != null) {
+      if (action == 'maint-global' || action == 'maint-repair') _sharedTargets(p, action);
+      if ((action == 'maint-global' || action == 'maint-get') && !_handleProjectLock(p)) {
+        stdout.writeln('已取消，未执行。');
+        return;
+      }
+      for (final args in commands) {
+        final result = await p.flutterRun(args, seconds: 1800);
+        if (result.exitCode != 0) {
+          fail('维护失败（${terminalExitCode(result.exitCode, stderr)}），已停止。');
+        }
+      }
+      printSuccess('✔ $label 完成。');
+    } else {
+      if (_existingCaches(p, targets).length != targets.length) fail('清理目标已变化，请重新选择。');
+      for (final path in targets) {
+        if (_existingCaches(p, [path]).isEmpty) fail('清理目标已变化：${_pathLabel(path)}');
+        Directory(path).deleteSync(recursive: true);
+      }
+      printSuccess('✔ 已清理 ${targets.length} 个目录，后续构建可能重新下载。');
+    }
     return;
   }
-  final pubCache = Platform.environment['PUB_CACHE'] ?? (Platform.isWindows ? join(Platform.environment['LOCALAPPDATA'] ?? home, 'Pub/Cache') : join(home, '.pub-cache'));
-  final gradle = Platform.environment['GRADLE_USER_HOME'] ?? join(home, '.gradle');
-  for (final cacheRoot in [pubCache, gradle]) {
-    final absolute = Directory(cacheRoot).absolute.path;
-    if (!File(cacheRoot).isAbsolute || absolute == Directory(absolute).parent.path || absolute == home || absolute == p.root) fail('共享缓存根目录过于宽泛或不是绝对路径：$cacheRoot');
-  }
-  final targets = switch (choice) {
-    5 => [join(pubCache, 'hosted'), join(pubCache, 'hosted-hashes'), join(pubCache, 'git')],
-    6 => [join(gradle, 'caches')],
-    7 => [join(p.sdk, 'bin/cache')],
-    _ => ['ios/Pods', 'ios/.symlinks', 'ios/Flutter/ephemeral', 'build/ios'].map((x) => join(p.root, x)).toList()
-  };
-  validateCacheTargets(targets);
-  stdout.writeln('将删除以下可再生成缓存；请先关闭相关构建进程：');
-  for (final path in targets) stdout.writeln('  $path');
-  if (!confirm('输入 CLEAN 确认；其它输入取消：', word: 'CLEAN')) return;
-  validateCacheTargets(targets);
-  for (final path in targets) {
-    if (FileSystemEntity.isLinkSync(path)) fail('缓存路径是链接，停止：$path');
-    if (dir(path)) Directory(path).deleteSync(recursive: true);
-  }
-  printSuccess('✔ 所选缓存清理完成；后续构建可能重新下载。');
 }
 
 Future<void> main(List<String> args) async {
@@ -969,7 +1328,15 @@ Future<void> main(List<String> args) async {
     switch (args[0]) {
       case 'repair-imports': applyEdits(p, importEdits(p), preview, '修复 Flutter 项目中文路径（Dart URI）');
       case 'repair-namespace': applyEdits(p, namespaceEdits(p), preview, '修复 Flutter 插件 namespace');
-      case 'maintenance': if (!preview) await maintenance(p); else stdout.writeln('清理仅在交互选择并确认后执行。');
+      case 'maintenance':
+        if (!preview) await maintenance(p);
+        else stdout.writeln('清理仅在交互选择并确认后执行。');
+      case final action when _maintenanceLabels.containsKey(action):
+        if (preview) {
+          stdout.writeln('项目：${p.root}\nFVM SDK：${p.sdk}\n计划：${_maintenanceLabels[action]}');
+        } else {
+          await maintenance(p, requested: action);
+        }
       default: fail('未知动作：${args[0]}');
     }
   } catch (e) { stderr.writeln('✖ $e'); exitCode = 1; }

@@ -1164,9 +1164,7 @@ jobs_fzf_bounded_probe() {
 jobs_fzf_probe() {
   local candidate="$1" probe='__JOBS_FZF_HEALTH__' output="" result=0
   local bindings='up:up,down:down,tab:down,shift-tab:up'
-  if [[ -n "${JOBS_FLUTTER_SETUP_EVENTS:-}" && -n "${JOBS_SETUP_TARGETS:-}" ]]; then
-    bindings="start:pos(2),$bindings"
-  fi
+  bindings="start:pos(2),$bindings"
   [[ -n "$candidate" && -x "$candidate" && ! -d "$candidate" ]] || return 1
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
@@ -1214,7 +1212,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -1239,6 +1237,8 @@ jobs_fzf_pick() {
 # 根菜单退回终端，只有用户新按的回车才能重新打开菜单。
 pe_wait_for_menu() {
   local key="" next=""
+  pe_intro_line title "Flutter 工程配置｜$1" >&2
+  pe_intro_line body '按回车重新选择，返回时保留已完成的步骤。Esc 或 Ctrl+C 可取消。' >&2
   print -u2 -r -- "$(jobs_prompt_render '👉 已返回配置终端。按回车重新进入 fzf 菜单，Esc 或 Ctrl+C 取消。')"
   while IFS= read -sk 1 key; do
     case "$key" in
@@ -1258,7 +1258,7 @@ pe_fzf_pick() {
     result=0
     pe_fzf_pick_once "$@" || result=$?
     (( result == 20 )) && [[ "$2" == (force-root|force-setup-root|root) ]] || return "$result"
-    pe_wait_for_menu || return $?
+    pe_wait_for_menu "$1" || return $?
     JOBS_FZF_INITIAL_QUERY=""
   done
 }
@@ -1273,7 +1273,7 @@ pe_fzf_pick_once() {
   for choice in "${choices[@]}"; do
     [[ "$choice" != *$'\n'* && "$choice" != *$'\r'* ]] || { jobs_fzf_note '✖ 候选包含换行，停止以避免错误映射。'; return 1; }
   done
-  local force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
+  local confirm_key='' force=0 confirm_root=0 bindings='up:up,down:down,tab:down,shift-tab:up'
   [[ "$level" != confirm-root ]] || confirm_root=1
   if [[ "$level" == confirm-* ]]; then force=1; level="${level#confirm-}"; JOBS_FZF_QUERY=""; fi
   if [[ "$level" == force-* ]]; then force=1; level="${level#force-}"; fi
@@ -1289,7 +1289,11 @@ pe_fzf_pick_once() {
   else
     menu+=($'B\t← 返回上一层')
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
-    if [[ "${PE_SETUP_MENU:-0}" == 1 && -z "$JOBS_FZF_QUERY" ]]; then
+    if [[ "${JOBS_SDK_CONFIRM_SPACE:-0}" == 1 ]]; then
+      confirm_key=space,
+      header='空格确认安装 / 切换；← 返回上一层；Esc / Ctrl+C 取消'
+    fi
+    if [[ -z "$JOBS_FZF_QUERY" ]]; then
       bindings="start:pos(2),$bindings"
     fi
   fi
@@ -1300,7 +1304,7 @@ pe_fzf_pick_once() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
+      --bind="$bindings" --expect=${confirm_key}left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -1317,6 +1321,7 @@ pe_fzf_pick_once() {
     return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
+  if [[ -n "$confirm_key" && "$key" != space && "$record" == D<->$'\t'* ]]; then return 21; fi
   key="${record%%$'\t'*}"
   [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
@@ -1381,8 +1386,15 @@ pe_select() {
     if [[ -n "${JOBS_FLUTTER_SETUP_EVENTS:-}" && -n "${JOBS_SETUP_TARGETS:-}" && "${3:-root}" == root ]]; then
         level=setup-root
     fi
-    pe_await_input jobs_fzf_menu "$title" "$level" "${rows[@]}" || result=$?
-    (( result != 20 )) || return 10
+    while true; do
+        result=0
+        pe_await_input jobs_fzf_menu "$title" "$level" "${rows[@]}" || result=$?
+        (( result == 20 )) || break
+        # 独立依赖准备没有外层菜单。只重显自述，不重跑工具安装或依赖命令。
+        [[ "${3:-root}" == root && -n "${FD_KIND:-}" ]] && (( $+functions[fd_intro_and_wait] )) || return 10
+        fd_intro_and_wait || return $?
+        JOBS_FZF_SAVED_QUERIES=()
+    done
     (( result == 0 )) || return "$result"
     PE_SELECTION="${JOBS_FZF_SELECTED%%$'\t'*}"
 }

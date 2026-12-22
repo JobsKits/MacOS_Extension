@@ -257,7 +257,7 @@ class IPAResignInstallerIntegrationTests < Minitest::Test
   TITLE = 'IPA 免编译重签'
 
   def test_selector_contains_ipa_resign_once
-    selector = File.read(File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift'))
+    selector = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     options = selector.scan(/FeatureOption\(identifier: "([^"]+)", title: "([^"]+)"(?:, icon: "[^"]+")?\)/)
     assert_equal [[KEY, TITLE]], options.select { |identifier, _| identifier == KEY }
   end

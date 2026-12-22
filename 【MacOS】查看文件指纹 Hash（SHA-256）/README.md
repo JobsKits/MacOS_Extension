@@ -21,7 +21,11 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：36（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 在 [**MacOS**](https://www.apple.com/macos/) 的 [**Finder**](https://support.apple.com/guide/mac-help/welcome/mac) 中选中一个普通文件，右键点击 **“🔎 查看文件指纹 Hash（SHA-256）”**：新开的 Terminal 窗口显示文件路径和 SHA-256，完成后自动将 **64 位小写十六进制纯摘要**复制到系统剪贴板，不带路径或换行。
+
+## 一、<span id="use">使用与边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 例如内容恰好为 `abc` 的文件（无结尾换行）：
 
@@ -33,8 +37,6 @@ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 ```
 
 功能 ID 为 `file-hash`，独立宿主 `JobsFileHasher.app`、扩展 `com.jobs.filehasher.findersync`。可单独安装 / 卸载，或从 [平台总面板](../README.md)选择本项；不依赖其它功能工程。
-
-## 一、<span id="use">使用与边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - 仅文件选中菜单支持一个普通文件；不限制扩展名、文件内容或大小。多选、目录、App 包、符号链接、FIFO 和设备不显示本项；目录背景菜单不显示。
 - 新终端先展示只读用途和剪贴板覆盖说明，然后计算摘要。大文件分块读取，内存不随文件大小增长；计算期间可按 `Ctrl+C` 取消。文件自身不会被执行，不修改内容、可执行位或隔离属性。
@@ -70,11 +72,9 @@ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 | `Shared/` | 普通文件验证、请求编码、宿主身份核对和本地系统 API 工厂 |
 | `JobsFileHasher.xcodeproj/` | 独立宿主 / 扩展与共享 Scheme，无安装登记 Build Phase |
 | `Scripts/` | 随包管理面板、安装 / 卸载与位置事务 |
-| `Tests/` | [文件指纹隔离验证](./Tests/FileHashTests.rb/README.md) |
 
 ```shell
 /bin/zsh ./Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh --help
-ruby ./Tests/FileHashTests.rb/FileHashTests.rb
 ```
 
 隔离验证覆盖空文件、标准 SHA-256、多块二进制、特殊路径、单文件边界、失败不触碰剪贴板、URL 校验、私有载体清理和复制改名后的管理范围；宿主 / 扩展类型检查及工程属性检查通过。临时 DerivedData 中的 Debug 构建产出包含 arm64 / x86_64 的完整宿主和内嵌扩展，Bundle ID、扩展主类及 ad-hoc 深度严格签名验证通过。构建器自动生成的 LaunchServices / PlugInKit 临时路径记录已精确清理并复核恢复为构建前无本功能登记的状态；未启动宿主、未启用 Finder 扩展、未运行 Terminal 或写系统剪贴板。真实右键交互和自动化授权仍需安装后单独验收。

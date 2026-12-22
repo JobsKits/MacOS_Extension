@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：14（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 验证 [**MacOS**](https://www.apple.com/macos/) [**Finder Sync**](https://developer.apple.com/documentation/findersync) 将复制菜单项的 action 发送给扩展 principal 后，能实际进入联合背景菜单的宿主运输。覆盖 JobsFileCreator、JobsDesktopTools、JobsEnvironmentUpdater 和 JobsDiskSpaceInfo，防止仅直接调用协调器的测试掩盖 principal 缺少 selector 的问题。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->

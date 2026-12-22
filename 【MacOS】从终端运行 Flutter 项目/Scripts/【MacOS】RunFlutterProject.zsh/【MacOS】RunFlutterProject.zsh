@@ -308,6 +308,11 @@ jobs_layout_file() {
 jobs_terminal_style_run() {
     # 无法可靠保存原色时，沿用脚本已有的纯文本约定。
     jobs_terminal_style_plain() {
+        # OSC 调色板不可用时保留终端原色，仍允许本次自述和清单使用 ANSI。
+        if [[ -t 1 && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 && -n "$TERM" && "$TERM" != dumb ]] &&
+           (( $(/usr/bin/tput colors 2>/dev/null || echo 0) >= 8 )); then
+            export JOBS_SIM_INTRO_ANSI=1
+        fi
         PLAIN_OUTPUT=1
         NO_COLOR=1
         FORCE_COLOR=0
@@ -804,6 +809,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -2383,8 +2390,8 @@ typeset -a ROWS=() SDK_ARCHIVE_WRITERS=()
 
 intro_line() {
   local role="$1" message="$2" code="0;32"
-  case "$role" in title) code="1;32" ;; success) code="0;32" ;; error) code="0;31" ;; esac
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+  case "$role" in title) code="1;32" ;; success) code="0;32" ;; warning) code="0;33" ;; error) code="0;31" ;; esac
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && ( "$JOBS_SIM_INTRO_ANSI" == 1 || ( -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ) ) && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
     printf '\033[%sm%s\033[0m\n' "$code" "$message" | jobs_url_stream
   else
     print -r -- "$message" | jobs_url_stream
@@ -3416,7 +3423,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -3459,6 +3466,7 @@ jobs_fzf_pick() {
     fi
   else
     menu+=($'B\t← 返回上一层')
+    [[ -n "$JOBS_FZF_QUERY" ]] || bindings="start:pos(2),$bindings"
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
   fi
   for choice in "${choices[@]}"; do
@@ -3751,96 +3759,6 @@ read_simulator_inventory() {
   run_bounded 30 "$LOG_FILE.simulators.json" /usr/bin/xcrun simctl list --json || die 'simctl 不可用，请确认当前开发目录是完整 Xcode，且已接受许可。'
 }
 
-# 只在明确不兼容且用户精确输入 r 后才重选，一路回车不会再反复弹出型号 / 系统列表。
-confirm_simulator_reselection() {
-  local answer=""
-  if IFS= read -r "answer?$(jobs_prompt_render '输入 r 重新选择型号和系统；直接回车或其它输入停止：')" && [[ "$answer" == [rR] ]]; then
-    return 0
-  fi
-  log '➤ 已停止，未重复选择或再次创建模拟器。'
-  return 1
-}
-
-# 与独立初始化脚本同款命名：型号名@时间-进程号；创建前刷新已有设备，撞名追加“ (2)”。
-simulator_name_for() {
-  local type_name="$1" base="" name="" output="$LOG_FILE.devices.json"
-  [[ -n "$type_name" ]] || return 1
-  base="${type_name}@$(/bin/date '+%Y.%m.%d %H:%M:%S')-$$"
-  run_bounded 30 "$output" /usr/bin/xcrun simctl list devices --json || return 1
-  name="$(json_helper unique-name "$output" "$base")" || return 1
-  [[ -n "$name" ]] || return 1
-  REPLY="$name"
-}
-
-# 型号与系统分别列出：先按“有无可搭配系统”推荐型号，再只列匹配该型号的系统。
-create_simulator() {
-  local table="" type_id="" runtime_id="" type_name="" runtime_name="" simulator_name=""
-  local simulator_id="" row="" output="$LOG_FILE.create" create_status=0
-  while true; do
-    table="$(json_helper preferred-types "$LOG_FILE.simulators.json" "$(/usr/bin/uname -m)")" || die '无法解析模拟器型号。'
-    ROWS=("${(@f)table}")
-    [[ -n "$table" ]] || die 'Xcode 没有可用 iPhone 型号。'
-    select_row '选择模拟器设备型号：' 1 || return $?
-    [[ "$REPLY" != __back__ ]] || return 10
-    type_id="$REPLY"
-    type_name=""
-    for row in "${ROWS[@]}"; do
-      if [[ "${row%%$'\t'*}" == "$type_id" ]]; then
-        # 展示列的“（本机无可搭配系统）”标注只用于选择，不进入设备名。
-        type_name="${row#*$'\t'}"
-        type_name="${type_name%%'（本机无可搭配系统）'}"
-        break
-      fi
-    done
-    [[ -n "$type_name" ]] || type_name="$type_id"
-    table="$(json_helper runtimes "$LOG_FILE.simulators.json")" || die '无法解析 iOS Runtime。'
-    [[ -n "$table" ]] || die '没有可用的 iOS Runtime，请在 Xcode → Settings → Components（旧版 Platforms）安装 iOS，再重新运行。'
-    table="$(json_helper compatible-runtimes "$LOG_FILE.simulators.json" "$(/usr/bin/uname -m)" "$type_id")" || die '无法匹配所选型号的 iOS 系统。'
-    ROWS=("${(@f)table}")
-    if [[ -z "$table" ]]; then
-      log '✖ 所选型号没有可搭配的已安装 iOS 系统；请在 Xcode 安装对应 Runtime，或重新选择型号。'
-      confirm_simulator_reselection || return 1
-      continue
-    fi
-    select_row '选择 iOS 系统版本（已按所选型号匹配排序）：' 1 || return $?
-    [[ "$REPLY" != __back__ ]] || continue
-    runtime_id="$REPLY"
-    runtime_name=""
-    for row in "${ROWS[@]}"; do
-      if [[ "${row%%$'\t'*}" == "$runtime_id" ]]; then
-        runtime_name="${row#*$'\t'}"
-        break
-      fi
-    done
-    simulator_name_for "$type_name" || die '无法确认唯一的模拟器名称。'
-    simulator_name="$REPLY"
-    log "将创建模拟器：$type_name / $runtime_name"
-    log "➤ 新名称：$simulator_name"
-    create_status=0
-    run_bounded 45 "$output" /usr/bin/xcrun simctl create "$simulator_name" "$type_id" "$runtime_id" || create_status=$?
-    simulator_id="$(/bin/cat "$output" 2>/dev/null)"
-    if (( create_status == 0 )); then
-      if [[ ! "$simulator_id" =~ '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$' ]]; then
-        log "✖ simctl 没有返回有效 UDID：$output"
-        log '➤ 已停止，未自动重试；请检查 Simulator 设备列表。'
-        return 1
-      fi
-      REPLY="$simulator_id"
-      return 0
-    fi
-    # 只有 Xcode 明确写出 Incompatible device 才算组合不受支持；
-    # 泛化的 Unable to create a device for device type 可能来自权限或状态问题，不自动重选。
-    if (( create_status != 124 )) && [[ "$simulator_id" == *'Incompatible device'* ]]; then
-      log "⚠ 当前型号 / 系统组合不受支持：$simulator_id"
-      log '➤ 未删除任何既有模拟器，设备列表保持不变。'
-      confirm_simulator_reselection || return 1
-      continue
-    fi
-    log "✖ 创建失败（退出码 ${create_status}），未自动重试，未删除任何既有模拟器：$output"
-    return 1
-  done
-}
-
 # Xcode 27 起模拟器界面改名为 DeviceHub.app 并移到 Xcode.app/Contents/Applications；
 # 旧版为 Xcode.app/Contents/Developer/Applications/Simulator.app，两种布局都要认。
 simulator_interface_path() {
@@ -3907,15 +3825,17 @@ select_ios_simulator() {
     simulator_id="$REPLY"
   elif (( ${#ROWS} > 0 )); then
     ROWS+=($'create\t创建新的 iOS 模拟器')
-    select_row '选择 iOS 模拟器：' || return 1
+    select_row '选择 iOS 模拟器：' 1 || return $?
+    [[ "$REPLY" != __back__ ]] || return 10
     simulator_id="$REPLY"
   else
     log 'ℹ 尚无可用 iOS 模拟器，进入内置初始化流程。'
     simulator_id=create
   fi
   if [[ "$simulator_id" == create ]]; then
-    create_simulator || return $?
-    simulator_id="$REPLY"
+    # 兼容入口和设备分组使用同一创建器，按本次回执交接，避免重复启动。
+    run_simulator_creator ios
+    return $?
   fi
   /usr/bin/xcrun simctl boot "$simulator_id" > "$LOG_FILE.boot" 2>&1 || {
     /usr/bin/xcrun simctl list devices booted | /usr/bin/grep -Fq "$simulator_id" || die "模拟器启动失败：$LOG_FILE.boot"
@@ -4019,6 +3939,7 @@ create_android_avd_command() {
 # 型号与系统分层返回，选定系统后补齐组件并创建设备。
 create_android_emulator() {
   local output="$LOG_FILE.android-models" table="" models="" model="" image="" abi="" avd="" row="" avd_home=""
+  local answer="" suggested="" result=0
   local -a packages=()
   [[ -x "$ANDROID_RUN_AVDMANAGER" ]] || { log '⚠ 缺少 avdmanager，请先在 Android Studio 安装 Android SDK Command-line Tools（含可用 Java），再重试。'; return 1; }
   run_bounded 45 "$output" "$ANDROID_RUN_AVDMANAGER" list device || { log "⚠ 读取 Android 型号失败，请检查 Java / Command-line Tools：$output"; return 1; }
@@ -4062,10 +3983,35 @@ create_android_emulator() {
       [[ -f "$ANDROID_RUN_SDK/${(j:/:)${(s:;:)image}}/system.img" ]] || packages+=("$image")
       [[ -x "$ANDROID_RUN_EMULATOR" ]] || packages+=(emulator)
       [[ -x "$ANDROID_RUN_ADB" ]] || packages+=(platform-tools)
-      avd="Jobs_${model}_$(/bin/date '+%Y%m%d_%H%M%S')_$$"
+      suggested="Jobs_${model[1,48]}_$(/bin/date '+%Y%m%d_%H%M%S')_$$"
       avd_home="${ANDROID_AVD_HOME:-${ANDROID_EMULATOR_HOME:-${ANDROID_USER_HOME:-$HOME/.android}}/avd}"
-      log "将新建：$avd / $model / $image"
-      (( ${#packages} == 0 )) || log "下载所需组件：${(j:、:)packages}；目标：$ANDROID_RUN_SDK"
+      while true; do
+        answer=""
+        result=0
+        flutter_read_config_answer "模拟器名（回车使用 $suggested，← 返回系统，Ctrl+C 取消）：" || result=$?
+        (( result != 20 )) || continue 2
+        (( result == 0 )) || return "$result"
+        avd="${answer:-$suggested}"
+        if [[ ! "$avd" =~ '^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$' ]]; then
+          log '⚠ 名称须为 1–80 位字母、数字、下划线、点或连字符，首位须为字母或数字。'
+          continue
+        fi
+        if [[ -e "$avd_home/$avd.ini" || -L "$avd_home/$avd.ini" || -e "$avd_home/$avd.avd" || -L "$avd_home/$avd.avd" ]]; then
+          log '⚠ 已存在同名设备或遗留目录，请换一个名称。'
+          continue
+        fi
+        intro_line title 'Android 模拟器创建清单'
+        intro_line success "机型：$model"
+        intro_line success "系统：$image"
+        intro_line success "模拟器名：$avd"
+        intro_line warning '仅新增并启动，保留已有 AVD。← 返回命名，Esc / Ctrl+C 取消。'
+        (( ${#packages} == 0 )) || intro_line warning "确认后下载所需组件：${(j:、:)packages}；目标：$ANDROID_RUN_SDK"
+        ROWS=($'create\t创建并启动 '"$avd")
+        select_row '确认创建并启动' 1 || return $?
+        [[ "$REPLY" != __back__ ]] || continue
+        [[ "$REPLY" == create ]] || return 1
+        break
+      done
       install_android_packages "${packages[@]}" || return 1
       [[ -x "$ANDROID_RUN_EMULATOR" && -x "$ANDROID_RUN_ADB" && -f "$ANDROID_RUN_SDK/${(j:/:)${(s:;:)image}}/system.img" ]] || { log '✖ Android 组件安装后复检失败，未创建设备。'; return 1; }
       read_android_avds || return 1
@@ -4419,10 +4365,11 @@ choose_device() {
       $'__other__\t其他运行目标（桌面 / Web）'
       $'refresh\t刷新设备')
     result=0
-    select_row '选择 Flutter 运行设备：' || result=$?
+    select_row '选择 Flutter 运行设备：' 1 || result=$?
     case "$result" in 0) ;; 1|130) exit 0 ;; *) return "$result" ;; esac
     result=0
     case "$REPLY" in
+      __back__) show_script_intro_and_wait; continue ;;
       __existing__|refresh) choose_existing_device || result=$? ;;
       __other__) choose_existing_device other || result=$? ;;
       __virtual__)

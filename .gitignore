@@ -1,17 +1,25 @@
-# macOS local files
+# MacOS@Extension 允许提交随工程交付的 .app，忽略本机状态和临时构建产物。
+
+# 各级目录的应用包及其内容都可随源码分发，新功能无需逐个登记。
+# 包内的 Finder 扩展随应用交付，单独构建的 .appex 仍由构建流程生成。
+*.appex/
+!*.app/
+!**/*.app/Contents/PlugIns/*.appex/
+
+# Finder 元数据和系统缓存不属于应用资源。
 .DS_Store
 ._*
 .Spotlight-V100/
 .Trashes/
 .fseventsd/
 
-# Xcode user state
+# Xcode 用户配置和检出状态。
 xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
 *.xccheckout
 
-# Xcode build products and caches
+# 编译目录整体忽略，目录内的临时 .app 不参与提交。
 DerivedData/
 *DerivedData/
 build/
@@ -21,14 +29,12 @@ Build/
 *.ipa
 *.xcarchive/
 *.dSYM/
-*.app/
-*.appex/
 *.swiftmodule/
 *.swiftdoc
 *.swiftsourceinfo
 *.abi.json
 
-# Swift and compiler caches
+# Swift 包管理器和编译器生成的缓存与索引。
 .build/
 .swiftpm/
 ModuleCache.noindex/
@@ -36,83 +42,13 @@ Index.noindex/
 SDKStatCaches.noindex/
 CompilationCache.noindex/
 
-# Repo-local generated output
+# 根工作区只保留说明。功能验证时复制到 work 下的应用包也只留在本机。
 /work/*
 !/work/README.md
 /Jobs*/work/
+**/work/**/*.app/
 
-# Reviewable GUI launchers are source bundles, not Xcode build output.
-!/【MacOS】新建 Android 模拟器/【MacOS】管理Android模拟器Finder扩展.app/
-!/【MacOS】新建 Android 模拟器/【MacOS】管理Android模拟器Finder扩展.app/**
-!/【MacOS】Android 模拟器检测与修复/【MacOS】管理Android模拟器检测修复Finder扩展.app/
-!/【MacOS】Android 模拟器检测与修复/【MacOS】管理Android模拟器检测修复Finder扩展.app/**
-!/【MacOS】用 Android Studio 打开项目/【MacOS】管理用AndroidStudio打开Finder扩展.app/
-!/【MacOS】用 Android Studio 打开项目/【MacOS】管理用AndroidStudio打开Finder扩展.app/**
-!/【MacOS】桌面模拟器与文件显示工具/【MacOS】管理桌面工具Finder扩展.app/
-!/【MacOS】桌面模拟器与文件显示工具/【MacOS】管理桌面工具Finder扩展.app/**
-!/【MacOS】新建文件/【MacOS】管理新建文件Finder扩展.app/
-!/【MacOS】新建文件/【MacOS】管理新建文件Finder扩展.app/**
-!/【MacOS】隐藏 ／ 显示所选项目/【MacOS】管理所选项目隐藏显示Finder扩展.app/
-!/【MacOS】隐藏 ／ 显示所选项目/【MacOS】管理所选项目隐藏显示Finder扩展.app/**
-!/【MacOS】Flutter 自动化生产代码/【MacOS】管理Flutter自动化生产代码Finder扩展.app/
-!/【MacOS】Flutter 自动化生产代码/【MacOS】管理Flutter自动化生产代码Finder扩展.app/**
-!/【MacOS】提取 Flutter Pub 依赖/【MacOS】管理Flutter依赖提取Finder扩展.app/
-!/【MacOS】提取 Flutter Pub 依赖/【MacOS】管理Flutter依赖提取Finder扩展.app/**
-!/【MacOS】Flutter 项目体检/【MacOS】管理Flutter项目体检Finder扩展.app/
-!/【MacOS】Flutter 项目体检/【MacOS】管理Flutter项目体检Finder扩展.app/**
-!/【MacOS】Flutter打包/【MacOS】管理Flutter打包Finder扩展.app/
-!/【MacOS】Flutter打包/【MacOS】管理Flutter打包Finder扩展.app/**
-!/【MacOS】从终端运行 Flutter 项目/【MacOS】管理Flutter运行Finder扩展.app/
-!/【MacOS】从终端运行 Flutter 项目/【MacOS】管理Flutter运行Finder扩展.app/**
-!/【MacOS】查看当前Flutter项目工程的SDK版本/【MacOS】管理FlutterSDK版本查看Finder扩展.app/
-!/【MacOS】查看当前Flutter项目工程的SDK版本/【MacOS】管理FlutterSDK版本查看Finder扩展.app/**
-!/【MacOS】Flutter 工具/【MacOS】管理Flutter开发辅助工具Finder扩展.app/
-!/【MacOS】Flutter 工具/【MacOS】管理Flutter开发辅助工具Finder扩展.app/**
-!/【MacOS】安装／切换Flutter SDK/【MacOS】管理Flutter版本管理Finder扩展.app/
-!/【MacOS】安装／切换Flutter SDK/【MacOS】管理Flutter版本管理Finder扩展.app/**
-!/【MacOS】配置 Git 动态代理/【MacOS】管理Git动态代理Finder扩展.app/
-!/【MacOS】配置 Git 动态代理/【MacOS】管理Git动态代理Finder扩展.app/**
-!/【MacOS】拉取 Git 到最新/【MacOS】管理Git拉取Finder扩展.app/
-!/【MacOS】拉取 Git 到最新/【MacOS】管理Git拉取Finder扩展.app/**
-!/【MacOS】复制 Git 远程地址/【MacOS】管理复制Git远程地址Finder扩展.app/
-!/【MacOS】复制 Git 远程地址/【MacOS】管理复制Git远程地址Finder扩展.app/**
-!/【MacOS】打开 Git 远程地址/【MacOS】管理打开Git远程地址Finder扩展.app/
-!/【MacOS】打开 Git 远程地址/【MacOS】管理打开Git远程地址Finder扩展.app/**
-!/【MacOS】Git 提交回退/【MacOS】管理Git提交回退Finder扩展.app/
-!/【MacOS】Git 提交回退/【MacOS】管理Git提交回退Finder扩展.app/**
-!/【MacOS】新建 Harmony 模拟器/【MacOS】管理鸿蒙模拟器Finder扩展.app/
-!/【MacOS】新建 Harmony 模拟器/【MacOS】管理鸿蒙模拟器Finder扩展.app/**
-!/【MacOS】Harmony 模拟器检测与修复/【MacOS】管理Harmony模拟器检测修复Finder扩展.app/
-!/【MacOS】Harmony 模拟器检测与修复/【MacOS】管理Harmony模拟器检测修复Finder扩展.app/**
-!/【MacOS】显示 ／ 隐藏文件/【MacOS】管理显示隐藏文件Finder扩展.app/
-!/【MacOS】显示 ／ 隐藏文件/【MacOS】管理显示隐藏文件Finder扩展.app/**
-!/【MacOS】新建 iOS 模拟器/【MacOS】管理iOS模拟器Finder扩展.app/
-!/【MacOS】新建 iOS 模拟器/【MacOS】管理iOS模拟器Finder扩展.app/**
-!/【MacOS】iOS 开发辅助工具/【MacOS】管理iOS辅助工具Finder扩展.app/
-!/【MacOS】iOS 开发辅助工具/【MacOS】管理iOS辅助工具Finder扩展.app/**
-!/【MacOS】IPA 免编译重签/【MacOS】管理IPA免编译重签Finder扩展.app/
-!/【MacOS】IPA 免编译重签/【MacOS】管理IPA免编译重签Finder扩展.app/**
-!/【MacOS】复制绝对路径/【MacOS】管理复制绝对路径Finder扩展.app/
-!/【MacOS】复制绝对路径/【MacOS】管理复制绝对路径Finder扩展.app/**
-!/【MacOS】IDE 项目工具 ／ Git操作/【MacOS】管理项目工具Finder扩展.app/
-!/【MacOS】IDE 项目工具 ／ Git操作/【MacOS】管理项目工具Finder扩展.app/**
-!/【MacOS】移除执行权限（chmod -x）/【MacOS】管理解除运行授权Finder扩展.app/
-!/【MacOS】移除执行权限（chmod -x）/【MacOS】管理解除运行授权Finder扩展.app/**
-!/【MacOS】授予执行权限（chmod +x）/【MacOS】管理运行授权Finder扩展.app/
-!/【MacOS】授予执行权限（chmod +x）/【MacOS】管理运行授权Finder扩展.app/**
-!/【MacOS】用终端打开/【MacOS】管理用终端打开Finder扩展.app/
-!/【MacOS】用终端打开/【MacOS】管理用终端打开Finder扩展.app/**
-!/【MacOS】用 VSCode 打开项目/【MacOS】管理用VSCode打开Finder扩展.app/
-!/【MacOS】用 VSCode 打开项目/【MacOS】管理用VSCode打开Finder扩展.app/**
-!/【MacOS】用 Xcode 打开项目/【MacOS】管理用Xcode打开Finder扩展.app/
-!/【MacOS】用 Xcode 打开项目/【MacOS】管理用Xcode打开Finder扩展.app/**
-!/【MacOS】🧩管理Finder扩展.app/
-!/【MacOS】🧩管理Finder扩展.app/**
-
-!/【MacOS】磁盘空间总览（附：磁盘清理）/【MacOS】管理磁盘空间Finder扩展.app/
-!/【MacOS】磁盘空间总览（附：磁盘清理）/【MacOS】管理磁盘空间Finder扩展.app/**
-
-# Feature-local caches migrated from the former child ignore files.
+# 各功能已有的工作目录和 Flutter 版本缓存。
 /【MacOS】用 Android Studio 打开项目/**/work/
 /【MacOS】安装／切换Flutter SDK/**/work/
 /【MacOS】用 Xcode 打开项目/**/work/
@@ -121,23 +57,8 @@ CompilationCache.noindex/
 /【MacOS】从终端运行 Flutter 项目/**/work/
 /【MacOS】用 VSCode 打开项目/**/work/
 /【MacOS】从终端运行 Flutter 项目/**/.fvm/
-
-# Preserve the former child rules' precedence over launcher exceptions.
-/【MacOS】用 Android Studio 打开项目/**/*.app/
-/【MacOS】安装／切换Flutter SDK/**/*.app/
-/【MacOS】用 Xcode 打开项目/**/*.app/
-/【MacOS】Git 提交回退/**/*.app/
-/【MacOS】拉取 Git 到最新/**/*.app/
-/【MacOS】用 VSCode 打开项目/**/*.app/
-
-!/【MacOS】发送到外部磁盘或网络卷/【MacOS】管理发送到Finder扩展.app/
-!/【MacOS】发送到外部磁盘或网络卷/【MacOS】管理发送到Finder扩展.app/**
-
-!/【MacOS】永久删除所选项目/【MacOS】管理永久删除所选项目Finder扩展.app/
-!/【MacOS】永久删除所选项目/【MacOS】管理永久删除所选项目Finder扩展.app/**
-
-!/【MacOS】导出 Mermaid 图/【MacOS】管理Mermaid导出Finder扩展.app/
-!/【MacOS】导出 Mermaid 图/【MacOS】管理Mermaid导出Finder扩展.app/**
-
-!/【MacOS】打开 README.md/【MacOS】管理打开README文档Finder扩展.app/
-!/【MacOS】打开 README.md/【MacOS】管理打开README文档Finder扩展.app/**
+/【MacOS】新建Git本地仓并同步/work/
+/【MacOS】仅创建GitHub远程仓库/work/
+/【MacOS】创建GitHub仓库并同步/work/
+/【MacOS】配置 Git 过滤器/work/
+/【MacOS】编程语言开发辅助工具/work/

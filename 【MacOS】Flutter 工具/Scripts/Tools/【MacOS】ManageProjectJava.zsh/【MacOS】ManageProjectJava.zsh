@@ -401,7 +401,7 @@ jobs_sdk_stop_tree() {
 }
 # 状态写标准错误，机器可读的标准输出不混入重试提示。
 jobs_sdk_retry_note() {
-    print -u2 -r -- "$2"
+    print -r -- "$2" | jobs_url_stream >&2
     [[ -z "$1" ]] || print -r -- "$2" >> "$1"
 }
 # 本地确定错误应明确失败；下载超时、断流和未知获取失败则继续，无次数/总时长上限。
@@ -959,7 +959,7 @@ pj_bind_project_java() {
     pj_discover_jdks
     pj_resolve_config || { pj_log "✖ 项目 Java 声明 ${PJ_CONFIG} 无法解析到可用 JDK；请先使用“安装/切换Java环境”菜单。"; return 1; }
     chosen_home="$PJ_JAVA_HOME"
-    if [[ "$chosen_home" == *[\"\\\$\`]* ]] || ! print -rn -- "$chosen_home" | /usr/bin/perl -0777 -e 'local $/; $_=<>; exit /[\x00-\x1f\x7f]/ ? 1 : 0'; then
+    if [[ "$chosen_home" == *[\"\\\$\`]* ]] || ! print -rn -- "$chosen_home" | /usr/bin/perl -0777 -e 'local $/; $_=<>; exit(/[\x00-\x1f\x7f]/ ? 1 : 0)'; then
         pj_log '✖ JDK 真实路径含引号、反斜杠、美元符、反引号或控制字符，无法兼容各代 Gradle wrapper；请将 JDK 安装到常规目录后重新选择。项目目录仍可包含特殊字符。'
         return 1
     fi

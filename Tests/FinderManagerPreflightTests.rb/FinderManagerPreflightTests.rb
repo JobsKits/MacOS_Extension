@@ -377,6 +377,24 @@ class FinderManagerPreflightTests < Minitest::Test
     refute_includes errors, 'blocked unexpected system operation'
   end
 
+  def test_independent_cleanup_uses_private_log_and_has_no_refresh_dependencies
+    output, errors, status = run_fixture('path_copier', available: [], action: 'cleanup', environment: { 'JOBS_TEST_MISSING_COMMAND' => 'killall' }, checks: <<~'ZSH')
+      TMPDIR="$WORKSPACE_DIR"
+      for turn in 1 2; do
+        show_script_intro_and_wait --action cleanup --non-interactive --features path_copier --install-location applications
+        check_environment || exit 11
+        init_runtime
+        [[ "$LOG_FILE" == "$WORKSPACE_DIR"/JobsFinderLog.*/"【MacOS】🧩管理Finder扩展.log" && "$LOG_FILE" != "$prior" ]] || exit 12
+        [[ "$MANAGER_CONTROL_DIRECTORY" == "$WORKSPACE_DIR"/JobsFinderControl.* ]] || exit 13
+        grep -q '核心用途：清除' "$LOG_FILE" || exit 14
+        [[ "$(<"$LOG_FILE")" != *$'\e'* ]] || exit 15
+        prior="$LOG_FILE"
+      done
+    ZSH
+    assert status.success?, output + errors
+    refute_includes output, '安装成功后清理本轮产物'
+  end
+
   private
 
   def run_fixture(selection, available:, action: 'install', environment: {}, checks: nil)

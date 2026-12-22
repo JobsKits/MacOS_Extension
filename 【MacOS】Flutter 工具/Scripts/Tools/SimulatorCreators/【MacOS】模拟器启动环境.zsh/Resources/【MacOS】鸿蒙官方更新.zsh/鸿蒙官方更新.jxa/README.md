@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：11（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供同包 Shell 调用的 JXA / Objective-C 桥接辅助程序，按既有操作参数读取和验证结构化数据，输出原有机器协议。它不是交互式用户入口；不加入自述、确认、终端配色或 URL 展示控制码。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->

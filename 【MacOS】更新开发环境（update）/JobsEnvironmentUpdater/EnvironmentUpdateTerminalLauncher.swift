@@ -67,7 +67,8 @@ enum EnvironmentUpdateTerminalLauncher {
             /usr/bin/env -u JOBS_MAC_ENV_SOURCE_MODE -u JOBS_MAC_ENV_SKIP_README LC_ALL=en_US.UTF-8 /bin/zsh \(shellQuote(snapshot.path))
             jobs_environment_update_result=$?
             if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" &&
-                  "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
+                  "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] &&
+                ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE '^(SOURCETREE|SOURCE_TREE)' >/dev/null; then
                 jobs_exit_color=31
                 (( jobs_environment_update_result != 0 )) || jobs_exit_color=32
                 printf '更新进程退出码：\\033[1;%sm%s\\033[0m\\n' "$jobs_exit_color" "$jobs_environment_update_result"

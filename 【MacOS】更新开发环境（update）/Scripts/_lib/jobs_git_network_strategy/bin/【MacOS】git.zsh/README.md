@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：10（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 Jobs Git 网络策略的唯一完整实现。HTTP(S) 网络操作先尊重显式代理及空值，再按配置短探测直连或当前系统代理。单目标 `push` 暂无可用线路时默认等待恢复，选定线路后才执行 Git 一次。可取消任务或按 `Ctrl+C` 停止，也可为单次命令设置 `JOBS_GIT_PUSH_WAIT_FOR_NETWORK=0` 快速失败。普通本地、SSH、帮助和不明确形式沿用原生透传协议。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、入口与依赖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->

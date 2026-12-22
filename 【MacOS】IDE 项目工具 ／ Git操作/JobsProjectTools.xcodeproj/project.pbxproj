@@ -24,6 +24,7 @@
 		01B000000000000000000023 /* GitProxyTerminalLauncher.swift */ = {isa = PBXBuildFile; fileRef = 01A000000000000000000023 /* GitProxyTerminalLauncher.swift */; };
 		01B000000000000000000025 /* TerminalOpener.swift */ = {isa = PBXBuildFile; fileRef = 01A000000000000000000025 /* TerminalOpener.swift */; };
 		01B000000000000000000026 /* DependencyProjectValidator.swift */ = {isa = PBXBuildFile; fileRef = 01A000000000000000000026 /* DependencyProjectValidator.swift */; };
+		01B000000000000000000034 /* GitPushTerminal.swift */ = {isa = PBXBuildFile; fileRef = 01A000000000000000000034 /* GitPushTerminal.swift */; };
 		01B000000000000000000027 /* GitRollbackTerminalLauncher.swift */ = {isa = PBXBuildFile; fileRef = 01A000000000000000000027 /* GitRollbackTerminalLauncher.swift */; };
 		01B000000000000000000028 /* GitRollbackMenuContext.swift */ = {isa = PBXBuildFile; fileRef = 01A000000000000000000028 /* GitRollbackMenuContext.swift */; };
 		01B000000000000000000030 /* SourcetreeApplication.swift */ = {isa = PBXBuildFile; fileRef = 01A000000000000000000030 /* SourcetreeApplication.swift */; };
@@ -80,8 +81,10 @@
 		01A000000000000000000024 /* ConfigureGitDynamicProxy.command */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "../【MacOS】配置 Git 动态代理/Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command"; sourceTree = SOURCE_ROOT; };
 		01A000000000000000000025 /* TerminalOpener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../【MacOS】用终端打开/JobsTerminalFinderSync/TerminalOpener.swift"; sourceTree = SOURCE_ROOT; };
 		01A000000000000000000026 /* DependencyProjectValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../【MacOS】用终端打开/JobsTerminalShared/DependencyProjectValidator.swift"; sourceTree = SOURCE_ROOT; };
+		01A000000000000000000034 /* GitPushTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../【MacOS】仅push/JobsGitPusher/GitPushTerminal/GitPushTerminal.swift"; sourceTree = SOURCE_ROOT; };
 		01A000000000000000000027 /* GitRollbackTerminalLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../【MacOS】Git 提交回退/JobsGitRollback/GitRollbackTerminalLauncher/GitRollbackTerminalLauncher.swift"; sourceTree = SOURCE_ROOT; };
 		01A000000000000000000028 /* GitRollbackMenuContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../【MacOS】Git 提交回退/JobsGitRollbackShared/GitRollbackMenuContext/GitRollbackMenuContext.swift"; sourceTree = SOURCE_ROOT; };
+		01A000000000000000000035 /* PushGitRepository.zsh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "../【MacOS】仅push/Scripts/【MacOS】PushGitRepository.zsh/【MacOS】PushGitRepository.zsh"; sourceTree = SOURCE_ROOT; };
 		01A000000000000000000029 /* RollbackGitRepository.zsh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "../【MacOS】Git 提交回退/Scripts/【MacOS】RollbackGitRepository.zsh/【MacOS】RollbackGitRepository.zsh"; sourceTree = SOURCE_ROOT; };
 		01A000000000000000000030 /* SourcetreeApplication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/SourcetreeApplication.swift"; sourceTree = SOURCE_ROOT; };
 		01A000000000000000000031 /* SourcetreeProjectOpener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourcetreeProjectOpener.swift; sourceTree = "<group>"; };
@@ -125,8 +128,10 @@
 				01A000000000000000000024 /* ConfigureGitDynamicProxy.command */,
 				01A000000000000000000025 /* TerminalOpener.swift */,
 				01A000000000000000000026 /* DependencyProjectValidator.swift */,
+				01A000000000000000000034 /* GitPushTerminal.swift */,
 				01A000000000000000000027 /* GitRollbackTerminalLauncher.swift */,
 				01A000000000000000000028 /* GitRollbackMenuContext.swift */,
+				01A000000000000000000035 /* PushGitRepository.zsh */,
 				01A000000000000000000029 /* RollbackGitRepository.zsh */,
 				01A000000000000000000030 /* SourcetreeApplication.swift */,
 				01G000000000000000000013 /* Frameworks */,
@@ -262,17 +267,19 @@
 			inputPaths = (
 				"$(SRCROOT)/../【MacOS】配置 Git 动态代理/Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command",
 				"$(SRCROOT)/../【MacOS】拉取 Git 到最新/Scripts/【MacOS】PullGitRepository.zsh/【MacOS】PullGitRepository.zsh",
+				"$(SRCROOT)/../【MacOS】仅push/Scripts/【MacOS】PushGitRepository.zsh/【MacOS】PushGitRepository.zsh",
 				"$(SRCROOT)/../【MacOS】Git 提交回退/Scripts/【MacOS】RollbackGitRepository.zsh/【MacOS】RollbackGitRepository.zsh",
 			);
 			name = "Preserve Script Resource Names";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ConfigureGitDynamicProxy.command",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/PullGitRepository.zsh",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/PushGitRepository.zsh",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/RollbackGitRepository.zsh",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/zsh;
-			shellScript = "# shell: zsh\nset -eu\n# 源码包装可独立整理；Bundle 保持既有资源路径，不携带新包装 README。\ncopy_jobs_source_resource() {\n  local source=\"$1\" destination=\"$2\"\n  [[ -f \"$source\" && ! -L \"$source\" && ! -L \"$destination\" ]] || { print -u2 -r -- \"资源缺失或为链接：$source -> $destination\"; return 1; }\n  /bin/mkdir -p -- \"${destination:h}\" || return $?\n  /bin/cp -p -- \"$source\" \"$destination\"\n}\nmain() {\n  copy_jobs_source_resource \"${SRCROOT}/../【MacOS】配置 Git 动态代理/Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ConfigureGitDynamicProxy.command\" # 保留既有资源名。\n  copy_jobs_source_resource \"${SRCROOT}/../【MacOS】拉取 Git 到最新/Scripts/【MacOS】PullGitRepository.zsh/【MacOS】PullGitRepository.zsh\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PullGitRepository.zsh\" # 保留既有资源名。\n  copy_jobs_source_resource \"${SRCROOT}/../【MacOS】Git 提交回退/Scripts/【MacOS】RollbackGitRepository.zsh/【MacOS】RollbackGitRepository.zsh\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RollbackGitRepository.zsh\" # 保留既有资源名。\n}\nmain \"$@\"\n";
+			shellScript = "# shell: zsh\nset -eu\n# 源码包装可独立整理；Bundle 保持既有资源路径，不携带新包装 README。\ncopy_jobs_source_resource() {\n  local source=\"$1\" destination=\"$2\"\n  [[ -f \"$source\" && ! -L \"$source\" && ! -L \"$destination\" ]] || { print -u2 -r -- \"资源缺失或为链接：$source -> $destination\"; return 1; }\n  /bin/mkdir -p -- \"${destination:h}\" || return $?\n  /bin/cp -p -- \"$source\" \"$destination\"\n}\nmain() {\n  copy_jobs_source_resource \"${SRCROOT}/../【MacOS】配置 Git 动态代理/Scripts/【MacOS】ConfigureGitDynamicProxy.command/【MacOS】ConfigureGitDynamicProxy.command\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ConfigureGitDynamicProxy.command\" # 保留既有资源名。\n  copy_jobs_source_resource \"${SRCROOT}/../【MacOS】拉取 Git 到最新/Scripts/【MacOS】PullGitRepository.zsh/【MacOS】PullGitRepository.zsh\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PullGitRepository.zsh\" # 保留既有资源名。\n  copy_jobs_source_resource \"${SRCROOT}/../【MacOS】仅push/Scripts/【MacOS】PushGitRepository.zsh/【MacOS】PushGitRepository.zsh\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PushGitRepository.zsh\" # 保留既有资源名。\n  copy_jobs_source_resource \"${SRCROOT}/../【MacOS】Git 提交回退/Scripts/【MacOS】RollbackGitRepository.zsh/【MacOS】RollbackGitRepository.zsh\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RollbackGitRepository.zsh\" # 保留既有资源名。\n}\nmain \"$@\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -301,6 +308,7 @@
 				01B000000000000000000018 /* GitRemoteResolver.swift in Sources */,
 				01B000000000000000000033 /* GitRemoteBrowserOpener.swift */,
 				01B000000000000000000019 /* GitPullTerminalLauncher.swift */,
+				01B000000000000000000034 /* GitPushTerminal.swift */,
 				01B000000000000000000027 /* GitRollbackTerminalLauncher.swift */,
 				01B000000000000000000021 /* ProjectOpener.swift in Sources */,
 				01B000000000000000000026 /* DependencyProjectValidator.swift */,

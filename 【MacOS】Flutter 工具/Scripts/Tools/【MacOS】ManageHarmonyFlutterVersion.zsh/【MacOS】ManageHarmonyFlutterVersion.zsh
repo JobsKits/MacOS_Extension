@@ -807,6 +807,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -3251,7 +3253,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='start:pos(2),up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 # 从当前进程和常见安装位置复用真正健康的 fzf，不重复安装。
@@ -3294,7 +3296,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -3336,6 +3338,7 @@ jobs_fzf_pick() {
     fi
   else
     menu+=($'B\t← 返回上一层')
+    [[ -n "$JOBS_FZF_QUERY" ]] || bindings="start:pos(2),$bindings"
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
   fi
   for choice in "${choices[@]}"; do
@@ -3412,7 +3415,14 @@ fh_choose() {
         row="$candidate"
         fh_log "➤ 自动选择清单内最新正式版本：${row%%$'\t'*}；发布项目前先用候选 SDK 实际版本核验 Dart／Flutter 约束。"
     else
-        jobs_fzf_menu '鸿蒙 SDK（正式稳定 tag 在前）' root "${FH_ROWS[@]}" || return $?
+        local result=0
+        while true; do
+            result=0
+            jobs_fzf_menu '鸿蒙 SDK（正式稳定 tag 在前）' child "${FH_ROWS[@]}" || result=$?
+            (( result == 20 )) || break
+            fh_present_intro || return $?
+        done
+        (( result == 0 )) || return "$result"
         row="$JOBS_FZF_SELECTED"
     fi
     (( ${FH_ROWS[(Ie)$row]} > 0 )) || { fh_error '选择结果不在本次可信清单内。'; return 1; }

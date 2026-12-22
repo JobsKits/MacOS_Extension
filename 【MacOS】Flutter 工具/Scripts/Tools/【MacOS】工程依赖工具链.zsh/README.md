@@ -16,6 +16,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供 [分层依赖内核](../【MacOS】ProjectDependencies.zsh/【MacOS】ProjectDependencies.zsh) 加载的函数模块，服务一键配置和独立依赖入口；不直接运行，加载时不执行安装。上级入口见 [Tools 说明](../README.md)。
 
 在一键配置窗口中等待用户操作时暂停计时，选择完成后继续。

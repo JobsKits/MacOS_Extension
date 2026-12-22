@@ -22,6 +22,8 @@
 	<string>1</string>
 	<key>JobsOrderedFinderMenuVersion</key>
 	<integer>1</integer>
+	<key>JobsProjectSimulatorTitles</key>
+	<true/>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

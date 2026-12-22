@@ -74,7 +74,14 @@ ios_choose() {
     0) ;;
     1) return 21 ;;
     129|130|143) return 130 ;;
-    *) print -u2 -r -- "✖ fzf 选择失败，退出码 $code。"; return "$code" ;;
+    *)
+      if [[ -t 2 && -n ${TERM:-} && $TERM != dumb && -z ${NO_COLOR+x} && ${PLAIN_OUTPUT:-0} != 1 && ${IS_SOURCETREE_RUNTIME:-0} != 1 ]] &&
+          ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE '^(SOURCETREE|SOURCE_TREE)' >/dev/null; then
+        printf '✖ fzf 选择失败，退出码 \033[1;31m%s\033[0m。\n' "$code" >&2
+      else
+        print -u2 -r -- "✖ fzf 选择失败，退出码 $code。"
+      fi
+      return "$code" ;;
   esac
   index="${record%%$'\t'*}"
   if [[ "$index" != <-> ]] || (( index < 1 || index > ${#choices} )) || [[ "$record" != "$index"$'\t'"${choices[index]}" ]]; then

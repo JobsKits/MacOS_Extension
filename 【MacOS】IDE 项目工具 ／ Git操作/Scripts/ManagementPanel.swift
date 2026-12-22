@@ -30,6 +30,7 @@ struct FeatureOption {
         FeatureOption(identifier: "vscode_opener", title: "用 VSCode 打开项目"),
         FeatureOption(identifier: "xcode_opener", title: "用 Xcode 打开项目"),
         FeatureOption(identifier: "git-pull", title: "拉取 Git 到最新"),
+        FeatureOption(identifier: "git-push", title: "⏫ 仅push"),
         FeatureOption(identifier: "git-rollback", title: "Git 提交回退"),
         FeatureOption(identifier: "git_remote", title: "打开 Git 远程地址"),
         FeatureOption(identifier: "git_remote_copier", title: "复制 Git 远程地址"),
@@ -157,7 +158,7 @@ struct FeatureGroup {
             "android_studio_opener", "vscode_opener", "xcode_opener"
         ]),
         FeatureGroup(identifier: "git", title: "Git 工具", identifiers: [
-            "git-pull", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"
+            "git-pull", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure", "git_empty_commit_push"
         ]),
         FeatureGroup(identifier: "general", title: "文件与通用工具", identifiers: [
             "path_copier", "command-shortcut-create", "file-create", "file-hash", "file-visibility", "send-to", "disk-space-info", "environment-update", "run-authorize", "run-revoke", "hidden-files-toggle", "terminal_open", "file_content", "file_merge", "file_split",
@@ -3293,6 +3294,7 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "VSCode ནང་ལས་གཞི་ཁ་ཕྱེ།",
         "Open project in Xcode": "Xcode ནང་ལས་གཞི་ཁ་ཕྱེ།",
         "Pull latest Git changes": "Git གི་གསར་ཤོས་འགྱུར་བ་ལེན།",
+        "Push only": "འབུལ་བ་ཁོ་ན།",
         "Roll back Git commit": "Git འབུལ་བ་ཕྱིར་ལོག",
         "Open Git remote URL": "Git ཐག་རིང་མཛོད་ཀྱི་དྲ་གནས་ཁ་ཕྱེ།",
         "Copy Git remote URL": "Git ཐག་རིང་མཛོད་ཀྱི་དྲ་གནས་འདྲ་བཤུས།",
@@ -3674,6 +3676,7 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "VSCode でプロジェクトを開く",
         "Open project in Xcode": "Xcode でプロジェクトを開く",
         "Pull latest Git changes": "Git の最新変更を取得",
+        "Push only": "プッシュのみ",
         "Roll back Git commit": "Git コミットを巻き戻す",
         "Open Git remote URL": "Git リモート URL を開く",
         "Copy Git remote URL": "Git リモート URL をコピー",
@@ -4055,6 +4058,7 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Ouvrir le projet dans VSCode",
         "Open project in Xcode": "Ouvrir le projet dans Xcode",
         "Pull latest Git changes": "Récupérer les dernières modifications Git",
+        "Push only": "Pousser uniquement",
         "Roll back Git commit": "Revenir à un commit Git",
         "Open Git remote URL": "Ouvrir l’URL distante Git",
         "Copy Git remote URL": "Copier l’URL distante Git",
@@ -4436,6 +4440,7 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Abrir proyecto en VSCode",
         "Open project in Xcode": "Abrir proyecto en Xcode",
         "Pull latest Git changes": "Obtener los últimos cambios de Git",
+        "Push only": "Solo enviar",
         "Roll back Git commit": "Revertir a un commit de Git",
         "Open Git remote URL": "Abrir URL remota de Git",
         "Copy Git remote URL": "Copiar URL remota de Git",
@@ -4817,6 +4822,7 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Projekt in VSCode öffnen",
         "Open project in Xcode": "Projekt in Xcode öffnen",
         "Pull latest Git changes": "Neueste Git-Änderungen abrufen",
+        "Push only": "Nur pushen",
         "Roll back Git commit": "Git-Commit zurücksetzen",
         "Open Git remote URL": "Git-Remote-URL öffnen",
         "Copy Git remote URL": "Git-Remote-URL kopieren",
@@ -5198,6 +5204,7 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "Открыть проект в VSCode",
         "Open project in Xcode": "Открыть проект в Xcode",
         "Pull latest Git changes": "Получить последние изменения Git",
+        "Push only": "Только отправить",
         "Roll back Git commit": "Откатить коммит Git",
         "Open Git remote URL": "Открыть адрес удалённого репозитория Git",
         "Copy Git remote URL": "Копировать адрес удалённого репозитория Git",
@@ -5579,6 +5586,7 @@ final class ManagerPanelPreferences {
         "Open project in VSCode": "VSCode에서 프로젝트 열기",
         "Open project in Xcode": "Xcode에서 프로젝트 열기",
         "Pull latest Git changes": "최신 Git 변경 사항 가져오기",
+        "Push only": "푸시만 하기",
         "Roll back Git commit": "Git 커밋 되돌리기",
         "Open Git remote URL": "Git 원격 URL 열기",
         "Copy Git remote URL": "Git 원격 URL 복사",
@@ -5972,6 +5980,7 @@ final class ManagerPanelPreferences {
     用 VSCode 打开项目|Open project in VSCode
     用 Xcode 打开项目|Open project in Xcode
     拉取 Git 到最新|Pull latest Git changes
+    ⏫ 仅push|⏫ Push only
     Git 提交回退|Roll back Git commit
     打开 Git 远程地址|Open Git remote URL
     复制 Git 远程地址|Copy Git remote URL

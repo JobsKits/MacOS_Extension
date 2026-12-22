@@ -18,17 +18,17 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：17（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 脚本名称：【MacOS@SourceTree】🐦Flutter自动化生产代码.command
 
 核心用途：按项目依赖和明确配置执行 Flutter 代码、资源生成。
 
-影响范围：默认拉取依赖并生成文件；不默认 clean 或主动传冲突删除标志；生成器会改写其管理产物，执行前请保存修改。
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 运行提示：终端回车确认；Sourcetree 连续执行；--help / --check 只读且无等待。
 
 自动获取公开 Flutter SDK 时，按当前网络出口选择已验证的路线。只有中国大陆出口优先使用可信大陆镜像。境外和地区未知时只测官方线路，慢速和失败重试也遵守地区限制。显式源、代理及空值保持原样。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
 
 实际源码：[./【MacOS】GenerateFlutterCode.zsh](./【MacOS】GenerateFlutterCode.zsh)。保留完整上级功能包，先阅读上级说明中的模式、参数、依赖及影响范围；本说明不把源码整理等同于已安装或已部署。
 
@@ -41,6 +41,8 @@
 ```
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、路径、风险和验证 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+影响范围：默认拉取依赖并生成文件；不默认 clean 或主动传冲突删除标志；生成器会改写其管理产物，执行前请保存修改。
 
 源码采用同名目录；Bundle、后台会话和旧状态清单中的原资源名称由发布复制阶段保留。实际自身文件与逻辑资源目录分别解析，支持目录整体搬迁、中文和空格路径及工程外启动目录。
 

@@ -7,7 +7,7 @@
   {
     "source": "../【MacOS】新建 iOS 模拟器/Scripts/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh",
     "target": "Resource/【MacOS】CreateIOSSimulator.zsh/【MacOS】CreateIOSSimulator.zsh",
-    "sha256": "0e9e70249dc6a826fc320d8b0132f1f6dc17d795ab5b06a0e5d844b8bb91cca4"
+    "sha256": "bc23636d1ecc909a9481a5afa5deeb247e9d087f104dab88e2308d13e9014281"
   },
   {
     "source": "../【MacOS】新建 Android 模拟器/JobsAndroidSimulatorCreator/AndroidSimulatorTerminalLauncher/AndroidSimulatorTerminalLauncher.swift",
@@ -17,7 +17,7 @@
   {
     "source": "../【MacOS】新建 Android 模拟器/Scripts/【MacOS】CreateAndroidSimulator.zsh/【MacOS】CreateAndroidSimulator.zsh",
     "target": "Resource/【MacOS】CreateAndroidSimulator.zsh/【MacOS】CreateAndroidSimulator.zsh",
-    "sha256": "ed25d22c544e1e75896a132c8e93cc85ee524fa12d74f156b6cff5d2bcfd7886"
+    "sha256": "884ce63ad34c7749214c7fe324aaa3741414ca571d67757ef6dd630c8f98143b"
   },
   {
     "source": "../【MacOS】新建 Harmony 模拟器/JobsHarmonySimulatorCreator/HarmonySimulatorTerminalLauncher/HarmonySimulatorTerminalLauncher.swift",
@@ -27,7 +27,7 @@
   {
     "source": "../【MacOS】新建 Harmony 模拟器/Scripts/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh",
     "target": "Resource/【MacOS】CreateHarmonySimulator.zsh/【MacOS】CreateHarmonySimulator.zsh",
-    "sha256": "c0d8e4ba386dee133a940cbd7863bb308898dbb2732211659386dd5c0485f930"
+    "sha256": "5f717081044f4a469b886ae980fe4425d97f87ad7f55ea2c73ddead2a13417c1"
   },
   {
     "source": "../【MacOS】Android 模拟器检测与修复/JobsAndroidSimulatorRepairer/AndroidSimulatorRepairTerminalLauncher/AndroidSimulatorRepairTerminalLauncher.swift",
@@ -37,7 +37,7 @@
   {
     "source": "../【MacOS】Android 模拟器检测与修复/Scripts/【MacOS】RepairAndroidSimulator.zsh/【MacOS】RepairAndroidSimulator.zsh",
     "target": "Resource/【MacOS】RepairAndroidSimulator.zsh/【MacOS】RepairAndroidSimulator.zsh",
-    "sha256": "a5e135fdb3e401082b13ea3c01eb112ff4e58ed98abbfcf151ba45620c64c91b"
+    "sha256": "04ab8601eb8b543ce8ed91e70c35961164a826fc599aa8cb1ad5af220e64ccb3"
   },
   {
     "source": "../【MacOS】Harmony 模拟器检测与修复/JobsHarmonySimulatorRepairer/HarmonySimulatorRepairTerminalLauncher/HarmonySimulatorRepairTerminalLauncher.swift",
@@ -47,7 +47,7 @@
   {
     "source": "../【MacOS】Harmony 模拟器检测与修复/Scripts/【MacOS】RepairHarmonySimulator.zsh/【MacOS】RepairHarmonySimulator.zsh",
     "target": "Resource/【MacOS】RepairHarmonySimulator.zsh/【MacOS】RepairHarmonySimulator.zsh",
-    "sha256": "17f65587c3bd6ed41d9b42c1b6b7aa3b04189466ed50fb4ff2e6774e61ce38b7"
+    "sha256": "da1806e14e2ed14b2027414857b3e252ce682f6329f92b2b9b988f03f97725d9"
   },
   {
     "source": "../【MacOS】显示 ／ 隐藏文件/JobsHiddenFilesToggler/FinderHiddenFilesPreferences/FinderHiddenFilesPreferences.swift",

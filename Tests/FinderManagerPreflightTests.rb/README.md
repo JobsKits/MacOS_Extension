@@ -18,6 +18,10 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+覆盖按操作检查工具、临时目录末尾没有斜杠、会话日志隔离及初始化后保留首屏说明。
+
 [实际测试脚本](./FinderManagerPreflightTests.rb)验证同包功能的接口和边界；保留原回归协议，不增加重复确认。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->

@@ -18,11 +18,13 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：13（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 供同包 Shell 调用的 JXA / Objective-C 桥接辅助程序，按既有操作参数读取和验证结构化数据，输出原有机器协议。它不是交互式用户入口；不加入自述、确认、终端配色或 URL 展示控制码。
 
-`run-selection <路径>` 返回 `{project,target}`，`run-project <路径>` 只返回所属项目。单个 Dart 文件向上查到最近 `pubspec.yaml` 即停止，验证普通文件、父目录及常见顶层 `main()` 形式；SDK 编译器仍负责最终 Dart 语法与业务入口检查。`plist` 的既有六参数保留，可追加第七个 Dart 目标；目标以独立 launchd 参数运输，worker 启动前再次核验。内部调用为 `--worker <会话目录> <项目根目录> <Flutter可执行文件> <设备ID> [<Dart目标>]`；省略末尾目标的旧调用继续按工程默认入口运行。
-
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与资源 <a href="#前言">🔼</a> <a href="#🔚">🔽</a></span><!-- jobs-toc:heading-end -->
+
+`run-selection <路径>` 返回 `{project,target}`，`run-project <路径>` 只返回所属项目。单个 Dart 文件向上查到最近 `pubspec.yaml` 即停止，验证普通文件、父目录及常见顶层 `main()` 形式；SDK 编译器仍负责最终 Dart 语法与业务入口检查。`plist` 的既有六参数保留，可追加第七个 Dart 目标；目标以独立 launchd 参数运输，worker 启动前再次核验。内部调用为 `--worker <会话目录> <项目根目录> <Flutter可执行文件> <设备ID> [<Dart目标>]`；省略末尾目标的旧调用继续按工程默认入口运行。
 
 鸿蒙专版使用独立工程目录和普通源码文件。副本中的入口沿用同样的 `main()`、所属工程与链接检查。后台会话另继承本轮 DevEco 与鸿蒙 SDK 工具目录，其他环境变量仍受白名单限制。
 

@@ -1,9 +1,40 @@
 # frozen_string_literal: true
 # 测试专用源码寻址；业务脚本不依赖本模块，发布夹具仍保留旧平铺名字。
 require 'fileutils'
+require 'digest'
 require 'json'
 module JobsSourceLayout
   ROOT = File.expand_path('../..', __dir__)
+  # 给替身程序写真实的缓存凭据，不调用系统编译器或启动面板。
+  def self.stamp_panel(source, binary)
+    digests = [source, binary].map { |file| Digest::SHA256.file(file).hexdigest }
+    File.write(binary + '.sha256', digests.join(' ') + "\n")
+  end
+
+  # 发布包必须独立可用。快照检查和维护使用同一份目标清单，不把单包面板当成总面板。
+  def self.each_panel_resource
+    scripts = File.join(ROOT, 'Scripts')
+    combined = '【MacOS】联合App管理.zsh'
+    gui = '【MacOS】FinderManagerGUI.zsh/【MacOS】FinderManagerGUI.zsh'
+    packages = Dir[File.join(ROOT, '【MacOS】*/Scripts', combined)]
+    sources = {
+      'Resources/PanelSource.txt' => File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'),
+      'Resources/RootWorker.txt' => File.join(scripts, '【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'),
+      'Resources/GuiBootstrap.txt' => File.join(scripts, gui),
+      combined => File.join(scripts, combined, combined)
+    }
+    paths = ([File.join(scripts, combined)] + packages).flat_map do |directory|
+      sources.map { |name, source| [source, File.join(directory, name)] }
+    end
+    Dir[File.join(ROOT, '【MacOS】*/Scripts/ManagementPanel.swift')].each do |panel|
+      paths << [File.join(scripts, gui), File.join(File.dirname(panel), gui)]
+    end
+    paths.flatten.uniq.each do |path|
+      raise "管理资源路径异常 #{path}" unless File.file?(path) && File.realpath(path) == path
+    end
+    paths.each { |source, copy| yield source, copy unless source == copy }
+  end
+
   # 测试从真实 Xcode 工程确定功能目录，避免把中文面板标题当成模块名。
   def self.package_directory(project)
     candidates = Dir.glob(File.join(ROOT, '【MacOS】*', project + '.xcodeproj'))

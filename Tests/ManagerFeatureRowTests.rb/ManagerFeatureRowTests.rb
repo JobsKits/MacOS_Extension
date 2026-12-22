@@ -255,7 +255,7 @@ class ManagerFeatureRowTests < Minitest::Test
 
   # 使用真实窗口派发鼠标，并为原生NSButton预排mouseup以完成tracking。
   def test_real_row_hit_testing_and_native_checkbox_actions
-    original = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, 'Scripts/SelectFinderExtensionFeatures.swift')))
+    original = File.read(ENV.fetch('JOBS_FINDER_PANEL_TEST_SOURCE', File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift')))
     marker = %r{// MARK: - Entry point.*?// MARK: - Feature catalog}m
     assert_match marker, original, 'refuse to compile the production interactive entrypoint'
     source = original.sub(marker, '')
@@ -328,7 +328,231 @@ class ManagerFeatureRowTests < Minitest::Test
               }
               return column.convert(local, to: nil)
           }
+
+          // 检查实际绘制的图标，空白 NSImage 也要判为缺失。
+          private func iconData(_ button: NSButton) -> Data {
+              guard let data = button.image?.tiffRepresentation,
+                    let bitmap = NSBitmapImageRep(data: data) else {
+                  return Data()
+              }
+              for y in 0..<bitmap.pixelsHigh {
+                  for x in 0..<bitmap.pixelsWide {
+                      let color = bitmap.colorAt(x: x,
+                                                 y: y)
+                      if (color?.alphaComponent ?? 0) > 0.5 {
+                          return data
+                      }
+                  }
+              }
+              return Data()
+          }
+
+          func verifyMenuSections(
+              _ size: NSSize,
+              root: URL
+          ) {
+              featureOrder.url = root.appendingPathComponent(UUID().uuidString + "/feature-order.conf")
+              buildWindow(screenSize: size)
+              defer { window?.orderOut(nil) }
+              expect(featureBoxes.count == 18 && checkboxes.count == 221,
+                     "exercise the full management catalog")
+              for group in FeatureGroup.all {
+                  let box = featureBoxes[group.identifier]!
+                  let column = box.contentView as! ManagerFeatureColumn
+                  let edit = box.groupHeader!.editButton
+                  let editWidth = edit.frame.width
+                  let writingHand = iconData(edit)
+                  expect(edit.title == "编辑" && edit.imagePosition == .imageLeading && !writingHand.isEmpty,
+                         "\(group.identifier) ✍️ precedes 编辑")
+                  expect(editWidth > 0 && editWidth <= 76,
+                         "\(group.identifier) compact Chinese button width, got \(editWidth) pt")
+                  toggleRowEditing(edit)
+                  let checkmark = iconData(edit)
+                  expect(column.editingRows && edit.title == "完成" && edit.imagePosition == .imageLeading,
+                         "\(group.identifier) ✅ precedes 完成")
+                  expect(!checkmark.isEmpty && checkmark != writingHand,
+                         "\(group.identifier) Done and Edit have distinct visible icons")
+                  expect(edit.frame.width == editWidth,
+                         "\(group.identifier) button width stays fixed while editing")
+                  if group.identifier == "general" {
+                      print("zh-Hans \(Int(size.width)) pt layout: Edit \(editWidth) pt, Done \(edit.frame.width) pt")
+                  }
+                  expect(column.rows.count == group.identifiers.count,
+                         "\(group.identifier) all rows present")
+                  for (index, row) in column.rows.enumerated() {
+                      let id = row.button.identifier!.rawValue
+                      expect(!row.up.isHidden && row.up.isEnabled == (index > 0),
+                             "\(id) up disabled only on first row")
+                      expect(!row.down.isHidden && row.down.isEnabled == (index + 1 < column.rows.count),
+                             "\(id) down disabled only on last row")
+                  }
+                  toggleRowEditing(edit)
+                  expect(!column.editingRows && edit.title == "编辑" && edit.imagePosition == .imageLeading
+                         && iconData(edit) == writingHand && edit.frame.width == editWidth,
+                         "\(group.identifier) restores edit icon and width")
+              }
+              let swaps = [
+                  ("general", "command-shortcut-create", "open-readme"),
+                  ("general", "terminal_open", "send-to"),
+                  ("general", "codegraph_bootstrap", "disk-space-info"),
+                  ("git", "git-filter", "git-pull"),
+                  ("simulators", "harmony-simulator-create", "android-simulator-repair"),
+                  ("frontend-harmony", "frontend-harmony-open-deveco", "frontend-harmony-configure")
+              ]
+              for (group, first, second) in swaps {
+                  let box = featureBoxes[group]!
+                  let column = box.contentView as! ManagerFeatureColumn
+                  toggleRowEditing(box.groupHeader!.editButton)
+                  let ids = column.rows.map { $0.button.identifier!.rawValue }
+                  let source = ids.firstIndex(of: first) ?? ids.count
+                  expect(source + 1 < ids.count && ids[source + 1] == second,
+                         "\(first) and \(second) begin adjacent")
+                  var expected = ids
+                  expected.swapAt(source,
+                                  source + 1)
+                  let row = column.rows[source]
+                  row.down.performClick(nil)
+                  expect(column.rows.map { $0.button.identifier!.rawValue } == expected,
+                         "\(first) crosses previous category boundary")
+                  expect(visibleGroups.first { $0.identifier == group }!.identifiers == expected,
+                         "\(first) stays moved after reload")
+                  row.up.performClick(nil)
+                  expect(visibleGroups.first { $0.identifier == group }!.identifiers == ids,
+                         "\(first) moves back one slot")
+                  toggleRowEditing(box.groupHeader!.editButton)
+              }
+              let column = featureBoxes["general"]!.contentView as! ManagerFeatureColumn
+              column.setEditingRows(true)
+              let first = column.rows[0]
+              let point = NSPoint(x: 4,
+                                  y: first.button.frame.midY + 1)
+              let proposal = column.rowDrop(source: column,
+                                            identifier: "permanent-delete",
+                                            point: point)
+              expect(proposal?.from == column.rows.count - 1 && proposal?.to == 0,
+                     "one section supports last-to-first insertion")
+              expect(column.moveRow(from: proposal!.from,
+                                    to: proposal!.to),
+                     "cross-category insertion committed")
+              expect(visibleGroups.first { $0.identifier == "general" }!.identifiers.first == "permanent-delete",
+                     "insertion survives reopening")
+              expect(!column.rows[0].up.isEnabled && first.up.isEnabled && first.down.isEnabled,
+                     "edge state follows the new row positions")
+              expect(checkedIdentifiers().isEmpty,
+                     "reordering leaves all selections untouched")
+          }
+
+          // 取按钮左侧底色，避免箭头和边缘抗锯齿影响判断。
+          private func buttonFill(_ button: NSButton) -> NSColor {
+              let bitmap = button.bitmapImageRepForCachingDisplay(in: button.bounds)!
+              button.cacheDisplay(in: button.bounds,
+                                  to: bitmap)
+              return bitmap.colorAt(x: bitmap.pixelsWide / 5,
+                                    y: bitmap.pixelsHigh / 2)!.usingColorSpace(.sRGB)!
+          }
+
+          func verifyOrdering(
+              _ size: NSSize,
+              root: URL
+          ) {
+              featureOrder.url = root.appendingPathComponent(UUID().uuidString + "/feature-order.conf")
+              buildWindow(screenSize: size)
+              window!.makeKeyAndOrderFront(nil)
+              defer { window?.orderOut(nil) }
+              let box = featureBoxes["language-rust"]!
+              let edit = box.groupHeader!.editButton
+              let column = box.contentView as! ManagerFeatureColumn
+              let other = featureBoxes["language-go"]!.contentView as! ManagerFeatureColumn
+              let first = column.rows[0]
+              let second = column.rows[1]
+              let third = column.rows[2]
+              let original = column.rows.map { $0.button }
+              let defaults = FeatureGroup.all.flatMap { $0.identifiers }
+              let previousOrder = root.appendingPathComponent(UUID().uuidString)
+              let legacy = defaults.filter { $0 != "git-filter" }.joined(separator: "\n")
+              try! legacy.write(to: previousOrder,
+                                atomically: true,
+                                encoding: .utf8)
+              let migrated = try! ManagerFeatureOrder(url: previousOrder).groups()
+              expect(migrated.flatMap { $0.identifiers } == defaults, "older preferences retain the new Git filter position")
+              expect((try! String(contentsOf: previousOrder, encoding: .utf8)) == legacy, "reading an old order never writes to it")
+              expect(edit.title == "编辑" && !column.editingRows && first.up.isHidden,
+                     "editing is initially off")
+              expect(!first.status.isHidden && !first.icon.isHidden,
+                     "ordinary selection status visible")
+              expect(first.status.textColor == NSColor.secondaryLabelColor,
+                     "unselected status is gray")
+              let log = logHeading!
+              expect(followLogButton!.frame.minX == log.frame.maxX + 8,
+                     "Auto-scroll immediately follows the live log heading")
+              first.button.performClick(nil)
+              expect(first.status.textColor == NSColor.systemBlue,
+                     "selected status is blue")
+              let selections = checkedIdentifiers()
+              let center = NSPoint(x: edit.bounds.midX,
+                                   y: edit.bounds.midY)
+              let editPoint = edit.convert(center,
+                                           to: nil)
+              expect(hit(editPoint) === edit,
+                     "edit button is reachable in the real header")
+              click(editPoint)
+              expect(edit.title == "完成" && column.editingRows && !other.editingRows,
+                     "edit mode is scoped to the clicked group")
+              expect(first.status.isHidden && first.icon.isHidden && !first.up.isHidden && !first.down.isHidden,
+                     "arrows replace selection status")
+              expect(!first.up.isEnabled && first.down.isEnabled && !third.down.isEnabled,
+                     "edge arrows are disabled")
+              let green = buttonFill(second.up)
+              let yellow = buttonFill(second.down)
+              expect(green.greenComponent > 0.8 && green.greenComponent > max(green.redComponent, green.blueComponent) + 0.05,
+                     "light green up arrow background \(green)")
+              expect(min(yellow.redComponent, yellow.greenComponent) > max(0.8, yellow.blueComponent + 0.1),
+                     "light yellow down arrow background \(yellow)")
+              expect(!column.moveRow(from: 0, to: -1), "reject move above the first row")
+              reveal(first.button)
+              let downPoint = first.down.convert(NSPoint(x: first.down.bounds.midX, y: first.down.bounds.midY), to: nil)
+              expect(hit(downPoint) === first.down, "arrow is reachable \(downPoint) hit=\(String(describing: hit(downPoint))) frame=\(column.visibleRect) local=\(first.down.frame)")
+              click(downPoint)
+              expect(column.rows.map { $0.button } == [second.button, first.button, third.button], "arrow moves a single row by one slot")
+              expect(first.button.frame.midY < second.button.frame.midY && first.up.isEnabled, "row geometry and controls follow the move")
+              let previous = try! featureOrder.groups()
+              let flat = previous.flatMap { $0.identifiers }
+              expect(flat.count == defaults.count && Set(flat) == Set(defaults), "all groups and unselected items were persisted")
+              let positions = defaults.indices.filter { defaults[$0] == "language-rust-doctor" || defaults[$0] == "language-rust-run" }
+              var expected = defaults
+              expected.swapAt(positions[0], positions[1])
+              expect(flat == expected, "scoped ordering preserves hidden sibling slots and all other groups")
+              first.up.performClick(nil)
+              expect(column.rows.map { $0.button } == original, "up restores previous position")
+              let id = first.button.identifier!.rawValue
+              let point = NSPoint(x: 4, y: third.button.frame.minY)
+              expect(column.rowDrop(source: other, identifier: id, point: point) == nil, "cross-group row drops rejected")
+              expect(column.rowDrop(source: column, identifier: id, point: .init(x: -1, y: point.y)) == nil, "outside drops rejected")
+              let drop = column.rowDrop(source: column, identifier: id, point: point)!
+              expect(drop.from == 0 && drop.to == 2 && column.bounds.contains(drop.indicator), "drop after the last row")
+              expect(column.moveRow(from: drop.from, to: drop.to), "drop committed")
+              let reverse = column.rowDrop(source: column, identifier: id, point: .init(x: 5, y: second.button.frame.maxY))!
+              expect(reverse.from == 2 && reverse.to == 0, "upward insertion uses the destination midpoint")
+              expect(visibleGroups.first { $0.identifier == "language-rust" }!.identifiers == ["language-rust-run", "language-rust-test", "language-rust-doctor"], "reopening reads the saved order")
+              edit.performClick(nil)
+              expect(!column.editingRows && edit.title == "编辑" && first.up.isHidden && !first.status.isHidden && !first.icon.isHidden, "done restores the exact selection")
+              expect(!column.moveRow(from: 2, to: 0) && checkedIdentifiers() == selections, "reorder never runs a checkbox action")
+              expect(first.status.textColor == NSColor.systemBlue, "blue survives edits")
+              reveal(first.button)
+              let statusPoint = first.icon.convert(NSPoint(x: first.icon.bounds.midX, y: first.icon.bounds.midY), to: nil)
+              click(statusPoint)
+              expect(first.button.state == .off && first.status.textColor == NSColor.secondaryLabelColor, "trailing circle toggles and restores gray")
+              let sentinel = root.appendingPathComponent(UUID().uuidString)
+              try! "do not overwrite".write(to: sentinel, atomically: true, encoding: .utf8)
+              let link = root.appendingPathComponent(UUID().uuidString)
+              try! FileManager.default.createSymbolicLink(at: link, withDestinationURL: sentinel)
+              let invalid = ManagerFeatureOrder(url: link)
+              expect((try? invalid.save([id], in: "language-rust")) == nil, "symlink order file is rejected")
+              expect((try? String(contentsOf: sentinel)) == "do not overwrite", "symlink target preserved")
+          }
+
           func verifyRows(_ screen: NSSize, root: URL) {
+              featureOrder.url = root.appendingPathComponent(UUID().uuidString)
               buildWindow(screenSize: screen)
               window!.makeKeyAndOrderFront(nil)
               NSApplication.shared.activate(ignoringOtherApps: true)
@@ -577,7 +801,11 @@ class ManagerFeatureRowTests < Minitest::Test
               print("rows \(Int(screen.width)) checks complete")
           }
 
-          func verifyGroupSelectionIcons(_ screen: NSSize) {
+          func verifyGroupSelectionIcons(
+              _ screen: NSSize,
+              root: URL
+          ) {
+              featureOrder.url = root.appendingPathComponent(UUID().uuidString)
               buildWindow(screenSize: screen)
               window!.makeKeyAndOrderFront(nil)
               defer { window?.orderOut(nil) }
@@ -694,9 +922,13 @@ class ManagerFeatureRowTests < Minitest::Test
       bootstrap.makeKeyAndOrderFront(nil)
       application.activate(ignoringOtherApps: true)
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+          let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
           for size in [NSSize(width: 1440, height: 900), NSSize(width: 800, height: 600)] {
-              FeatureSelectionController(scope: scope, preferences: preferences).verifyRows(size, root: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true))
-              FeatureSelectionController(scope: motionScope, preferences: preferences).verifyGroupSelectionIcons(size)
+              FeatureSelectionController(scope: scope, preferences: preferences).verifyRows(size, root: root)
+              FeatureSelectionController(scope: motionScope, preferences: preferences).verifyGroupSelectionIcons(size, root: root)
+              let rowScope = ["language-rust-doctor", "language-rust-run", "language-rust-test", "language-go-doctor", "language-go-test"]
+              FeatureSelectionController(scope: rowScope, preferences: preferences).verifyOrdering(size, root: root)
+              FeatureSelectionController(preferences: preferences).verifyMenuSections(size, root: root)
           }
           print("feature row checks passed: \(checks)")
           application.stop(nil)
@@ -713,7 +945,7 @@ class ManagerFeatureRowTests < Minitest::Test
       File.write(path, source + "\n" + harness)
       output, status = Open3.capture2e('/usr/bin/xcrun', 'swiftc', path, '-o', binary)
       assert status.success?, output
-      output, status = Open3.capture2e(binary, dir)
+      output, status = Open3.capture2e({ 'HOME' => dir, 'CFFIXED_USER_HOME' => dir }, binary, dir)
       artifacts = ENV.fetch('JOBS_MANAGER_ROW_ARTIFACTS_DIR', '')
       FileUtils.mkdir_p(artifacts) unless artifacts.empty?
       File.write(File.join(artifacts, 'appkit-stdout.log'), output) unless artifacts.empty?

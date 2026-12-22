@@ -17,6 +17,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 RN 一键配置的鸿蒙版本选择器。通过工程的 Node.js 和依赖读取 RN 版本、原生工程约束、npm 与 OHPM 的发行信息。Mac 和 Windows 使用相同的解析规则。
 
 ## 一、<span id="usage">使用与验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>

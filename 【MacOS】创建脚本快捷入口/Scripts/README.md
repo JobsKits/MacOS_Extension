@@ -1,6 +1,12 @@
 # 脚本快捷入口扩展 · 管理脚本
 
+## 🔥 <span id="前言">前言</span>
+
+> 当前总行数：12（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 此目录为独立功能 `command-shortcut-create` 提供管理面板、安装 / 更新、卸载和已装模块构建产物清理。由上一级 [公开管理入口](../【MacOS】管理脚本快捷入口Finder扩展.command) 启动；完整功能说明见 [README](../README.md)。
+
+## 一、<span id="文件与脚本职责">文件与脚本职责</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 | 文件 / 目录 | 职责 |
 | --- | --- |
@@ -10,6 +16,10 @@
 | [【MacOS】AppDeployment.zsh](./【MacOS】AppDeployment.zsh/README.md) | 精确 App 身份核验、安装位置、事务备份恢复与清理 |
 | [【MacOS】联合App管理.zsh](./【MacOS】联合App管理.zsh/README.md) | 将面板与本功能卸载资源装入联合 App，源码移走后仍可管理已安装功能 |
 
+## 二、<span id="运行依赖与构建缓存">运行依赖与构建缓存</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
 依赖 macOS 自带 zsh、Swift 编译器、Xcode、codesign、LaunchServices 和 PlugInKit。管理入口只在用户于面板点击操作按钮后构建并注册或卸载本项扩展，安装完成刷新 Finder；不会生成业务快捷入口，也不会执行内部目标脚本。取消、关闭或空选不执行安装 / 卸载。
 
 构建缓存位于本包 `work/`，管理日志为系统临时目录中的 `JobsCommandShortcutCreatorManage.log`，面板另外保留完整会话日志；互斥锁为本包 `work/.manager-lock`。同包已有任务时停止重复执行，故障先查看日志，不并行运行第二次管理。需要单独复制时应完整保留本功能包，不只复制此目录。
+
+<a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

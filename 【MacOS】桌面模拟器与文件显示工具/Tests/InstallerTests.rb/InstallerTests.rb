@@ -242,6 +242,8 @@ end
 require 'minitest/autorun'
 require 'tmpdir'
 require 'open3'
+require 'pty'
+require 'timeout'
 require 'json'
 require 'digest'
 
@@ -418,6 +420,33 @@ class DesktopInstallerTests < Minitest::Test
     end
   end
 
+  def test_finder_simulator_terminal_colors
+    manifest = JSON.parse(File.read(File.join(ROOT, 'SourceManifest.json')))
+    scripts = manifest.map { |row| row.fetch('target') }.grep(/\.zsh\z/)
+    assert_equal 5, scripts.length
+    Dir.mktmpdir('jobs-simulator-colors-') do |directory|
+      scripts.each do |script|
+        # 只调用自述和确认提示的渲染函数，不运行设备检查、创建或修复。
+        source = File.read(JobsSourceLayout.file(File.join(ROOT, script)))
+        intro = script.end_with?('RepairHarmonySimulator.zsh') ? 'hr_show_intro' : 'show_script_intro_and_wait --check'
+        fixture = File.join(directory, 'intro.zsh')
+        assert source.sub!(/^main "\$@"\s*\z/, "#{intro}\njobs_prompt_render '按回车继续'\n"), script
+        File.write(fixture, source)
+        [{}, { 'NO_COLOR' => '1' }, { 'NO_COLOR' => '' }, { 'NO_COLOR' => '1', 'PLAIN_OUTPUT' => '1' }].each do |mode|
+          output = simulator_terminal_output(fixture, mode)
+          if mode['NO_COLOR'] == '' || mode.key?('PLAIN_OUTPUT')
+            refute_includes output, "\e", script
+            assert_includes output, '按回车继续', script
+          else
+            refute_includes output, "\e]", script
+            assert_match(/\A\e\[1;32m菜单标题\e\[0m\r?\n\e\[0;32m/, output, script)
+            assert_includes output, "\e[1;31m按回车继续\e[0m", script
+          end
+        end
+      end
+    end
+  end
+
   def test_total_installer_deduplicates_six_leaves_into_one_project
     installer = JobsSourceLayout.file(File.join(ROOT, '../Scripts/【MacOS】ManageFinderExtensions.zsh/【MacOS】ManageFinderExtensions.zsh'))
     run_checks(<<~'ZSH', source: installer)
@@ -429,6 +458,25 @@ class DesktopInstallerTests < Minitest::Test
   end
 
   private
+
+  def simulator_terminal_output(fixture, mode)
+    environment = { 'HOME' => File.dirname(fixture), 'PATH' => '/usr/bin:/bin:/usr/sbin:/sbin',
+                    'TERM' => 'xterm-256color', 'TERM_PROGRAM' => 'Apple_Terminal',
+                    'LANG' => 'en_US.UTF-8', 'JOBS_CONTEXT_MENU_TITLE' => '菜单标题' }
+    output = ''.b
+    PTY.spawn(environment.merge(mode), '/bin/zsh', fixture, unsetenv_others: true) do |reader, _, pid|
+      begin
+        Timeout.timeout(5) { loop { output << reader.readpartial(8192).b } }
+      rescue EOFError, Errno::EIO
+        assert Process.wait2(pid).last.success?, output
+      rescue Timeout::Error
+        Process.kill('TERM', pid)
+        Process.wait(pid)
+        flunk '自述渲染超时'
+      end
+    end
+    output.force_encoding(Encoding::UTF_8)
+  end
 
   def run_checks(checks, configuration: nil, source: MANAGER)
     Dir.mktmpdir('jobs-desktop-installer-') do |directory|
