@@ -100,7 +100,7 @@ ruby Tests/OrderedDesktopPrincipalTests.rb/OrderedDesktopPrincipalTests.rb
 
 ## 四、<span id="git-push-tests">Git 菜单与终端启动器</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-在当前 `Tests/` 目录运行。测试注入选中项和功能开关，检查实际菜单中只有一个「🌿 Git操作」分组，并核对拉取、仅add、add+commit、add+commit+push、commit+push、仅push 的默认顺序和独立开关。仅push 限工作树根目录，暂存和提交支持从子目录定位工作树根。临时目录覆盖嵌套仓、子模块、独立工作树与过期请求，替代脚本校验终端参数。测试不会登记扩展或访问远端。
+在当前 `Tests/` 目录运行。测试注入选中项和功能开关，检查实际菜单中只有一个「🌿 Git操作」分组，并核对拉取、仅add、add+commit、add+commit+push、commit+push、仅push 和加入父仓库的默认顺序和独立开关。仅push 和加入父仓库限工作树根目录，暂存和提交支持从子目录定位工作树根。临时目录覆盖嵌套仓、子模块、独立工作树与过期请求，替代脚本校验终端参数。测试不会登记扩展或访问远端。
 
 ```shell
 output="$(mktemp -d)/GitPusherTests"
@@ -114,6 +114,6 @@ xcrun swiftc -D JOBS_ORDERED_FINDER_MENU \
   ./GitPusherTests.swift -o "$output" && "$output"
 ```
 
-可在测试程序后追加 `JobsProjectTools.app` 路径，额外检查包内是否有 `PushGitRepository.zsh`。
+可在测试程序后追加 `JobsProjectTools.app` 路径，额外检查包内是否有 `PushGitRepository.zsh` 和 `AddToParent.zsh`。实际登记和缺少父仓时默认取消的验证见[子模块脚本回归](./GitAddToParentTests.rb/README.md)。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

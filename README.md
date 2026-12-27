@@ -50,7 +50,7 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：581（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：588（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 **项目定位：** 面向 Jobs 与 macOS 开发人员的 Finder 日常开发工具集合。**状态：维护中**（基于当前源码与提交活动）；负责人 **Jobs** / [**JobsKits**](https://github.com/JobsKits)，未登记其他维护团队。功能、工程与代码规模的复核日期见统计章。
 
@@ -100,7 +100,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 | --- | --- | --- | --- |
 | [JobsLanguageTools](./【MacOS】编程语言开发辅助工具/README.md) | 七种语言开发辅助工具 | 项目识别、工具链体检及 52 个可选动作 | `./【MacOS】编程语言开发辅助工具/JobsLanguageTools.xcodeproj` |
 | [JobsFlutterTools](<./【MacOS】Flutter 工具/README.md>) | `Flutter开发相关辅助工具` | 统一 Flutter 开发、体检、修复与清理维护；下列七个旧 Flutter 工程保留兼容源码，安装均转交本包。 | `./【MacOS】Flutter 工具/JobsFlutterTools.xcodeproj` |
-| [JobsProjectTools](<./【MacOS】IDE 项目工具 ／ Git操作/README.md>) | IDE 三项、Git操作十项 | 三个 IDE 一级入口，十项 Git 在同一子菜单，「仅push」限工作树根。 | `./【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools.xcodeproj` |
+| [JobsProjectTools](<./【MacOS】IDE 项目工具 ／ Git操作/README.md>) | IDE 三项、Git操作十一项 | 三个 IDE 一级入口，十一项 Git 在同一子菜单，「仅push」和「加入父仓库」限工作树根。 | `./【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools.xcodeproj` |
 | [JobsIOSTools](<./【MacOS】iOS 开发辅助工具/README.md>) | iOS 开发辅助工具十五项 | 含 Pod Install、构建清理、新建模拟器、终端运行及真机／模拟器打包。 | `./【MacOS】iOS 开发辅助工具/JobsIOSTools.xcodeproj` |
 | `./【MacOS】打开 Git 远程地址` | `打开 Git 远程地址` | 缺少远端时可粘贴地址或创建公开仓库，写入 `origin` 后继续。单 remote 直接打开。多个 remote 在 Terminal 按空回车后用 [**fzf**](https://formulae.brew.sh/formula/fzf) 选择，取消不打开。 | `./【MacOS】打开 Git 远程地址/JobsGitRemoteOpener.xcodeproj` |
 | `./【MacOS】复制 Git 远程地址` | `复制 Git 远程地址` | 沿用原始地址。无远端时在终端补齐 `origin` 后复制。 | `./【MacOS】复制 Git 远程地址/JobsGitRemoteCopier.xcodeproj` |
@@ -139,6 +139,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 | [🚀 add+commit+push](./【MacOS】add+commit+push/README.md) | `Git操作 → add+commit+push` | 暂存整个工作树，询问说明并提交，确认后推送当前分支。 | 由 `JobsProjectTools.xcodeproj` 编译 |
 | [📤 commit+push](./【MacOS】commit+push/README.md) | `Git操作 → commit+push` | 只提交暂存区，确认后推送，保留未暂存的改动。 | 由 `JobsProjectTools.xcodeproj` 编译 |
 | [JobsGitPusher](./【MacOS】仅push/README.md) | `Git操作 → 仅push` | 独立开关 `git-push`，只推送同名本地分支。 | 由 `JobsProjectTools.xcodeproj` 编译 |
+| [JobsGitParent](./【MacOS】加入父仓库/README.md) | `Git操作 → 加入父仓库` | 独立开关 `git-add-to-parent`，将当前仓库登记为子模块。 | 由 `JobsProjectTools.xcodeproj` 编译 |
 | [JobsGitPuller](<./【MacOS】拉取 Git 到最新/README.md>) | `拉取 Git 到最新` | 保护未提交改动，合并当前分支 upstream，冲突提供回滚、放弃、提交后三选一。 | `./【MacOS】拉取 Git 到最新/JobsGitPuller.xcodeproj` |
 | [JobsGitRollback](<./【MacOS】Git 提交回退/README.md>) | `Git操作 → Git 提交回退` | 仅有效 Git 文件夹，终端选择远端快照 soft / 历史 soft / hard；识别子 Git，hard 输入 `YES`。安装转交统一项目工具。 | `./【MacOS】Git 提交回退/JobsGitRollback.xcodeproj` |
 | [JobsIOSSimulatorCreator](<./【MacOS】新建 iOS 模拟器/README.md>) | `新建 iOS 模拟器` | 旧扩展仅提供桌面入口。选择已安装运行时和兼容机型，新建并启动设备。 | `./【MacOS】新建 iOS 模拟器/JobsIOSSimulatorCreator.xcodeproj` |
@@ -155,7 +156,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 
 ### 2.1、<span id="开发工具与工程识别">开发工具与工程识别</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-> 3 个 IDE 入口和 10 项 Git 操作由 [JobsProjectTools](<【MacOS】IDE 项目工具 ／ Git操作/README.md>) 统一管理。IDE 先排除空目录：Android Studio 仅 Android / Flutter 官方或鸿蒙项目，VSCode 仅非 iOS 的非空普通目录，Xcode 仅明确的 iOS 工程；十项 Git 进入可调整顺序的“Git操作”子菜单。其中「仅push」只给本层为工作树根的选中文件夹，其余项目沿用原有工作树和空白处判断。旧独立入口转交统一包。
+> 3 个 IDE 入口和 11 项 Git 操作由 [JobsProjectTools](<【MacOS】IDE 项目工具 ／ Git操作/README.md>) 统一管理。IDE 先排除空目录：Android Studio 仅 Android / Flutter 官方或鸿蒙项目，VSCode 仅非 iOS 的非空普通目录，Xcode 仅明确的 iOS 工程；十一项 Git 进入可调整顺序的“Git操作”子菜单。其中「仅push」和「加入父仓库」只给本层为工作树根的选中文件夹，其余项目沿用原有工作树和空白处判断。旧独立入口转交统一包。
 
 > Flutter 菜单由 [JobsFlutterTools](<【MacOS】Flutter 工具/README.md>)：可调整顺序的“Flutter开发相关辅助工具”，内含一键配置，以及“拉取Flutter项目工程相关依赖”“升级 Flutter 项目依赖”“提取Flutter项目工程依赖”“导入Flutter项目工程依赖”“安装/切换Flutter运行环境”“Flutter 资源与构建依赖”六个直属分组、“Flutter项目修复”和 iOS / Android / OpenHarmony打包子菜单，以及原生/Harmony 双层体检与清理维护。“准备原生库与构建依赖（组合操作）”位于“Flutter 资源与构建依赖”组内，与 Gradle 下载、Flutter 平台资源下载并列。修复组包含“修复 Dart 相对 import 为 package 引用”，只在 Flutter 项目根文件夹或其内部空白处显示。旧 Flutter 单项安装入口转到统一包；普通构建、依赖和 SDK 维护使用项目 FVM。一键配置默认勾选工程中已有的 Android、iOS、MacOS、Web，可以改选或清空。启动后按目标选择 Flutter 与 Java 来源，准备平台工具链、固定 Gradle 和工程依赖，完成后直接返回结果。白名单产物清理与相对 import 修复无需 SDK。详细菜单、显示条件与执行边界见功能说明。
 
@@ -209,6 +210,8 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 
 **[🌿 Git操作 → ⏫ 仅push](./【MacOS】仅push/README.md)**　用于最后一步没有推完的仓库。只显示在有效工作树根，兼容 `.git` 指针文件。实时查询 `origin`，查询失败可按回车重新查询。使用 fzf 单选分支。查询成功但没有分支才询问新名称，直接回车使用 `main`。只推送同名本地分支。推送成功后显示仓库网页并询问「是否打开远端？」。直接回车用默认浏览器打开，输入任意字符再回车跳过。跳过或打开失败不影响已完成的推送。
 
+**[🌿 Git操作 → 🪆 加入父仓库](./【MacOS】加入父仓库/README.md)**　右键工作树根，把当前仓库作为子模块加入最近的外层仓库。已有父仓时核对路径后直接回车，没有父仓时只询问是否初始化直属上级，回车默认否。父仓只暂存 `.gitmodules` 和指向子仓当前提交的记录。已登记时保留原指针，不自动提交或推送。
+
 ### 2.5、<span id="文件与文件夹菜单">文件与文件夹菜单</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 **打开文件夹里的 README.md**　在总管理面板的「文件与通用工具」勾选[打开 README.md](<./【MacOS】打开 README.md/README.md>)并安装。右键单个文件夹、Finder 侧边栏的文件夹或普通文件夹内的空白处，点「📖 打开 README.md」，系统会用默认应用打开该目录下的文档。只查这一层。文档缺失时菜单隐藏。
@@ -236,12 +239,12 @@ IDE 菜单共同排除空目录与仅含 `.DS_Store`、`Thumbs.db`、`desktop.in
 
 ### 2.6、<span id="功能分组与安装单元">功能分组与安装单元</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-> **总面板有 224 个 Finder 管理选项，按用途分为 18 组。组名左侧的复选框只控制本组，底部的「全选」复选框控制当前范围内的全部功能。** 依据选择器和根管理映射去重，共 25 个现行安装单元（按 2026-12-22 源码清单统计）。Flutter 的六十三项子功能、iOS 的十五项辅助工具、前端五组和七种语言的五十二项功能可逐项安装，同包只构建一次。
+> **总面板有 225 个 Finder 管理选项，按用途分为 18 组。组名左侧的复选框只控制本组，底部的「全选」复选框控制当前范围内的全部功能。** 依据选择器和根管理映射去重，共 25 个现行安装单元（按 2026-12-24 源码清单统计）。Flutter 的六十三项子功能、iOS 的十五项辅助工具、前端五组和七种语言的五十二项功能可逐项安装，同包只构建一次。
 
 | 功能分组 | 选项数 | 可逐项勾选的功能 |
 | --- | --- | --- |
 | IDE | 3 | 用 Android Studio / VSCode / Xcode 打开项目 |
-| Git | 14 | 新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、拉取到最新、仅add、add+commit、add+commit+push、commit+push、仅push、提交回退、打开远程地址、复制远程地址、动态代理 |
+| Git | 15 | 新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、拉取到最新、仅add、add+commit、add+commit+push、commit+push、仅push、加入父仓库、提交回退、打开远程地址、复制远程地址、动态代理 |
 | 通用 | 20 | 更新开发环境（update）、磁盘空间总览（附：磁盘清理）、复制绝对路径、创建脚本快捷入口、新建文件、查看文件指纹 Hash、导出 Mermaid 图、打开 README.md、隐藏 / 显示所选项目、永久删除所选项目、发送到外部磁盘或网络卷、授予执行权限、移除执行权限、显示 / 隐藏文件、用终端打开、用终端查看文件内容、合并分卷、拆分文件、清理 Android / OpenHarmony 构建产物、更新代码地图 |
 | Flutter | 63 | Flutter开发相关辅助工具；一键配置、一键提取 / 导入、Gradle 分发 / 构建插件、Pub、私库迁移、Android 原生、Pods、SPM、OpenHarmony、原生库构建、平台资源、Web 依赖，以及运行、SDK、打包、体检、生成、修复和清理 |
 | 编程语言（7 组） | 52 | [Rust 11、Java 6、Go 8、C++ 7、C 7、Ruby 6、Python 7](./【MacOS】编程语言开发辅助工具/README.md#projects)，各含工具链体检 |
@@ -305,7 +308,8 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 | [🚀 创建GitHub仓库并同步](./【MacOS】创建GitHub仓库并同步/README.md) | 回车采用实际文件夹名，也可手填。新建公开远端后按需配置过滤器、首次提交并确认推送。 |
 | [🧰 配置 Git 过滤器](<./【MacOS】配置 Git 过滤器/README.md>) | 普通文件夹预置工具和精确属性，工作树根目录直接安装并校验本仓驱动。 |
 | [⏫ 仅push](./【MacOS】仅push/README.md) | 从「Git操作」推送已提交的同名本地分支，工作区和暂存区保持原状。 |
-| [Git操作](<./【MacOS】IDE 项目工具 ／ Git操作/README.md>) | 仅有效 Git 普通文件夹及其内部空白处显示，含拉取到最新、仅add、add+commit、add+commit+push、commit+push、仅push（限选中的工作树根）、提交回退、打开 / 复制远程地址、动态代理。仓库根、子目录、子模块和 worktree 均检测；普通非 Git 目录、文件、多选和桌面空白隐藏。 |
+| [🪆 加入父仓库](./【MacOS】加入父仓库/README.md) | 单选工作树根，登记为最近父仓的子模块。无父仓时回车放弃创建。 |
+| [Git操作](<./【MacOS】IDE 项目工具 ／ Git操作/README.md>) | 仅有效 Git 普通文件夹及其内部空白处显示，含拉取到最新、仅add、add+commit、add+commit+push、commit+push、仅push 和加入父仓库（均限选中的工作树根）、提交回退、打开 / 复制远程地址、动态代理。仓库根、子目录、子模块和 worktree 均检测；普通非 Git 目录、文件、多选和桌面空白隐藏。 |
 | [配置 Git 动态代理](<./【MacOS】配置 Git 动态代理/README.md>) | 从“Git操作”进入 Terminal，安装、只读检查或恢复用户级 Git 入口。系统代理可用时优先，失败再直连。单目标 HTTP(S) 推送暂无可用线路时等待恢复。Windows [对应独立包](<../WindowsOS@Extension/【WindowsOS】配置 Git 动态代理/README.md>)继续提供其桌面入口。 |
 | [拉取 Git 到最新](<./【MacOS】拉取 Git 到最新/README.md>) | 非 Git 目录静默退出；未提交内容列出后回车确认。先快照再合并，冲突可回滚、`YES` 放弃未提交内容后重试、输入 commit 信息提交后重试；空信息直接回车即可。保留本地提交、不推送、不递归子模块。Windows [对应独立包](<../WindowsOS@Extension/【WindowsOS】拉取 Git 到最新/README.md>)采用相同流程。 |
 | [Flutter 项目体检](<./【MacOS】Flutter 项目体检/README.md>) | 仅精确 Flutter 根目录；Terminal 运行项目 SDK 的 doctor，命令失败或报告警告 / 错误均保留非零退出码。 |
@@ -358,7 +362,7 @@ ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
 
 **管理 Finder 右键菜单**　双击 [JobsFinderManager.app](./管理面板/JobsFinderManager.app)，搜索并勾选功能，再点「安装 / 更新」。想调整顺序，可查看[组内编辑示例](./管理面板/README.md#use)。
 
-**双端管理面板**　点击截图查看原图。Git 操作可在各自面板逐项勾选，安装与更新不会替你提交或推送。
+**双端管理面板**　点击截图查看原图。Git 操作可在各自面板逐项勾选，安装与更新不会替你提交或推送。macOS 截图来自 2026-12-24 的 225 项面板。Windows 截图来自 2026-12-22 的 197 项面板，当时尚无「加入父仓库」。
 
 | 操作 | **macOS · Finder** | **Windows · 资源管理器** |
 | --- | --- | --- |
@@ -487,7 +491,7 @@ ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
 
 46 个 Finder 扩展工程均为本仓中的普通源码目录，源码、文档和版本由 `MacOS@Extension` 统一管理。各功能工程使用普通目录，不使用工程内 `.gitmodules`、gitlink 或 `.git` 关联；克隆或更新本仓即可一并取得全部工程源码，无需递归下载子模块。
 
-- 47 个 Xcode 工程保持独立目录与 `.xcodeproj`。另有「仅add、add+commit、add+commit+push、commit+push、仅push」五个功能目录，由项目工具工程编译；当前桌面、IDE / Git、iOS、Flutter、前端和编程语言分别使用统一包管理多项功能。安装器按用户功能逐项选择、按现行安装单元去重构建；保留旧单项工程作实现参考与兼容，不重新启用重复外层菜单。
+- 47 个 Xcode 工程保持独立目录与 `.xcodeproj`。另有「仅add、add+commit、add+commit+push、commit+push、仅push、加入父仓库」六个功能目录，由项目工具工程编译；当前桌面、IDE / Git、iOS、Flutter、前端和编程语言分别使用统一包管理多项功能。安装器按用户功能逐项选择、按现行安装单元去重构建；保留旧单项工程作实现参考与兼容，不重新启用重复外层菜单。
 - Finder Sync Extension 菜单位置由 macOS 决定，本目录只保证扩展注册、启用和菜单动作逻辑。
 - 如果 `pluginkit` 显示扩展前缀为 `+`，但 Finder 右键菜单仍缺少对应入口，优先重新运行根目录安装脚本；脚本会清理旧会话、旧 DerivedData 或散落 appex 留下的同 Bundle ID 注册记录。
 - 新增同类工程时优先沿用 `JobsGitRemoteOpener` 的主 App 注册流程、Build Phase 启用脚本和 README 结构。
@@ -574,6 +578,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 ├── 【MacOS】add+commit+push/  # 暂存整个工作树，询问说明并提交，确认后推送当前分支
 ├── 【MacOS】commit+push/  # 只提交暂存区，确认后推送，保留未暂存的改动
 ├── 【MacOS】仅push/  # 由 JobsProjectTools 承载
+├── 【MacOS】加入父仓库/  # 由 JobsProjectTools 承载
 ├── 【MacOS】打开 README.md/  # 打开文件夹直属的 README.md
 ├── 【MacOS】查看文件指纹 Hash（SHA-256）/  # 单文件 SHA-256 显示与复制
 ├── 【MacOS】隐藏 ／ 显示所选项目/  # 所选文件／文件夹隐藏属性
@@ -655,7 +660,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 * [Scripts 目录说明](./Scripts/README.md)：安装器使用的原生功能选择界面及调用约定。
 * [本仓 Markdown 过滤器](#external-markdown-toc) 使用相对路径清单。新增文档时同步登记清单和 `.gitattributes`。
 * [work 目录说明](./work/README.md)：本地 DerivedData、生成 App 与扩展的保存位置及 Git 忽略边界。未勾选“使用「应用程序」文件夹安装 / 卸载”时，安装器直接注册其中的 App / appex，正在使用时不能当作纯缓存删除；勾选后登记 `/Applications` 中的副本，构建输出可清理；复制 Git 地址可在总面板或单功能管理入口逐项卸载。
-* 总管理面板安装和卸载共用同一份 224 项功能清单（依据当前选择器和管理器映射，2026-12-22）。支持选择一个、多个、整组或全部功能，共享工程只移除所选配置。
+* 总管理面板安装和卸载共用同一份 225 项功能清单（依据当前选择器和管理器映射，2026-12-24）。支持选择一个、多个、整组或全部功能，共享工程只移除所选配置。
 
 ### <span id="jobs-toc-heading-24" data-jobs-toc="v2">[【MacOS】🧩管理Finder扩展.command](./【MacOS】🧩管理Finder扩展.command)</span><!-- jobs-toc:heading-end -->
 
@@ -726,6 +731,7 @@ flowchart TD
     D --> N["原生文件创建 · JobsFileCreator 宿主<br/>FileCreationController.swift / FileCreationService.swift"]
     N -.-> O["本地文件系统 / Finder 定位"]
     D --> G["终端业务桥<br/>TerminalOpener.swift / 各 TerminalLauncher.swift"]
+    G --> GP["把当前工作树登记为子模块<br/>AddToParent.zsh"]
     G --> S["Git 操作与无远端引导<br/>PushGitRepository.zsh"]
     S -.-> T["Git / GitHub CLI / 浏览器 / 剪贴板"]
     G --> P["配置 Git 过滤器<br/>ConfigureGitFilter.zsh / PrepareMarkdownToc.mjs"]
@@ -860,7 +866,11 @@ Android 新建流程在首屏说明自动补齐范围并等待回车；之后沿
 
 ## 九、<span id="run-and-verify">运行、构建与验证补充</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-[环境先决条件](#environment-prerequisites)与既有运行、安装、卸载章节保留完整操作说明。开发时可在根目录仅构建一个工程，以下示例为 VSCode 工程：
+[环境先决条件](#environment-prerequisites)与既有运行、安装、卸载章节保留完整操作说明。
+
+**项目配置支持**　[JobsProjectTools 工程](<./【MacOS】IDE 项目工具 ／ Git操作/JobsProjectTools.xcodeproj/project.pbxproj>)的 `Preserve Script Resource Names` 构建阶段按输入、输出依赖调用 zsh，把[加入父仓库脚本](./【MacOS】加入父仓库/Scripts/【MacOS】AddToParent.zsh/【MacOS】AddToParent.zsh)同步复制到宿主的 `Contents/Resources/AddToParent.zsh`。与拉取、推送、回退和代理脚本共用该阶段。保留各功能包相对位置，资源缺失、链接替换或复制失败会阻断构建，详情见 Xcode 构建日志。构建时只打包脚本，右键确认后才登记子模块。
+
+开发时可在根目录仅构建一个工程，以下示例为 VSCode 工程：
 
 ```shell
 xcodebuild \

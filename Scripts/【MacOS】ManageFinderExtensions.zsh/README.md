@@ -32,7 +32,7 @@
 
 [配置 Git 过滤器](<../../【MacOS】配置 Git 过滤器/README.md>) 使用独立开关 `git-filter` 和宿主 `JobsGitFilter`。单选普通目录或工作树根目录都能调用。未建仓只预置，已建仓则安装并核验本仓驱动。管理面板只管理菜单，卸载保留目标项目的配置。
 
-[仅push](../../【MacOS】仅push/README.md)对应 `git-push`，使用 `JobsProjectTools`，勾选后进入同一个「🌿 Git操作」子菜单。安装或卸载只管理该开关，保留其他已选功能。需要更新联合排序扩展时，从完整源码的总面板选择应用程序路线，再勾选所需功能。受限的 `--scope` 入口沿用当前协调器。
+[仅push](../../【MacOS】仅push/README.md)对应 `git-push`，[加入父仓库](../../【MacOS】加入父仓库/README.md)对应 `git-add-to-parent`。两项分别使用 `JobsProjectTools`，勾选后进入同一个「🌿 Git操作」子菜单。安装或卸载只管理该开关，保留其他已选功能。需要更新联合排序扩展时，从完整源码的总面板选择应用程序路线，再勾选所需功能。受限的 `--scope` 入口沿用当前协调器。
 
 「仅add」对应 `git-add`、「add+commit」对应 `git-add-commit`、「add+commit+push」对应 `git-add-commit-push`、「commit+push」对应 `git_empty_commit_push`。四个开关均可单独勾选，更新和卸载保留同组其他选择。
 

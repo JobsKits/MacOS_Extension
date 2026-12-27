@@ -24,13 +24,13 @@
 
 > 当前总行数：29（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-[ManageProjectTools.zsh](./【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh) 由上级图形管理器调用，负责十三项 IDE / [**Git**](https://git-scm.com/) 功能的统一构建、注册与逐项状态管理；三个 IDE 保留一级入口，十项 Git 操作共用「🌿 Git操作」子菜单。
+[ManageProjectTools.zsh](./【MacOS】ManageProjectTools.zsh/【MacOS】ManageProjectTools.zsh) 由上级图形管理器调用，负责十四项 IDE / [**Git**](https://git-scm.com/) 功能的统一构建、注册与逐项状态管理；三个 IDE 保留一级入口，十一项 Git 操作共用「🌿 Git操作」子菜单。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、输入与调用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-[⏫ 仅push](../../【MacOS】仅push/README.md) 排在「commit+push」后，只在目标目录本身为工作树根时显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已从菜单与管理选择中移除。本脚本不是 Finder 点击后的任意命令执行器。
+[⏫ 仅push](../../【MacOS】仅push/README.md)和[🪆 加入父仓库](../../【MacOS】加入父仓库/README.md)依次排在「commit+push」后，只在目标目录本身为工作树根时显示。“用 [**Sourcetree**](https://www.sourcetreeapp.com/) 打开”已从菜单与管理选择中移除。本脚本不是 Finder 点击后的任意命令执行器。
 
-第一个参数必须为 `install` 或 `uninstall`，后面至少一个功能 ID：`android_studio_opener`、`vscode_opener`、`xcode_opener`、`git-pull`、`git-add`、`git-add-commit`、`git-add-commit-push`、`git_empty_commit_push`、`git-push`、`git-rollback`、`git_remote`、`git_remote_copier`、`git-proxy-configure`；未知 ID 停止。用户使用[功能 README 中的上级入口](../README.md)在 GUI 选择功能并点击按钮确认，内部脚本不再重复询问。
+第一个参数必须为 `install` 或 `uninstall`，后面至少一个功能 ID：`android_studio_opener`、`vscode_opener`、`xcode_opener`、`git-pull`、`git-add`、`git-add-commit`、`git-add-commit-push`、`git_empty_commit_push`、`git-push`、`git-add-to-parent`、`git-rollback`、`git_remote`、`git_remote_copier`、`git-proxy-configure`；未知 ID 停止。用户使用[功能 README 中的上级入口](../README.md)在 GUI 选择功能并点击按钮确认，内部脚本不再重复询问。
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、功能与输出 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

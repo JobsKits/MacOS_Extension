@@ -322,7 +322,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n25|224\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n25|225\n", output
     end
   end
 
@@ -336,7 +336,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n25|224\n", output
+      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n25|225\n", output
     end
   end
 
@@ -387,8 +387,8 @@ class FinderManagerTests < Minitest::Test
     end
   end
 
-  def test_git_add_and_commit_switches_work_individually
-    %w[git-add git-add-commit git-add-commit-push git_empty_commit_push].product(%w[install uninstall]).each do |id, operation|
+  def test_git_write_switches_work_individually
+    %w[git-add git-add-commit git-add-commit-push git_empty_commit_push git-add-to-parent].product(%w[install uninstall]).each do |id, operation|
       output, errors, status = run_definitions(<<~'ZSH', operation, id)
         parse_management_options --action "$1" --scope "$2" --features "$2" --non-interactive || exit $?
         select_management_features || exit $?

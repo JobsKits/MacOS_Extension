@@ -467,8 +467,12 @@ class FinderFeatureSelectionTests < Minitest::Test
               let pusher = FeatureOption.independent.first { $0.identifier == "git-push" }
               expect(pusher?.title == "仅push" && pusher?.icon == "⏫", "Git push is a separate row")
               expect(preferences.text("仅push", language: "en") == "Push only", "Git push follows the panel language")
+              let join = FeatureOption.independent.first { $0.identifier == "git-add-to-parent" }
+              expect(join?.title == "加入父仓库" && join?.icon == "🪆", "join parent is a separate row")
+              expect(preferences.text("加入父仓库", language: "en") == "Add to parent repository", "join parent in English")
+              expect(preferences.text("加入父仓库", language: "zh-Hant") == "加入父儲存庫", "join parent in traditional Chinese")
               let git = groupControls.first { $0.group.identifier == "git" }!
-              expect(git.group.identifiers == ["git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"], "all fourteen Git actions remain individually selectable")
+              expect(git.group.identifiers == ["git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push", "git-push", "git-add-to-parent", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"], "all fifteen Git actions remain individually selectable")
               ios.checkbox.performClick(nil)
               expect(checkedIdentifiers() == all.filter { ios.group.identifiers.contains($0) }, "select one group from global empty")
               expect(checkedIdentifiers().count == ios.group.identifiers.count && installButton?.isEnabled == true, "iOS group includes pod install, IPA signing and ten scripts")
@@ -661,6 +665,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       try FeatureSelectionController.parseArguments(["--scope", "github-init-push", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "git-filter", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "git-push", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "git-add-to-parent", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "open-readme", "--action", "uninstall"]).verifyScope()
       for arguments in [["--action", "delete"], ["--scope", ""], ["--scope", "git-pull,"], ["--scope", "unknown"], ["--action"], ["--unknown", "x"]] {
           do {
@@ -687,7 +692,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       assert status.success?, output
       assert_includes output, 'group controls and function identifiers passed'
       assert_includes output, 'management actions and cancellation passed'
-      assert_equal 11, output.scan(/^scope .* passed$/).count, output
+      assert_equal 12, output.scan(/^scope .* passed$/).count, output
       assert_equal 12, output.scan(/^layout .* passed$/).count, output
     end
   end

@@ -513,4 +513,11 @@
 "/\343\200\220MacOS\343\200\221commit+push/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221commit+push/Scripts/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221commit+push/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
+"/Tests/GitAddToParentTests.rb/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/\343\200\220MacOS\343\200\221AddToParent.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/\343\200\220MacOS\343\200\221AppDeployment.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
+"/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
 # jobs-markdown-toc:end

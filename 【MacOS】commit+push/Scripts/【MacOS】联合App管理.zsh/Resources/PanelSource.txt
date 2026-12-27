@@ -79,6 +79,9 @@ struct FeatureOption {
         FeatureOption(identifier: "git-push",
                       title: "仅push",
                       icon: "⏫"),
+        FeatureOption(identifier: "git-add-to-parent",
+                      title: "加入父仓库",
+                      icon: "🪆"),
         FeatureOption(identifier: "git-rollback", title: "Git 提交回退", icon: "⏪"),
         FeatureOption(identifier: "git_remote", title: "打开 Git 远程地址", icon: "🌐"),
         FeatureOption(identifier: "git_remote_copier", title: "复制 Git 远程地址", icon: "🔗"),
@@ -361,7 +364,7 @@ struct FeatureGroup {
             "android_studio_opener", "vscode_opener", "xcode_opener"
         ], icon: "🛠️"),
         FeatureGroup(identifier: "git", title: "Git 工具", identifiers: [
-            "git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push", "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"
+            "git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push", "git-push", "git-add-to-parent", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"
         ], icon: "🔀"),
         FeatureGroup(identifier: "general", title: "文件与通用工具", identifiers: [
             "file-create", "command-shortcut-create", "open-readme", "terminal_open", "send-to",
@@ -438,6 +441,11 @@ private struct ManagerFeatureOrder {
                 inserted.append("git_empty_commit_push")
             }
             saved.insert(contentsOf: inserted,
+                         at: anchor + 1)
+        }
+        if !saved.contains("git-add-to-parent"),
+           let anchor = saved.firstIndex(of: "git-push") {
+            saved.insert("git-add-to-parent",
                          at: anchor + 1)
         }
         return FeatureGroup.all.map { group in
@@ -4921,6 +4929,9 @@ final class ManagerPanelPreferences {
 
     /// 固定产品名也是磁盘名称，繁体界面不改写其路径。
     static func traditional(_ source: String) -> String {
+        if source == "加入父仓库" {
+            return "加入父儲存庫"
+        }
         if source == "配置 Git 过滤器" {
             return "設定 Git 篩選器"
         }
@@ -5150,6 +5161,7 @@ final class ManagerPanelPreferences {
         "Create and sync a GitHub repository": "GitHub མཛོད་ཁང་གསར་འཛུགས་དང་མཉམ་སྒྲིག",
         "Configure Git filters": "Git འཚག་ཆས་སྒྲིག་པ།",
         "Push only": "འབུལ་བ་ཁོ་ན།",
+        "Add to parent repository": "མཛོད་ཆེ་བར་སྣོན།",
         "Roll back Git commit": "Git འབུལ་བ་ཕྱིར་ལོག",
         "Open Git remote URL": "Git ཐག་རིང་མཛོད་ཀྱི་དྲ་གནས་ཁ་ཕྱེ།",
         "Copy Git remote URL": "Git ཐག་རིང་མཛོད་ཀྱི་དྲ་གནས་འདྲ་བཤུས།",
@@ -5598,6 +5610,7 @@ final class ManagerPanelPreferences {
         "Create and sync a GitHub repository": "GitHub リポジトリを作成して同期",
         "Configure Git filters": "Git フィルターを設定",
         "Push only": "プッシュのみ",
+        "Add to parent repository": "親リポジトリに追加",
         "Roll back Git commit": "Git コミットを巻き戻す",
         "Open Git remote URL": "Git リモート URL を開く",
         "Copy Git remote URL": "Git リモート URL をコピー",
@@ -6046,6 +6059,7 @@ final class ManagerPanelPreferences {
         "Create and sync a GitHub repository": "Créer et synchroniser un dépôt GitHub",
         "Configure Git filters": "Configurer les filtres Git",
         "Push only": "Pousser uniquement",
+        "Add to parent repository": "Ajouter au dépôt parent",
         "Roll back Git commit": "Revenir à un commit Git",
         "Open Git remote URL": "Ouvrir l’URL distante Git",
         "Copy Git remote URL": "Copier l’URL distante Git",
@@ -6494,6 +6508,7 @@ final class ManagerPanelPreferences {
         "Create and sync a GitHub repository": "Crear y sincronizar un repositorio de GitHub",
         "Configure Git filters": "Configurar filtros de Git",
         "Push only": "Solo enviar",
+        "Add to parent repository": "Añadir al repositorio padre",
         "Roll back Git commit": "Revertir a un commit de Git",
         "Open Git remote URL": "Abrir URL remota de Git",
         "Copy Git remote URL": "Copiar URL remota de Git",
@@ -6942,6 +6957,7 @@ final class ManagerPanelPreferences {
         "Create and sync a GitHub repository": "GitHub-Repository erstellen und synchronisieren",
         "Configure Git filters": "Git-Filter konfigurieren",
         "Push only": "Nur pushen",
+        "Add to parent repository": "Zum übergeordneten Repository hinzufügen",
         "Roll back Git commit": "Git-Commit zurücksetzen",
         "Open Git remote URL": "Git-Remote-URL öffnen",
         "Copy Git remote URL": "Git-Remote-URL kopieren",
@@ -7390,6 +7406,7 @@ final class ManagerPanelPreferences {
         "Create and sync a GitHub repository": "Создать и синхронизировать репозиторий GitHub",
         "Configure Git filters": "Настроить фильтры Git",
         "Push only": "Только отправить",
+        "Add to parent repository": "Добавить в родительский репозиторий",
         "Roll back Git commit": "Откатить коммит Git",
         "Open Git remote URL": "Открыть адрес удалённого репозитория Git",
         "Copy Git remote URL": "Копировать адрес удалённого репозитория Git",
@@ -7838,6 +7855,7 @@ final class ManagerPanelPreferences {
         "Create and sync a GitHub repository": "GitHub 저장소 만들기 및 동기화",
         "Configure Git filters": "Git 필터 설정",
         "Push only": "푸시만 하기",
+        "Add to parent repository": "상위 저장소에 추가",
         "Roll back Git commit": "Git 커밋 되돌리기",
         "Open Git remote URL": "Git 원격 URL 열기",
         "Copy Git remote URL": "Git 원격 URL 복사",
@@ -8319,6 +8337,7 @@ final class ManagerPanelPreferences {
     创建GitHub仓库并同步|Create and sync a GitHub repository
     配置 Git 过滤器|Configure Git filters
     仅push|Push only
+    加入父仓库|Add to parent repository
     Git 提交回退|Roll back Git commit
     打开 Git 远程地址|Open Git remote URL
     复制 Git 远程地址|Copy Git remote URL

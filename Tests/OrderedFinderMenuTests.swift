@@ -378,7 +378,7 @@ struct OrderedFinderMenuTests {
         let oldOrder = ["git-pull", "git-push", "git-rollback", "git_remote", "git_remote_copier",
                         "git-proxy-configure", "git_empty_commit_push"]
         let order = ["git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push",
-                     "git-push", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"]
+                     "git-push", "git-add-to-parent", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"]
         expect(sortedIDs(order.reversed(), using: defaults, topLevel: false) == order,
                "the default Git submenu groups staging and commit actions")
         try oldOrder.joined(separator: "\n").write(to: url,
@@ -391,6 +391,18 @@ struct OrderedFinderMenuTests {
                                                              encoding: .utf8)
         expect(sortedIDs(oldOrder, using: OrderedFinderMenu.featurePositions(at: url), topLevel: false) == oldOrder.reversed(),
                "custom ordering is preserved")
+        let lastVersion = order.filter { $0 != "git-add-to-parent" }
+        try lastVersion.joined(separator: "\n").write(to: url,
+                                                      atomically: true,
+                                                      encoding: .utf8)
+        expect(sortedIDs(order.reversed(), using: OrderedFinderMenu.featurePositions(at: url), topLevel: false) == order,
+               "the new action follows push in a previously saved menu")
+        let moved = ["git-add-to-parent", "git-rollback", "git-push"]
+        try moved.joined(separator: "\n").write(to: url,
+                                                atomically: true,
+                                                encoding: .utf8)
+        expect(sortedIDs(moved.reversed(), using: OrderedFinderMenu.featurePositions(at: url), topLevel: false) == moved,
+               "explicitly positioned submodule action stays in its saved location")
         let pinned = ["permanent-delete", "terminal_open", "open-readme",
                       "android-simulator-repair", "harmony-simulator-create", "ios-simulator-create",
                       "git-push", "github-init-push", "git-init", "git-filter", "github-create", "git-pull",

@@ -307,7 +307,7 @@ class SingleFeatureManagerTests < Minitest::Test
   end
 
   def test_every_feature_has_one_parseable_manager_and_no_paired_entry
-    assert_equal 49, MANAGERS.length
+    assert_equal 50, MANAGERS.length
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】*', '【MacOS】安装*Finder扩展.command'))
     assert_empty Dir.glob(File.join(ROOT, '【MacOS】*', '【MacOS】卸载*Finder扩展.command'))
     MANAGERS.each do |path|
@@ -332,9 +332,10 @@ class SingleFeatureManagerTests < Minitest::Test
     refute_match(/BUSINESS=/, output)
   end
 
-  def test_git_stage_and_commit_managers_are_scoped_to_one_action
+  def test_git_write_managers_are_scoped_to_one_action
     {'仅add' => 'git-add', 'add+commit' => 'git-add-commit',
-     'add+commit+push' => 'git-add-commit-push', 'commit+push' => 'git_empty_commit_push'}.each do |name, id|
+     'add+commit+push' => 'git-add-commit-push', 'commit+push' => 'git_empty_commit_push',
+     '加入父仓库' => 'git-add-to-parent'}.each do |name, id|
       manager = MANAGERS.find { |path| path.include?("/【MacOS】#{name}/") }
       refute_nil manager
       %w[install uninstall].each do |operation|

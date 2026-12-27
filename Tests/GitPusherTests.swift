@@ -39,8 +39,13 @@ struct GitPusherTests {
     private static func selection(_ folders: URL...) -> GitPushTarget? {
         selected = folders
         targetFolder = folders.first?.deletingLastPathComponent()
-        guard provider.menu(for: .contextualMenuForItems,
-                            enabled: [.gitPush]) != nil,
+        let canPush = provider.menu(for: .contextualMenuForItems,
+                                    enabled: [.gitPush]) != nil
+        let canJoin = provider.menu(for: .contextualMenuForItems,
+                                    enabled: [.gitAddToParent]) != nil
+        expect(canPush == canJoin,
+               "joining a parent repository is independently available on exactly the selectable Git roots")
+        guard canPush,
               let folder = folders.first else {
             return nil
         }
@@ -121,11 +126,11 @@ struct GitPusherTests {
         targetFolder = folder
         selected = [folder]
         expect(provider.menu(for: .contextualMenuForContainer,
-                             enabled: [.gitPush]) == nil,
+                             enabled: [.gitPush, .gitAddToParent]) == nil,
                "background")
         selected = [file]
         expect(provider.menu(for: .contextualMenuForSidebar,
-                             enabled: [.gitPush]) != nil,
+                             enabled: [.gitAddToParent]) != nil,
                "sidebar ignores content selection")
         guard let request = selection(folder),
               let url = ProjectMenuRequest(action: .gitPush,
@@ -151,12 +156,14 @@ struct GitPusherTests {
         expect(ProjectMenuRequest(url: pull)?.action == .gitPull,
                "original request format still works")
         let menu = provider.menu(for: .contextualMenuForItems,
-                                 enabled: [.gitPush, .gitPull, .gitRollback])
+                                 enabled: [.gitPush, .gitAddToParent, .gitPull, .gitRollback])
         expect(menu?.items.map(\.title) == ["🌿 Git操作"],
                "only the existing Git group is visible")
         let children = menu?.items.first?.submenu?.items ?? []
-        expect(children.map(\.title) == ["⬇️ 拉取 Git 到最新", "⏫ 仅push", "⏪ Git 提交回退"],
-               "push is directly after pull")
+        expect(children.map(\.title) == ["⬇️ 拉取 Git 到最新", "⏫ 仅push", "🪆 加入父仓库", "⏪ Git 提交回退"],
+               "join parent follows push and precedes rollback")
+        expect(children[2].target === provider && children[2].action != nil,
+               "join parent uses the same repository identity check")
         expect(children[1].target === provider && children[1].action != nil,
                "delegates push to the same Finder provider")
         expect(provider.menu(for: .contextualMenuForItems,
@@ -168,9 +175,9 @@ struct GitPusherTests {
                "symbolic links to real repositories stay hidden")
         selected = [folder]
         let actions: [ProjectMenuAction] = [.gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush,
-                                            .gitPush, .gitRemote, .gitRemoteCopy]
+                                            .gitPush, .gitAddToParent, .gitRemote, .gitRemoteCopy]
         let expected = ["➕ 仅add", "📝 add+commit", "🚀 add+commit+push", "📤 commit+push",
-                        "⏫ 仅push", "🌐 打开 Git 远程地址", "🔗 复制 Git 远程地址"]
+                        "⏫ 仅push", "🪆 加入父仓库", "🌐 打开 Git 远程地址", "🔗 复制 Git 远程地址"]
         let active = provider.menu(for: .contextualMenuForItems,
                                    enabled: Set(actions))?.items.first?.submenu?.items ?? []
         expect(active.map(\.title) == expected,
@@ -184,8 +191,11 @@ struct GitPusherTests {
         selected = [child]
         let nestedMenu = provider.menu(for: .contextualMenuForItems,
                                        enabled: Set(actions))?.items.first?.submenu?.items ?? []
-        expect(nestedMenu.map(\.title) == expected.filter { $0 != "⏫ 仅push" },
-               "push remains root-only, other actions resolve nearest nested working tree")
+        expect(nestedMenu.map(\.title) == expected.filter { $0 != "⏫ 仅push" && $0 != "🪆 加入父仓库" },
+               "push and join remain root-only, other actions resolve the nearest working tree")
+        expect(ProjectMenuRequest(action: .gitAddToParent,
+                                  fileURL: child).url == nil,
+               "a subdirectory cannot be promoted by a forged URL")
         let config = file.deletingLastPathComponent().appendingPathComponent("menu.conf")
         try "git_empty_commit_push,git-add-commit".write(to: config,
                                                         atomically: true,
@@ -195,7 +205,7 @@ struct GitPusherTests {
         var clicked: [URL] = []
         for action in actions {
             guard let event = ProjectMenuRequest(action: action,
-                                                 fileURL: action == .gitPush ? folder : child).url else {
+                                                 fileURL: action.requiresSelectedRoot ? folder : child).url else {
                 fatalError("unable to encode \(action.rawValue)")
             }
             clicked.append(event)
@@ -266,6 +276,9 @@ struct GitPusherTests {
             let script = app.appendingPathComponent("Contents/Resources/PushGitRepository.zsh")
             expect(manager.fileExists(atPath: script.path),
                    "JobsProjectTools contains the push script")
+            let parent = app.appendingPathComponent("Contents/Resources/AddToParent.zsh")
+            expect(manager.fileExists(atPath: parent.path),
+                   "JobsProjectTools contains the independent submodule script")
         }
         print("GitPusherTests: \(checks) checks passed")
     }

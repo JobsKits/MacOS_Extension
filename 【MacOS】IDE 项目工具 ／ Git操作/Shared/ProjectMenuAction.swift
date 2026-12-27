@@ -20,15 +20,21 @@ enum ProjectMenuAction: String, CaseIterable {
     case gitAddCommitPush = "git-add-commit-push"
     case gitCommitPush = "git_empty_commit_push"
     case gitPush = "git-push"
+    case gitAddToParent = "git-add-to-parent"
     case gitRollback = "git-rollback"
     case gitRemote = "git_remote"
     case gitRemoteCopy = "git_remote_copier"
     case gitProxy = "git-proxy-configure"
 
+    var requiresSelectedRoot: Bool {
+        return self == .gitPush || self == .gitAddToParent
+    }
+
     var isGitAction: Bool {
         switch self {
+        /// 共用 Git 子菜单。
         case .gitSourcetree, .gitPull, .gitAdd, .gitAddCommit, .gitAddCommitPush,
-             .gitCommitPush, .gitPush, .gitRollback, .gitRemote, .gitRemoteCopy, .gitProxy:
+             .gitCommitPush, .gitPush, .gitAddToParent, .gitRollback, .gitRemote, .gitRemoteCopy, .gitProxy:
             return true
         /// IDE 入口保留一级菜单。
         default:
@@ -39,9 +45,11 @@ enum ProjectMenuAction: String, CaseIterable {
     /// 打开、复制在没有远端时也可能写入 origin，和暂存、提交一样锁定点击时的仓库。
     var requiresRepositoryIdentity: Bool {
         switch self {
-        case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush,
+        /// 写操作必须绑定用户点击时的工作树。
+        case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush, .gitAddToParent,
              .gitRemote, .gitRemoteCopy:
             return true
+        /// 其它入口沿用各自的检查。
         default:
             return false
         }
@@ -75,6 +83,9 @@ enum ProjectMenuAction: String, CaseIterable {
         /// 仅推送选中的工作树根目录。
         case .gitPush:
             return "⏫ 仅push"
+        /// 将选中仓库登记为父仓的子模块。
+        case .gitAddToParent:
+            return "🪆 加入父仓库"
         /// 提交回退。
         case .gitRollback:
             return "⏪ Git 提交回退"
@@ -122,9 +133,11 @@ enum ProjectMenuAction: String, CaseIterable {
             /// Git 菜单沿用独立的工作树门禁。
             case .gitPull, .gitProxy:
                 return root != nil
+            /// 可以从普通子目录定位所属工作树。
             case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitRemote, .gitRemoteCopy:
                 return target != nil
-            case .gitPush:
+            /// 只接受目标文件夹本身的工作树。
+            case .gitPush, .gitAddToParent:
                 return target != nil && root?.path == url.standardizedFileURL.resolvingSymlinksInPath().path
             /// 回退额外核对实际 Git 元数据。
             case .gitRollback:
@@ -225,7 +238,7 @@ struct ProjectMenuRequest {
         self.action = action
         self.fileURL = fileURL
         let validator = GitRepositoryValidator()
-        if action == .gitPush {
+        if action.requiresSelectedRoot {
             pushTarget = validator.pushTarget(at: fileURL)
         } else if action.requiresRepositoryIdentity,
                   let root = validator.workingDirectory(at: fileURL) {

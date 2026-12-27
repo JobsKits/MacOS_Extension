@@ -244,7 +244,7 @@ final class OrderedFinderMenu: FIFinderSync {
     // 同一组中同时有一级动作和子菜单时，子菜单取全部成员中最靠前的位置。
     private static let submenuMembers = [
         "JobsProjectTools": ["git-pull", "git-add", "git-add-commit", "git-add-commit-push",
-                             "git_empty_commit_push", "git-push", "git-rollback", "git_remote",
+                             "git_empty_commit_push", "git-push", "git-add-to-parent", "git-rollback", "git_remote",
                              "git_remote_copier", "git-proxy-configure"],
         "JobsIOSTools": ["pod_install", "ios-pod-update", "ios-disable-sandbox", "ios-install-cocoapods",
                          "ios-pods-source-github", "ios-extract-pods", "ios-xcode-dependencies",
@@ -319,6 +319,11 @@ final class OrderedFinderMenu: FIFinderSync {
                                 }
                                 keys.insert(contentsOf: inserted,
                                              at: anchor + 1)
+                            }
+                            if !keys.contains("git-add-to-parent"),
+                               let anchor = keys.firstIndex(of: "git-push") {
+                                keys.insert("git-add-to-parent",
+                                            at: anchor + 1)
                             }
                             for key in keys {
                                 positions[key] = positions.count

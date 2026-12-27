@@ -64,7 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 launchInBackground {
                     try GitPullTerminalLauncher().launch(projectURL: request.fileURL, menuTitle: request.action.title)
                 }
-            case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush:
+            /// 按白名单分派随包脚本，保留目录和仓库身份。
+            case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush, .gitAddToParent:
                 guard let target = request.pushTarget else {
                     throw CocoaError(.fileReadUnknown)
                 }
@@ -138,7 +139,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ target: GitPushTarget,
         action: ProjectMenuAction
     ) throws {
-        guard let resource = Bundle.main.url(forResource: "PushGitRepository",
+        let script = action == .gitAddToParent ? "AddToParent" : "PushGitRepository"
+        guard let resource = Bundle.main.url(forResource: script,
                                              withExtension: "zsh"),
               let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
             throw NSError(domain: "JobsProjectTools",

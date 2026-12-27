@@ -38,9 +38,9 @@
 
 源码采用同名目录；Bundle、后台会话和旧状态清单中的原资源名称由发布复制阶段保留。实际自身文件与逻辑资源目录分别解析，支持目录整体搬迁、中文和空格路径及工程外启动目录。
 
-项目根目录从实际脚本位置解析，源码同名包装与已发布平铺目录都返回功能包根目录。路径层级递减使用赋值，递减到零仍属于正常初始化，不触发严格模式的失败退出；十三项 IDE／[**Git**](https://git-scm.com/) 菜单共用本入口，单元失败时所选菜单一起标记失败，详细原因以本轮日志为准。
+项目根目录从实际脚本位置解析，源码同名包装与已发布平铺目录都返回功能包根目录。路径层级递减使用赋值，递减到零仍属于正常初始化，不触发严格模式的失败退出；十四项 IDE／[**Git**](https://git-scm.com/) 菜单共用本入口，单元失败时所选菜单一起标记失败，详细原因以本轮日志为准。
 
-`git-push` 与 `git-pull` 共享宿主，分别保存在 `JobsProjectTools/EnabledFeatures.txt` 中。安装时合并已有勾选，单独卸载推送时保留同组其他选择。[仅push 的管理入口](../../../【MacOS】仅push/README.md)通过本脚本处理这个开关。
+[加入父仓库](../../../【MacOS】加入父仓库/README.md)的 `git-add-to-parent`、`git-push` 与 `git-pull` 共享宿主，分别保存在 `JobsProjectTools/EnabledFeatures.txt` 中。安装时合并已有勾选，单独卸载推送时保留同组其他选择。[仅push 的管理入口](../../../【MacOS】仅push/README.md)通过本脚本处理这个开关。
 
 「仅add」对应 `git-add`、「add+commit」对应 `git-add-commit`、「add+commit+push」对应 `git-add-commit-push`、「commit+push」对应 `git_empty_commit_push`。四个开关均可单独勾选，更新和卸载保留同组其他选择。
 

@@ -26,7 +26,7 @@
 
 从上级公开管理入口打开面板，勾选本轮范围后点击安装 / 更新或卸载。后台 `--non-interactive` 参数只用于已确认的管理流程，不作为绕过确认的公开入口。
 
-在「Git 工具」里单独勾选[⏫ 仅push](../../../【MacOS】仅push/README.md)，对应 `git-push`。它与 `git-pull` 分别启停，共用 `JobsProjectTools`。管理操作仅处理菜单及其宿主，推送由用户右键工作树根目录后发起。
+在「Git 工具」里单独勾选[⏫ 仅push](../../../【MacOS】仅push/README.md)，对应 `git-push`。[🪆 加入父仓库](../../../【MacOS】加入父仓库/README.md) 对应 `git-add-to-parent`。两项与 `git-pull` 分别启停，共用 `JobsProjectTools`。管理操作仅处理菜单及其宿主，推送由用户右键工作树根目录后发起。
 
 「仅add」对应 `git-add`、「add+commit」对应 `git-add-commit`、「add+commit+push」对应 `git-add-commit-push`、「commit+push」对应 `git_empty_commit_push`。四个开关均可单独勾选，更新和卸载保留同组其他选择。
 

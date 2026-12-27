@@ -121,7 +121,7 @@ final class FinderSync: FIFinderSync {
         let gitMenu = NSMenu(title: "🌿 Git操作")
         var enabled = enabled
         if menuKind == .contextualMenuForContainer {
-            enabled.remove(.gitPush)
+            enabled = enabled.filter { !$0.requiresSelectedRoot }
         }
         let actions = ProjectMenuAction.visible(at: url,
                                                 enabled: enabled)
@@ -197,7 +197,8 @@ final class FinderSync: FIFinderSync {
         case .gitSourcetree:
             return selected ? #selector(sourcetreeSelected(_:)) : #selector(sourcetreeContainer(_:))
         case .gitPull: return selected ? #selector(pullSelected(_:)) : #selector(pullContainer(_:))
-        case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush,
+        /// 点击时按标签复核选中仓库。
+        case .gitAdd, .gitAddCommit, .gitAddCommitPush, .gitCommitPush, .gitPush, .gitAddToParent,
              .gitRemote, .gitRemoteCopy:
             return #selector(performRepositoryAction(_:))
         case .gitRollback:
@@ -246,7 +247,7 @@ final class FinderSync: FIFinderSync {
     ) {
         guard let url = candidateURL(for: kind),
               ProjectMenuAction.visible(at: url, enabled: ProjectMenuConfiguration.enabledFeatures()).contains(action),
-              kind != .contextualMenuForContainer || action != .gitPush else {
+              kind != .contextualMenuForContainer || !action.requiresSelectedRoot else {
             return
         }
         let selection = ProjectMenuRequest(action: action,

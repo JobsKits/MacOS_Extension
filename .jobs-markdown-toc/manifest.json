@@ -513,7 +513,14 @@
     "【MacOS】commit+push/Scripts/【MacOS】AppDeployment.zsh/README.md",
     "【MacOS】commit+push/Scripts/【MacOS】ManageExtension.zsh/README.md",
     "【MacOS】commit+push/Scripts/README.md",
-    "【MacOS】commit+push/Scripts/【MacOS】联合App管理.zsh/README.md"
+    "【MacOS】commit+push/Scripts/【MacOS】联合App管理.zsh/README.md",
+    "Tests/GitAddToParentTests.rb/README.md",
+    "【MacOS】加入父仓库/README.md",
+    "【MacOS】加入父仓库/Scripts/README.md",
+    "【MacOS】加入父仓库/Scripts/【MacOS】AddToParent.zsh/README.md",
+    "【MacOS】加入父仓库/Scripts/【MacOS】AppDeployment.zsh/README.md",
+    "【MacOS】加入父仓库/Scripts/【MacOS】ManageExtension.zsh/README.md",
+    "【MacOS】加入父仓库/Scripts/【MacOS】联合App管理.zsh/README.md"
   ],
   "countOnly": [
     "【MacOS】Flutter 工具/Scripts/README.md",
