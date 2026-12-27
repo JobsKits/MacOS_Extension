@@ -50,7 +50,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：588（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：589（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[**MacOS_Extension 官网**](https://jobskits.github.io/MacOS_Extension/) · [本地打开官网](./.官网/index.html)
 
 **项目定位：** 面向 Jobs 与 macOS 开发人员的 Finder 日常开发工具集合。**状态：维护中**（基于当前源码与提交活动）；负责人 **Jobs** / [**JobsKits**](https://github.com/JobsKits)，未登记其他维护团队。功能、工程与代码规模的复核日期见统计章。
 

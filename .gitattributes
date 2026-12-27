@@ -521,3 +521,11 @@
 "/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/\343\200\220MacOS\343\200\221ManageExtension.zsh/README.md" filter=jobs-markdown-toc
 "/\343\200\220MacOS\343\200\221\345\212\240\345\205\245\347\210\266\344\273\223\345\272\223/Scripts/\343\200\220MacOS\343\200\221\350\201\224\345\220\210App\347\256\241\347\220\206.zsh/README.md" filter=jobs-markdown-toc
 # jobs-markdown-toc:end
+
+# Public project website
+"/.官网/index.html" jobs-pages text eol=lf
+"/.官网/app.js" jobs-pages text eol=lf
+"/.官网/content.js" jobs-pages text eol=lf
+"/.官网/site.css" jobs-pages text eol=lf
+"/.官网/Scene.runtime.js" jobs-pages text eol=lf linguist-generated -whitespace
+"/.官网/Vendor/LICENSE" jobs-pages text eol=lf
