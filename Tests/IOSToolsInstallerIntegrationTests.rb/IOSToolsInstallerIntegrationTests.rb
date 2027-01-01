@@ -274,9 +274,9 @@ class IOSToolsInstallerIntegrationTests < Minitest::Test
     lines = output.lines.map(&:strip)
     assert_equal [IDS.join(','), 'ios-tools', IDS.join(','), 'terminal:'], lines.first(4)
     option_count, project_count = lines.last.split(':').map(&:to_i)
-    assert_equal 225, option_count
+    assert_equal 226, option_count
     assert_operator option_count, :>=, 29
-    assert_equal 25, project_count
+    assert_equal 26, project_count
   end
 
   def test_codesnippets_can_be_installed_alone_without_disabling_existing_ios_tools

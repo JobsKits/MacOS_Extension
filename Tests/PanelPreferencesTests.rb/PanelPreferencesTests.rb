@@ -822,7 +822,7 @@ class PanelPreferencesTests < Minitest::Test
               expect(defaultColumns == expectedColumns, "the default appends language groups to both columns")
               let groupIdentifiers = defaultColumns.flatMap { $0 }
               expect(defaultColumns.count == 2 && groupIdentifiers.count == featureBoxes.count && Set(groupIdentifiers) == Set(featureBoxes.keys), "each whole group appears in the two-column layout")
-              expect(checkboxes.count == 225, "the complete catalog displays 225 feature rows")
+              expect(checkboxes.count == 226, "the complete catalog displays 226 feature rows")
               let uniappBox = featureBoxes["frontend-uniapp"]!
               let uniappRows = checkboxes.filter { $0.button.superview === uniappBox.contentView }
               expect(uniappRows.count == 10 && uniappRows.allSatisfy { $0.option.identifier.hasPrefix("frontend-uniapp-") }, "all ten uni-app rows remain inside their original group")
@@ -923,7 +923,7 @@ class PanelPreferencesTests < Minitest::Test
               scoped.buildWindow(screenSize: NSSize(width: 1440, height: 900))
               expect(scoped.displayedGroupColumns.count == 1 && preferences.featureGroupColumns == saved, "single-group panels have no empty right column and never reset global placement")
               buildWindow(screenSize: NSSize(width: 800, height: 600))
-              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 225, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
+              expect(displayedGroupColumns == [saved.flatMap { $0 }] && preferences.featureGroupColumns == saved && checkboxes.count == 226, "the narrow fallback shows all rows in saved order and preserves stored two-column placement")
               verifyGroupHeadersAboveCards()
               preferences.featureGroupColumns = [["unknown", "general", "general"], ["git", "flutter", "general"]]
               expect(preferences.featureGroupColumns == defaultColumns, "invalid and duplicate saved ids are removed and missing groups restored")
@@ -948,7 +948,7 @@ class PanelPreferencesTests < Minitest::Test
           func verifyFeatureRowIcons() {
               for size in [NSSize(width: 1440, height: 900), NSSize(width: 800, height: 600)] {
                   buildWindow(screenSize: size)
-                  expect(checkboxes.count == 225, "every selectable menu row is covered")
+                  expect(checkboxes.count == 226, "every selectable menu row is covered")
                   let selected = checkboxes.first { $0.option.identifier == "path_copier" }!.button
                   selected.performClick(nil)
                   for language in ManagerPanelPreferences.languages where language != "system" {
@@ -1276,8 +1276,8 @@ class PanelPreferencesTests < Minitest::Test
     source = File.read(File.join(ROOT, '管理面板/SelectFinderExtensionFeatures.swift'))
     panels = Dir[File.join(ROOT, '*/Scripts/ManagementPanel.swift')]
     snapshots = Dir[File.join(ROOT, '{,*/}Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt')]
-    assert_equal 23, panels.length
-    assert_equal 51, snapshots.length
+    assert_equal 24, panels.length
+    assert_equal 52, snapshots.length
     root_snapshot = File.join(ROOT, 'Scripts/【MacOS】联合App管理.zsh/Resources/PanelSource.txt')
     assert_equal source, File.read(root_snapshot)
     # 根面板支持独立清理与卸载并行，各版本保留相同的结果统计、进度文案和外观。
@@ -1325,7 +1325,7 @@ class PanelPreferencesTests < Minitest::Test
     assert_equal catalog, JSON.parse(embedded[1])
     tokens = ->(value) { value.scan(/\{\d+\}/).sort }
     catalog.each do |language, entries|
-      assert_equal 447, entries.length, "complete shared catalog: #{language}"
+      assert_equal 448, entries.length, "complete shared catalog: #{language}"
       entries.each do |english, translated|
         refute_empty translated, "nonempty translation: #{language} / #{english}"
         assert_equal tokens.call(english), tokens.call(translated), "preserved tokens: #{language} / #{english}"

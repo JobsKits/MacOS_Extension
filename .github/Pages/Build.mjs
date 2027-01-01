@@ -6,8 +6,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
+if (process.platform === 'win32') assert(process.argv[2] && !process.argv[2].startsWith('--'), '请指定新的导出目录')
+const gitExe = process.platform === 'win32' ? (await import('./GitHealth.mjs')).ensureWindowsGit() : 'git'
 const git = (...args) =>
-  execFileSync('git', args, { cwd: root, maxBuffer: 4 * 1024 ** 2, encoding: 'utf8' })
+  execFileSync(gitExe, args, { cwd: root, maxBuffer: 4 * 1024 ** 2, encoding: 'utf8' })
 const source = '.官网/'
 const publicFiles = ['index.html', 'app.js', 'content.js', 'site.css', 'Scene.runtime.js', 'Vendor/LICENSE']
 const entries = git('ls-files', '--stage', '-z', '--', source).split('\0').filter(Boolean)

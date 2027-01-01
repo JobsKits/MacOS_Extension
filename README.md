@@ -50,7 +50,7 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：589（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：595（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 [**MacOS_Extension 官网**](https://jobskits.github.io/MacOS_Extension/) · [本地打开官网](./.官网/index.html)
 
@@ -60,7 +60,7 @@
 
 | 检查项 | 最低要求 | 说明 |
 | --- | --- | --- |
-| 系统版本 | macOS `12.0` 及以上 | 46 个扩展工程和管理面板 App 的部署目标均为 `12.0`，管理面板的测试目标为 `14.0`。 |
+| 系统版本 | macOS `12.0` 及以上 | 47 个扩展工程和管理面板 App 的部署目标均为 `12.0`，管理面板的测试目标为 `14.0`。 |
 | 开发工具 | [**Xcode**](https://developer.apple.com/xcode) 可正常打开 `.xcodeproj` | 手动运行需要 Xcode；批量安装脚本还需要 `xcodebuild`。首次换机器构建时，按 Xcode 提示完成本机签名配置。 |
 | 命令行工具 | `xcodebuild`、`pluginkit`、`pkill`、`killall` 可用 | `xcodebuild` 负责构建 App，`pluginkit` 负责注册和启用 Finder Sync Extension，`pkill pkd` 和 `killall Finder` 用来刷新扩展发现索引与 Finder 菜单缓存。 |
 | 总面板选择 | 系统 `osascript` 与 AppKit 可用 | 根目录统一管理脚本打开原生复选框窗口，同时支持安装 / 更新和卸载。 |
@@ -96,7 +96,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 
 右键菜单在名称前使用功能对应的 emoji，不同功能不重复，同一功能的兼容入口和 Windows 入口保持一致。单个普通文件可显示“🔎 查看文件指纹 Hash（SHA-256）”。权限项每次按文件的 POSIX 执行位选择一项。有任意一个执行位时显示“➖ 移除执行权限（chmod -x）”，全部执行位均清除时显示“➕ 添加执行权限（chmod +x）”。目录、目录包、符号链接、多选、空白处或无法读取权限时隐藏权限项。
 
-46 个扩展工程和 1 个管理面板工程的源码由本仓统一管理，取得与更新方式见[源码取得与单仓管理](#single-repository-management)。
+47 个扩展工程和 1 个管理面板工程的源码由本仓统一管理，取得与更新方式见[源码取得与单仓管理](#single-repository-management)。
 
 | 工程 | 入口文案 | 核心用途 | 打开方式 |
 | --- | --- | --- | --- |
@@ -109,6 +109,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 | `./【MacOS】复制绝对路径` | `复制绝对路径` | 右键任意一个本地文件或文件夹，把绝对路径写入剪贴板。 | `./【MacOS】复制绝对路径/JobsPathCopier.xcodeproj` |
 | [JobsMermaidExporter](<./【MacOS】导出 Mermaid 图/README.md>) | `🧜 导出 Mermaid 图` | 在终端逐张渲染 Markdown 中的 Mermaid 图。可独立安装 / 卸载。 | `./【MacOS】导出 Mermaid 图/JobsMermaidExporter.xcodeproj` |
 | [JobsReadmeOpener](<./【MacOS】打开 README.md/README.md>) | `📖 打开 README.md` | 配套应用复核直属文档后交给默认应用打开。首次访问「文稿」等目录时可能出现授权提示。 | `./【MacOS】打开 README.md/JobsReadmeOpener.xcodeproj` |
+| [JobsProjectWebsite](./【MacOS】打开项目官网/README.md) | `🏠 打开项目官网` | 只看直属的 `.官网` 或 `官网` 文件夹。选择本地首页或已部署的 GitHub Pages。 | `./【MacOS】打开项目官网/JobsProjectWebsite.xcodeproj` |
 | [JobsFileHasher](<./【MacOS】查看文件指纹 Hash（SHA-256）/README.md>) | `🔎 查看文件指纹 Hash（SHA-256）` | 新终端计算 SHA-256 并复制纯摘要；任意单个普通文件，独立安装 / 卸载。 | `./【MacOS】查看文件指纹 Hash（SHA-256）/JobsFileHasher.xcodeproj` |
 | [JobsFileVisibility](<./【MacOS】隐藏 ／ 显示所选项目/README.md>) | `🙈 隐藏所选项目`／`👁️ 显示所选项目` | 文件／文件夹单选、多选隐藏属性，独立安装／卸载。 | `./【MacOS】隐藏 ／ 显示所选项目/JobsFileVisibility.xcodeproj` |
 | [JobsPermanentDeleter](./【MacOS】永久删除所选项目/README.md) | `🗑️ 永久删除（不经过回收站）` | 文件／文件夹多选，二次确认后直接删除；独立安装／卸载。 | `./【MacOS】永久删除所选项目/JobsPermanentDeleter.xcodeproj` |
@@ -152,7 +153,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 | [JobsGitProxyConfigurator](<./【MacOS】配置 Git 动态代理/README.md>) | `配置 Git 动态代理` | 常规入口转交 Git 子菜单，Terminal 安装、检查或恢复用户级动态入口；保留完整业务源码。 | `./【MacOS】配置 Git 动态代理/JobsGitProxyConfigurator.xcodeproj` |
 | `./【MacOS】用终端打开` | 4 个可独立勾选的 Terminal 功能 | `用终端打开`、`📄 用终端查看文件内容`、Android / OpenHarmony构建产物清理、`更新代码地图（.codegraph）`；iOS、Git 和 Flutter 专属动作由对应子菜单提供。 | `./【MacOS】用终端打开/JobsTerminalOpener.xcodeproj` |
 
-46 个扩展工程和 1 个管理面板工程均为本仓管理的普通源码目录；旧工程保留构建与卸载能力，现行安装按统一单元处理。各功能提供公开管理脚本，支持同名 `.app` 的工程也可从 App 进入。前端和编程语言使用各自的 `.command`，统一接管安装 / 更新与卸载，说明见各自 README 的「安装与卸载」章节；使用、自检与项目选择说明同样见各自 README。
+47 个扩展工程和 1 个管理面板工程均为本仓管理的普通源码目录；旧工程保留构建与卸载能力，现行安装按统一单元处理。各功能提供公开管理脚本，支持同名 `.app` 的工程也可从 App 进入。前端和编程语言使用各自的 `.command`，统一接管安装 / 更新与卸载，说明见各自 README 的「安装与卸载」章节；使用、自检与项目选择说明同样见各自 README。
 
 总目录和每个功能目录各保留一个管理脚本及同名图形 App。总入口与单功能入口统一使用原生面板，单功能仅展示所属范围；默认空选，支持单项、多项、组内或全部选择。点击操作按钮后面板持续显示，后台执行并逐叶更新等待、正在安装 / 卸载、成功或失败；共享工程只执行一次，其所选叶同步更新状态。无法准确测量的构建阶段使用活动指示器。总进度按已处理项 / 本次所选项显示计数和百分比；成功与失败计入已处理，等待中和执行中不计入，100% 表示全部处理完毕，结果以成功 / 失败汇总为准。安装 / 更新、卸载和独立清理分别计时，只在当前面板会话内保留。首次执行前隐藏用时。点击执行时只重置当前操作的计时，后台任务全部结束或启动失败时停止计时，显示对应的总用时。总面板状态区贴近分组右侧，状态文字右对齐，图标与活动指示器共用固定列并垂直居中；安装成功以独立绿色对勾图标和绿色“安装成功”文字显示。切换操作会显示该操作已有的耗时。
 
@@ -172,7 +173,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 
 “🧳 一键提取 Flutter 依赖”和“📥 一键导入 Flutter 依赖”位于提取 / 导入组首项，默认私库，支持 ZIP 及按内容识别改名的原始 Pub / Gradle 缓存。专用 Pub 私库叶子继续支持 Git、path、自建 hosted 包及间接依赖。完整预检后精确输入 `YES` 才导入，冲突不覆盖；不迁移机器凭据、不自动 `pub get`。底稿清单与范围见 [Flutter 私库迁移](<./【MacOS】Flutter 工具/README.md#private-dependency-migration>)。
 
-`MacOS@Extension` 用来收纳 Jobs 本机自用的 <u>[**Swift**](https://www.swift.org/)</u> macOS App + Finder Sync Extension 工程。按根层 `.xcodeproj/project.pbxproj` 核对，共 47 个源码工程，包含 1 个管理面板工程和 46 个扩展工程。扩展中 21 个兼容 / 单项工程保留源码与兼容入口，不计入上面的 25 个现行安装单元。主要能力包括打开 Git 远程地址、复制 Git 远程地址、复制文件或文件夹绝对路径、在桌面或普通文件夹空白处新建空文件、分别用 [**Xcode**](https://developer.apple.com/xcode/)、[**Visual Studio Code**](https://code.visualstudio.com/) 和 [**Android Studio**](https://developer.android.com/studio) 打开项目、用终端打开文件或文件夹所在目录、在合法 iOS 工程直接执行 `pod install`、在合法 [**Flutter**](https://flutter.dev/) 工程体检工具链、按声明与配置生成代码、查看当前 SDK 版本、通过子菜单选择 iOS / Android / OpenHarmony打包、通过 [**FVM**](https://fvm.app/) 安装或切换 SDK、提取与导入已解析的 Pub 第三方依赖、执行 `flutter pub get`、清理项目产物与维护缓存、更新普通文件夹中的 [**CodeGraph**](https://github.com/colbymchenry/codegraph) 代码地图、拉取 Git 到最新、在终端选择 soft / hard 提交回退，在桌面右键新建并启动 iOS / Android / Harmony 模拟器，以及在 Git 工作树内暂存、提交或推送。
+`MacOS@Extension` 用来收纳 Jobs 本机自用的 <u>[**Swift**](https://www.swift.org/)</u> macOS App + Finder Sync Extension 工程。按根层 `.xcodeproj/project.pbxproj` 核对，共 48 个源码工程，包含 1 个管理面板工程和 47 个扩展工程。扩展中 21 个兼容 / 单项工程保留源码与兼容入口，不计入上面的 26 个现行安装单元。主要能力包括打开 Git 远程地址、复制 Git 远程地址、复制文件或文件夹绝对路径、在桌面或普通文件夹空白处新建空文件、分别用 [**Xcode**](https://developer.apple.com/xcode/)、[**Visual Studio Code**](https://code.visualstudio.com/) 和 [**Android Studio**](https://developer.android.com/studio) 打开项目、用终端打开文件或文件夹所在目录、在合法 iOS 工程直接执行 `pod install`、在合法 [**Flutter**](https://flutter.dev/) 工程体检工具链、按声明与配置生成代码、查看当前 SDK 版本、通过子菜单选择 iOS / Android / OpenHarmony打包、通过 [**FVM**](https://fvm.app/) 安装或切换 SDK、提取与导入已解析的 Pub 第三方依赖、执行 `flutter pub get`、清理项目产物与维护缓存、更新普通文件夹中的 [**CodeGraph**](https://github.com/colbymchenry/codegraph) 代码地图、拉取 Git 到最新、在终端选择 soft / hard 提交回退，在桌面右键新建并启动 iOS / Android / Harmony 模拟器，以及在 Git 工作树内暂存、提交或推送。
 
 ### 2.2、<span id="桌面与侧边栏">桌面与侧边栏</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -182,7 +183,7 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 
 **桌面 update：** [JobsEnvironmentUpdater](./【MacOS】更新开发环境（update）/README.md) 提供独立的“🔄 更新开发环境（update）”，仅在系统桌面空白处显示。在总管理面板“文件与通用工具”勾选“更新开发环境（update）”，或打开[单项管理入口](./【MacOS】更新开发环境（update）/【MacOS】管理开发环境更新Finder扩展.command)安装／更新或卸载。点击在新 Terminal 会话执行随 App 打包的完整更新脚本与私有依赖，与终端直接输入 `update` 一样默认低打扰；不再使用 `-t`，绿色自述后按空回车开始，非空输入重新等待。启动时可能需要管理员密码，Homebrew 必要时可再次请求。FVM／全局 Flutter 更新前可选修复 Dart Pub 缓存，直接回车保留缓存并更新，输入任意字符后回车先修复再更新。其余项目自动执行，不弹出手动下载页，未完成项汇总并返回非零，需重试时重新执行 `update`。安装、初始化与卸载不执行升级。菜单无需终端 `update` alias，也不依赖配置源码仓；两份实现各自独立，遵循同一默认交互约定。源码与成品、来源副本、验证及已安装状态见[资产盘点](../.项目相关报告/右键菜单顺序资产盘点.md#environment-update)。
 
-<span id="sidebar-folder-menu">**侧边栏文件夹菜单：**</span> 支持对 Finder 侧边栏收藏的真实本地文件夹右键，可用菜单包括终端、复制路径、打开 README.md 及符合条件的 IDE、Git、Flutter、iOS 工具。通过 [Apple 侧边栏菜单接口](https://developer.apple.com/documentation/findersync/fimenukind/contextualmenuforsidebar)读取实际右键目标，主区域选中其它项目不影响操作对象。功能开关与工程类型过滤继续生效；目标不可用、失效收藏及最近使用、标签、隔空投送等虚拟位置隐藏路径菜单。侧边栏不提供新建文件、文件显示开关、项目模拟器快捷操作或文件专用动作。更新安装后生效，隔离菜单测试与真实 Finder 交互分别验收。
+<span id="sidebar-folder-menu">**侧边栏文件夹菜单：**</span> 支持对 Finder 侧边栏收藏的真实本地文件夹右键，可用菜单包括终端、复制路径、打开 README.md、打开项目官网及符合条件的 IDE、Git、Flutter、iOS 工具。通过 [Apple 侧边栏菜单接口](https://developer.apple.com/documentation/findersync/fimenukind/contextualmenuforsidebar)读取实际右键目标，主区域选中其它项目不影响操作对象。功能开关与工程类型过滤继续生效；目标不可用、失效收藏及最近使用、标签、隔空投送等虚拟位置隐藏路径菜单。侧边栏不提供新建文件、文件显示开关、项目模拟器快捷操作或文件专用动作。更新安装后生效，隔离菜单测试与真实 Finder 交互分别验收。
 
 ### 2.3、<span id="菜单识别与替身">菜单识别与替身</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -218,6 +219,8 @@ ruby Tests/FileCreatorInstallerIntegrationTests.rb/FileCreatorInstallerIntegrati
 
 **打开文件夹里的 README.md**　在总管理面板的「文件与通用工具」勾选[打开 README.md](<./【MacOS】打开 README.md/README.md>)并安装。右键单个文件夹、Finder 侧边栏的文件夹或普通文件夹内的空白处，点「📖 打开 README.md」，系统会用默认应用打开该目录下的文档。只查这一层。文档缺失时菜单隐藏。
 
+**[🏠 打开项目官网](./【MacOS】打开项目官网/README.md)**　在「文件与通用工具」中单独勾选安装。目标文件夹直属的 `.官网` 或 `官网` 目录存在时显示。点击后按回车用默认浏览器打开本地首页，也可以选择「远程官网」。没有有效的 `index.html` 或按 Esc 取消时不打开。
+
 
 
 “📃 新建文件…”由独立的 [JobsFileCreator](./【MacOS】新建文件/README.md) 提供，仅在桌面和普通文件夹空白处显示。在总管理面板“文件与通用工具”中勾选“新建文件”，或打开[独立管理入口](./【MacOS】新建文件/【MacOS】管理新建文件Finder扩展.command)安装 / 卸载。点击菜单后在原生输入框输入文件名，默认 `未命名.txt`，可自定扩展名；确认后创建零字节文件并在 Finder 中选中，取消不创建。无效文件名明确提示，同名文件、目录及符号链接均拒绝覆盖。Windows 使用系统自带“新建”，不增加对应扩展。真实 Finder 菜单和创建交互须在安装后验收，构建与隔离测试不替代实机验收。
@@ -241,13 +244,13 @@ IDE 菜单共同排除空目录与仅含 `.DS_Store`、`Thumbs.db`、`desktop.in
 
 ### 2.6、<span id="功能分组与安装单元">功能分组与安装单元</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-> **总面板有 225 个 Finder 管理选项，按用途分为 18 组。组名左侧的复选框只控制本组，底部的「全选」复选框控制当前范围内的全部功能。** 依据选择器和根管理映射去重，共 25 个现行安装单元（按 2026-12-24 源码清单统计）。Flutter 的六十三项子功能、iOS 的十五项辅助工具、前端五组和七种语言的五十二项功能可逐项安装，同包只构建一次。
+> **总面板有 226 个 Finder 管理选项，按用途分为 18 组。组名左侧的复选框只控制本组，底部的「全选」复选框控制当前范围内的全部功能。** 依据选择器和根管理映射去重，共 26 个现行安装单元（按 2026-12-28 源码清单统计）。Flutter 的六十三项子功能、iOS 的十五项辅助工具、前端五组和七种语言的五十二项功能可逐项安装，同包只构建一次。
 
 | 功能分组 | 选项数 | 可逐项勾选的功能 |
 | --- | --- | --- |
 | IDE | 3 | 用 Android Studio / VSCode / Xcode 打开项目 |
 | Git | 15 | 新建Git本地仓并同步、仅创建GitHub远程仓库、创建GitHub仓库并同步、配置 Git 过滤器、拉取到最新、仅add、add+commit、add+commit+push、commit+push、仅push、加入父仓库、提交回退、打开远程地址、复制远程地址、动态代理 |
-| 通用 | 20 | 更新开发环境（update）、磁盘空间总览（附：磁盘清理）、复制绝对路径、创建脚本快捷入口、新建文件、查看文件指纹 Hash、导出 Mermaid 图、打开 README.md、隐藏 / 显示所选项目、永久删除所选项目、发送到外部磁盘或网络卷、授予执行权限、移除执行权限、显示 / 隐藏文件、用终端打开、用终端查看文件内容、合并分卷、拆分文件、清理 Android / OpenHarmony 构建产物、更新代码地图 |
+| 通用 | 21 | 更新开发环境（update）、磁盘空间总览（附：磁盘清理）、复制绝对路径、创建脚本快捷入口、新建文件、查看文件指纹 Hash、导出 Mermaid 图、打开 README.md、打开项目官网、隐藏 / 显示所选项目、永久删除所选项目、发送到外部磁盘或网络卷、授予执行权限、移除执行权限、显示 / 隐藏文件、用终端打开、用终端查看文件内容、合并分卷、拆分文件、清理 Android / OpenHarmony 构建产物、更新代码地图 |
 | Flutter | 63 | Flutter开发相关辅助工具；一键配置、一键提取 / 导入、Gradle 分发 / 构建插件、Pub、私库迁移、Android 原生、Pods、SPM、OpenHarmony、原生库构建、平台资源、Web 依赖，以及运行、SDK、打包、体检、生成、修复和清理 |
 | 编程语言（7 组） | 52 | [Rust 11、Java 6、Go 8、C++ 7、C 7、Ruby 6、Python 7](./【MacOS】编程语言开发辅助工具/README.md#projects)，各含工具链体检 |
 | 前端开发（5 组） | 51 | RN、Android、鸿蒙、Web、uni-app 各有 10 个安装选项。RN 一键配置和终端环境配置共用一个选项，鸿蒙另有 1 项 DevEco Studio 打开入口 |
@@ -290,6 +293,7 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 | [🧩 合并分卷 / ✂️ 拆分文件](./【MacOS】用终端打开/README.md#file-volumes) | 完整选中同组分卷才合并；单个普通文件才拆分，原件始终保留，已有结果拒绝覆盖。 |
 | [🧜 导出 Mermaid 图](<./【MacOS】导出 Mermaid 图/README.md>) | 系统桌面空白处可输入或拖入 Markdown 文件、目录。在一个或多个 `.md` 文档上右键可直接导出。输出文件夹可拖入，默认系统桌面。支持 SVG、PNG、PDF。 |
 | [📖 打开 README.md](<./【MacOS】打开 README.md/README.md>) | 直接打开文件夹下的普通 `README.md` 文件，跳过同名目录、符号链接和替身。支持单独安装和卸载。 |
+| [🏠 打开项目官网](./【MacOS】打开项目官网/README.md) | 优先打开 `.官网/index.html`，其次是 `官网/index.html`。只有选择远程时才检查 GitHub Pages。 |
 | [🔎 查看文件指纹 Hash（SHA-256）](<./【MacOS】查看文件指纹 Hash（SHA-256）/README.md>) | 任意单个普通文件；新 Terminal 显示路径与 SHA-256，成功后复制纯 64 位摘要。只读源文件，失败保留剪贴板；目录、符号链接、多选和空白隐藏。独立安装 / 卸载。 |
 | [🙈 隐藏／👁️ 显示所选项目](<./【MacOS】隐藏 ／ 显示所选项目/README.md>) | 一个或多个普通文件／文件夹；明确设置或取消隐藏标记，保留其它标记，不递归、不改名、不改 Finder 全局显示偏好。独立安装／卸载。 |
 | [🗑️ 永久删除所选项目](./【MacOS】永久删除所选项目/README.md) | 文件／文件夹多选，左红白确认／右蓝白取消，默认取消，确认后直接递归删除。Finder 替身按确认框列出的真实目标处理，POSIX 符号链接只删除链接自身。独立安装／卸载。 |
@@ -345,6 +349,7 @@ JobsCodeSnippets 点击后在 Terminal 中确认，固定处理当前用户 Xcod
 | 单选文件夹或右键侧边栏文件夹 | 若本层没有 `.git` 文件、目录或链接，显示「🌱 新建Git本地仓并同步」「🐙 仅创建GitHub远程仓库」「🚀 创建GitHub仓库并同步」。排除 Git 元数据目录和空白处，父仓不影响判断。 |
 | 单选普通文件夹或工作树根目录，含侧边栏 | 可用「🧰 配置 Git 过滤器」。排除文件、多选、空白处、符号链接、系统根目录和 Git 元数据目录。 |
 | 选中单个文件夹、侧边栏文件夹或普通文件夹背景 | 目标目录下有普通文件 `README.md` 时显示「📖 打开 README.md」。文件多选、同名目录、目录包和桌面背景不显示此项。 |
+| 单个文件夹、侧边栏文件夹或普通文件夹背景 | 直属子目录有 `.官网` 或 `官网` 时显示「🏠 打开项目官网」。同名文件、深层目录和多选不触发。 |
 | 选中一个或多个 Markdown 文档 | 全部为普通 `.md` 文件时显示「🧜 导出 Mermaid 图」，忽略扩展名大小写。混选其它类型时隐藏。 |
 | 选中一个本地普通文件（含桌面上的文件） | 显示“查看文件指纹 Hash（SHA-256）”，按执行位显示“添加执行权限”或“移除执行权限”；`.ipa` 文件另提供“IPA 免编译重签” |
 | 主区域单选项目根文件夹 | [模拟器操作](./【MacOS】桌面模拟器与文件显示工具/README.md#project-simulators)与对应的开发辅助工具组同级。Android 和鸿蒙项目各显示本平台两项，Flutter 项目显示三端共五项。只显示已启用的功能。 |
@@ -457,7 +462,7 @@ ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
 
 **Finder 菜单顺序**　从源码根目录重新打开总管理面板，程序会在源码更新后重新编译面板。要让已安装的联合 App 生效，请从总面板选择「应用程序」路线，勾选所需功能并执行安装 / 更新。随后编辑顺序，重新右键即可查看。独立构建目录继续使用各自的 Finder 扩展，无法统一不同扩展的先后。
 
-联合菜单默认按类型分段，只显示当前可用的项目。依次为新建（文件、快捷入口、三个建仓入口）→ 配置 Git 过滤器 → 新建模拟器 → 打开（README、终端、IDE、DevEco）→ 修复模拟器 → 发送到、文件操作和更新 → Git、iOS、Flutter、前端及编程语言工具 → 磁盘、构建清理和永久删除。同类操作默认连续显示。手动调整时，同组的功能可以越过原来的类别边界。联合菜单先按完整清单确定相对位置，再过滤本次不显示的功能，保留原有层级。Flutter 的原有子组按全组成员中最靠前的功能定位，隐藏部分动作时其余操作的相对顺序保持稳定。 [排序实现](./Scripts/OrderedFinderMenu/README.md)及[顺序资产盘点](../.项目相关报告/右键菜单顺序资产盘点.md)。
+联合菜单默认按类型分段，只显示当前可用的项目。依次为新建（文件、快捷入口、三个建仓入口）→ 配置 Git 过滤器 → 新建模拟器 → 打开（README、项目官网、终端、IDE、DevEco）→ 修复模拟器 → 发送到、文件操作和更新 → Git、iOS、Flutter、前端及编程语言工具 → 磁盘、构建清理和永久删除。同类操作默认连续显示。手动调整时，同组的功能可以越过原来的类别边界。联合菜单先按完整清单确定相对位置，再过滤本次不显示的功能，保留原有层级。Flutter 的原有子组按全组成员中最靠前的功能定位，隐藏部分动作时其余操作的相对顺序保持稳定。 [排序实现](./Scripts/OrderedFinderMenu/README.md)及[顺序资产盘点](../.项目相关报告/右键菜单顺序资产盘点.md)。
 
 ### 3.6、<span id="勾选与排序">勾选与排序</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -491,9 +496,9 @@ ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
 
 <strong id="single-repository-quick-look">源码与工程边界速览</strong>
 
-46 个 Finder 扩展工程均为本仓中的普通源码目录，源码、文档和版本由 `MacOS@Extension` 统一管理。各功能工程使用普通目录，不使用工程内 `.gitmodules`、gitlink 或 `.git` 关联；克隆或更新本仓即可一并取得全部工程源码，无需递归下载子模块。
+47 个 Finder 扩展工程均为本仓中的普通源码目录，源码、文档和版本由 `MacOS@Extension` 统一管理。各功能工程使用普通目录，不使用工程内 `.gitmodules`、gitlink 或 `.git` 关联；克隆或更新本仓即可一并取得全部工程源码，无需递归下载子模块。
 
-- 47 个 Xcode 工程保持独立目录与 `.xcodeproj`。另有「仅add、add+commit、add+commit+push、commit+push、仅push、加入父仓库」六个功能目录，由项目工具工程编译；当前桌面、IDE / Git、iOS、Flutter、前端和编程语言分别使用统一包管理多项功能。安装器按用户功能逐项选择、按现行安装单元去重构建；保留旧单项工程作实现参考与兼容，不重新启用重复外层菜单。
+- 48 个 Xcode 工程保持独立目录与 `.xcodeproj`。另有「仅add、add+commit、add+commit+push、commit+push、仅push、加入父仓库」六个功能目录，由项目工具工程编译；当前桌面、IDE / Git、iOS、Flutter、前端和编程语言分别使用统一包管理多项功能。安装器按用户功能逐项选择、按现行安装单元去重构建；保留旧单项工程作实现参考与兼容，不重新启用重复外层菜单。
 - Finder Sync Extension 菜单位置由 macOS 决定，本目录只保证扩展注册、启用和菜单动作逻辑。
 - 如果 `pluginkit` 显示扩展前缀为 `+`，但 Finder 右键菜单仍缺少对应入口，优先重新运行根目录安装脚本；脚本会清理旧会话、旧 DerivedData 或散落 appex 留下的同 Bundle ID 注册记录。
 - 新增同类工程时优先沿用 `JobsGitRemoteOpener` 的主 App 注册流程、Build Phase 启用脚本和 README 结构。
@@ -521,7 +526,7 @@ ruby Tests/DesktopFinderMenuTests.rb/DesktopFinderMenuTests.rb
 
 两平台须拥有父仓 gitlink 引用的提交；`branch = main` 不能代替固定提交，父仓关联提交并推送后才会随远端克隆分发。
 
-从 [**GitHub**](https://github.com/JobsKits/MacOS_Extension) 或 [**Gitee**](https://gitee.com/JobsGo/MacOS_Extension) 取得本仓，47 个工程源码随仓库一起检出。例如：
+从 [**GitHub**](https://github.com/JobsKits/MacOS_Extension) 或 [**Gitee**](https://gitee.com/JobsGo/MacOS_Extension) 取得本仓，48 个工程源码随仓库一起检出。例如：
 
 ```shell
 git clone https://github.com/JobsKits/MacOS_Extension.git
@@ -554,7 +559,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 
 **管理面板工程**　[直接打开 App](./管理面板/JobsFinderManager.app) · [Xcode 工程](./管理面板/JobsFinderManager.xcodeproj) · [Swift 界面源码](./管理面板/SelectFinderExtensionFeatures.swift) · [构建与测试](./管理面板/README.md)。原来的[启动器](./【MacOS】🧩管理Finder扩展.app/Contents/MacOS/LaunchManager)和命令入口都优先使用与源码、图标一致的签名成品。备用编译流程见[启动支持库](./Scripts/【MacOS】FinderManagerGUI.zsh/README.md)。
 
-本仓 51 个一级功能目录以 `【MacOS】` 加面板中文名命名，省略装饰图标，斜线写作 `／`。管理器以功能 ID 找到中文目录，再按原工程名定位 Xcode 工程和安装资源。联合 App 内部沿用原包名和选择记录。
+本仓 53 个一级功能目录以 `【MacOS】` 加面板中文名命名，省略装饰图标，斜线写作 `／`。管理器以功能 ID 找到中文目录，再按原工程名定位 Xcode 工程和安装资源。联合 App 内部沿用原包名和选择记录。
 
 以下为本仓统一管理的源码与维护入口；依赖环境、Git 元数据、构建缓存和生成产物略去，工程仅列目录。
 
@@ -582,6 +587,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 ├── 【MacOS】仅push/  # 由 JobsProjectTools 承载
 ├── 【MacOS】加入父仓库/  # 由 JobsProjectTools 承载
 ├── 【MacOS】打开 README.md/  # 打开文件夹直属的 README.md
+├── 【MacOS】打开项目官网/  # 本地首页与远程 GitHub Pages
 ├── 【MacOS】查看文件指纹 Hash（SHA-256）/  # 单文件 SHA-256 显示与复制
 ├── 【MacOS】隐藏 ／ 显示所选项目/  # 所选文件／文件夹隐藏属性
 ├── 【MacOS】永久删除所选项目/  # 二次确认后永久删除
@@ -638,6 +644,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 * 三个 IDE 工程也由本仓统一管理，各自保留独立构建和安装能力：[JobsXcodeOpener](<./【MacOS】用 Xcode 打开项目/README.md>)、[JobsVSCodeOpener](<./【MacOS】用 VSCode 打开项目/README.md>)、[JobsAndroidStudioOpener](<./【MacOS】用 Android Studio 打开项目/README.md>)。
 * [JobsMermaidExporter](<./【MacOS】导出 Mermaid 图/README.md>) 在桌面选择源文件或目录，在 Markdown 文件上直接带入已选文档。
 * [JobsReadmeOpener](<./【MacOS】打开 README.md/README.md>) 只打开目标文件夹下的 `README.md`，不搜索子目录，也不创建文件。
+* [JobsProjectWebsite](./【MacOS】打开项目官网/README.md) 由配套应用把所选首页交给默认浏览器。
 * [JobsFileHasher](<./【MacOS】查看文件指纹 Hash（SHA-256）/README.md>)：独立单文件 SHA-256 菜单，新终端显示完整摘要并复制到剪贴板；不受扩展名限制，目录、多选及符号链接隐藏。管理面板单独勾选“查看文件指纹 Hash（SHA-256）”。
 * [JobsCommandShortcutCreator](./【MacOS】创建脚本快捷入口/README.md)：独立“创建脚本快捷入口”菜单，针对 `.command` 同名脚本包生成同级可执行转发脚本；参数、退出码及目录整体移动后路径保持有效。
 * [JobsFileCreator](./【MacOS】新建文件/README.md)：独立“📃 新建文件…”菜单，在桌面和普通文件夹背景输入文件名后创建零字节文件；取消不写入，同名对象拒绝覆盖。管理入口与本包 README 平级，完整包可独立复制使用。
@@ -662,7 +669,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 * [Scripts 目录说明](./Scripts/README.md)：安装器使用的原生功能选择界面及调用约定。
 * [本仓 Markdown 过滤器](#external-markdown-toc) 使用相对路径清单。新增文档时同步登记清单和 `.gitattributes`。
 * [work 目录说明](./work/README.md)：本地 DerivedData、生成 App 与扩展的保存位置及 Git 忽略边界。未勾选“使用「应用程序」文件夹安装 / 卸载”时，安装器直接注册其中的 App / appex，正在使用时不能当作纯缓存删除；勾选后登记 `/Applications` 中的副本，构建输出可清理；复制 Git 地址可在总面板或单功能管理入口逐项卸载。
-* 总管理面板安装和卸载共用同一份 225 项功能清单（依据当前选择器和管理器映射，2026-12-24）。支持选择一个、多个、整组或全部功能，共享工程只移除所选配置。
+* 总管理面板安装和卸载共用同一份 226 项功能清单（依据当前选择器和管理器映射，2026-12-28）。支持选择一个、多个、整组或全部功能，共享工程只移除所选配置。
 
 ### <span id="jobs-toc-heading-24" data-jobs-toc="v2">[【MacOS】🧩管理Finder扩展.command](./【MacOS】🧩管理Finder扩展.command)</span><!-- jobs-toc:heading-end -->
 
@@ -682,9 +689,9 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 
 | 类别 | 名称 / 版本 | 依据与锁文件入库状态 |
 | --- | --- | --- |
-| 语言 / SDK | Swift 语言模式 `5.0`；macOS SDK 随所选 Xcode | 47 个 `*.xcodeproj/project.pbxproj` 的 `SWIFT_VERSION` 指定语言模式，编译器由所选 Xcode 提供。 |
+| 语言 / SDK | Swift 语言模式 `5.0`；macOS SDK 随所选 Xcode | 48 个 `*.xcodeproj/project.pbxproj` 的 `SWIFT_VERSION` 指定语言模式，编译器由所选 Xcode 提供。 |
 | 构建工具 | Xcode 未固定精确版本；工程 `LastUpgradeCheck = 2650` | 此字段仅为工程升级检查记录，最低可构建 Xcode 版本待实机矩阵核实；用 `xcodebuild -version` 记录实际环境。 |
-| 最低系统 | macOS `12.0` | 46 个扩展工程和管理面板 App 的 `MACOSX_DEPLOYMENT_TARGET` 为 `12.0`。面板测试需要 macOS `14.0` 以上。 |
+| 最低系统 | macOS `12.0` | 47 个扩展工程和管理面板 App 的 `MACOSX_DEPLOYMENT_TARGET` 为 `12.0`。面板测试需要 macOS `14.0` 以上。 |
 | 安装 / 维护 | 系统 zsh、osascript、swiftc、PlugInKit、Git；Ruby 用于隔离测试 | 未设精确版本；本机版本由环境自检确认，不把本机输出视为仓库版本约束。 |
 | Node 工具链 | Markdown 过滤器使用 Node.js `20+`；CodeGraph `1.6.2` 安装链要求 `>=20 <25`，修复使用 Homebrew `node@24` | [本仓 Markdown 过滤器](#external-markdown-toc)与 Terminal 工程 `TerminalOpener.swift`；CodeGraph 兼容范围于 2026-10-20 复核，健康既有工具先复用，非精确补丁版本锁。 |
 | 功能工具 | FVM / fzf / Flutter / Dart；Pod 功能直接使用终端环境中的 CocoaPods；CodeGraph 经健康检查复用 | 工具按功能使用现有环境或原有安装链，版本来源与风险见[依赖清单](#direct-dependencies)。 |
@@ -708,7 +715,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 | 后端统计项 | 结果与依据（部署单元于 2026-12-21 复核，其余为 2026-10-26） |
 | --- | --- |
 | 对外接口：HTTP / RPC / MQ | 均为 `0`；各宿主、FinderSync 与终端脚本未提供对外监听服务。下载与 Git 网络请求是客户端出站调用，不计入。 |
-| 服务模块 / 部署单元 | 后端服务 `0`；按安装映射去重后有 25 个现行安装单元，另有 1 个独立管理面板工程，仓库共 47 个源码工程。 |
+| 服务模块 / 部署单元 | 后端服务 `0`；按安装映射去重后有 26 个现行安装单元，另有 1 个独立管理面板工程，仓库共 48 个源码工程。 |
 | 核心业务表 | `0`；未声明自有业务数据库。目标 `.codegraph` 的 SQLite 由外部工具管理。 |
 | 业务状态机 | 后端业务状态机 `0`；安装、确认、冲突恢复是本地操作流程，不作为订单等服务业务对象计数。 |
 | 外部系统集成 | 无支付 / 短信 / ERP 等业务服务；Git 托管、官方 SDK / 包源及 IDE 为条件工具集成，详见依赖表，目标服务地址随项目配置变化。 |
@@ -725,7 +732,7 @@ node .jobs-markdown-toc/MarkdownToc.mjs verify
 ```mermaid
 flowchart TD
     A["统一管理入口<br/>【MacOS】🧩管理Finder扩展.command"] --> B["原生选择器<br/>管理面板/SelectFinderExtensionFeatures.swift"]
-    A --> C["25 个现行安装单元 / 46 个扩展工程<br/>安装映射 + 各 project.pbxproj"]
+    A --> C["26 个现行安装单元 / 47 个扩展工程<br/>安装映射 + 各 project.pbxproj"]
     C --> D["宿主 App<br/>各工程 AppDelegate.swift / main.swift"]
     C --> E["Finder 扩展<br/>各 FinderSync.swift"]
     E --> F["直接系统操作<br/>ProjectOpener.swift / GitRemoteResolver.swift / PathClipboardWriter.swift"]

@@ -279,7 +279,7 @@ struct OrderedFinderMenuTests {
         dispatch(principal.menu(for: .contextualMenuForItems)!.items.first!, to: principal)
         expect(OrderedFinderMenu.simulators.received.count == 1, "project action reaches desktop provider")
         let customOrder = ["frontend-harmony-run", "frontend-harmony-open-deveco", "file-create",
-                           "command-shortcut-create", "open-readme", "terminal_open", "run-authorize", "send-to"]
+                           "command-shortcut-create", "open-readme", "project-website", "terminal_open", "run-authorize", "send-to"]
         try customOrder.joined(separator: "\n").write(to: principal.orderURL!,
                                                      atomically: true,
                                                      encoding: .utf8)
@@ -303,7 +303,7 @@ struct OrderedFinderMenuTests {
     ) throws {
         let url = root.appendingPathComponent("feature-order.conf")
         let ids = ["ios-simulator-create", "android-simulator-create", "harmony-simulator-create",
-                   "open-readme", "terminal_open", "vscode_opener",
+                   "open-readme", "project-website", "terminal_open", "vscode_opener",
                    "android-simulator-repair", "harmony-simulator-repair", "path_copier",
                    "JobsFlutterTools", "disk-space-info", "clean_build_artifacts", "permanent-delete"]
         let defaults = OrderedFinderMenu.featurePositions(at: url)
@@ -331,7 +331,7 @@ struct OrderedFinderMenuTests {
             expect(sortedIDs(subset.reversed(), using: defaults) == subset, "hidden items leave no holes")
         }
         // 覆盖有多个一级位置的每个面板组，尤其是原来「新建」「打开」「清理」之间的边界。
-        let general = ["file-create", "command-shortcut-create", "open-readme", "terminal_open", "send-to",
+        let general = ["file-create", "command-shortcut-create", "open-readme", "project-website", "terminal_open", "send-to",
                        "file-visibility", "file-hash", "mermaid-export", "path_copier", "run-authorize",
                        "run-revoke", "hidden-files-toggle", "file_content", "file_merge", "file_split",
                        "environment-update", "codegraph_bootstrap", "disk-space-info", "clean_build_artifacts",
@@ -403,6 +403,14 @@ struct OrderedFinderMenuTests {
                                                 encoding: .utf8)
         expect(sortedIDs(moved.reversed(), using: OrderedFinderMenu.featurePositions(at: url), topLevel: false) == moved,
                "explicitly positioned submodule action stays in its saved location")
+        let oldOpenOrder = ["open-readme", "terminal_open"]
+        try oldOpenOrder.joined(separator: "\n").write(to: url,
+                                                    atomically: true,
+                                                    encoding: .utf8)
+        expect(sortedIDs(["terminal_open", "project-website", "open-readme"],
+                         using: OrderedFinderMenu.featurePositions(at: url)) == [
+            "open-readme", "project-website", "terminal_open"
+        ], "older preferences place the website after README")
         let pinned = ["permanent-delete", "terminal_open", "open-readme",
                       "android-simulator-repair", "harmony-simulator-create", "ios-simulator-create",
                       "git-push", "github-init-push", "git-init", "git-filter", "github-create", "git-pull",

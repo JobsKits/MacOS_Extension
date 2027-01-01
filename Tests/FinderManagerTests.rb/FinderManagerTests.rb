@@ -322,7 +322,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n25|225\n", output
+      assert_equal "#{operation}|environment-update|environment-update\nJobsEnvironmentUpdater|JobsEnvironmentUpdater|com.jobs.environmentupdater|com.jobs.environmentupdater.findersync\n26|226\n", output
     end
   end
 
@@ -336,7 +336,7 @@ class FinderManagerTests < Minitest::Test
         print -r -- "${#FEATURE_KEYS}|${#SELECTABLE_FUNCTION_IDS}"
       ZSH
       assert status.success?, output + errors
-      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n25|225\n", output
+      assert_equal "#{operation}|mermaid-export|mermaid-export\nJobsMermaidExporter|JobsMermaidExporter|com.jobs.mermaidexporter|com.jobs.mermaidexporter.findersync\n26|226\n", output
     end
   end
 
@@ -360,11 +360,12 @@ class FinderManagerTests < Minitest::Test
     end
   end
 
-  def test_github_creation_and_git_filter_features_have_separate_projects
+  def test_independent_folder_actions_have_separate_projects
     {
       'github-create' => ['JobsGitHubCreator', '【MacOS】仅创建GitHub远程仓库'],
       'github-init-push' => ['JobsGitHubSync', '【MacOS】创建GitHub仓库并同步'],
-      'git-filter' => ['JobsGitFilter', '【MacOS】配置 Git 过滤器']
+      'git-filter' => ['JobsGitFilter', '【MacOS】配置 Git 过滤器'],
+      'project-website' => ['JobsProjectWebsite', '【MacOS】打开项目官网']
     }.each do |id, (app, directory)|
       %w[install uninstall].each do |operation|
         output, errors, status = run_definitions(<<~'ZSH', operation, ROOT, id)

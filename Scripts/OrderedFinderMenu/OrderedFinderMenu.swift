@@ -202,6 +202,7 @@ final class OrderedFinderMenu: FIFinderSync {
         "JobsEnvironmentUpdater": "environment-update", "JobsSendTo": "send-to",
         "JobsFileVisibility": "file-visibility", "JobsFileHasher": "file-hash",
         "JobsMermaidExporter": "mermaid-export", "JobsReadmeOpener": "open-readme",
+        "JobsProjectWebsite": "project-website",
         "JobsPathCopier": "path_copier", "JobsRunAuthorizer": "run-authorize",
         "JobsRunAuthorizationRevoker": "run-revoke", "JobsCommandShortcutCreator": "command-shortcut-create",
         "JobsIPAResigner": "ipa-resign", "JobsDiskSpaceInfo": "disk-space-info",
@@ -213,7 +214,7 @@ final class OrderedFinderMenu: FIFinderSync {
         ("general", ["file-create", "command-shortcut-create"]),
         ("git", ["git-init", "github-create", "github-init-push", "git-filter"]),
         ("simulators", ["ios-simulator-create", "android-simulator-create", "harmony-simulator-create"]),
-        ("general", ["open-readme", "terminal_open"]),
+        ("general", ["open-readme", "project-website", "terminal_open"]),
         ("ide", ["android_studio_opener", "vscode_opener", "xcode_opener"]),
         ("frontend-harmony", ["frontend-harmony-open-deveco"]),
         ("simulators", ["android-simulator-repair", "harmony-simulator-repair"]),
@@ -301,6 +302,11 @@ final class OrderedFinderMenu: FIFinderSync {
                         var keys = text.split(whereSeparator: { $0.isNewline }).map(String.init)
                         if Set(keys).count == keys.count {
                             // 与管理面板一致，补入旧版排序缺少的入口。
+                            if !keys.contains("project-website"),
+                               let anchor = keys.firstIndex(of: "open-readme") {
+                                keys.insert("project-website",
+                                            at: anchor + 1)
+                            }
                             if !keys.contains("git-filter"),
                                let anchor = keys.firstIndex(of: "github-init-push") {
                                 keys.insert("git-filter",

@@ -693,7 +693,7 @@ JOBS_FINDER_STOP_REQUEST_FILE=""
 JOBS_FINDER_BLOCKED_FILE=""
 MANAGER_CONTROL_DIRECTORY=""
 
-FEATURE_KEYS=(project-tools git-init github-create github-init-push git-filter path_copier command-shortcut-create file-create file-hash mermaid-export open-readme file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools frontend-tools language-tools terminal_opener ios-tools)
+FEATURE_KEYS=(project-tools git-init github-create github-init-push git-filter path_copier command-shortcut-create file-create file-hash mermaid-export open-readme project-website file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign desktop-tools flutter-tools frontend-tools language-tools terminal_opener ios-tools)
 typeset -A FEATURE_TITLE
 typeset -A FEATURE_PROJECT_DIR
 typeset -A FEATURE_SCHEME
@@ -829,6 +829,14 @@ FEATURE_APP_NAME[open-readme]="JobsReadmeOpener"
 FEATURE_APP_ID[open-readme]="com.jobs.readmeopener"
 FEATURE_EXTENSION_NAME[open-readme]="JobsReadmeOpenerFinderSync.appex"
 FEATURE_EXTENSION_ID[open-readme]="com.jobs.readmeopener.findersync"
+
+FEATURE_TITLE[project-website]="打开项目官网"
+FEATURE_PROJECT_DIR[project-website]="JobsProjectWebsite"
+FEATURE_SCHEME[project-website]="JobsProjectWebsite"
+FEATURE_APP_NAME[project-website]="JobsProjectWebsite"
+FEATURE_APP_ID[project-website]="com.jobs.projectwebsite"
+FEATURE_EXTENSION_NAME[project-website]="JobsProjectWebsiteFinderSync.appex"
+FEATURE_EXTENSION_ID[project-website]="com.jobs.projectwebsite.findersync"
 
 FEATURE_TITLE[file-visibility]="隐藏 / 显示所选项目"
 FEATURE_PROJECT_DIR[file-visibility]="JobsFileVisibility"
@@ -1074,7 +1082,7 @@ FEATURE_EXTENSION_NAME[ios-tools]="JobsIOSToolsFinderSync.appex"
 FEATURE_EXTENSION_ID[ios-tools]="com.jobs.JobsIOSTools.FinderSyncExtension"
 
 IOS_FUNCTION_IDS=(ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-install ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock)
-SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-init github-create github-init-push git-filter git-pull git-add git-add-commit git-add-commit-push git-push git-add-to-parent git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash mermaid-export open-readme file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-android-doctor flutter-ios-doctor flutter-web-doctor flutter-macos-doctor flutter-windows-doctor flutter-linux-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance "${FRONTEND_FUNCTION_IDS[@]}" "${LANGUAGE_FUNCTION_IDS[@]}")
+SELECTABLE_FUNCTION_IDS=(android_studio_opener vscode_opener xcode_opener git-init github-create github-init-push git-filter git-pull git-add git-add-commit git-add-commit-push git-push git-add-to-parent git-rollback git_remote git_remote_copier path_copier command-shortcut-create file-create file-hash mermaid-export open-readme project-website file-visibility permanent-delete send-to disk-space-info environment-update run-authorize run-revoke ipa-resign hidden-files-toggle ios-simulator-create android-simulator-create harmony-simulator-create android-simulator-repair harmony-simulator-repair git-proxy-configure terminal_open file_content file_merge file_split pod_install clean_build_artifacts codegraph_bootstrap git_empty_commit_push ios-disable-sandbox ios-install-cocoapods ios-pods-source-github ios-extract-pods ios-pod-update ios-xcode-dependencies ios-pod-repo-update ios-pod-build-check ios-code-snippets ios-clean-build-artifacts ios-create-simulator ios-run-project ios-package-project ios-pif-unlock flutter-project-setup flutter-run flutter-pub-get flutter-android-dependencies flutter-pods-dependencies flutter-spm-dependencies flutter-ohos-dependencies flutter-native-dependencies flutter-flutter-precache flutter-web-dependencies flutter-upgrade-dependencies flutter-upgrade-pub flutter-upgrade-android flutter-upgrade-ios flutter-upgrade-macos flutter-upgrade-harmony flutter-upgrade-web flutter-upgrade-linux flutter-upgrade-windows flutter-upgrade-native flutter-export-all-dependencies flutter-extract flutter-export-private-dependencies flutter-import-all-dependencies flutter-import-dependencies flutter-import-private-dependencies flutter-export-gradle-dependencies flutter-import-gradle-dependencies flutter-export-pods-dependencies flutter-import-pods-dependencies flutter-export-spm-dependencies flutter-import-spm-dependencies flutter-export-ohos-dependencies flutter-import-ohos-dependencies flutter-export-native-dependencies flutter-import-native-dependencies flutter-export-precache-dependencies flutter-import-precache-dependencies flutter-export-web-dependencies flutter-import-web-dependencies flutter-sdk-version flutter-sdk-manage flutter-ohos-sdk-manage flutter-java-manage flutter-gradle-download flutter-codegen flutter-package-ios flutter-package-android flutter-package-ohos flutter-native-doctor flutter-harmony-doctor flutter-android-doctor flutter-ios-doctor flutter-web-doctor flutter-macos-doctor flutter-windows-doctor flutter-linux-doctor flutter-repair-android flutter-repair-imports flutter-repair-namespace flutter-repair-package-imports flutter-clean-build-artifacts flutter-maintenance "${FRONTEND_FUNCTION_IDS[@]}" "${LANGUAGE_FUNCTION_IDS[@]}")
 SELECTABLE_FUNCTION_TITLE[git_remote]="打开 Git 远程地址"
 SELECTABLE_FUNCTION_PROJECT_KEY[git_remote]="project-tools"
 SELECTABLE_FUNCTION_TITLE[git_remote_copier]="复制 Git 远程地址"
@@ -1095,6 +1103,8 @@ SELECTABLE_FUNCTION_PROJECT_KEY[file-hash]="file-hash"
 SELECTABLE_FUNCTION_PROJECT_KEY[mermaid-export]="mermaid-export"
 SELECTABLE_FUNCTION_TITLE[open-readme]="打开 README.md"
 SELECTABLE_FUNCTION_PROJECT_KEY[open-readme]="open-readme"
+SELECTABLE_FUNCTION_TITLE[project-website]="打开项目官网"
+SELECTABLE_FUNCTION_PROJECT_KEY[project-website]="project-website"
 SELECTABLE_FUNCTION_TITLE[file-visibility]="隐藏 / 显示所选项目"
 SELECTABLE_FUNCTION_PROJECT_KEY[file-visibility]="file-visibility"
 SELECTABLE_FUNCTION_TITLE[permanent-delete]="永久删除所选项目"
@@ -2129,7 +2139,7 @@ open_host_for_extension_registration() {
   local app_path="$2"
   local open_arguments=(-gj "$app_path")
 
-  if [[ "$key" == command-shortcut-create || "$key" == file-create || "$key" == file-hash || "$key" == mermaid-export || "$key" == open-readme || "$key" == git-init || "$key" == github-create || "$key" == github-init-push || "$key" == git-filter || "$key" == file-visibility || "$key" == permanent-delete || "$key" == send-to || "$key" == disk-space-info || "$key" == environment-update ]]; then
+  if [[ "$key" == command-shortcut-create || "$key" == file-create || "$key" == file-hash || "$key" == mermaid-export || "$key" == open-readme || "$key" == project-website || "$key" == git-init || "$key" == github-create || "$key" == github-init-push || "$key" == git-filter || "$key" == file-visibility || "$key" == permanent-delete || "$key" == send-to || "$key" == disk-space-info || "$key" == environment-update ]]; then
     open_arguments+=(--args --initialize-finder-extension)
   fi
   if [[ "$key" == "run-authorize" || "$key" == "run-revoke" || "$key" == "ipa-resign" || "$key" == "hidden-files-toggle" || "$key" == "ios-tools" || "$key" == "ios-simulator-create" || "$key" == "android-simulator-create" || "$key" == "android-simulator-repair" || "$key" == "harmony-simulator-create" || "$key" == "harmony-simulator-repair" || "$key" == "git-proxy-configure" ]]; then

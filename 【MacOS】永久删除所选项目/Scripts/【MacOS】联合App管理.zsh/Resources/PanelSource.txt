@@ -95,6 +95,9 @@ struct FeatureOption {
         FeatureOption(identifier: "open-readme",
                       title: "打开 README.md",
                       icon: "📖"),
+        FeatureOption(identifier: "project-website",
+                      title: "打开项目官网",
+                      icon: "🏠"),
         FeatureOption(identifier: "file-visibility", title: "隐藏 / 显示所选项目", icon: "🙈"),
         FeatureOption(identifier: "permanent-delete", title: "永久删除所选项目", icon: "🗑️"),
         FeatureOption(identifier: "send-to", title: "发送到外部磁盘或网络卷", icon: "💾"),
@@ -367,7 +370,7 @@ struct FeatureGroup {
             "git-init", "github-create", "github-init-push", "git-filter", "git-pull", "git-add", "git-add-commit", "git-add-commit-push", "git_empty_commit_push", "git-push", "git-add-to-parent", "git-rollback", "git_remote", "git_remote_copier", "git-proxy-configure"
         ], icon: "🔀"),
         FeatureGroup(identifier: "general", title: "文件与通用工具", identifiers: [
-            "file-create", "command-shortcut-create", "open-readme", "terminal_open", "send-to",
+            "file-create", "command-shortcut-create", "open-readme", "project-website", "terminal_open", "send-to",
             "file-visibility", "file-hash", "mermaid-export", "path_copier", "run-authorize", "run-revoke",
             "hidden-files-toggle", "file_content", "file_merge", "file_split", "environment-update",
             "codegraph_bootstrap", "disk-space-info", "clean_build_artifacts", "permanent-delete"
@@ -423,10 +426,15 @@ private struct ManagerFeatureOrder {
         guard Set(saved).count == saved.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        // 旧版顺序缺少新入口。只补这个位置，保留用户已有的排序。
+        // 只补入旧版缺少的入口，保留用户已有的排序。
         if !saved.contains("git-filter"),
            let anchor = saved.firstIndex(of: "github-init-push") {
             saved.insert("git-filter",
+                         at: anchor + 1)
+        }
+        if !saved.contains("project-website"),
+           let anchor = saved.firstIndex(of: "open-readme") {
+            saved.insert("project-website",
                          at: anchor + 1)
         }
         // 旧版默认顺序把提交排在组尾。只迁移未改动的顺序，保留用户自定义的相对位置。
@@ -5170,6 +5178,7 @@ final class ManagerPanelPreferences {
         "View file fingerprint Hash (SHA-256)": "ཡིག་ཆའི་མཛུབ་རྗེས་ཨང་ (SHA-256) སྟོན།",
         "Export Mermaid diagrams": "Mermaid རི་མོ་ཕྱིར་འདོན།",
         "Open README.md": "README.md ཁ་ཕྱེ།",
+        "Open project website": "ལས་གཞིའི་དྲ་ཚིགས་ཁ་ཕྱེ།",
         "Grant execute permission (chmod +x)": "ལག་བསྟར་ཆོག་མཆན་སྤྲོད། (chmod +x)",
         "Remove execute permission (chmod -x)": "ལག་བསྟར་ཆོག་མཆན་ཕྱིར་འཐེན། (chmod -x)",
         "Re-sign IPA without building": "སྒྲིག་སྒྱུར་མ་བྱས་པར་ IPA ལ་སླར་མིང་རྟགས་འགོད།",
@@ -5619,6 +5628,7 @@ final class ManagerPanelPreferences {
         "View file fingerprint Hash (SHA-256)": "ファイルのハッシュを表示（SHA-256）",
         "Export Mermaid diagrams": "Mermaid 図を書き出す",
         "Open README.md": "README.md を開く",
+        "Open project website": "プロジェクトの公式サイトを開く",
         "Grant execute permission (chmod +x)": "実行権限を付与（chmod +x）",
         "Remove execute permission (chmod -x)": "実行権限を削除（chmod -x）",
         "Re-sign IPA without building": "ビルドせずに IPA を再署名",
@@ -6068,6 +6078,7 @@ final class ManagerPanelPreferences {
         "View file fingerprint Hash (SHA-256)": "Afficher l’empreinte du fichier (SHA-256)",
         "Export Mermaid diagrams": "Exporter les diagrammes Mermaid",
         "Open README.md": "Ouvrir README.md",
+        "Open project website": "Ouvrir le site du projet",
         "Grant execute permission (chmod +x)": "Accorder le droit d’exécution (chmod +x)",
         "Remove execute permission (chmod -x)": "Retirer le droit d’exécution (chmod -x)",
         "Re-sign IPA without building": "Signer à nouveau l’IPA sans compiler",
@@ -6517,6 +6528,7 @@ final class ManagerPanelPreferences {
         "View file fingerprint Hash (SHA-256)": "Ver la huella del archivo (SHA-256)",
         "Export Mermaid diagrams": "Exportar diagramas Mermaid",
         "Open README.md": "Abrir README.md",
+        "Open project website": "Abrir el sitio web del proyecto",
         "Grant execute permission (chmod +x)": "Conceder permiso de ejecución (chmod +x)",
         "Remove execute permission (chmod -x)": "Quitar permiso de ejecución (chmod -x)",
         "Re-sign IPA without building": "Volver a firmar el IPA sin compilar",
@@ -6966,6 +6978,7 @@ final class ManagerPanelPreferences {
         "View file fingerprint Hash (SHA-256)": "Dateiprüfsumme anzeigen (SHA-256)",
         "Export Mermaid diagrams": "Mermaid-Diagramme exportieren",
         "Open README.md": "README.md öffnen",
+        "Open project website": "Projektwebsite öffnen",
         "Grant execute permission (chmod +x)": "Ausführungsrecht erteilen (chmod +x)",
         "Remove execute permission (chmod -x)": "Ausführungsrecht entziehen (chmod -x)",
         "Re-sign IPA without building": "IPA ohne Build erneut signieren",
@@ -7415,6 +7428,7 @@ final class ManagerPanelPreferences {
         "View file fingerprint Hash (SHA-256)": "Показать хеш файла (SHA-256)",
         "Export Mermaid diagrams": "Экспортировать диаграммы Mermaid",
         "Open README.md": "Открыть README.md",
+        "Open project website": "Открыть сайт проекта",
         "Grant execute permission (chmod +x)": "Разрешить выполнение (chmod +x)",
         "Remove execute permission (chmod -x)": "Запретить выполнение (chmod -x)",
         "Re-sign IPA without building": "Повторно подписать IPA без сборки",
@@ -7864,6 +7878,7 @@ final class ManagerPanelPreferences {
         "View file fingerprint Hash (SHA-256)": "파일 해시 보기 (SHA-256)",
         "Export Mermaid diagrams": "Mermaid 다이어그램 내보내기",
         "Open README.md": "README.md 열기",
+        "Open project website": "프로젝트 웹사이트 열기",
         "Grant execute permission (chmod +x)": "실행 권한 부여 (chmod +x)",
         "Remove execute permission (chmod -x)": "실행 권한 제거 (chmod -x)",
         "Re-sign IPA without building": "빌드 없이 IPA 다시 서명",
@@ -8347,6 +8362,7 @@ final class ManagerPanelPreferences {
     查看文件指纹 Hash（SHA-256）|View file fingerprint Hash (SHA-256)
     导出 Mermaid 图|Export Mermaid diagrams
     打开 README.md|Open README.md
+    打开项目官网|Open project website
     隐藏 / 显示所选项目|Hide / show selected items
     永久删除所选项目|Permanently delete selected items
     发送到外部磁盘或网络卷|Send to external disk or network volume

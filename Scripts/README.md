@@ -27,7 +27,7 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：302（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：304（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本目录维护 [**macOS**](https://www.apple.com/macos/) 原生 [**Finder**](https://support.apple.com/zh-cn/102339) 扩展管理窗口及后台启动库。面板用 [**Swift**](https://www.swift.org/) 与 [**AppKit**](https://developer.apple.com/documentation/appkit) 展示选择、逐项执行状态和底部实时日志；通过后台 Shell 管理器完成构建、注册、启停及配置保存。推荐双击[无终端 App 入口](../【MacOS】🧩管理Finder扩展.app)。
 
@@ -65,7 +65,7 @@
 
 ## 二、<span id="feature-identifiers">功能标识与工程映射</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-**总面板有 225 个可选功能，按用途分为 18 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
+**总面板有 226 个可选功能，按用途分为 18 组。** 组名左侧复选框控制本组，底部「全选」复选框控制当前范围内的全部功能。默认空选，切换页签保留当前勾选。没有勾选时执行按钮置灰，回车无法提交。底栏固定显示，超高时仅中间功能列表滚动。源码获取与安装环境见[仓库 README](../README.md)。
 
 暂存与提交的四项开关使用同一个[项目工具宿主](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>)。提交说明允许留空。提交后需要推送时，回车推送，输入任意字符只保留本地提交。打开或复制远程地址时，未配置远端的工作树会先在终端引导写入 `origin`。
 
@@ -73,7 +73,7 @@
 
 两个 GitHub 建仓入口都允许在仓库名提示处直接回车使用目标文件夹的实际名称，也可手动输入。「仅创建GitHub远程仓库」不改本地。「新建Git本地仓并同步」和「创建GitHub仓库并同步」在首次暂存前按需配置 Markdown 过滤器，并在暂存后校验。单独选择「配置 Git 过滤器」时，普通目录只预置文件，工作树根目录启用本仓驱动。
 
-联合菜单默认按类型分段，只显示当前可用的项目。依次为新建（文件、快捷入口、三个建仓入口）→ 配置 Git 过滤器 → 新建模拟器 → 打开（README、终端、IDE、DevEco）→ 修复模拟器 → 发送到、文件操作和更新 → Git、iOS、Flutter、前端及编程语言工具 → 磁盘、构建清理和永久删除。同类操作默认连续显示。手动调整时，同组的功能可以越过原来的类别边界。联合菜单先按完整清单确定相对位置，再过滤本次不显示的功能，保留原有层级。Flutter 的原有子组按全组成员中最靠前的功能定位，隐藏部分动作时其余操作的相对顺序保持稳定。 请从源码总面板选择「应用程序」路线更新联合菜单。仅调整排序后重新右键即可。识别规则和具体命令见[编程语言工具](../【MacOS】编程语言开发辅助工具/README.md)。
+联合菜单默认按类型分段，只显示当前可用的项目。依次为新建（文件、快捷入口、三个建仓入口）→ 配置 Git 过滤器 → 新建模拟器 → 打开（README、项目官网、终端、IDE、DevEco）→ 修复模拟器 → 发送到、文件操作和更新 → Git、iOS、Flutter、前端及编程语言工具 → 磁盘、构建清理和永久删除。同类操作默认连续显示。手动调整时，同组的功能可以越过原来的类别边界。联合菜单先按完整清单确定相对位置，再过滤本次不显示的功能，保留原有层级。Flutter 的原有子组按全组成员中最靠前的功能定位，隐藏部分动作时其余操作的相对顺序保持稳定。 请从源码总面板选择「应用程序」路线更新联合菜单。仅调整排序后重新右键即可。识别规则和具体命令见[编程语言工具](../【MacOS】编程语言开发辅助工具/README.md)。
 
 按 2026 年 12 月 21 日的[功能清单](../管理面板/SelectFinderExtensionFeatures.swift)统计，每个可勾选的功能 ID 计一项，分组开关与旧卸载标识不计入。
 
@@ -81,7 +81,7 @@
 | --- | --- |
 | IDE 项目打开 | 3 |
 | Git 工具 | 11 |
-| 文件与通用工具 | 20 |
+| 文件与通用工具 | 21 |
 | Flutter 工具 | 63 |
 | 编程语言（7 组） | 52 |
 | 前端工具（5 组） | 51 |
@@ -153,6 +153,7 @@
 | 独立扩展 | 创建GitHub仓库并同步 | `github-init-push` | [JobsGitHubSync](../【MacOS】创建GitHub仓库并同步/README.md) |
 | 独立扩展 | 配置 Git 过滤器 | `git-filter` | [JobsGitFilter](<../【MacOS】配置 Git 过滤器/README.md>) |
 | 独立扩展 | 打开 README.md | `open-readme` | [JobsReadmeOpener](<../【MacOS】打开 README.md/README.md>) |
+| 独立扩展 | 打开项目官网 | `project-website` | [JobsProjectWebsite](../【MacOS】打开项目官网/README.md) |
 | 独立扩展 | 查看文件指纹 Hash（SHA-256） | `file-hash` | [JobsFileHasher](<../【MacOS】查看文件指纹 Hash（SHA-256）/README.md>) |
 | 独立扩展 | 隐藏 / 显示所选项目 | `file-visibility` | [JobsFileVisibility](<../【MacOS】隐藏 ／ 显示所选项目/README.md>) |
 | 独立扩展 | 永久删除所选项目 | `permanent-delete` | [JobsPermanentDeleter](../【MacOS】永久删除所选项目/README.md) |
@@ -252,6 +253,8 @@ Flutter 子功能安装取现有配置与本次选择的并集，卸载只减去
 「🧜 导出 Mermaid 图」由 [JobsMermaidExporter](<../【MacOS】导出 Mermaid 图/README.md>) 提供。系统桌面空白处打开终端选择文件或目录，右键一个或多个 Markdown 文件直接带入全部路径。普通文件夹背景和混选隐藏。输出位置默认为系统桌面。
 
 「📖 打开 README.md」由独立 [JobsReadmeOpener](<../【MacOS】打开 README.md/README.md>) 提供。在「文件与通用工具」勾选此项即可安装或卸载。对单个文件夹、侧边栏文件夹或普通文件夹背景，仅检查直属的普通文件 `README.md`，点击后用默认应用打开。
+
+「🏠 打开项目官网」由 [JobsProjectWebsite](../【MacOS】打开项目官网/README.md) 提供。右键只检查直属的 `.官网` 或 `官网` 目录，点击时再检查首页。默认打开本地页面，选「远程官网」才会访问 GitHub Pages。
 
 “🔎 查看文件指纹 Hash（SHA-256）”由独立 [JobsFileHasher](<../【MacOS】查看文件指纹 Hash（SHA-256）/README.md>) 承载，标识 `file-hash`；任意单个普通文件可用，新 Terminal 显示 SHA-256 并复制纯摘要，失败不改剪贴板；目录、符号链接、多选与空白隐藏。总面板及单项入口均可独立安装 / 卸载。
 
@@ -371,7 +374,7 @@ ruby ../Tests/FinderManagerPreflightTests.rb/FinderManagerPreflightTests.rb
 | 卸载，至少一项 | 后台启动 `--non-interactive --action uninstall --features ID,...` | 只移除这些叶子，保留兄弟 |
 | 空选 | 执行按钮置灰，回车不能提交 | 等待重新勾选或取消 |
 | 切换操作 | 保留勾选，留在面板 | 更新操作按钮与状态，点击前不执行 |
-| 全选后确认 | 当前 `--scope` 内全部叶子；省略范围时为 225 项 | 点击管理按钮后直接按计划执行 |
+| 全选后确认 | 当前 `--scope` 内全部叶子；省略范围时为 226 项 | 点击管理按钮后直接按计划执行 |
 | 执行前取消或关闭窗口 | `__CANCELLED__` | 正常退出，不执行功能操作 |
 | 执行中关闭或 `⌘Q` | 拒绝关闭 | 等待当前任务结束，不强杀安装事务 |
 | 选择器失败 | 非零退出码 | 停止并保留失败码 |

@@ -565,7 +565,7 @@ window.site = {
       "steps": [
         {
           "name": "准备 Mac",
-          "description": "确认系统为 MacOS 12 或更高版本，Xcode 可用并已完成本机签名配置。"
+          "description": "确认系统为 MacOS [12, +∞)，Xcode 可用并已完成本机签名配置。"
         },
         {
           "name": "选一个功能试装",
@@ -597,7 +597,7 @@ window.site = {
       "steps": [
         {
           "name": "準備 Mac",
-          "description": "確認系統為 MacOS 12 或更高版本，Xcode 可用並已完成本機簽名配置。"
+          "description": "確認系統為 MacOS [12, +∞)，Xcode 可用並已完成本機簽名配置。"
         },
         {
           "name": "選一個功能試裝",
@@ -629,7 +629,7 @@ window.site = {
       "steps": [
         {
           "name": "Mac གྲ་སྒྲིག",
-          "description": "MacOS 12 ཡན་དང་ Xcode དང་ཀོད་ཀྱི་མིང་རྟགས་བཤེར།"
+          "description": "MacOS [12, +∞) དང་ Xcode དང་ཀོད་ཀྱི་མིང་རྟགས་བཤེར།"
         },
         {
           "name": "ཚོད་ལྟ།",
@@ -661,7 +661,7 @@ window.site = {
       "steps": [
         {
           "name": "Prepare your Mac",
-          "description": "Check for MacOS 12 or later and a working Xcode installation with code signing configured."
+          "description": "Check for MacOS [12, +∞) and a working Xcode installation with code signing configured."
         },
         {
           "name": "Try one extension",
@@ -693,7 +693,7 @@ window.site = {
       "steps": [
         {
           "name": "Mac を準備",
-          "description": "MacOS 12 以降と Xcode が利用でき、署名が設定済みか確認します。"
+          "description": "MacOS [12, +∞)と Xcode が利用でき、署名が設定済みか確認します。"
         },
         {
           "name": "機能を試す",
@@ -725,7 +725,7 @@ window.site = {
       "steps": [
         {
           "name": "Préparer le Mac",
-          "description": "Vérifiez que MacOS 12 ou ultérieur et Xcode sont opérationnels et que la signature du code est configurée."
+          "description": "Vérifiez que MacOS [12, +∞) et Xcode sont opérationnels et que la signature du code est configurée."
         },
         {
           "name": "Essayer une extension",
@@ -757,7 +757,7 @@ window.site = {
       "steps": [
         {
           "name": "Preparar el Mac",
-          "description": "Comprueba que tengas MacOS 12 o posterior y una instalación de Xcode con la firma de código configurada."
+          "description": "Comprueba que tengas MacOS [12, +∞) y una instalación de Xcode con la firma de código configurada."
         },
         {
           "name": "Probar una extensión",
@@ -789,7 +789,7 @@ window.site = {
       "steps": [
         {
           "name": "Mac vorbereiten",
-          "description": "Prüfe MacOS ab Version 12 sowie eine funktionierende Xcode-Installation mit eingerichteter Codesignatur."
+          "description": "Prüfe MacOS [12, +∞) sowie eine funktionierende Xcode-Installation mit eingerichteter Codesignatur."
         },
         {
           "name": "Erweiterung testen",
@@ -821,7 +821,7 @@ window.site = {
       "steps": [
         {
           "name": "Подготовить Mac",
-          "description": "Проверьте MacOS 12 или новее и рабочую установку Xcode с настроенной подписью кода."
+          "description": "Проверьте MacOS [12, +∞) и рабочую установку Xcode с настроенной подписью кода."
         },
         {
           "name": "Испытать расширение",
@@ -853,7 +853,7 @@ window.site = {
       "steps": [
         {
           "name": "Mac 준비",
-          "description": "MacOS 12 이상에서 Xcode와 코드 서명 설정을 확인합니다."
+          "description": "MacOS [12, +∞)에서 Xcode와 코드 서명 설정을 확인합니다."
         },
         {
           "name": "확장 설치",

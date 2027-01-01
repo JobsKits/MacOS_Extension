@@ -354,7 +354,7 @@ class ManagerFeatureRowTests < Minitest::Test
               featureOrder.url = root.appendingPathComponent(UUID().uuidString + "/feature-order.conf")
               buildWindow(screenSize: size)
               defer { window?.orderOut(nil) }
-              expect(featureBoxes.count == 18 && checkboxes.count == 225,
+              expect(featureBoxes.count == 18 && checkboxes.count == 226,
                      "exercise the full management catalog")
               for group in FeatureGroup.all {
                   let box = featureBoxes[group.identifier]!
@@ -393,6 +393,7 @@ class ManagerFeatureRowTests < Minitest::Test
               }
               let swaps = [
                   ("general", "command-shortcut-create", "open-readme"),
+                  ("general", "open-readme", "project-website"),
                   ("general", "terminal_open", "send-to"),
                   ("general", "codegraph_bootstrap", "disk-space-info"),
                   ("git", "git-filter", "git-pull"),
@@ -469,12 +470,12 @@ class ManagerFeatureRowTests < Minitest::Test
               let original = column.rows.map { $0.button }
               let defaults = FeatureGroup.all.flatMap { $0.identifiers }
               let previousOrder = root.appendingPathComponent(UUID().uuidString)
-              let legacy = defaults.filter { $0 != "git-filter" }.joined(separator: "\n")
+              let legacy = defaults.filter { $0 != "git-filter" && $0 != "project-website" }.joined(separator: "\n")
               try! legacy.write(to: previousOrder,
                                 atomically: true,
                                 encoding: .utf8)
               let migrated = try! ManagerFeatureOrder(url: previousOrder).groups()
-              expect(migrated.flatMap { $0.identifiers } == defaults, "older preferences retain the new Git filter position")
+              expect(migrated.flatMap { $0.identifiers } == defaults, "older preferences retain the new Git filter and website positions")
               expect((try! String(contentsOf: previousOrder, encoding: .utf8)) == legacy, "reading an old order never writes to it")
               expect(edit.title == "编辑" && !column.editingRows && first.up.isHidden,
                      "editing is initially off")

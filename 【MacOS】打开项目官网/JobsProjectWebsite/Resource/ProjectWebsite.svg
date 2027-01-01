@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.2" y2="1">
+      <stop stop-color="#54E3FF"/><stop offset=".42" stop-color="#159AFF"/>
+      <stop offset=".78" stop-color="#0965ED"/><stop offset="1" stop-color="#1241C8"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#DCF9FF"/><stop offset=".45" stop-color="#36B9FE"/><stop offset="1" stop-color="#1334B5"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FFF"/><stop offset=".72" stop-color="#F8FCFF"/><stop offset="1" stop-color="#D6EBFF"/>
+    </linearGradient>
+    <linearGradient id="ocean" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#0659D4"/><stop offset="1" stop-color="#099EFA"/>
+    </linearGradient>
+    <filter id="blur" x="-.3" y="-.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation="16"/></filter>
+    <path id="tile" d="M512 99 C733 99 801 99 865 163 C925 223 925 295 925 512 C925 730 925 802 865 862 C802 925 732 925 512 925 C292 925 222 925 159 862 C99 802 99 730 99 512 C99 295 99 223 159 163 C223 99 291 99 512 99Z"/>
+    <path id="house" d="M233 455 477 252 Q512 222 547 252 L791 455 A37 37 0 0 1 743 511 L725 496 V708 Q725 768 665 768 H359 Q299 768 299 708 V496 L281 511 A37 37 0 0 1 233 455Z"/>
+  </defs>
+  <use href="#tile" transform="translate(0 18)" fill="#081C55" opacity=".26" filter="url(#blur)"/>
+  <use href="#tile" fill="url(#sky)" stroke="url(#rim)" stroke-width="9"/>
+  <use href="#house" transform="translate(0 22)" fill="#062E99" opacity=".5" filter="url(#blur)"/>
+  <use href="#house" transform="translate(0 8)" fill="#96CFFF"/>
+  <use href="#house" fill="url(#enamel)"/>
+  <g transform="translate(512 569)" fill="none" stroke="url(#ocean)" stroke-width="27">
+    <circle r="134"/>
+    <ellipse rx="62" ry="134" stroke-width="24"/>
+    <path d="M-130 0H130" stroke="#087FE8" stroke-width="25"/>
+  </g>
+</svg>

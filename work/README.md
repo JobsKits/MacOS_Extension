@@ -20,7 +20,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：52（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：54（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 `work/` 是本仓统一安装脚本的本机构建输出目录，用于集中保存各个 [**Xcode**](https://developer.apple.com/xcode) 工程的 DerivedData：宿主 App、Finder 扩展、编译缓存、索引和构建日志。源码保存在旁边各工程目录中。
 
@@ -81,14 +81,16 @@
 
 ## 三、<span id="git-ignore">版本控制规则</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-这些产物体积较大，并与本机 Xcode、SDK、编译环境有关，可由源码重新生成，因此应由 [**Git**](https://git-scm.com/) 忽略。本仓 [`.gitignore`](../.gitignore) 保留文档例外：
+本机 Xcode 和 SDK 生成的构建产物可以从源码重建。本仓 [`.gitignore`](../.gitignore) 让 [**Git**](https://git-scm.com/) 忽略各级 `work/`，在根目录保留本说明。
 
 ```gitignore
+work/
+!/work/
 /work/*
 !/work/README.md
 ```
 
-即只把 `./README.md` 纳入版本控制，其余本地产物忽略。该规则不会删除磁盘上的已有文件；20 个工程源码由本仓统一版本管理，本目录只保存可再生的本地产物。
+20 个工程的源码仍由本仓统一管理。功能目录的例外仅限资产盘点引用的三份安装记录和永久删除确认框预览图，具体路径见忽略文件。忽略规则不会删除磁盘上的已有文件。
 
 ## 四、<span id="cleanup">清理与恢复</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 

@@ -410,6 +410,8 @@ class FinderFeatureSelectionTests < Minitest::Test
               expect(FeatureOption.independent.filter { $0.identifier == "mermaid-export" }.map { $0.title } == ["导出 Mermaid 图"], "Mermaid export is one independent action")
               expect(general.group.identifiers.contains("open-readme"), "README belongs to file and general tools")
               expect(FeatureOption.independent.filter { $0.identifier == "open-readme" }.map { $0.title } == ["打开 README.md"], "README is one independent action")
+              expect(general.group.identifiers.contains("project-website"), "project website belongs to file and general tools")
+              expect(FeatureOption.independent.filter { $0.identifier == "project-website" }.map { $0.title } == ["打开项目官网"], "project website is one independent action")
               expect(FeatureOption.independent.filter { $0.identifier == "file-create" }.map { $0.title } == ["新建文件"], "file creation remains an independent action exactly once")
               expect(checkedIdentifiers().isEmpty, "management starts with no implicit selection")
               let selectAll = selectAllButton!
@@ -667,6 +669,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       try FeatureSelectionController.parseArguments(["--scope", "git-push", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "git-add-to-parent", "--action", "uninstall"]).verifyScope()
       try FeatureSelectionController.parseArguments(["--scope", "open-readme", "--action", "uninstall"]).verifyScope()
+      try FeatureSelectionController.parseArguments(["--scope", "project-website", "--action", "uninstall"]).verifyScope()
       for arguments in [["--action", "delete"], ["--scope", ""], ["--scope", "git-pull,"], ["--scope", "unknown"], ["--action"], ["--unknown", "x"]] {
           do {
               _ = try FeatureSelectionController.parseArguments(arguments)
@@ -692,7 +695,7 @@ class FinderFeatureSelectionTests < Minitest::Test
       assert status.success?, output
       assert_includes output, 'group controls and function identifiers passed'
       assert_includes output, 'management actions and cancellation passed'
-      assert_equal 12, output.scan(/^scope .* passed$/).count, output
+      assert_equal 13, output.scan(/^scope .* passed$/).count, output
       assert_equal 12, output.scan(/^layout .* passed$/).count, output
     end
   end

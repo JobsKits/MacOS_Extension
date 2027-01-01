@@ -25,7 +25,7 @@
 
 ## 一、<span id="sources">源码和成品</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-macOS 总面板分 18 组，共 225 个可选功能。「Git 工具」的 15 个开关包括三项建仓、配置过滤器和十一项[Git 操作](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>)。「仅add」对应 `git-add`、「add+commit」对应 `git-add-commit`、「add+commit+push」对应 `git-add-commit-push`、「commit+push」对应 `git_empty_commit_push`。[🪆 加入父仓库](../【MacOS】加入父仓库/README.md)对应 `git-add-to-parent`，默认在「仅push」之后。各项均可单独勾选，更新和卸载保留同组其他选择。
+macOS 总面板分 18 组，共 226 个可选功能。「文件与通用工具」中的[🏠 打开项目官网](../【MacOS】打开项目官网/README.md)对应 `project-website`，默认在「打开 README.md」之后。「Git 工具」的 15 个开关包括三项建仓、配置过滤器和十一项[Git 操作](<../【MacOS】IDE 项目工具 ／ Git操作/README.md>)。「仅add」对应 `git-add`、「add+commit」对应 `git-add-commit`、「add+commit+push」对应 `git-add-commit-push`、「commit+push」对应 `git_empty_commit_push`。[🪆 加入父仓库](../【MacOS】加入父仓库/README.md)对应 `git-add-to-parent`，默认在「仅push」之后。各项均可单独勾选，更新和卸载保留同组其他选择。
 
 **双端管理面板**　点击截图查看原图。macOS 截图来自 2026-12-24 的 225 项面板。Windows 截图来自 2026-12-22 的 197 项面板，当时尚无「加入父仓库」。
 

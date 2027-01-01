@@ -27,7 +27,7 @@
 
 调用 `jobs_prepare_combined_manager_resources 容器绝对路径`。仅接受名称 `Jobs自定义右键菜单.app`、固定身份 `com.jobs.finderextensions.manager` 且无链接跳转的容器，先在同卷暂存，再替换 `Contents/Resources/ManagerRoot`；准备失败保留原管理目录。
 
-全仓部署带入 25 个实际安装单元的管理脚本与部署库。`git-init`、`github-create`、`github-init-push`、`git-filter` 分别使用独立宿主。「配置 Git 过滤器」由 `JobsGitFilter` 承载。`git-push` 归入 `JobsProjectTools` 的单项开关。单包部署只带入本包，并合并保留其它已安装单元的管理文件。不会复制业务 `Tools`、工程源码或开发机路径。资源入口 `Contents/Resources/ManageInstalledExtensions.zsh` 从自身位置定位；原生面板编译缓存写到用户的 `Library/Caches/JobsFinderExtensions/Management`，不修改 App 内文件。缺少工程源码时安装 / 更新会明确失败，卸载不要求工程源码。
+全仓部署带入 26 个实际安装单元的管理脚本与部署库。`git-init`、`github-create`、`github-init-push`、`git-filter` 分别使用独立宿主。「配置 Git 过滤器」由 `JobsGitFilter` 承载。`git-push` 归入 `JobsProjectTools` 的单项开关。单包部署只带入本包，并合并保留其它已安装单元的管理文件。不会复制业务 `Tools`、工程源码或开发机路径。资源入口 `Contents/Resources/ManageInstalledExtensions.zsh` 从自身位置定位；原生面板编译缓存写到用户的 `Library/Caches/JobsFinderExtensions/Management`，不修改 App 内文件。缺少工程源码时安装 / 更新会明确失败，卸载不要求工程源码。
 
 [编程语言工具](../../【MacOS】编程语言开发辅助工具/README.md)由 `JobsLanguageTools` 一个安装单元承载，使用独立的 `ManageLanguageTools.zsh` 处理按动作卸载。根管理入口和内置面板都读取 `feature-order.conf` 的组内偏好，详见[面板操作](../README.md)。
 

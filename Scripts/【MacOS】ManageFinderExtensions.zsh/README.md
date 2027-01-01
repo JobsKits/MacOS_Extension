@@ -18,7 +18,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：20（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：21（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 启动预检按安装、卸载、清理分别检查工具。清理不要求重启 Finder 的命令。会话使用独立临时日志目录，自述和参数检查随本轮日志保留。固定菜单先查旧发布位置，再查[源脚本包](../OrderedFinderMenu/【MacOS】PackageOrderedFinderMenu.zsh/README.md)。
 
@@ -39,6 +39,8 @@
 [编程语言工具](../../【MacOS】编程语言开发辅助工具/README.md)的 52 项动作使用 `language-rust-run` 等标识。管理器按七个语言分组过滤范围，再归并到同一个 `JobsLanguageTools` 宿主。增量安装或卸载都保留未涉及的动作，管理过程中不运行用户项目。
 
 「打开 README.md」对应独立安装单元 [JobsReadmeOpener](<../../【MacOS】打开 README.md/README.md>)，功能 ID 为 `open-readme`。安装和卸载只管理菜单。打开文档须在 Finder 里右键文件夹，选择「📖 打开 README.md」。
+
+「打开项目官网」对应 [JobsProjectWebsite](../../【MacOS】打开项目官网/README.md)，功能 ID 为 `project-website`。安装或卸载该项不会改变「打开 README.md」的开关。
 
 实际脚本：[./【MacOS】ManageFinderExtensions.zsh](./【MacOS】ManageFinderExtensions.zsh)；解释器为系统 `/bin/zsh`。资源以脚本位置解析，支持中文、空格和整体搬迁；不依赖启动工作目录。保留原功能的 Xcode / Swift、签名和系统权限要求，源码布局变更不代表已构建或安装。
 

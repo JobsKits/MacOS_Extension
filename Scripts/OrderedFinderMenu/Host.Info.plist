@@ -41,6 +41,8 @@
     <true/>
     <key>JobsSupportsReadmeOpener</key>
     <true/>
+    <key>JobsSupportsProjectWebsite</key>
+    <true/>
     <key>JobsOrderedFinderMenuVersion</key>
     <integer>1</integer>
     <key>JobsLanguageToolsProvider</key>

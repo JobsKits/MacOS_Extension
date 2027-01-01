@@ -45,23 +45,31 @@ CompilationCache.noindex/
 # Clang 预编译模块由本机 SDK 生成，功能目录下的编译缓存也不提交。
 *.pcm
 
-# 根工作区只保留说明。功能验证时复制到 work 下的应用包也只留在本机。
+# 各级 work 保存本机构建、临时工程和验证输出。根目录只保留使用说明。
+work/
+!/work/
 /work/*
 !/work/README.md
-/Jobs*/work/
-**/work/**/*.app/
 
-# 各功能已有的工作目录和 Flutter 版本缓存。
-/【MacOS】用 Android Studio 打开项目/**/work/
-/【MacOS】安装／切换Flutter SDK/**/work/
-/【MacOS】用 Xcode 打开项目/**/work/
-/【MacOS】Git 提交回退/**/work/
-/【MacOS】拉取 Git 到最新/**/work/
-/【MacOS】从终端运行 Flutter 项目/**/work/
-/【MacOS】用 VSCode 打开项目/**/work/
+# 允许 Git 进入有验收附件的目录，目录内容默认仍然忽略。
+!/【MacOS】更新开发环境（update）/work/
+!/【MacOS】桌面模拟器与文件显示工具/work/
+!/【MacOS】永久删除所选项目/work/
+/*/work/**
+
+# 仅保留资产盘点和功能说明直接引用的三份安装记录和一张确认框预览图。
+!/【MacOS】更新开发环境（update）/work/PubCacheProgress-20261130/
+!/【MacOS】更新开发环境（update）/work/PubCacheProgress-20261130/installed-notes.log
+!/【MacOS】更新开发环境（update）/work/UpdateURLStyle-20261130/
+!/【MacOS】更新开发环境（update）/work/UpdateURLStyle-20261130/installed-notes.log
+!/【MacOS】桌面模拟器与文件显示工具/work/TerminalFeedback-20261130/
+!/【MacOS】桌面模拟器与文件显示工具/work/TerminalFeedback-20261130/installed-notes.log
+!/【MacOS】永久删除所选项目/work/confirmation-ui-tests/
+!/【MacOS】永久删除所选项目/work/confirmation-ui-tests/ConfirmationPreview.png
+
+# Flutter 版本缓存由本机工具维护。
 /【MacOS】从终端运行 Flutter 项目/**/.fvm/
-/【MacOS】新建Git本地仓并同步/work/
-/【MacOS】仅创建GitHub远程仓库/work/
-/【MacOS】创建GitHub仓库并同步/work/
-/【MacOS】配置 Git 过滤器/work/
-/【MacOS】编程语言开发辅助工具/work/
+
+# Graphify 生成的图谱、报告和缓存只保留在本机。
+.graphify-out/
+graphify-out/

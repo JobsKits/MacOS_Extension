@@ -20,7 +20,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：69（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：70（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 脚本测试按同名目录组织，<u>[**Swift**](https://www.swift.org/)</u> 菜单测试从源码编译。运行前请确认依赖和实际影响。
 
@@ -55,6 +55,8 @@
 - [FlutterInstallerIntegrationTests.rb](./FlutterInstallerIntegrationTests.rb/README.md)
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、联合 App 自定义菜单验证 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+[打开项目官网测试](./ProjectWebsiteTests.rb/README.md)用临时目录检查普通与隐藏官网、缺少首页、同名文件、多选、替身、过期目标及独立和联合菜单。运行 `ruby Tests/ProjectWebsiteTests.rb/ProjectWebsiteTests.rb` 一并验证独立面板和模拟的 GitHub Pages 响应，无需注册扩展。
 
 [OrderedFinderMenuTests.swift](./OrderedFinderMenuTests.swift) 编译生产 Finder 扩展主对象，使用临时安装包和替身功能。覆盖重复打开时的固定排序、仅显示适用的执行权限动作、嵌套菜单和 AppKit 动作分发，点击时复核过期目标、权限或已移除功能。测试只修改临时文件的权限。启用 `FINDER_GROUP_TESTS` 后还会核对[组名范围](../Scripts/OrderedFinderMenu/FinderGroupClicks.swift)、普通命令放行和父级限定，无需辅助功能授权。真实点击须在已授权的 Finder 菜单单独验证。
 

@@ -37,6 +37,7 @@
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
   function anchor(url, html, css = '') {
+    if (/^GitHub(?:\s|<|$)/.test(html)) css = (css + ' github-mark').trim()
     const attrs = url.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer"'
     return '<a href="' + esc(url) + '" class="' + css + '"' + attrs + '>' + html + '</a>'
   }

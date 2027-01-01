@@ -300,7 +300,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_all_functional_entrypoints_open_gui_and_never_dispatch_business_by_default
     entries = Dir.glob(File.join(ROOT, '【MacOS】*', 'Scripts/【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
-    assert_equal 50, entries.length
+    assert_equal 51, entries.length
     entries.each do |path|
       boundaries = if File.read(path).match?(/^main "\$@"\s*\z/)
                      <<~'ZSH'
@@ -492,10 +492,10 @@ class ManagementGUIBackendTests < Minitest::Test
       assert FileUtils.compare_file(standard, copy), copy
       count += 1
     end
-    assert_equal 3 + 50 * 4 + 23, count
+    assert_equal 3 + 51 * 4 + 24, count
     # 单项面板只有本包 worker，校验它实际可选的每个 ID。
     panels = Dir[File.join(ROOT, '【MacOS】*/Scripts/ManagementPanel.swift')]
-    assert_equal 23, panels.length
+    assert_equal 24, panels.length
     panels.each do |panel|
       directory = File.dirname(panel)
       worker = File.read(File.join(directory, '【MacOS】ManageExtension.zsh/【MacOS】ManageExtension.zsh'))
@@ -508,7 +508,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_app_bundles_are_text_only_launchers_with_executable_relative_entrypoints
     apps = Dir.glob(File.join(ROOT, '{,【MacOS】*/}【MacOS】*Finder扩展.app'))
-    assert_equal 51, apps.length
+    assert_equal 52, apps.length
     apps.each do |app|
       launcher = File.join(app, 'Contents', 'MacOS', 'LaunchManager')
       assert File.executable?(launcher), app
@@ -571,7 +571,7 @@ class ManagementGUIBackendTests < Minitest::Test
 
   def test_original_command_entries_only_open_the_full_gui
     entries = Dir.glob(File.join(ROOT, '{,【MacOS】*/}【MacOS】*Finder扩展.app')).map { |app| app.sub(/\.app\z/, '.command') }
-    assert_equal 51, entries.count
+    assert_equal 52, entries.count
     entries.each do |entry|
       source = definitions(entry).gsub('/usr/bin/open', 'fake_open')
       output, errors, result = execute(source + <<~'ZSH', entry)
